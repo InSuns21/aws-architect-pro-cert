@@ -1,0 +1,23 @@
+# AGENTS.md
+
+## UI Rules
+
+- Do not add explanatory helper copy that restates what the control already implies (e.g. "optional", "works without selection", "failure falls back to X"). Prefer clear labels and option text; surface status in results when needed, not as instructional paragraphs under every field.
+- Keep UI copy concise. Avoid tutorial-style descriptions unless the user explicitly asks for onboarding help.
+- Base font: BIZ UDPGothic (Google Fonts, local font fallback). Avoid excessive cards, borders, badges and decorative nesting. Use typography, whitespace and tables.
+- Responsive, keyboard accessible; use semantic HTML, visible focus, sufficient contrast; no color-only status. UI copy rules do not constrain detailed teaching explanations.
+- Use meaningful AWS diagrams where useful: SVG with title/desc, labeled arrows, account/Region/AZ/VPC boundaries as appropriate, accessible alt text. Never imply an impossible network route or synchronous replication. Prefer AWS Architecture Icons if licensing and versions are verified; otherwise labeled original schematic SVGs.
+
+## Content
+
+- SAP-C03 (since 2026-11-17), not C02. Audience: renewal candidates with baseline AWS knowledge. Explain trade-offs and constraints rather than elementary definitions.
+- Verify every technical claim against current AWS primary documentation; record URL, access date and relevant official task/skill. Avoid volatile quota/pricing numbers unless necessary and verified. No real exam dumps; original questions only.
+- Include decision tables, representative architecture, service selection, failure modes, one/multiple-answer questions, every option's rationale, official citations. Separate scored practice percentages from AWS scaled scores.
+- Each day is independently understandable; glossary where necessary. Avoid unnecessary service trivia; emphasize C03 changes.
+
+## Parallel work protocol
+
+1. Read plan/README.md and the target plan/DAY-XX.md. Claim only one unclaimed day by moving the file to plan_progress/ in a small PR; merge claim before writing. If conflict, re-check main. Never overwrite someone else's claim.
+2. Use a separate branch from current main, e.g. lesson/day-XX; each day owns docs/content/XX.json and docs/diagrams/XX/ plus its own plan file. No editing shared app/manifest unless assigned separate infrastructure work. Multiple days may be implemented concurrently.
+3. Follow schema in plan/README.md; run python3 scripts/validate.py and browser checks. Verify questions, options, citations, diagrams, mobile, keyboard; report any unperformed check. Do not mark complete until criteria pass.
+4. Move the claim to plan_done/ only in the implementation PR after verification, include actual source audit, tests, and PR reference; merge after CI/review. Never claim unverified completion. On abandonment move back to plan/ with reason.
