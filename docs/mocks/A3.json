@@ -858,6 +858,167 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-29",
+      "task": "2.3",
+      "stem": "ホールディング会社は Security Hub CSPM の中央設定を導入しており、委任管理者のホームリージョンと二つの対象リージョンを関連付けた。本番の組織単位内では通常のアカウントに同じ標準を強制し、将来追加する通常アカウントにも継承させる。一方、法定監査専用の1アカウントでは、現地チームが対象各リージョンの設定を独自に運用する。例外を組織内に保ち、既存のリージョン間集約も残す。新規アカウントに手動で配布しない要件を満たす二つの設定はどれか。",
+      "options": [
+        "本番OUに中央設定ポリシーを関連付ける。",
+        "監査アカウントは通常アカウントと同じ親ポリシーをそのまま継承させる。",
+        "各リージョンで通常アカウントを個別にセルフマネージドにし、既存標準を手動設定する。",
+        "監査アカウントには明示的にセルフマネージドを設定する。",
+        "委任管理者のホームリージョンではポリシーを関連付けず、集約設定だけを配布に使う。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "対象OUの通常アカウントはその中央設定を継承できる。対象はホームリージョンと関連付け済みリージョンである。",
+        "同じポリシーでは例外を設けられず、現地チームが設定内容を独自に管理できない。",
+        "新規通常アカウントも含めて標準を中央で施行・継承する要件を満たさない。",
+        "明示的なセルフマネージド指定は親からのポリシー継承より優先する。例外側には既存設定が残り、対象各リージョンで所有者が設定を管理する。",
+        "設定配布と検出結果の集約は別機能で、集約設定だけでは標準を施行しない。"
+      ],
+      "en": {
+        "stem": "A holding company uses Security Hub CSPM central configuration. The delegated administrator's home Region and two required linked Regions are configured. Ordinary accounts in the production OU must inherit the same required standards, including future accounts. One statutory-audit account in that OU is an exception: its local team must manage its own settings in each Region. Keep the account in the organization and retain cross-Region aggregation. Which TWO settings meet these goals without configuring normal new accounts manually?",
+        "options": [
+          "Associate a central configuration policy with the production OU.",
+          "Let the audit account inherit exactly the same parent configuration policy as the ordinary accounts.",
+          "Mark ordinary accounts self-managed and configure existing standards manually in each Region.",
+          "Explicitly designate the audit account as self-managed.",
+          "Leave the home Region without a central policy association and use aggregation alone to deploy settings."
+        ],
+        "rationales": [
+          "Ordinary accounts can inherit the OU configuration. The policy applies in the home and linked Regions.",
+          "Inheriting the same policy does not permit the local team to manage the exception's settings.",
+          "Manual settings do not enforce inherited standards for ordinary current and future accounts.",
+          "Explicit self-management takes precedence over an inherited configuration policy. Existing settings are retained and owners manage them per Region.",
+          "Findings aggregation is distinct from configuration distribution; it does not enforce the standards on its own."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Hub CSPMの中央設定と継承",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/central-configuration-intro.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "中央管理・個別管理の例外",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/central-configuration-management-type.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-32",
+      "task": "2.4",
+      "stem": "信用組合は年次監査で、バックアップ設定が社内基準に従っていた記録と、担当役員が四半期ごとに復元手順を承認した署名済み文書を提出する。構成ルールの検査結果はすでに AWS Config にあり、署名は社内の別システムで行ってS3に保存する。監査チームは両者を同じ評価の所定の統制に関連付け、元の記録経路や署名の手順を変えずに追跡する。署名されたという事実を技術ログの閲覧と混同してはいけない。新しい専用の取り込み処理を増やさず、どの構成が要件に合うか。",
+      "options": [
+        "Audit ManagerでConfigの検査結果を自動収集する。署名はS3のオブジェクト作成イベントを同じ統制に入れ、文書の代わりにする。",
+        "Audit ManagerでConfigの検査結果を自動収集する。承認文書は所定の統制にS3から手動証拠として関連付ける。",
+        "Audit ManagerでConfigの検査結果を自動収集する。承認はArtifactの報告書を所定の統制へ関連付けて代用する。",
+        "Audit Managerで承認文書を手動証拠として関連付ける。構成の準拠判定は運用者による個別レビューの記述へ置き換える。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "作成イベントはアップロードの記録で、内容または署名そのものを証明しない。",
+        "自動取得できる構成の証拠と、手動で添付した承認文書をそれぞれ対応する統制に関連付けられる。署名の手順も変えない。",
+        "ArtifactはAWSの報告書等を扱う。組合の担当役員が署名した証拠にはならない。",
+        "署名側は満たせるが、既にあるConfigの検査結果を継続的な証拠として活用せず、手作業を増やす。"
+      ],
+      "en": {
+        "stem": "A credit union's annual audit needs evidence that backup configurations met internal requirements and signed documents showing an executive approved its recovery procedure each quarter. Configuration results already exist in AWS Config. Executives sign in a separate corporate system, and completed documents are stored in S3. Audit must attach both types of evidence to their designated controls in one assessment without changing the signing or logging paths. Viewing a cloud audit event is not proof of signature. Which design meets these requirements without a custom ingestion service?",
+        "options": [
+          "Collect Config results automatically in Audit Manager. Use S3 object creation events on the approval control instead of the signed documents.",
+          "Collect Config results automatically in Audit Manager. Import signed documents from S3 as manual evidence for the designated control.",
+          "Collect Config results automatically in Audit Manager. Substitute the relevant Artifact report for executive approval.",
+          "Attach signed documents as manual evidence in Audit Manager. Replace configuration compliance results with manually written operator summaries."
+        ],
+        "rationales": [
+          "An object creation event records an upload, not the content or its signature.",
+          "Automated configuration evidence and S3 documents imported as manual evidence can be associated with their respective controls without changing the signing process.",
+          "An AWS Artifact report does not show that this organization's executive approved its own procedure.",
+          "This preserves the approval evidence but replaces the existing configuration assessments with additional manual reporting."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Audit Managerの自動証拠収集",
+          "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/how-evidence-is-collected.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Audit Managerの手動証拠",
+          "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/upload-evidence.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-36",
+      "task": "2.5",
+      "stem": "保険会社の社内案内AIは、契約の免責と給付資格について文章で回答する。部署で承認した条件を数値の上下限や例外条件として明記している。引用を付けても、モデルが上限を取り違えたり、例外条件を補ったりした例がある。アプリには承認済みルールに対する機械的な検査を組み込み、回答の重要な条件を検査へ変換できなかった場合や別の前提で結論が変わる場合は、回答を表示せず担当者へ回す。利用する言語・リージョンはサポート対象である。どの方式が要件を満たすか。",
+      "options": [
+        "検索した文書に基づくかだけをチェックし、引用可能なら給付条件も正しいと扱う。",
+        "承認した規則のAutomated Reasoningチェックを行い、結果が有効なら翻訳できなかった規則や主張を確認せず回答を表示する。",
+        "規則をシステム指示として加え、回答と同じモデルがもう一度「正しい」と応答したら表示の条件を満たすとする。",
+        "承認した規則のAutomated Reasoningチェックを適用し、結果と未翻訳部分をアプリが判定する。曖昧・不完全なら人へ引き継ぐ。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "出典との根拠の確認と、明文化した上限・例外を論理的に満たすかは異なる確認である。",
+        "有効という結果は検査へ変換できた範囲に限られる。重要な条件が変換できていない場合は通過にできない。",
+        "同じモデルの再回答は承認された条件を検証したことにならず、不確かな結果を確実に人へ引き継げない。",
+        "規則を検査に使い、検査結果だけでなく実際に確認できた範囲をアプリが判断する。曖昧・未検査の回答は公開しない。"
+      ],
+      "en": {
+        "stem": "An insurer's internal assistant generates explanations of eligibility and benefit exclusions. Approved policy expresses numerical bounds and exception conditions. Even with citations, the model has occasionally reversed a limit or invented an exception. The application must check important claims against approved rules. If an important claim cannot be translated for checking, or the conclusion depends on an ambiguous assumption, do not display the answer and route it to staff. The language and Region are supported. Which design satisfies these requirements?",
+        "options": [
+          "Check only whether the answer is grounded in retrieved material. Treat any answer with supported citations as compliant with the eligibility rules.",
+          "Apply Automated Reasoning to approved rules and display a VALID response without checking claims or premises that could not be translated.",
+          "Add the rules to the system prompt and display any answer that the same generative model labels correct in a second invocation.",
+          "Apply Automated Reasoning to the approved rules. Have the application inspect findings and untranslated content, routing ambiguity or incomplete validation to staff."
+        ],
+        "rationales": [
+          "Grounding a response in sources is a different check from logically evaluating numerical limits and rules.",
+          "VALID covers claims and premises that were translated for the check. It is not sufficient when important material remains untranslated.",
+          "Asking the same model again is not a rule-based validator. It also does not reliably route uncertainty to staff.",
+          "Check approved rules and have the application evaluate both the result and coverage. Route ambiguities and incomplete checks rather than showing them."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Automated Reasoningの仕組み",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-automated-reasoning-checks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "アプリケーション内での検査と結果の扱い",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/integrate-automated-reasoning-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
