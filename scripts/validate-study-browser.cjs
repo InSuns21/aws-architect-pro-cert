@@ -7,6 +7,10 @@ const page=await browser.newPage({viewport:{width:1280,height:900}});const error
 await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();assert(await page.locator('.lesson-toc a').count()>=7);
 assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasText:'注文ファンアウト'})}).locator('figure').count()>=1);
 await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services h3').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
+await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.locator('.service-category-grid li').count()>=10);assert.equal(await page.locator('.service-entry').count(),0);
+await page.locator('.service-category-grid a[href="#services-category-integration"]').click();await page.locator('.service-name-list').waitFor();assert(await page.locator('.service-name-list a[href="#service-S20"]').count()===1);assert.equal(await page.locator('.service-name-list a[href="#service-S01"]').count(),0);
+await page.getByRole('searchbox',{name:'サービス検索'}).fill('DynamoDB');await page.locator('.service-name-list a[href="#service-S30"]').waitFor();assert(await page.locator('.service-category-content h3').count()>=1);
+await page.locator('.service-name-list a[href="#service-S30"]').click();await page.locator('#services h3').filter({hasText:'DynamoDB'}).waitFor();assert.equal(await page.locator('.service-breadcrumb a[href="#services-category-database"]').count(),1);
 await page.goto(base+'#day-02/section-4');await page.locator('#lesson-section-4').waitFor();assert(await page.locator('#lesson-section-4').isVisible());
 await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();
 assert(!/採点に反映される設問/.test(await page.locator('.flash-list').textContent()));
@@ -18,6 +22,6 @@ await page.getByRole('button',{name:'答えを見る',exact:true}).click();await
 await page.locator('.flash-list button').nth(3).click();assert.equal(await page.locator('.flash-prompt').textContent(),fourth);assert.equal(await page.getByRole('button',{name:'覚えた',exact:true}).count(),0);
 await page.reload();await page.locator('.flash-prompt').waitFor();assert.equal(await page.locator('.flash-prompt').textContent(),fourth);
 await page.setViewportSize({width:360,height:800});await page.goto(base+'#day-02');await page.locator('.lesson-section').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));assert.deepEqual(errors,[]);
+await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.locator('.service-category-grid a[href="#services-category-network"]').click();await page.locator('.service-name-list').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));assert.deepEqual(errors,[]);
 console.log('service deep links, section TOC, figure placement, free card navigation, reveal reset, resume and mobile width passed');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
