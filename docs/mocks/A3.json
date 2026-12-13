@@ -151,56 +151,46 @@
     {
       "id": "A3-50",
       "task": "4.1",
-      "stem": "子会社の分離に伴い、稼働中の画像照合システムが使う暗号化 EBS のデータを別の AWS アカウントへ引き継ぐ。移行元のディスクは AWS 管理の既定キーで暗号化されている。切替当日は移行元の書き込みを止めた後に採った最終スナップショットが必要になる。移行先は、元のアカウントとの共有を解除しても自分の管理鍵で復元できるスナップショットを保有しなければならない。移行中だけ明示的に共有した鍵を使うことは許される。本番接続は移行先で復元を確認した後にだけ切り替える。最も適切な手順はどれか。",
+      "stem": "物流会社は自社SFTPサーバーからAWS Transfer Familyへ移行する。取引先は使い慣れたSFTPを継続し、PGPで暗号化済みの配送ファイルを送る。完了したファイルだけを復号して後続処理へ渡し、通信中断で残ったファイルは隔離する。鍵をアプリやビルドに埋めず、常時稼働の独自ワーカーを増やさない。どの手順を実装するか。",
       "options": [
-        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、先側の鍵でコピーする。コピーの開始後に本番を切り替え、復元は後から確認する。",
-        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、元の鍵を維持して先側へコピーする。コピーを復元して確認し、本番を切り替える。",
-        "元の既定キーで最終スナップショットを用意する。最終スナップショットを先側に共有し、先側の鍵でコピーする。コピーを復元して確認し、本番を切り替える。",
-        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、先側の鍵でコピーする。コピーを復元して確認し、本番を切り替える。"
+        "Transfer FamilyのS3に両方のファイルを置き、すべてのS3作成通知を同じ復号処理へ送る。失敗した後に隔離する。",
+        "Transfer Familyの完了時ワークフローでSecrets Managerの鍵を使って復号する。部分アップロードは別ワークフローで隔離する。",
+        "Transfer Familyの部分アップロード時ワークフローだけで復号する。アップロードが完了したファイルも同じ経路で処理されると見込む。",
+        "SFTPセッションを終えると転送中の暗号化とPGPの暗号化が両方外れるので、ファイルを直接処理する。"
       ],
       "correct": [
-        3
+        1
       ],
       "rationales": [
-        "コピーの開始は復元成功を意味しない。移行先の復元を確認する前に切り替えるため、移行失敗時に復旧要件を満たさない。",
-        "元の鍵で復号できるのは共有権限が残る間であり、共有解除後に先側だけで復元できない。スナップショットの所有権と鍵の管理主体は別である。",
-        "AWS管理キーで暗号化されたEBSスナップショットは共有できない。移行元でカスタマー管理キーによるコピーを用意する。",
-        "共有可能なスナップショットとそのキーへの復号許可から移行先はコピーできる。移行先のキーに変更し、取得したコピーで復元・検証すれば、元の権限から独立する。"
+        "S3にオブジェクトがあることだけではSFTP上の完全なアップロードと区別できず、部分ファイルを最初から隔離する条件を満たさない。",
+        "正常完了と中断をTransfer Familyの異なる処理にする。マネージドのPGP復号ステップはSecrets Managerに格納した鍵を利用できる。",
+        "部分アップロードと正常なアップロードには別の起動条件がある。部分側だけでは完成ファイルを対象にできない。",
+        "SFTPは通信路を保護する。ファイル自体のPGP暗号化は転送後も残り、別途復号が必要。"
       ],
       "en": {
-        "stem": "A divestiture transfers the encrypted EBS data of an image-verification system to a different AWS account. The source volume is encrypted under the default AWS managed key. Cutover requires a final snapshot taken after source writes stop. The destination must own a restorable snapshot under its own managed key, even after access granted by the source account is removed. Temporary grants for a shared key are acceptable. Production may be redirected only after a restore is verified in the destination. Which procedure meets the requirements?",
+        "stem": "A logistics company is moving from self-managed SFTP to AWS Transfer Family. Partners must keep SFTP and continue sending PGP-encrypted files. Decrypt only completed uploads before downstream processing, and quarantine partial files left by interrupted connections. Do not embed keys in code or add always-running workers. Which implementation meets the requirements?",
         "options": [
-          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and initiate copying under the destination key. Cut over, then verify restoration.",
-          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and copy retaining that key. Verify a restore, then cut over.",
-          "Take the final snapshot under the source default key. Share the snapshot and copy with the destination key. Verify a restore from the copy, then cut over.",
-          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and copy under the destination key. Verify a restore, then cut over."
+          "Place both complete and partial uploads on S3. Send every S3 creation notification to one decrypt handler and quarantine after failure.",
+          "Use a Transfer Family completed-upload workflow to decrypt with a Secrets Manager key. Quarantine partial uploads in a separate workflow.",
+          "Decrypt only in the Transfer Family partial-upload workflow. Expect completed uploads to follow the same path.",
+          "Process files directly after the SFTP session, assuming both transport and PGP encryption are removed at termination."
         ],
         "rationales": [
-          "A copy request does not establish restoration success. This shifts production before completing the required validation.",
-          "Recovery depends on the shared source key. Owning the snapshot copy and controlling the key used to decrypt it are separate requirements.",
-          "EBS snapshots encrypted under an AWS managed key cannot be shared. First create a shareable copy under a customer managed key.",
-          "The destination can copy from a shareable snapshot with appropriate key access, re-encrypt under its own key, then restore and verify its own copy independently."
+          "An S3 object alone does not establish SFTP upload completeness. It does not separate partial files before decryption.",
+          "Use separate Transfer Family triggers for completed and partial uploads. Managed PGP decryption uses key material stored in Secrets Manager.",
+          "Complete and partial uploads have different workflow triggers. The partial-only workflow does not process completed uploads.",
+          "SFTP protects the transport. PGP file encryption remains after transfer and must be removed separately."
         ]
       },
       "sources": [
         {
-          "title": "SAP-C03第4領域",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "title": "Transfer Familyの完了・部分アップロード用ワークフロー",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-workflows.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EBSスナップショットの共有",
-          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "共有スナップショットのKMSキー",
-          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/share-kms-key.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "スナップショットのコピー",
-          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copy-snapshot.html",
+          "title": "鍵をSecrets Managerに置くPGP復号の構成",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/workflow-decrypt-tutorial.html",
           "checked": "2026-12-13"
         }
       ]
@@ -416,56 +406,51 @@
     {
       "id": "A3-56",
       "task": "4.2",
-      "stem": "公共料金の集計基盤では、業務アカウントの侵害に備え、別の保管アカウントにAWS Backupの復旧点を保持している。業務側にも保管側にも復旧作業用の認証情報を持ち込みたくない。契約で許可された保管期間中は、保管庫の管理者がふだんの操作で復旧点を消せないことも必要である。事故時、独立した復旧アカウントは保管側の認証情報なしで既にある復旧点から直接復元を開始したい。対象の復旧点は論理的に隔離された保管庫へのコピーと共有に対応し、保管アカウントや保管庫自体の削除は想定しない。どの二つの準備が必要か。",
+      "stem": "販売会社はAmazon Auroraの注文DBでバッチが誤って過去の注文だけを削除したことを検出した。削除後にも有効な新規注文が入っている。誤削除直前は保持期間内にあり、当該時点までバックアップから復元できる。既存DBの新規注文を失わずに、損失データだけを切り出して復元する。どの2手順を組み合わせるか。",
       "options": [
-        "保管側の認証情報を復旧アカウントで保管し、障害時は保管側へログインして復元を開始する。",
-        "保管側の論理的に隔離された保管庫を復旧アカウントへ事前にRAMで共有し、復旧側ロールと必要な復元先を使って訓練する。",
-        "保管側で通常の保管庫を使い、復旧アカウントにAWS RAMでその保管庫を共有する。",
-        "業務側の保管庫でガバナンスモードを有効にし、緊急時に管理者が保持を短縮できるようにする。",
-        "業務側から論理的に隔離された保管庫へコピーし、保管庫で設定するコンプライアンスモードの保持範囲が契約を満たすようにする。"
+        "誤削除直前の時刻を指定して新しいAuroraクラスターへポイントインタイム復元する。",
+        "復元処理で既存クラスターをその時刻の状態へ直接上書きし、その後の新規注文も自動的に合成されると判断する。",
+        "新しいクラスターから失われた行を識別し、競合の確認と更新対象の検証後に既存クラスターへ戻す。",
+        "最新復元可能時刻から新クラスターを作り、削除直前の注文も残っている前提で確認を省略する。",
+        "別のAuroraリーダーインスタンスへ切り替え、同じクラスター内のストレージが削除前のコピーを持つと見込む。"
       ],
       "correct": [
-        1,
-        4
+        0,
+        2
       ],
       "rationales": [
-        "運用する認証情報を分離できず、保管側へログインできない事象でも復旧する要件を満たさない。",
-        "論理隔離保管庫はRAM共有でき、復旧側で復元を開始できる。必要な共有受諾と権限を前もって検証する。",
-        "通常の保管庫はRAMで直接共有できない。必要なのは復旧側が自身の認証で元の復旧点を利用できる経路である。",
-        "ガバナンスは許可された管理者が変更でき、保存場所も侵害の対象である業務アカウントに残る。",
-        "論理的に隔離された保管庫にはコンプライアンスモードのVault Lockが備わる。保持期間の範囲を契約に合わせ、対応の確認後にコピーする。"
+        "過去時点の復元は新しいクラスターを作るため、稼働中のクラスターと新規注文を上書きしない。",
+        "Auroraの時点復元は既存クラスターに自動合成するものではない。既存データを書き戻す場合も競合を検査する。",
+        "元に戻す対象を分離し、誤削除の影響だけを補修すれば削除後の入力を保てる。",
+        "最新復元時刻が削除後なら、誤削除も復元されてしまう。必要なのは削除直前の時刻。",
+        "同一クラスターのリーダーは別の復旧時点を保持する仕組みではない。"
       ],
       "en": {
-        "stem": "A utility protects its billing system by keeping AWS Backup recovery points in a storage account separate from the workload account. Recovery credentials must not be stored in either account. During the mandated retention period, vault operators must not be able to delete recovery points through normal administration. An independent recovery account must be able to restore from existing points without signing in to the storage account. The resource is supported for copying to and sharing from a logically air-gapped vault. Account or vault deletion is out of scope. Which TWO preparations meet these requirements?",
+        "stem": "A retailer discovers a batch mistakenly deleted only historical orders from its Amazon Aurora database. New valid orders arrived afterward. The pre-deletion timestamp is within retention and can be restored. Recover only the lost data without losing new orders in the live database. Which two steps should be combined?",
         "options": [
-          "Store credentials from the storage account in the recovery account and sign in to storage during an incident before initiating restores.",
-          "Share the storage account's logically air-gapped vault with the recovery account through RAM in advance, and rehearse with the recovery role and destination.",
-          "Use a standard vault in storage and share the entire vault with the recovery account through AWS RAM.",
-          "Enable governance lock in the workload vault and let workload administrators shorten retention during an incident.",
-          "Copy recovery points to a logically air-gapped vault and set the applicable compliance retention bounds to satisfy the contract."
+          "Restore to a new Aurora cluster at a point immediately before the deletion.",
+          "Restore directly over the existing cluster and rely on automatic merge of orders placed after the restore point.",
+          "Identify missing rows in the new cluster and validate conflicts and scope before merging them into the existing cluster.",
+          "Restore a new cluster at the latest restorable time and skip verification on the assumption that it predates the deletion.",
+          "Fail over to a reader instance and assume the same cluster retains a pre-deletion storage copy."
         ],
         "rationales": [
-          "This does not separate the credentials or allow recovery without the storage account sign-in.",
-          "RAM can share logically air-gapped vaults so the recovery account can start restores. Verify any required acceptance and role authorization in advance.",
-          "Standard vaults are not directly shareable through RAM. The recovery account needs access to the source recovery points through its own credentials.",
-          "Governance lock can be altered by authorized operators, and this copy stays in the potentially compromised account.",
-          "A logically air-gapped vault is locked in compliance mode. Match its retention bounds to the contract and verify copy support."
+          "Point-in-time restore produces a new cluster without overwriting live records.",
+          "Aurora does not automatically merge later operations into the restored data. Validate conflicts before any repair to the existing cluster.",
+          "Recover the affected rows separately and repair only the deleted data, preserving new valid orders.",
+          "The latest restorable time can be after the deletion and reproduce it. Select the pre-deletion timestamp.",
+          "A reader in the same cluster is not an independent copy at an earlier timestamp."
         ]
       },
       "sources": [
         {
-          "title": "SAP-C03第4領域",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "title": "Auroraのバックアップ、復元可能時刻、復元先",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Backups.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "論理隔離保管庫とRAMによる共有",
-          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "AWS BackupのVault Lock",
-          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+          "title": "Auroraの時点復元による新規DBクラスター",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-pitr.html",
           "checked": "2026-12-13"
         }
       ]
