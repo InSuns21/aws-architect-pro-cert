@@ -1,0 +1,338 @@
+{
+  "id": "20",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "20-01",
+      "stem": "出版社はデータセンターの退去期限までに、OS・アプリを変更できない受注アプリを AWS へ移す。受注アプリと DB は通信遅延に敏感。一方、退去対象外の別拠点にある製本機器の制御サーバーは、専用機器に依存しており置き換えまで現地に残せる。旧集計アプリは利用停止済みだが、依存の有無は未確認。どの移行計画が適切か。",
+      "options": [
+        "全アプリを部門ごとに選び、DB を受注アプリとは別の移行期に動かす。製本機器の制御も同じ期限で移す。",
+        "受注は再設計せず、DB と同じ移行波で移す。機器制御は現地に残し、旧集計は依存確認後に廃止する。",
+        "期限内に受注を全面再設計し、DB との依存は新しい処理ができた後で確認する。製本機器は現地に残す。",
+        "受注と DB を現地に残し、旧集計だけをすぐ廃止する。受注は新しい基盤ができてから期限後に移す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "部門で分けるだけでは遅延の強い依存を守れない。退去対象外の専用機器まで同時に移す根拠もない。",
+        "移行方針と順番を別に決め、停止時間・遅延に効く依存を崩さずに期限を守れる。",
+        "機器の判断は合うが、受注の変更不可と依存関係の事前把握を満たさない。",
+        "退去制約を満たさず、未確認の依存がある状態で廃止することにもなる。"
+      ],
+      "en": {
+        "stem": "A publisher must exit a data center by a deadline and migrate an order application without changing its OS or application. The app and its database are latency-sensitive. A binding-machine controller at a site outside the exit scope uses local dedicated equipment and can remain there until replaced. An old reporting app appears unused, but dependencies are unverified. Which plan is BEST?",
+        "options": [
+          "Schedule migrations by department, move the database separately from the order app, and require the binding-machine controller to move by the same deadline.",
+          "Rehost the order app in the same wave as its database. Retain onsite equipment control and retire reporting after checking dependencies.",
+          "Refactor the order app before the deadline, assess DB dependencies only after implementation, and retain onsite equipment control.",
+          "Retain the order system and database, retire reporting immediately, and defer the order move until after the deadline."
+        ],
+        "rationales": [
+          "Department boundaries do not preserve latency-sensitive dependencies. The out-of-scope hardware does not need this move.",
+          "Migration strategy and scheduling are separate decisions. This preserves critical dependencies while respecting the deadline.",
+          "Retaining equipment fits, but refactoring violates the no-change constraint and postpones dependency analysis.",
+          "It violates the exit deadline and retires reporting before confirming consumers."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Portfolio discovery and migration strategies",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-migration/detailed-portfolio-discovery.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Application dependencies and wave planning",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/application-portfolio-assessment-guide/wave-planning.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-02",
+      "stem": "部品会社は専用ソフトの動く社内サーバーを、アプリを変更せず EC2 へ移したい。本番への影響を避けるため、クラウドの試験機が社内向けの日次通知を送らない環境で先に動作確認する。切替時の停止時間を短くし、試験後も変更分を追随させたい。最適な手順はどれか。",
+      "options": [
+        "切替日にサーバーを停止してからディスク全体をコピーし、起動設定と通知処理もその日に確認する。",
+        "AWS Transform MGN で複製するが、試験機は本番の宛先がそのまま利用できるネットワークへ起動する。",
+        "試験機を一度起動したら複製を確定・終了し、その試験機を後日そのまま正式な移行先にする。",
+        "AWS Transform MGN で継続複製し、隔離環境で試験する。書き込み停止と最終同期の確認後に切り替える。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "整合性は管理できるが、切替前の試験がなく、ディスク全量のコピーが停止時間に入る。",
+        "試験中の通知や副作用を防ぐという条件を満たさない。",
+        "試験後に元サーバーで行った変更を移行先へ反映できない。",
+        "AWS Transform MGN（旧 AWS Application Migration Service）はブロックの継続複製を使う。試験と本番切替を分ければ、事前検証しながら切替直前まで変更に追随できる。"
+      ],
+      "en": {
+        "stem": "A parts company needs to move a server running specialized software to EC2 without changing the application. Test first where the cloud test host cannot send production daily notifications. Minimize downtime and continue tracking source changes after the test. Which sequence is BEST?",
+        "options": [
+          "Stop the source on cutover day, copy its entire disk, then verify the launch setup and notifications that day.",
+          "Replicate with AWS Transform MGN, but launch the test server with direct reachability to production notification destinations.",
+          "Finalize and stop replication after the first test launch, then make that test server the production target later.",
+          "Continuously replicate with AWS Transform MGN and test in isolation. Quiesce writes and confirm final sync before cutover."
+        ],
+        "rationales": [
+          "This can protect consistency but lacks pre-cutover testing and includes a full disk transfer in downtime.",
+          "The test environment would still be able to trigger production side effects.",
+          "Post-test changes on the source would not reach the eventual target.",
+          "AWS Transform MGN, formerly AWS Application Migration Service, continuously replicates blocks. Separate launches let testing occur in advance while replication remains active until cutover."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN release notes",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/mgn-release-notes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "MGN test and cutover FAQ",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Mark source ready for cutover",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/finalizing-test.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-03",
+      "stem": "大学は社内の PostgreSQL から Amazon RDS for PostgreSQL へ移行する。移行中も元の DB は稼働し、初回コピー中に確定した更新も引き継ぐ。短い切替枠で書き込みを一時停止できる。対象テーブルには主キーがあり、AWS DMS に対応する構成である。必要な二つの設定・運用はどれか。",
+      "options": [
+        "論理レプリケーションを有効にし、DMS の全量ロードと CDC を設定する。変更ログと反映遅れを監視する。",
+        "DMS の全量ロードを使い、同じ範囲のテーブルで行数を比較して、作業中の更新も引き継げたと判断する。",
+        "CDC のみを空の移行先で始め、開始以前の全レコードも自動で取得できるものとする。",
+        "全量ロードが終わった時点でアプリを切り替えるが、CDC の遅れと対象表の内容は切替後まで調べない。",
+        "切替時に元への新規書き込みを止め、変更の反映完了とデータ・業務の検証を確認してから接続先を変更する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "全量コピーと後続更新を引き継げる。変更ログの保持が不足しても、滞留でディスクが圧迫されても問題になるため監視する。",
+        "同じ件数でも更新内容が異なり得る。全量だけでは継続更新を取り込まない。",
+        "CDC は変更を追うもので、空の DB に変更されていない元データを初回ロードする手順の代わりではない。",
+        "変更が残ったまま書き込むと、元と先でデータ差が出る。全量の完了は切替に十分ではない。",
+        "書き込みを止めて判定すると移行中に新たな差が増えず、切替条件を確かめやすい。"
+      ],
+      "en": {
+        "stem": "A university migrates an on-premises PostgreSQL database to RDS for PostgreSQL. The source remains live during migration, and changes committed during the initial load must carry over. A short write pause is allowed at cutover. Tables have primary keys and the configuration supports AWS DMS. Which TWO actions are required?",
+        "options": [
+          "Enable logical replication, use DMS full load plus CDC, and monitor retained logs and lag.",
+          "Use full load and compare row counts for the same tables, treating matches as proof that concurrent updates were reproduced.",
+          "Start CDC-only against an empty target and assume that it also copies all rows that existed before the start point.",
+          "Switch applications when full load finishes and check CDC lag and table contents only after the switch.",
+          "Pause new source writes at cutover, verify that pending changes are applied, and validate data and business behavior before repointing clients."
+        ],
+        "rationales": [
+          "This copies existing records and captures subsequent changes. Monitor retained logs to prevent lost history or excessive disk use.",
+          "Matching row counts cannot prove that updates made during the load were reproduced.",
+          "CDC streams changes and does not populate an empty target with unchanged historical rows.",
+          "A completed full load does not mean the target has caught up. Accepting writes too early can introduce divergence.",
+          "Pausing writes keeps new differences from appearing while you verify readiness for cutover."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS PostgreSQL source requirements",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.PostgreSQL.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS ongoing replication tasks",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS migration validation",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-04",
+      "stem": "製造会社は Oracle のスキーマとレコードを Aurora PostgreSQL に移す。Oracle 固有の業務手続きがあり、切替前に変換できる範囲と手修正の対象を把握したい。互換性のある構成で、変換とデータ移動の責任を分け、手戻りを減らす方法はどれか。",
+      "options": [
+        "AWS DMS のデータコピーを先に開始し、作成された移行先で Oracle 独自の手続きも自動的に動くとみなす。",
+        "データベースのバックアップを Aurora PostgreSQL に直接復元し、変換報告書の代わりに接続を試す。",
+        "DMS Schema Conversion で自動変換と手修正を整理する。修正したスキーマを検証後、DMS でデータを移す。",
+        "データ型の対応表を用意して移行先を構築し、業務プロシージャーは切替後に差が出た箇所から修正する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "データ移動だけでは Oracle 独自の処理コードまで互換にならない。",
+        "異なるエンジンのバックアップをそのまま復元する方式ではない。接続試験だけでロジックの互換性も確認できない。",
+        "評価で互換性の不足が見え、データを移す前に業務ロジックを試験できる。変換できた項目も動作の確認が必要。",
+        "型のマッピングは必要な一部だが、業務手続きの互換性を事前に確かめる目的を満たさない。"
+      ],
+      "en": {
+        "stem": "A manufacturer is migrating Oracle schemas and records to Aurora PostgreSQL. It uses vendor-specific business procedures and needs to identify automatic conversion and manual work before cutover. Both engines are supported. Which approach separates schema conversion from data movement and reduces rework?",
+        "options": [
+          "Start AWS DMS data copying first and assume the generated target can execute all Oracle-specific procedures.",
+          "Restore the Oracle database backup directly to Aurora PostgreSQL and substitute a connection test for a conversion assessment.",
+          "Assess automatic and manual conversion with DMS Schema Conversion. Validate the resulting schema before moving data with DMS.",
+          "Map data types and prepare the destination, then address stored procedure differences as they appear after the production cutover."
+        ],
+        "rationales": [
+          "Copying data does not turn proprietary Oracle code into equivalent PostgreSQL procedures.",
+          "A native backup is not directly restorable to another engine, and connectivity does not prove behavioral equivalence.",
+          "Assessment reveals incompatibilities before copying data. Validate behavior even for automatically converted objects.",
+          "Type mapping helps, but does not assess or verify procedural compatibility before cutover."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS Schema Conversion",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS Schema Conversion assessment reports",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-05",
+      "stem": "小売会社は旧版と新版の API を別々の環境で動かし、一部の利用者だけを新版へ移す。切替失敗時は数分で旧版へ戻し、新版が受けた確定済み書き込みを失いたくない。移行中は両版が同じ DB を安全に使えるよう互換のある追加変更を行える。最適な切替設計はどれか。",
+      "options": [
+        "両版で使える共通 DB を維持し、段階的に経路を切り替える。異常時は経路だけを旧版へ戻す。",
+        "両版の DB を独立させて受け付けを分ける。失敗時は新版の書き込みを移さず、旧版に経路を戻す。",
+        "新版への負荷を段階的に増やし、動作確認済みの時点で旧版が使う列を削除する。旧版は待機させる。",
+        "戻すときは試験前のスナップショットを使い、切替後の書き込みを再生しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "旧版へ戻しても新版の確定データが共通 DB に残る。新版で追加したデータを旧版が安全に扱えることも事前に検証する。 互換性を壊す変更は旧版を退役させてから行う。",
+        "新版で受けた書き込みを戻す手段がない。切替対象をネットワークだけとみなすとデータ損失につながる。",
+        "段階的に切り替えられても、同じ DB 上で旧版が動けず素早く戻せない。",
+        "以前の状態へ戻るが、切替後の書き込みを失う。データ損失なしの要件に合わない。"
+      ],
+      "en": {
+        "stem": "A retailer runs old and new API versions in separate environments and plans to move only some users first. If rollout fails, return to the old version in minutes without losing writes accepted by the new version. Both can safely use the same database with backward-compatible additive changes. Which cutover design is BEST?",
+        "options": [
+          "Keep one database compatible with both versions, shift traffic gradually, and roll back routing without restoring data.",
+          "Accept writes in two independent databases; on failure route back to the old application without transferring new writes.",
+          "Increase new-version traffic gradually, then drop columns relied on by the old version while retaining it as a standby.",
+          "Roll back by restoring the pretest snapshot without replaying changes made since rollout."
+        ],
+        "rationales": [
+          "Committed writes remain in the shared database after routing rollback. Verify the old version can safely process data written by the new one. Defer breaking schema changes until the old version is retired.",
+          "Routing rollback does not recover writes made only in the new database.",
+          "Even if gradual routing works, incompatible schema changes prevent the old version from operating during rollback.",
+          "Restoring a prior point discards subsequent writes."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Pre-cutover rollback planning",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/best-practices-migration-cutover/pre-cutover-stage.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Rollback and new transactions after cutover",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/best-practices-migration-cutover/cutover-stage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-06",
+      "stem": "企業はメインフレームの COBOL 業務と夜間ジョブを AWS Transform で段階的に刷新する。業務ルールと依存関係の全容が分からず、変換後も金額、丸め、バッチの順序が従来と一致しなければならない。ソースや本番データを読める人を制限したまま進める。二つの方法はどれか。",
+      "options": [
+        "一括変換後にビルドできれば合格とし、本番の切替後に勘定処理の差を調べる。",
+        "AWS Transform の依存分析を業務担当者が確認し、移行範囲を決める。資料と作業権限は担当範囲に限る。",
+        "変換担当者全員に本番データを全件読める権限を付け、同じ管理者ロールで試験を行う。",
+        "変換後のコードと元コードの文の並びだけを比較し、入出力や日次の実行順は調べない。",
+        "承認済みデータで旧新版の計算とジョブ順を比べる。結果の差を解消し、承認を得てから段階切替する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "ビルドは構文や依存の一部を確認するだけで、業務結果やバッチの順序は保証しない。",
+        "分析結果を人が確認し、実際の業務の意味に沿って刷新範囲を決められる。入力範囲と権限を分けることで不要なソース・データの公開も避ける。",
+        "共同作業は簡単になるが、必要な担当だけに権限を限る条件に反する。",
+        "言語・実装が変わると見た目の比較では業務動作を保証できない。実際の入出力が必要。",
+        "変換で生じた差を本番前に検出できる。自動変換に任せず、業務上の合格基準に照らして判断する。"
+      ],
+      "en": {
+        "stem": "An enterprise modernizes mainframe COBOL business logic and overnight jobs with AWS Transform in stages. Dependencies and rules are incompletely documented, and amounts, rounding, and batch order must match legacy behavior. Keep access to source and production data restricted. Which TWO actions meet these requirements?",
+        "options": [
+          "Convert everything at once, use a successful build as acceptance, and investigate accounting differences after production cutover.",
+          "Have business owners verify AWS Transform dependency analysis, then scope migration, inputs, and project access to assigned work.",
+          "Grant all modernization workers unrestricted production records through one administrative role for testing.",
+          "Compare the textual order of source and transformed code but do not check inputs, outputs, or daily job order.",
+          "Compare calculation and job order on approved test data, reconcile gaps, and obtain approval before staged cutover."
+        ],
+        "rationales": [
+          "A build verifies syntax and some dependencies, not accounting results or job ordering.",
+          "Human review confirms business meaning and safe batch boundaries. Scoping inputs and access avoids exposing unrelated code and data.",
+          "This is operationally simple but violates need-to-know restrictions.",
+          "Textual similarity does not establish equivalent behavior across languages and implementations.",
+          "Behavioral comparison reveals conversion gaps before production and keeps acceptance tied to business criteria."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform mainframe modernization",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Mainframe modernization journey",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe-modernization-journey.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
