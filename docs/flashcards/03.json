@@ -4,7 +4,7 @@
   "flashcards": [
     {
       "id": "03-F01",
-      "prompt": "ECSコンテナのアプリケーションが実行中にS3へオブジェクトを書き込む。アプリ自身の権限はどのIAMロールに付けるか。",
+      "prompt": "ECSのタスク（1つ以上のコンテナをまとめた実行単位）内で、アプリがS3へファイルを書き込む。アプリ自身の権限はどのIAMロールに付けるか。",
       "answer": "ECSのタスクロール（task role）。",
       "distinction": "起動時のイメージ取得などをECSに許すタスク実行ロールとは別。アプリに必要なS3操作だけをタスクロールで許可する。",
       "task": "1.1",
@@ -17,12 +17,17 @@
           "title": "Amazon ECS：タスクIAMロール",
           "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS：タスク定義とタスク",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "03-F02",
-      "prompt": "ECSのFargateタスクが起動時にプライベートECRからイメージを取得する。取得を許可するIAMロールは何か。",
+      "prompt": "ECSのFargateタスク（コンテナをまとめた実行単位）が起動時に、非公開のECR（コンテナイメージの保管先）からイメージを取得する。この権限はどのIAMロールに付けるか。",
       "answer": "ECSのタスク実行ロール（task execution role）。",
       "distinction": "これはECS側がタスクを起動するための権限。実行後にアプリがAWS APIを呼ぶためのタスクロールとは別。",
       "task": "1.1",
@@ -35,14 +40,19 @@
           "title": "Amazon ECS：タスク実行IAMロール",
           "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS：タスク定義とタスク",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "03-F03",
-      "prompt": "Linux Fargateプラットフォーム1.4.0以降で、NATなしのプライベートサブネットから同一リージョンのプライベートECRを利用する。標準的なイメージ取得に必要なVPCエンドポイントの組み合わせは何か。",
-      "answer": "ECR APIとECRレジストリのインターフェイス型、およびS3ゲートウェイ型。",
-      "distinction": "ECRへの認証・取得要求と、S3にあるレイヤーの転送は別。ログやシークレットなどを別途利用する場合は、その通信経路も確認する。",
+      "prompt": "Linux Fargate 1.4.0以降で、インターネット向けの中継（NATゲートウェイ）なしで、同一リージョンの非公開ECRからイメージを取得したい。AWSサービスへ私設経路でつなぐVPCエンドポイントは、何が必要か。",
+      "answer": "ECR APIとイメージ取得用のECRレジストリにインターフェイス型を1つずつ、イメージの構成データが置かれるS3にゲートウェイ型を1つ。",
+      "distinction": "ECRへの認証・取得要求と、S3からの実データ取得は別の通信。ログや保存済みの認証情報を使う場合は、その通信経路も別に確認する。",
       "task": "1.1",
       "serviceIds": [
         "S18",
@@ -55,14 +65,19 @@
           "title": "Amazon ECR：VPCエンドポイント",
           "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon VPC：NATゲートウェイ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "03-F04",
-      "prompt": "同じEKSクラスター上で、請求Podと検索Podに異なるAWS権限を与える。EKS Pod IdentityでIAMロールを関連付ける単位は何か。",
-      "answer": "クラスター内の名前空間とKubernetesサービスアカウントの組。",
-      "distinction": "Podは使うサービスアカウントを指定する。EC2ノードのロールを共用する構成では、アプリごとの最小権限を表現できない。",
+      "prompt": "同じEKSクラスター内で、請求と検索を別々のPod（Kubernetesが配置する実行単位）で動かす。EKS Pod Identityで異なるIAMロールを割り当てる単位は何か。",
+      "answer": "クラスター内の名前空間（論理的な区画）と、Kubernetesサービスアカウント（Podが使う実行主体）の組。",
+      "distinction": "Podに使うサービスアカウントを指定する。動作するEC2の権限を共用する場合と異なり、アプリごとに必要な操作だけを許可できる。",
       "task": "2.1",
       "serviceIds": [
         "S17",
@@ -78,9 +93,9 @@
     },
     {
       "id": "03-F05",
-      "prompt": "EKSでLinux EC2ノードをFargateに変更する。既存Pod Identity関連付けでPodにAWS権限を渡し続けられるか。",
+      "prompt": "EKSで、Pod（Kubernetesが配置する実行単位）の実行先をLinux EC2からFargateに変更する。既存のPod Identity関連付けでAWSの権限を渡し続けられるか。",
       "answer": "渡せない。EKS Fargate上のPodはPod Identityの対象外。",
-      "distinction": "FargateプロファイルのPod実行ロールは基盤側の権限。Pod内のアプリには、対応するサービスアカウント用IAMロール（IRSA）を検討する。",
+      "distinction": "FargateのPod実行ロールは、イメージ取得などを行う基盤側の権限。アプリ自身には、KubernetesのサービスアカウントにIAMロールを関連付ける別方式（IRSA）を使う。",
       "task": "2.1",
       "serviceIds": [
         "S17",
@@ -107,9 +122,9 @@
     },
     {
       "id": "03-F06",
-      "prompt": "EKS Pod Identityを設定したLinux EC2ノードで、PodからノードIAMロールの認証情報を取得できないようにしたい。別途どの経路を制御するか。",
-      "answer": "EC2 Instance Metadata Service（IMDS）へのPodからの到達経路。",
-      "distinction": "Pod Identityの権限はノード権限を消さない。特にhostNetwork: trueのPodはIMDSに到達し得るので、ワークロードのネットワーク前提を確認する。",
+      "prompt": "EKS Pod Identityを設定したLinux EC2で、Pod（Kubernetesが配置する実行単位）にアプリ用の権限を割り当てた。PodがEC2側の認証情報も取得できないようにするには、別途どの経路を制御するか。",
+      "answer": "EC2のインスタンス情報やロールの一時認証情報を返すサービス（IMDS）への経路。",
+      "distinction": "Pod IdentityはEC2側の権限を消さない。EC2とネットワークを共用するhostNetwork: trueのPodの扱いに特に注意する。",
       "task": "2.1",
       "serviceIds": [
         "S17",
@@ -146,8 +161,8 @@
     {
       "id": "03-F08",
       "prompt": "ECSのFargate費用を概算するとき、タスクの実測CPU使用率と、タスクに要求したvCPU・メモリのどちらを基準にするか。",
-      "answer": "要求したvCPU・メモリを稼働時間に合わせて見積もる。",
-      "distinction": "CPU使用率が低くても依頼したサイズの費用は残る。プラットフォームのOS・CPUアーキテクチャや追加ストレージなどの料金条件は別途確認。",
+      "answer": "要求した仮想CPU（vCPU）とメモリを、稼働時間に合わせて見積もる。",
+      "distinction": "実測CPU使用率が低くても、指定した大きさで課金される。OS、CPUの種類、追加ストレージなどの条件は別に確認する。",
       "task": "3.1",
       "serviceIds": [
         "S18",
@@ -164,8 +179,8 @@
     {
       "id": "03-F09",
       "prompt": "ECSの非同期バッチは中断を許容し、チェックポイントから再開できる。ホスト管理を避けながらコンピュート費を抑える候補は何か。",
-      "answer": "ECSのFARGATE_SPOTキャパシティープロバイダー。",
-      "distinction": "余剰容量を使うため中断や容量不足を前提とする。中断できない最低稼働数は別に確保する。",
+      "answer": "ECSのFARGATE_SPOT。タスクの実行先を指定するキャパシティープロバイダーの一種。",
+      "distinction": "余剰容量を使うので、中断や容量不足があり得る。止められない最低稼働数には別の実行先を使う。",
       "task": "3.1",
       "serviceIds": [
         "S16",
@@ -181,8 +196,8 @@
     },
     {
       "id": "03-F10",
-      "prompt": "ECSクラスターにFargateとAuto Scalingグループのキャパシティープロバイダーがある。1つのサービス戦略で両タイプを混在できるか。",
-      "answer": "できない。同じ戦略にはFargate系かAuto Scalingグループ系のどちらかのみ。",
+      "prompt": "ECSクラスターにFargateとAuto Scalingグループ（EC2台数を調整する仕組み）の両方がある。1つのECSサービスの実行先を配分する設定に、両タイプを混ぜられるか。",
+      "answer": "混ぜられない。1つのキャパシティープロバイダー戦略（実行先と配分の設定）は、Fargate系かAuto Scalingグループ系のどちらか一方。",
       "distinction": "クラスター全体には両タイプを登録できる。用途が異なるサービスはそれぞれに適した戦略を設定する。",
       "task": "1.1",
       "serviceIds": [
@@ -200,9 +215,9 @@
     },
     {
       "id": "03-F11",
-      "prompt": "外部クライアントのHTTPS通信を、同じ入口からURLパスに応じて別々のECSサービスに振り分ける。ALBとNLBのどちらを使うか。",
+      "prompt": "外部からのHTTPS通信を、同じ入口からURLパスに応じて別々のECSサービスへ振り分けたい。Application Load Balancer（ALB）とNetwork Load Balancer（NLB）のどちらを使うか。",
       "answer": "Application Load Balancer（ALB）。",
-      "distinction": "ALBのリスナールールはHTTPのパス条件を評価できる。Network Load Balancer（NLB）のTCP転送ではURLパスを評価しない。",
+      "distinction": "ALBはHTTPのパスを見て転送先を選べる。NLBのTCP転送は接続を振り分けるが、その中のURLパスは評価しない。",
       "task": "1.1",
       "serviceIds": [
         "S11",
@@ -218,7 +233,7 @@
     },
     {
       "id": "03-F12",
-      "prompt": "パートナー向けのTCPサービスで、インターネット向け入口をAZごとにElastic IPで固定したい。ALBとNLBのどちらを使うか。",
+      "prompt": "パートナー向けのTCPサービスで、インターネット向けの入口をAZ（アベイラビリティーゾーン）ごとに固定の公開IPv4アドレス（Elastic IP）にしたい。Application Load Balancer（ALB）とNetwork Load Balancer（NLB）のどちらを使うか。",
       "answer": "Network Load Balancer（NLB）。",
       "distinction": "インターネット向けNLBでは、有効化したAZのサブネットごとにElastic IPを割り当てられる。HTTPパスによる振り分けとは異なる要件。",
       "task": "1.1",
@@ -235,9 +250,9 @@
     },
     {
       "id": "03-F13",
-      "prompt": "ECSサービスの新タスクは起動後すぐに準備完了を返さない。起動直後の負荷分散ヘルスチェック失敗でECSがタスクを置き換え続けないようにする設定は何か。",
-      "answer": "ECSサービスのhealthCheckGracePeriodSeconds。",
-      "distinction": "猶予はECSスケジューラーが起動時の失敗を無視する時間。ALBが未準備のターゲットを正常扱いして直ちに本番通信を流す設定ではない。",
+      "prompt": "ECSサービスの新タスク（コンテナをまとめた実行単位）は、起動してから準備に時間がかかる。負荷分散装置の正常性チェックが起動直後に失敗しても、ECSがすぐにタスクを置き換えないようにする設定は何か。",
+      "answer": "ECSサービスの正常性チェック猶予（healthCheckGracePeriodSeconds）。",
+      "distinction": "この猶予中、ECSは異常判定によるタスク置換を抑える。ALBの正常判定は変わらない。登録先がすべて異常なら、ALBは異常な宛先にも転送する（フェイルオープン）。",
       "task": "1.1",
       "serviceIds": [
         "S16",
@@ -248,6 +263,11 @@
           "title": "Amazon ECS：サービス定義パラメーター",
           "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic Load Balancing：ALBの正常性チェックとフェイルオープン",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+          "checked": "2026-12-13"
         }
       ]
     },
@@ -255,7 +275,7 @@
       "id": "03-F14",
       "prompt": "同じAWS Cloud Map名前空間を使うECSサービス同士を短いサービス名で呼び出し、アプリに接続先タスクIPを持たせたくない。使う機能は何か。",
       "answer": "ECS Service Connect。",
-      "distinction": "ECSが管理するプロキシをタスクに追加する。Route 53で固定IPを配布し続ける方式ではない。",
+      "distinction": "ECSが通信を中継するプロキシをタスクに追加する。接続先タスクの固定IPをDNSで配り続ける構成ではない。",
       "task": "1.1",
       "serviceIds": [
         "S16"
@@ -289,9 +309,9 @@
     },
     {
       "id": "03-F16",
-      "prompt": "VPC Latticeのサービスで認証タイプをAWS_IAMにし、認証ポリシーで署名済みリクエストを要求する。呼び出すアプリは、要求元IAMプリンシパルをどう証明するか。",
+      "prompt": "VPC Latticeの認証をAWS_IAMにし、認証ポリシーで署名済みの要求だけを許可する。その要求を送るIAMプリンシパル（呼び出す主体）は、自分をどう証明するか。",
       "answer": "AWS認証情報でリクエストへ署名する（例：SigV4）。",
-      "distinction": "ネットワークへの到達と、認証ポリシーによる許可は別。認証ポリシーが匿名アクセスを許可する構成とは区別する。",
+      "distinction": "ネットワークに到達できることと、誰が呼べるかを定める認証ポリシーは別。匿名を許可するポリシーとは区別する。",
       "task": "1.1",
       "serviceIds": [
         "S05",
@@ -307,9 +327,9 @@
     },
     {
       "id": "03-F17",
-      "prompt": "DR向けにECRのリージョン間レプリケーションを設定した。設定より前に送信元に存在したイメージは通常設定だけで自動複製されるか。",
-      "answer": "複製されない。既存分はレプリケーションのバックフィルを使う。",
-      "distinction": "新しくプッシュまたは復元されるイメージの複製と、既存分の移送は別。DR起動前に宛先で必要イメージを引けることを確認する。",
+      "prompt": "災害復旧（DR）に備えて、ECRのイメージを別リージョンへ複製する設定を追加した。設定前から送信元にあったイメージも自動で複製されるか。",
+      "answer": "複製されない。既存のイメージには、後追い複製（バックフィル）を使う。",
+      "distinction": "設定後に登録・復元されるイメージの自動複製とは別。復旧時に使うイメージを宛先から取得できるか確認しておく。",
       "task": "1.1",
       "serviceIds": [
         "S19"
@@ -359,9 +379,9 @@
     },
     {
       "id": "03-F20",
-      "prompt": "ECSローリングデプロイで新タスクが安定しないとき、以前の正常なデプロイへ自動で戻したい。どの設定を使うか。",
-      "answer": "ECSデプロイサーキットブレーカーを有効にし、rollbackを有効にする。",
-      "distinction": "ロールバック先は以前の完了デプロイ。以前の完了デプロイがまだない初回展開では同じ前提で戻せない。",
+      "prompt": "ECSのローリングデプロイ（旧タスクを新タスクに順次置き換える更新方式）で、新タスクが安定しないときに以前の正常な状態へ自動で戻したい。どの設定を使うか。",
+      "answer": "ECSデプロイサーキットブレーカー（失敗した更新を止める仕組み）と、更新前へ戻す設定（rollback）を有効にする。",
+      "distinction": "戻り先は以前に完了したデプロイ。完了済みのデプロイがまだない初回展開では同じ前提で戻せない。",
       "task": "5.2",
       "serviceIds": [
         "S16"
