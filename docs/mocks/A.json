@@ -1972,6 +1972,323 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-39",
+      "task": "3.1",
+      "stem": "ニュース配信会社は EC2 で動く常時処理に、今後も一定の時間当たりの利用額がある。半年以内にリージョンを変更し、処理の一部を ECS on Fargate と Lambda に移す。容量確保そのものは不要。既知の移行前後の利用に同じ購入枠を適用して費用を抑えるにはどれが適切か。",
+      "options": [
+        "現在の EC2 ファミリーとリージョン向けの EC2 Instance Savings Plans。",
+        "現在の AZ で EC2 のオンデマンドキャパシティ予約を作る。",
+        "妥当な最低利用額に合わせた Compute Savings Plans を購入し、超過分は必要なときに利用する。",
+        "Database Savings Plans を購入し、Fargate と Lambda の実行時間に適用する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "対象が指定リージョンの EC2 ファミリーであり、移行後の Fargate と Lambda は対象外。",
+        "指定の AZ の容量を確保する仕組みであり、移行先まで共通する割引ではない。",
+        "Compute Savings Plans はリージョンの変更をまたぎ、対象の EC2、Fargate、Lambda を割引できる。持続する基礎分に絞れば使わない約束を抑えられる。",
+        "対象は対応するデータベース関連サービスで、Fargate と Lambda の計算時間用のプランではない。"
+      ],
+      "en": {
+        "stem": "A news distributor expects steady hourly spend on an always-on EC2 workload. Within six months it will change Regions and move some processing to ECS on Fargate and Lambda. It does not require a capacity guarantee. Which purchase option can discount eligible usage both before and after migration?",
+        "options": [
+          "EC2 Instance Savings Plans for the current family and Region.",
+          "Create an EC2 On-Demand Capacity Reservation in today's AZ.",
+          "Buy a Compute Savings Plan sized to the defensible baseline, with additional usage consumed as needed.",
+          "Buy Database Savings Plans for Fargate and Lambda runtime."
+        ],
+        "rationales": [
+          "Coverage is tied to the specified EC2 family and Region and does not extend to Fargate or Lambda.",
+          "This reserves capacity in that AZ, not portable discounts across the proposed services.",
+          "Compute Savings Plans cover eligible EC2, Fargate, and Lambda usage across Regions. Committing to a defensible baseline avoids excessive unused commitment.",
+          "Those plans cover eligible database-related services, not Fargate and Lambda runtime."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans — Plan types",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 — Capacity Reservations",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-40",
+      "task": "3.1",
+      "stem": "出版社は画像変換ワーカーを EC2 で運用する。平日日中は低遅延で受け付ける最小処理能力が必要だが、夜間の大量バックログは処理をやり直せる。一台や一種類のインスタンスへの固定を避け、日中の最低能力を維持しながら夜間の増分費用を抑えたい。最も適切な二つの対策はどれか。",
+      "options": [
+        "日中の最低能力も含め、すべて Spot の一種類・一つの AZ に固定する。",
+        "日中に必要な最低能力はオンデマンドを基礎に確保し、安定して使う分に対する割引は別に検討する。",
+        "Spot に移す前に、処理中のジョブの再投入や続きからの実行を無効にする。",
+        "過去に一番安かった一種類の Spot だけを購入し続ければ、今後の需要の急増にも対応できるとみなす。",
+        "再実行できる夜間の増分は複数種別・複数 AZ の Spot を候補にし、価格と供給余力を考慮する配分と、中断時の再投入を組み合わせる。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "Spot の供給と中断は保証されず、単一プールに集中する。",
+        "基礎分を Spot の中断に依存させずに済む。割引と容量確保は別の論点である。",
+        "中断時に失敗した処理の回復が難しくなり、Spot を使う前提を損なう。",
+        "過去の価格は将来の容量を保証しない。インスタンス種別を絞ると代替プールが減る。",
+        "複数プールを使って中断と容量不足の影響を抑え、やり直せる処理に限ることで安価な余剰容量を利用できる。"
+      ],
+      "en": {
+        "stem": "A publisher operates image workers on EC2. Weekday daytime traffic needs a minimum low-latency processing capacity. Overnight backlogs can be retried. The team wants to avoid depending on one instance or instance type and lower incremental overnight cost without sacrificing daytime baseline capacity. Which TWO measures fit?",
+        "options": [
+          "Run everything, including the daytime baseline, on one Spot instance type in one AZ.",
+          "Use an On-Demand base for required daytime capacity, evaluating discounts separately for sustained usage.",
+          "Disable requeueing and resumability before moving jobs to Spot.",
+          "Use only the historically cheapest Spot type and assume future capacity remains available during demand spikes.",
+          "Run retryable overnight capacity on Spot across multiple instance types and AZs, using price-capacity optimized allocation and requeueing interrupted jobs."
+        ],
+        "rationales": [
+          "Spot availability is not guaranteed, and this concentrates dependence in one pool.",
+          "The base avoids Spot interruptions. Discounts and capacity guarantees are separate decisions.",
+          "This removes the workload's ability to recover from interruptions and undermines the use of Spot.",
+          "Historical price does not guarantee future availability, and restricting the instance type narrows capacity pools.",
+          "Multiple pools reduce exposure to interruptions and shortages; limiting Spot to retryable work lets the application use spare capacity safely."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 — Spot best practices",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-41",
+      "task": "3.1",
+      "stem": "教育サービスが、前日までに S3 に揃った大量の自由記述を、翌日朝までに一度だけ分類する。利用者は個別結果を待たず、モデルは対応リージョンの Bedrock バッチ推論で使える。少数の試行で完了時刻の要件も検証済み。インタラクティブな専用容量と個別 API 呼び出しの管理を増やさずに、どの方式を使うべきか。",
+      "options": [
+        "入力をバッチジョブ用形式にまとめ、Bedrock のバッチ推論を実行して S3 の出力を処理する。",
+        "用途が毎朝だけでも Provisioned Throughput を購入し、そのモデルにバッチジョブを割り当てる。",
+        "一件ごとに同期推論を呼び、短時間にすべての呼び出しを独自のコードで再試行する。",
+        "Bedrock Knowledge Bases へ全文を取り込むだけにし、取り込み操作自体が全回答の分類ラベルを出すと期待する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "非同期の一括処理で、準備済みの大量入力をまとめて扱える。モデルを常時待機させずに済む。",
+        "バッチ推論はプロビジョニング済みモデルに非対応で、常時の専用容量も要件に合わない。",
+        "同期推論で処理は設計できる場合があるが、個別呼び出しや再試行を管理しない条件に合わない。",
+        "知識ベースの取り込みは検索の準備であり、各回答に対する分類の一括推論ではない。"
+      ],
+      "en": {
+        "stem": "An education platform categorizes a large set of free-text submissions already assembled in S3 by the next morning. Users do not wait for individual responses; the model supports Bedrock batch inference in the chosen Region. A pilot met the completion window. Which approach avoids dedicated interactive capacity and management of individual API calls?",
+        "options": [
+          "Format inputs for a batch job, run Bedrock batch inference, and process results from S3.",
+          "Buy Provisioned Throughput even though the job runs daily, then assign batch jobs to the provisioned model.",
+          "Send individual synchronous inference calls and manage retries in custom code during the processing window.",
+          "Ingest submissions into Bedrock Knowledge Bases and rely on ingestion itself to emit classification labels for all submissions."
+        ],
+        "rationales": [
+          "Asynchronous batch processing handles large prepared inputs without maintaining always-available interactive capacity.",
+          "Batch inference does not support provisioned models, and continuously available dedicated capacity is not required.",
+          "Synchronous requests may work, but conflict with minimizing per-request calls and retry management.",
+          "Knowledge base ingestion prepares retrieval; it is not batch classification output."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Batch inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Knowledge Bases",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-42",
+      "task": "3.2",
+      "stem": "報告書処理のプライベートサブネットでは、同じリージョンの S3 と DynamoDB への処理が NAT ゲートウェイの転送量の大半を占める。一方、外部サービスへの既存 HTTPS 通信には NAT が必要で、利用する AZ は変えられない。S3 と DynamoDB への通信に新しい時間課金や処理量課金を増やさずに、NAT の処理費を減らす方法はどれか。",
+      "options": [
+        "既存 NAT を残したまま、S3 と DynamoDB のインターフェイスエンドポイントを各 AZ に設置する。",
+        "NAT ゲートウェイを別 AZ の一台にまとめ、AWS サービスへのすべての経路をそのままにする。",
+        "各処理サーバーを公開サブネットに移し、インターネットゲートウェイからサービスにアクセスする。",
+        "S3 と DynamoDB のゲートウェイエンドポイントを対象ルートテーブルに追加し、外部向けの既定経路は NAT に残す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "NAT を迂回できる場合があるが、インターフェイスエンドポイントには別の時間・処理量の費用がある。",
+        "対象通信の NAT 処理費は残り、AZ をまたぐ経路が増える可能性もある。",
+        "プライベートサブネットで稼働する構成を崩す。外部通信の既存 NAT を維持する条件にも合わない。",
+        "同一リージョンの対象サービスは追加利用料金なしで NAT を経由せず、その他の外部通信の経路は変わらない。"
+      ],
+      "en": {
+        "stem": "In private subnets, access to same-Region S3 and DynamoDB accounts for most bytes through NAT gateways. Existing external HTTPS traffic still requires NAT, and the workload must stay in its current AZs. Which change reduces NAT processing spend without introducing hourly or per-GB endpoint charges for S3 and DynamoDB?",
+        "options": [
+          "Keep NAT and add S3 and DynamoDB interface endpoints in each AZ.",
+          "Consolidate NAT in another AZ and leave all AWS service routes unchanged.",
+          "Move the workers to public subnets and use the internet gateway for service access.",
+          "Add S3 and DynamoDB gateway endpoints to the workload route tables and leave the default external route through NAT."
+        ],
+        "rationales": [
+          "Interface endpoints may bypass NAT but bring separate hourly and data processing charges.",
+          "It keeps NAT processing and may add cross-AZ data transfer.",
+          "This changes private placement and does not preserve the existing NAT path for external traffic.",
+          "Eligible same-Region requests bypass NAT without additional gateway endpoint charges, and other external traffic keeps its NAT route."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — Gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — NAT gateway pricing",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-43",
+      "task": "3.2",
+      "stem": "演奏動画サービスは CloudFront を運用中だが、新作公開直後に世界各地のキャッシュから配信元へ同じサムネイルの生成要求が集中する。生成結果は画像 ID とサイズが同じなら同じで、利用者の追跡用クエリ文字列には依存しない。配信元の処理費を減らせる二つの変更はどれか。",
+      "options": [
+        "キャッシュキーに画像 ID・サイズを反映し、生成結果を変えない追跡用パラメーターをキーから除く。",
+        "画像サイズをキャッシュキーから除き、異なるサイズの応答も同じ項目として扱う。",
+        "配信元に低遅延で届くリージョンの Origin Shield を検討し、追加料金と生成要求の削減効果を比較する。",
+        "すべてのキャッシュ保持期間をゼロにし、公開直後も毎回配信元で画像を新規生成する。",
+        "すべてのクッキーとクエリ値をキーに含め、利用者別に同一画像をキャッシュする。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "内容に関係しない値で同じ画像が複数のキャッシュ項目に分かれるのを防げる。",
+        "サイズが出力を変えるので鍵から外すと別サイズを誤配信し得る。",
+        "共通の追加キャッシュ層が複数地域からの同じ要求をまとめ、配信元での重複生成を減らし得る。",
+        "繰り返しの配信元負荷と費用を減らす目的に逆行する。",
+        "出力が変わらない情報を増やすとキャッシュを細分化し、重複要求が増え得る。"
+      ],
+      "en": {
+        "stem": "A performance-video site uses CloudFront, but cache misses worldwide trigger duplicate origin thumbnail generation after each release. Output depends only on image ID and size, not viewer-tracking query strings. Which TWO changes can reduce origin processing cost?",
+        "options": [
+          "Include image ID and size in the cache key and omit tracking parameters that do not vary the response.",
+          "Omit image size from the cache key and use the same entry for different sizes.",
+          "Evaluate Origin Shield in a low-latency Region for the origin, comparing its additional charge with avoided generation requests.",
+          "Set all cache TTLs to zero and generate every thumbnail at the origin.",
+          "Put all cookies and query values into the cache key to cache identical images separately by viewer."
+        ],
+        "rationales": [
+          "This prevents irrelevant parameters from splitting reusable copies of the same image.",
+          "Size affects output; ignoring it can return the wrong image variant.",
+          "A common additional cache layer can consolidate identical requests across Regions and avoid duplicate origin transformations.",
+          "This sends repeated work to the origin rather than reducing cost.",
+          "Extra request attributes fragment caching even though output is identical and can increase duplicate requests."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Origin Shield",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Cache key",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-44",
+      "task": "3.2",
+      "stem": "検査会社の S3 バケットには、別リージョンにも保管すべき新しい承認済み報告書と、一時的な中間画像が混在している。承認済み報告書は決まった名前の先頭部分を持ち、既存分は別工程で対応済みだ。新規の承認済み報告書だけを自動複製し、余分なリージョン間転送と保存の費用を避けるにはどうするか。",
+      "options": [
+        "全オブジェクトをクロスリージョンレプリケーションし、一時画像を宛先で翌日削除する。",
+        "両バケットでバージョニングを有効にし、承認済み報告書の接頭辞だけに一致するクロスリージョンレプリケーションルールを設定する。",
+        "S3 Lifecycle の移行ルールで承認済み報告書だけを別リージョンに移す。",
+        "同一リージョンレプリケーションで別リージョンのバケットを指定する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "後から削除しても一時画像の複製時の転送・リクエストを避けられない。",
+        "複製対象を保存した時点で選べるため、中間画像の転送と保存を生じさせない。",
+        "ストレージクラスの切り替えと別リージョンへの複製は異なる。",
+        "宛先が別リージョンならクロスリージョンレプリケーションを使う。"
+      ],
+      "en": {
+        "stem": "An inspection company has an S3 bucket containing new approved reports that require a copy in another Region and temporary intermediate images. Approved reports use a distinct key prefix; historical reports were handled already. Which option automatically replicates only new approved reports and avoids unnecessary cross-Region transfer and storage?",
+        "options": [
+          "Replicate all objects across Regions and delete temporary images at the destination the following day.",
+          "Enable versioning on both buckets and configure a Cross-Region Replication rule filtered to the approved report prefix.",
+          "Use an S3 Lifecycle transition rule to move just approved reports to another Region.",
+          "Use Same-Region Replication and specify a destination bucket in another Region."
+        ],
+        "rationales": [
+          "Deleting later does not avoid transfer and replication requests for temporary images.",
+          "Target selection is made before replication, avoiding transfer and storage for excluded images.",
+          "Changing storage class is not replication to another Region.",
+          "A destination in a different Region requires Cross-Region Replication."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Replication criteria",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Replication configuration",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-add-config.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }

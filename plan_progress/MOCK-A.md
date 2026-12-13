@@ -35,3 +35,6 @@
 
 ### A-32〜38
 - Domain 2の19問を揃え、全38/75問。Object Lock、顧客/AWS監査証拠、リージョン限定、モデル呼び出しログ、Guardrails、AgentCore Identity、承認時点の版固定。一次資料＋日英全肢を確認。次はDomain 3、Task 3.1から。
+
+### A-39〜44
+- 44/75。Task 3.1・3.2各3問。購入枠と容量、Spot、Bedrockバッチ、NAT経路課金、Origin Shield、複製フィルターを一次資料と日英全肢で確認。次はTask 3.3・3.4。
