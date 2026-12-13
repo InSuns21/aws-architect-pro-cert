@@ -1,0 +1,224 @@
+{
+  "id": "15",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "15-F01",
+      "prompt": "Transit Gateway の経路表に開発VPCのIP範囲がある。本番VPCから入る通信がその経路表を使うかは、開発VPCの経路伝播と本番VPCのアタッチメント（接続）の関連付けのどちらで決まるか。",
+      "answer": "本番VPCのアタッチメントがどの経路表に関連付けられているかで決まる。",
+      "distinction": "経路伝播は経路表に宛先を載せる設定。入ってきた通信が参照する経路表は伝播では決まらない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S02"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway の経路表と関連付け・伝播",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F02",
+      "prompt": "同じ Transit Gateway につないだ2つのVPCの間で、相手のセキュリティグループを受信元として指定している。2つの Transit Gateway をピアリング（中継同士で接続）する構成に変えても、その受信ルールを維持できるか。",
+      "answer": "できない。Transit Gateway ピアリングをまたぐセキュリティグループ参照は使えない。",
+      "distinction": "同じ Transit Gateway 上の対応するVPCアタッチメントでは、必要な設定を有効にすると受信ルールで相手のグループを参照できる。",
+      "task": "1.4",
+      "serviceIds": [
+        "S02",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway におけるセキュリティグループ参照",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F03",
+      "prompt": "監査用に設定済みの SourceIdentity（元の利用者を追跡する値）を、ロールAから別アカウントのロールBを引き受けた後も維持する。ロールAの権限とロールBの信頼ポリシーに追加する操作は何か。",
+      "answer": "両方で sts:SetSourceIdentity を許可する。",
+      "distinction": "sts:AssumeRole の許可だけでは、この条件で元の利用者の値を引き継げない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S55"
+      ],
+      "sources": [
+        {
+          "title": "ロールを連続して引き受けるときの SourceIdentity",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F04",
+      "prompt": "アカウントAのプログラムが、アカウントBのカスタマー管理キーで KMS の GenerateDataKey を直接呼ぶ。両側の権限確認を終えた後、Bのキーを識別子に指定するとき、単なる alias/orders でよいか。",
+      "answer": "いいえ。BのキーARN（アカウントなどを含む完全な名前）か、BのエイリアスARNを指定する。",
+      "distinction": "同一アカウントで使える短いエイリアス名が、別アカウントの同名エイリアスを選ぶわけではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "アプリケーションでの KMS エイリアスの使用",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/alias-using.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F05",
+      "prompt": "同じリージョンのSQSを別アカウントのLambdaが読み取る。SQS向けのAWS管理KMSキーを使っている。暗号化をKMSのまま維持するには、キューの暗号化キーを何に変えるか。",
+      "answer": "外部Lambdaの実行ロールに復号を許可できるカスタマー管理KMSキーへ変える。",
+      "distinction": "キューとロールのアクセス許可を整えるだけでは、SQSのAWS管理キーを使うキューを別アカウントのLambdaの起動元にはできない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20",
+        "S15",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "別アカウントの Lambda 用に SQS を設定",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-lambda-function-trigger.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F06",
+      "prompt": "AWS Backupで対応するバックアップを保管専用アカウントへコピーして復旧に備える。通常のクロスアカウントコピーで、保管先を別のAWS Organizations組織にしてよいか。",
+      "answer": "いいえ。通常のバックアップコピーではコピー元とコピー先が同じAWS Organizations組織内である必要がある。",
+      "distinction": "保管先を別アカウントにすることと、別組織にすることは同じではない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S65",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup でアカウント間のコピーを作成",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F07",
+      "prompt": "既存ジョブはIAMでS3とGlueの表を読み続ける。同じ表で新しい分析ロールにだけLake Formationの権限を適用し、段階移行したい。どのアクセス方式を選ぶか。",
+      "answer": "Lake Formation のハイブリッドアクセスモードを使い、新しい分析ロールをその表で適用対象にする。",
+      "distinction": "同じ表だからといって、既存ジョブまで同時にLake Formationの権限へ切り替える必要はない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S34",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Lake Formation のハイブリッドアクセスモード",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/hybrid-access-mode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F08",
+      "prompt": "Lake Formationでデータ目録のデータベースに access=public というLFタグ（権限の判定に使う印）を付けた。一部の表には access=restricted を直接付けた。この表の access の値は何か。",
+      "answer": "restricted。表に同じキーで指定した値が、データベースから継承した値を上書きする。",
+      "distinction": "表に access を直接指定しなければ、データベースの public を継承する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S34"
+      ],
+      "sources": [
+        {
+          "title": "データ目録への LF タグの割り当て",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/TBAC-assigning-tags.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F09",
+      "prompt": "Bedrockが文章を生成しながら少しずつ返す。Guardrailsで個人情報を伏せ字にしてから利用者へ渡したい。出力の検査は同期モードと非同期モードのどちらか。",
+      "answer": "同期モード。検査を終えた部分から順に利用者へ返す。",
+      "distinction": "非同期モードは検査完了を待たずに出力を送れるが、機微情報の伏せ字処理には対応しない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Guardrails のストリーミング出力の検査",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-streaming.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F10",
+      "prompt": "Bedrockのマネージド型Knowledge Base（検索に使う文書の保管・索引を管理する機能）で、S3の文書ごとに読める利用者を設定した。検索APIに渡す利用者IDは、画面で自由に入力させてよいか。",
+      "answer": "いいえ。アプリが本人を認証し、その認証済み情報から検索APIへ渡す利用者IDを決める。",
+      "distinction": "S3文書のアクセス一覧による絞り込みは渡されたIDを使う。BedrockはそのIDが本当に呼び出した本人かまでは確認しない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 データソースの文書単位アクセス制御",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-ds-s3-acl.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F11",
+      "prompt": "今はEC2で動く処理を、次の1年でFargateやLambdaへ順次移す。移行後も対象となる実行料金に契約を適用したい場合、Compute Savings Plans と EC2 Instance Savings Plans のどちらか。",
+      "answer": "Compute Savings Plans。対象となるEC2、Fargate、Lambdaの利用にまたがって適用できる。",
+      "distinction": "特定リージョンのEC2インスタンスファミリー向けの契約は、移行先のFargateやLambdaには引き継げない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S76",
+        "S13",
+        "S18",
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Savings Plans の種類と適用範囲",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-F12",
+      "prompt": "S3に大量の10 KBのログを保管する。アクセス頻度に応じた保管先の切り替えを運用せずに済ませたくてS3 Intelligent-Tieringに入れた。このログは自動で低頻度層に移るか。",
+      "answer": "移らない。128 KB未満のオブジェクトは監視対象外で、高頻度アクセス層に残る。",
+      "distinction": "ストレージクラスに格納できることと、アクセス頻度に応じた自動階層化の対象になることは別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Intelligent-Tiering の自動階層化",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
