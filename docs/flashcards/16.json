@@ -1,0 +1,363 @@
+{
+  "id": "16",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "16-F01",
+      "prompt": "同じリージョンにある適用条件の合うEC2を、別のAZ（アベイラビリティーゾーン）へ移す。同じリージョンのどのAZでもRI（リザーブドインスタンス）の割引を適用できるのは、リージョンRIとゾーンRIのどちらか。",
+      "answer": "リージョンRI。条件が合う利用に、同じリージョン内のどのAZでも適用できる。",
+      "distinction": "ゾーンRIは指定AZの容量も予約するが、別AZへ移したEC2にそのまま割引を適用することはできない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S75",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "EC2 リザーブドインスタンスのリージョンとゾーンの適用範囲",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F02",
+      "prompt": "EC2のある1時間分の利用にリザーブドインスタンス（RI）の割引とSavings Plansの割引の両方が適用可能なとき、請求ではどちらを先に充てるか。",
+      "answer": "EC2のRIの割引を先に適用する。",
+      "distinction": "Savings Plansが適用されるのはRI適用後に残った対象利用。両方を同じ利用に重ねて割り引くわけではない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S75",
+        "S76",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "Savings Plans の適用順",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F03",
+      "prompt": "Savings Plansで1時間ごとの利用額を約束した。深夜2時台の対象利用が約束額より少なかった場合、余った割引枠を朝の混雑時間帯に回せるか。",
+      "answer": "回せない。約束した金額の適用は時間ごとに独立している。",
+      "distinction": "日単位の平均が同じでも、利用が集中する時間帯に全件が割引になるとは限らない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S76"
+      ],
+      "sources": [
+        {
+          "title": "Savings Plans の時間ごとの適用",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F04",
+      "prompt": "EC2 Auto Scalingで追加のSpotを調達する。複数の容量プール（機種とAZごとの余剰容量）の中から、確保のしやすさと安さの両方を自動で考慮したい。どの割り当て戦略か。",
+      "answer": "price-capacity-optimized。容量を確保しやすい候補を選び、その中の価格も考慮する。",
+      "distinction": "lowest-priceは価格を優先するため、安いが中断しやすい容量プールに偏ることがある。",
+      "task": "3.1",
+      "serviceIds": [
+        "S13",
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "EC2 Auto Scaling の割り当て戦略",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F05",
+      "prompt": "中断時に休止する設定のEC2 Spotで、通知を受け取ってから2分間かけて作業を保存する。通常の停止・終了と同じように2分待ってくれるか。",
+      "answer": "待たない。休止を選ぶと中断の通知は出るが、休止処理はすぐ始まる。",
+      "distinction": "2分前の通知を通常受け取れる停止・終了の場合と異なる。休止でも安全に残したいデータは平常時から保存する。",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "EC2 Spot の中断通知と休止",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F06",
+      "prompt": "複数の候補地域のうち、指定のSpot台数を確保しやすい地域を選ぶため Spot 配置スコアを見た。高スコアであれば、今後も要求した台数を必ず起動できるとみなせるか。",
+      "answer": "みなせない。スコアは指定条件のリクエストを満たせそうかを示す目安で、容量の確約ではない。",
+      "distinction": "高スコアは空き容量を予約した状態ではなく、中断リスクの予測にも使えない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "Spot 配置スコアの判定と限界",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-sps-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F07",
+      "prompt": "Linux EC2を小型化する前に、Compute Optimizerの推奨へOS内メモリの使用率を反映したい。CloudWatch Agentを導入する場合、使用率として送る指標は何か。",
+      "answer": "CWAgent名前空間の mem_used_percent。",
+      "distinction": "標準のCPUUtilizationはCPU指標。エージェントを導入しても、送る指標を合わせなければメモリを判断に使えない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S68",
+        "S13",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Compute Optimizer が分析する EC2 指標",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F08",
+      "prompt": "EC2負荷に数か月単位で増減があり、直近2週間だけではピークが入らない。Compute Optimizerで最大93日分を分析したい。対応する資源で何を有効にするか。",
+      "answer": "拡張インフラストラクチャ指標（Enhanced infrastructure metrics）を有効にする。",
+      "distinction": "通常の分析は過去14日間。長い期間を選べても、送っていなかった過去の指標は得られず、この機能には料金もかかる。",
+      "task": "3.1",
+      "serviceIds": [
+        "S68",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "Compute Optimizer の拡張インフラストラクチャ指標",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/enhanced-infrastructure-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F09",
+      "prompt": "Savings Plansを使うECS on Fargateで、Compute Optimizerの推奨にオンデマンド料金だけでなく現在の割引を考慮した節約額を表示したい。対応環境でどの設定を使うか。",
+      "answer": "Savings estimation mode（節約額の見積もりモード）を有効にする。",
+      "distinction": "このモードを使わない場合はオンデマンド価格が基準。この設定が割引契約そのものを変更したり、新しく購入したりするわけではない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S68",
+        "S76"
+      ],
+      "sources": [
+        {
+          "title": "ECS on Fargate の推奨と節約額",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ecs-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F10",
+      "prompt": "Compute OptimizerのEC2推奨で、高負荷時にも一定のCPU余力を残したい。一時的なピークを無視できるかとは別に、どの項目で残す余力を指定するか。",
+      "answer": "適正化の設定にある CPU headroom（CPUの余力）を指定する。",
+      "distinction": "CPU使用率のしきい値（パーセンタイル）は、どの程度のまれなピークを評価に含めるかを決める別の項目。",
+      "task": "3.1",
+      "serviceIds": [
+        "S68",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "Compute Optimizer の適正化設定",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/rightsizing-preferences.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F11",
+      "prompt": "既存のx86_64版AMI（EC2を起動する基のイメージ）で稼働するEC2を停止した。設定画面でGravitonの機種へ変更するだけで、同じAMIのOSと実行ファイルを動かせるか。",
+      "answer": "動かせない。Arm64対応のAMIで別のインスタンスを立て、動作する版のアプリと依存物を移す。",
+      "distinction": "同じCPU命令形式の機種変更と、異なる命令形式に変える移行は別。",
+      "task": "3.1",
+      "serviceIds": [
+        "S13",
+        "S68"
+      ],
+      "sources": [
+        {
+          "title": "EC2 インスタンス種別変更の互換性",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/resize-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F12",
+      "prompt": "ECSのLinuxタスクをGravitonに載せるため、コンテナ画像にArm64版を含めた。タスク定義で、タスクのCPU命令形式をどの項目で指定するか。",
+      "answer": "runtimePlatform.cpuArchitecture を ARM64 にする。",
+      "distinction": "コンテナ画像にArm64版があることと、ECSでArm64のタスクを指定することは別の条件。",
+      "task": "3.1",
+      "serviceIds": [
+        "S16",
+        "S18"
+      ],
+      "sources": [
+        {
+          "title": "ECS タスク定義で Arm64 を指定する",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-arm-specifying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F13",
+      "prompt": "ECS用にx86_64とArm64を両方含むコンテナイメージを配布している。Arm64のLambda Event Functionにも、同じ複数アーキテクチャのイメージをそのまま指定できるか。",
+      "answer": "できない。Lambdaの関数用イメージは、その関数が使う単一のCPUアーキテクチャ向けに作る。",
+      "distinction": "ECS用に複数の版を同じイメージ名で配れることは、Lambdaがその形式を選び分けることを意味しない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S15",
+        "S19"
+      ],
+      "sources": [
+        {
+          "title": "Lambda Event Function のコンテナイメージの要件",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/images-create.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F14",
+      "prompt": "ECSで `FARGATE` と `FARGATE_SPOT` の両方を1つの容量の割り当て戦略に入れる。最初に配置する最低タスク数を指定する `base` を両方に設定できるか。",
+      "answer": "できない。1つの戦略で `base` を設定できるのは1つの容量プロバイダーだけ。",
+      "distinction": "最低数が満たされた後に追加タスクを分ける `weight`（配分比率）は複数に設定できる。",
+      "task": "3.1",
+      "serviceIds": [
+        "S16",
+        "S18"
+      ],
+      "sources": [
+        {
+          "title": "ECS 容量プロバイダー戦略の base と weight",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_CapacityProviderStrategyItem.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F15",
+      "prompt": "ECSのサービスで、Fargate Spotに割り当てた追加タスク用の余剰容量が見つからない。通常のFargateも同じサービスの戦略に入っていれば、追加タスクは自動で通常のFargateに切り替わるか。",
+      "answer": "切り替わらない。ECSは必要なSpot容量が得られるまでそのタスクの起動を再試行する。",
+      "distinction": "オンデマンドを混ぜる割合の設定は、Spot不足分の自動振り替えを指定する機能ではない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S16",
+        "S18"
+      ],
+      "sources": [
+        {
+          "title": "Fargate Spot の容量不足時の動作",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F16",
+      "prompt": "Fargate Spotタスクが中断通知をDockerコンテナ内で受け取り、書き込みを終えてから停止したい。SIGTERM（終了要求）から強制終了までの猶予を設定する項目は何か。",
+      "answer": "コンテナ定義の stopTimeout。Fargateでは最長120秒を指定できる。",
+      "distinction": "猶予を設定するだけでは保存処理は走らない。コンテナ内のアプリ側がSIGTERMを処理する必要がある。",
+      "task": "3.1",
+      "serviceIds": [
+        "S16",
+        "S18"
+      ],
+      "sources": [
+        {
+          "title": "Fargate Spot の終了通知とコンテナ停止待ち時間",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F17",
+      "prompt": "Bedrockのバッチ推論で、S3の入力JSONL（1行1件の文書）に並べた問い合わせを元の業務データに紐づける。行番号以外に何を使うべきか。",
+      "answer": "各入力に一意の recordId を付け、出力の同じ recordId によって対応づける。",
+      "distinction": "出力ファイルの並びは入力順と一致する保証がない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S39",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock バッチ推論の入力データとレコード順",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F18",
+      "prompt": "非同期のBedrockバッチ推論が完了したときに後続処理を始める。ジョブの状態確認を定期的に呼び出す代わりに、どのAWSサービスから状態変更を受け取れるか。",
+      "answer": "Amazon EventBridge。Bedrockのバッチ推論ジョブのステータス変更イベントを拾う。",
+      "distinction": "ジョブ作成APIの成功は受付であり、推論結果が得られたことではない。",
+      "task": "3.1",
+      "serviceIds": [
+        "S39",
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock バッチ推論とジョブ状態イベント",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F19",
+      "prompt": "同じ長い規約を入力の冒頭に置き、個別の質問だけを変えながらBedrockを呼ぶ。対応モデルのプロンプトキャッシュが当たると、前回の答えがそのまま返るのか。",
+      "answer": "返るわけではない。再利用するのは規約など入力の同じ先頭部分で、新しい質問への回答はモデルが生成する。",
+      "distinction": "回答文を保存してそのまま返す仕組みとは別。入力の一定部分を再利用して推論のコストや待ち時間を減らす。",
+      "task": "3.1",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock プロンプトキャッシュの仕組み",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-F20",
+      "prompt": "Bedrockの対応モデルで繰り返す指示の入力を安くするため、オンライン推論でプロンプトキャッシュを使っている。同じキャッシュ設定をBedrockのバッチ推論APIにも使えるか。",
+      "answer": "使えない。プロンプトキャッシュはバッチ推論APIには対応していない。",
+      "distinction": "オンラインとバッチの費用を比べるとき、オンラインのキャッシュ料金とバッチ推論側の料金を別に扱う。",
+      "task": "3.1",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock プロンプトキャッシュの対応API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
