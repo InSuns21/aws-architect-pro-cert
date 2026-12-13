@@ -1,0 +1,436 @@
+{
+  "id": "16",
+  "status": "complete",
+  "summary": "EC2の料金割引、容量確保、Spotの再開を別の判断として整理。メトリクスと互換性を確認して資源を選び、FargateやAI推論で期限に合う費用削減を設計する。",
+  "sections": [
+    {
+      "title": "1. 支出の割引と、起動する場所の容量を分ける（3.1.1）",
+      "body": "例：大型イベントの映像処理用に特定のAZでEC2を確保したい。通常の配信処理は将来別リージョンに移し、Fargateにも載せる。二つの要件に同じ購入方式を当てない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と判断軸",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "AZ（アベイラビリティーゾーン）",
+              "同一リージョン内にある独立した障害の範囲。指定AZの容量確保は、他AZやリージョンの容量確保を意味しない。"
+            ],
+            [
+              "キャパシティ（容量）",
+              "指定の機種や場所で計算資源を実際に起動できる余力。"
+            ],
+            [
+              "RI（リザーブドインスタンス）",
+              "対象使用に請求割引を適用する契約。EC2のゾーンRIには指定AZでの容量予約もある。"
+            ],
+            [
+              "Savings Plans（SP）",
+              "一定の使用金額を時間単位で継続すると約束し、適用対象に割引が付く料金契約。余った時間の約束分も支払う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "判断の順序",
+          "items": [
+            "起動場所・機種・時期が先に決まる緊急用はEC2オンデマンド容量予約を検討。予約の対象条件を照合し、未使用の予約でも課金されることや、キャンセル可能条件を確認する。",
+            "通常の利用は時間ごとの基礎使用を測る。EC2だけで機種ファミリーとリージョンが安定ならEC2 Instance Savings Plans、Fargate・Lambdaを含めたりEC2を移し替えるならCompute Savings Plansを比較する。いずれも容量は取らない。",
+            "容量予約の費用と利用に適用される割引は別の判定。割引対象の適合や共有設定を確認する。需要の変動・移行を見込むうちは、安定分だけを約束するか通常のオンデマンドに残す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "名前の似た予約",
+          "text": "リージョンRIは容量を取らない。ゾーンRIは指定AZで条件の合う容量を予約する。長期のRI契約を結ばず期間限定の容量が要る場合は、条件の合う容量予約を別に選ぶ。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ゾーンRI",
+          "同じAZの安定したEC2と容量",
+          "指定AZ・属性の条件を満たす",
+          "契約と稼働率を確認",
+          "短期イベントだけ"
+        ],
+        [
+          "オンデマンド容量予約",
+          "指定AZ・機種で一定の稼働容量が必要",
+          "起動仕様を照合。予約作成自体に空きが要る",
+          "未使用分も課金",
+          "金額割引だけが目的"
+        ],
+        [
+          "EC2 Instance SP",
+          "リージョン・機種ファミリーが変わりにくいEC2",
+          "Fargate/Lambdaは対象外、容量なし",
+          "時間ごとの安定分を契約",
+          "他リージョンへの移行を予定"
+        ],
+        [
+          "Compute SP",
+          "Fargate/Lambdaも使う、EC2のリージョン等を変える",
+          "対応使用が対象、容量なし",
+          "基礎使用だけ約束し変動は別",
+          "短期容量だけが目的"
+        ]
+      ]
+    },
+    {
+      "title": "2. EC2 Spot：中断しても仕事を失わない（3.1.1・3.1.3）",
+      "body": "例：地理データの変換は時間帯で件数が変わる。追加分が中断しても数分から再開できるが、常時動かす最低限の処理は止めたくない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "中断前後に期待すること",
+          "rows": [
+            [
+              "用語",
+              "挙動"
+            ],
+            [
+              "Spot",
+              "EC2の余剰容量を利用。AWSによる回収で中断されるため、処理を最初からやり直さない設計が必要。"
+            ],
+            [
+              "Spot容量プール",
+              "同じインスタンスタイプとAZの容量のまとまり。別AZ・複数機種を候補に入れると一つのプールへの偏りを減らせる。"
+            ],
+            [
+              "中断通知とリバランス推奨通知",
+              "中断通知は通常2分前（休止はすぐ開始）。リバランス推奨は中断リスク上昇を早く知らせ得るが、中断通知より必ず先に来るわけではない。"
+            ],
+            [
+              "チェックポイント",
+              "処理を再開できる位置を別の耐久ストレージに保存した記録。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "止めても困らない単位へ",
+          "items": [
+            "オンデマンドで基礎分、Spotで追加分を持つ。Auto Scalingの複数機種・複数AZと、料金と容量を見て配分する方式を検討し、単一最安プールへ集中しない。",
+            "中断通知を受けてから初めて保存するのではなく、平常時から処理位置を保存する。中断への置換を早めるCapacity Rebalancingを使っても、代替容量の確保を保証するものではない。",
+            "起動数の目標より、キュー滞留時間、期限内の処理量、やり直しの割合も測る。期限に余裕のない仕事は必要容量をオンデマンド側に残す。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. Compute Optimizer：平均でなく繁忙期を測る（3.1.3）",
+      "body": "例：会計処理は通常のCPUが低いが、締め日でメモリと書き込みが増える。低いCPU平均だけで小型化すると月末の処理が間に合わない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "見えない項目を補う",
+          "rows": [
+            [
+              "指標",
+              "実務で確認すること"
+            ],
+            [
+              "CPU",
+              "平均だけでなく締め日やピーク時の値・分布を確認。"
+            ],
+            [
+              "メモリ",
+              "EC2の既定の指標にはOS内部のメモリ使用率は含まれない。対応するCloudWatch Agent等でCompute Optimizerが利用できる形式の指標を送る。"
+            ],
+            [
+              "ストレージ・通信・処理時間",
+              "容量だけでなく転送やディスクの上限と、業務の処理期限を測る。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "推奨を採用する条件",
+          "items": [
+            "観測期間に締め日が入っているかを確認。対応する資源では拡張インフラストラクチャ指標の長い観測期間を検討する。機能を有効化しても、存在しない過去のメモリ指標は生成されない。",
+            "候補を同程度の負荷で試し、処理の遅延、メモリ・ストレージ余力、戻す条件を確認する。まず少数に適用し、月末まで追う。",
+            "定時だけ波が来るなら容量を減らすだけでなく、締め前の予定増強を検討。未知の波には性能指標に追随する拡張を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "順番で無駄が変わる",
+          "text": "無理のない適正化とArm移行の確認を先に行い、その後の安定した使用量を基準に料金契約を検討する。"
+        }
+      ]
+    },
+    {
+      "title": "4. Graviton：CPUの互換性を部品ごとに確認（3.1.2）",
+      "body": "例：予約APIは移行できるが、帳票の加工にはx86_64専用のベンダー製品が要る。全体を一括で移す必要はない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "移行の確認点",
+          "rows": [
+            [
+              "用語",
+              "確認例"
+            ],
+            [
+              "GravitonとArm64",
+              "GravitonはAWSのArm系プロセッサー。Arm64は命令の形式であり、x86_64向け実行ファイルをそのまま動かせることを意味しない。"
+            ],
+            [
+              "AMI（マシンイメージ）",
+              "OSと起動に必要な構成。対象CPUに対応するAMIを選ぶ。"
+            ],
+            [
+              "コンテナの複数CPU版",
+              "同じ名前でArm64版とx86_64版を配る場合でも、それぞれ向けにライブラリとアプリを作り、実行テストを行う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "段階移行",
+          "items": [
+            "移行できるAPIを分け、言語ランタイム、ネイティブライブラリ、監視エージェントをArm64版で確認する。変更できない帳票製品はx86_64上に残し、API境界は維持する。",
+            "少量の本番相当トラフィックで、遅い側の応答時間、処理量、エラー、処理一件当たりの費用を比べる。単にインスタンス単価が下がることと、全体費用が下がることは別。",
+            "性能が合わない・保守契約が対応しない場合はx86_64へ戻す。x86_64の料金削減なら、処理量に合うサイズや不要な待機の削減を検討する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "5. ECS Fargate Spot：基礎数と追加の配分（3.1.3）",
+      "body": "例：キューの処理には常時4タスクが要る。混雑時だけ追加し、追加分の中断や開始待ちは許容できる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配分を決める用語",
+          "rows": [
+            [
+              "項目",
+              "読み方"
+            ],
+            [
+              "キャパシティプロバイダー",
+              "ECSがタスクを配置する実行容量の指定。FARGATEは通常容量、FARGATE_SPOTは中断可能な余剰容量。"
+            ],
+            [
+              "base（基礎数）",
+              "どれか一つのプロバイダーで先に満たすタスク数。例ではFARGATEに4。"
+            ],
+            [
+              "weight（重み）",
+              "基礎数を満たした後の追加タスクの配分。例ではFARGATE_SPOT側を多くする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "不足時の動作を設計",
+          "items": [
+            "通常容量の基礎4タスクと追加分を分け、Spot枯渇時に基礎分だけでも期限を守れる設定を選ぶ。基礎数は配置方針で、AWS側で物理容量が予約されるわけではない。",
+            "Spot不足を通常のFARGATEに自動で振り替える機能だと考えない。必要なら通常容量側を別のスケーリング方針で増やす。停止シグナルを受けると新規受け取りを止め、未完分はキューから再処理できるようにする。 例えばAmazon SQSでは完了後にメッセージを削除し、削除前に止まった仕事は可視性タイムアウト後に再取得する。",
+            "Spotに割り当てた処理が中断しても二重書き込みにならないことを確認。中断不可なら全て通常容量で設計する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. AI推論：夜間処理・共通入力・共通回答を分ける（3.1.4）",
+      "body": "例：夜の文書仕分けは翌朝までに終わればよい。一方、窓口FAQは対話中に応答し、個人情報を含む回答を他人と使い回せない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "キャッシュが省略する仕事",
+          "rows": [
+            [
+              "用語",
+              "省略するもの"
+            ],
+            [
+              "プロンプトキャッシュ",
+              "プロンプトはモデルへの入力。対応するBedrockモデルでは、繰り返す長い共通入力の利用を効率化する。回答の生成自体は行う。"
+            ],
+            [
+              "アプリの応答キャッシュ",
+              "同条件で再利用してよい回答をアプリの保存先から返し、ヒット時はモデル呼び出し自体を省略する。"
+            ],
+            [
+              "SLA（サービス水準合意）／業務目標",
+              "契約で決まる水準と、業務に必要な締切・応答目標は別。バッチを選ぶだけで業務締切が保証されるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "レイテンシーと安全性を両立",
+          "items": [
+            "夜間ジョブは対応モデル・リージョンでのBedrockバッチ推論を比較。完了までの時間を測り、不成功レコードだけを再試行できる形にする。昼の同期処理には使わない。",
+            "FAQが全社員に共通で再利用可なら、モデル・プロンプト・参照資料の版や適用する権限をキーに含め、更新時に失効させる。個人向けは共有しない。共通の入力だけが繰り返され回答は毎回異なるならプロンプトキャッシュを比較する。",
+            "C03 3.1.4はAI/MLの階層選択、バッチ、キャッシュの設計を範囲に明示した。料金表だけでは採否が決まらず、現行対応範囲と期限内の成功率を先に確認する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Bedrockバッチ推論",
+          "まとめて処理、結果を待てる",
+          "モデル・リージョン・ジョブ条件を確認",
+          "キュー待ち・やり直しを測る",
+          "対話の同期応答"
+        ],
+        [
+          "対応モデルのプロンプトキャッシュ",
+          "長い共通入力を繰り返す",
+          "有効期間、最小入力、更新方法はモデル依存",
+          "キャッシュへの書込み/読込みとヒット率を測る",
+          "回答を再利用して呼び出しを省略したい"
+        ],
+        [
+          "アプリの応答キャッシュ",
+          "同じ質問と版・権限で同じ回答でよい",
+          "誤共有・古い答えを防ぐ",
+          "失効、保管、負荷を管理",
+          "個人の応答を利用者間で共有したい"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/16/capacity-vs-discount.svg",
+      "alt": "上段は指定AZと機種を照合してEC2容量予約を利用。下段は通常のEC2とFargate適用対象の基礎使用をCompute Savings Plansで割引。",
+      "caption": "復旧用の起動容量と、通常業務の割引は別の設計判断。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/16/fargate-queue.svg",
+      "alt": "SQSの仕事を通常のFargateの基礎4タスクが処理し、利用可能ならFargate Spotの追加タスクでも処理する。中断による未完了は再処理する。",
+      "caption": "基礎数は通常容量へ。Spotが不足した場合に通常容量へ自動で振り替わるわけではない。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "Domain 3 試験ガイド",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式C02/C03比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plansの種別",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リージョンとゾーンのRI",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オンデマンド容量予約",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "容量予約の課金",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Spotの設計",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Spot中断通知",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リバランス推奨",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto Scalingの割り当て",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/allocation-strategies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Capacity Rebalancing",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Compute Optimizerの指標",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張観測期間",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/enhanced-infrastructure-metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Graviton移行計画",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/net-graviton.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS Arm64",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-arm64.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargate容量戦略",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "容量配分パラメーター",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_CapacityProviderStrategyItem.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockバッチ推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "プロンプトキャッシュ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS可視性タイムアウトと未完了の再処理",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
