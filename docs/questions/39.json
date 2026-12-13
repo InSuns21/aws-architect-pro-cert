@@ -1,10 +1,10 @@
 {
   "id": "39",
-  "status": "sample",
+  "status": "complete",
   "questions": [
     {
       "id": "39-01",
-      "stem": "ある工場では、画像判定用の Linux EC2 12 台を同じインスタンスタイプで 1 年間、指定のアベイラビリティーゾーン（AZ）で常時稼働させる。順次入れ替えるときも同じ AZ で同じ台数分の容量を確保しなければならない。対象 AZ で購入できることは確認済みで、別々の購入や予約を管理せずに割引と容量確保を両立させたい。どの方法が最適か。",
+      "stem": "ある工場では、画像判定用の Linux EC2 12 台を同じインスタンスタイプで 1 年間、指定のアベイラビリティーゾーン（AZ）で常時稼働させる。古いインスタンスを終了してから 1 台ずつ入れ替える場合も、同じ AZ で 12 台分の容量を確保したい。対象 AZ で購入できることは確認済みで、別々の購入や予約を管理せずに割引と容量確保を両立させたい。どの方法が最適か。",
       "options": [
         "同じ属性のリージョン指定 Reserved Instances を 12 台分購入し、起動テンプレートで対象 AZ のサブネットを指定する。",
         "対象 AZ とインスタンス属性が一致するゾーン指定 Reserved Instances を 12 台分購入する。",
@@ -21,7 +21,7 @@
         "指定 AZ の容量は確保できるが、容量予約だけでは 1 年利用に対する割引は得られない。"
       ],
       "en": {
-        "stem": "A factory will run 12 Linux EC2 instances of the same type continuously for one year in a specified Availability Zone (AZ). It must also have capacity for the same number of instances in that AZ during rolling replacement. The factory has confirmed that purchases are available in the target AZ. It wants both a discount and capacity without managing separate purchases or reservations. Which approach best meets these requirements?",
+        "stem": "A factory will run 12 Linux EC2 instances of the same type continuously for one year in a specified Availability Zone (AZ). It must keep capacity for 12 instances in that AZ during replacement, terminating each old instance before launching its replacement. The factory has confirmed that purchases are available in the target AZ. It wants both a discount and capacity without managing separate purchases or reservations. Which approach best meets these requirements?",
         "options": [
           "Buy 12 matching Regional Reserved Instances and configure the launch template to select a subnet in the target AZ.",
           "Buy 12 Zonal Reserved Instances matching the target AZ and instance attributes.",
@@ -56,7 +56,7 @@
     },
     {
       "id": "39-02",
-      "stem": "複数チームの Amazon ECS タスクが、同じ EC2 インスタンスで動作している。経理は AWS が計算するタスク別の CPU・メモリ配分に沿ってホスト料金を各チームに割り当て、配分前のホスト総額も照合したい。各タスクにはチームを示すタグがある。独自に使用量を収集する仕組みは増やさない。どの方法が最適か。",
+      "stem": "複数チームの Amazon ECS タスクが、同じ EC2 インスタンスで動作している。経理は AWS が計算するタスク別の CPU・メモリ配分に沿ってホスト料金を各チームに割り当て、配分前のホスト総額も照合したい。各タスクのチームタグはコスト配分用に有効化済み。独自に使用量を収集する仕組みは増やさない。どの方法が最適か。",
       "options": [
         "EC2 ホストのチームタグをコスト配分タグとして有効化し、CUR 2.0 のインスタンス明細をタグごとに集計する。",
         "Cost Categories でチーム別の区分を作り、共有ホスト費を登録済みタスク数に比例して振り分ける。",
@@ -73,7 +73,7 @@
         "インスタンス時間の集計からは、同じ時間帯のタスク別 CPU・メモリ配分は得られない。"
       ],
       "en": {
-        "stem": "Amazon ECS tasks from several teams run on the same EC2 instances. Finance wants to allocate host charges to teams based on AWS-calculated CPU and memory allocation per task and reconcile the original host total. Each task has a team tag. The company does not want to build its own usage collector. Which approach best meets these requirements?",
+        "stem": "Amazon ECS tasks from several teams run on the same EC2 instances. Finance wants to allocate host charges to teams based on AWS-calculated CPU and memory allocation per task and reconcile the original host total. Each task has a team tag that is already active for cost allocation. The company does not want to build its own usage collector. Which approach best meets these requirements?",
         "options": [
           "Activate the EC2 hosts’ team tag for cost allocation and group the CUR 2.0 instance line items by that tag.",
           "Define team categories in Cost Categories and distribute shared host costs in proportion to the number of registered tasks.",
@@ -279,7 +279,7 @@
         "監査用コピーも訓練用コピーも標準層に残し、読み取りの少ない時期はすべてのコピーを同じ DLM 保持スケジュールで扱う。",
         "監査コピー向けの四半期 DLM スケジュールを分け、アーカイブ層で長期保持する。迅速に使う訓練用スナップショットは標準層に置く。",
         "監査コピーと最新の訓練用コピーをともにアーカイブし、アーカイブ層にあるまま訓練 AZ で高速スナップショット復元を有効にする。",
-        "訓練直前に標準層のスナップショットから通常の EBS ボリュームを作り、作成直後に iops を十分高く設定する。",
+        "訓練直前に標準層のスナップショットから通常の EBS ボリュームを作り、作成直後に IOPS を十分高く設定する。",
         "訓練用の標準層スナップショットと訓練 AZ に限り高速スナップショット復元を事前に有効にし、使用可能を確認してからボリュームを作る。終了後に無効化する。"
       ],
       "correct": [
