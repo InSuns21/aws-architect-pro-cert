@@ -1,0 +1,353 @@
+{
+  "id": "34",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "34-01",
+      "stem": "出版社は S3 の同じバケットに、監査上の保護が必要な文書と公開用素材を保存する。監査文書は指定プレフィックスにあり、既存・新規ともにソースリージョンのカスタマーマネージド KMS キーで暗号化済みである。監査文書だけを別リージョンのバケットへ複製し、宛先はそのリージョンの承認鍵を使う。既存オブジェクトも対象で、公開用素材は複製しない。どれが適切か。",
+      "options": [
+        "両バケットで KMS の既定暗号化を有効にし、監査プレフィックスの通常のレプリケーションを作るだけで既存・新規を送る。",
+        "監査プレフィックスで SSE-KMS の複製と宛先鍵を設定し、既存文書は Batch Replication で送る。",
+        "監査バケット全体を複製し、執行用の IAM ポリシーが公開素材の読み取りを許可しなければ公開素材は送られないとみなす。",
+        "既存と新規の文書を S3 Batch Replication の一回のジョブに含めて、ソースと同じリージョンのキー ARN を宛先設定にも使う。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "既定暗号化だけでは SSE-KMS オブジェクトを複製対象に追加しない。通常のライブ複製は既存オブジェクトをさかのぼらない。",
+        "両バケットでバージョン管理を使い、複製に必要なソース鍵・宛先鍵の権限を指定する。ライブのルールと既存分の対象指定をセットにする。 複製ロールに必要な KMS 操作だけを許可する。",
+        "監査者の閲覧権限は複製ルールの範囲を変えない。プレフィックスなどの条件で複製対象を限定する必要がある。",
+        "一回のバッチは将来の新規分を継続処理しない。レプリカの KMS キーは宛先リージョンの鍵を指定する。"
+      ],
+      "en": {
+        "stem": "A publisher stores audit documents and public assets in the same S3 bucket. Audit documents occupy a dedicated prefix, and both existing and new ones use a customer managed KMS key in the source Region. Only these documents must be replicated to a bucket in another Region using that Region's approved key. Include existing objects but not public assets. Which approach meets the requirements?",
+        "options": [
+          "Enable default KMS encryption on both buckets and rely solely on ordinary live replication for the audit prefix for existing and new objects.",
+          "Enable SSE-KMS replication on the audit prefix with the destination key and role permissions, then use Batch Replication for the existing documents.",
+          "Replicate the entire bucket and assume public assets will be skipped as long as auditors cannot read them.",
+          "Use a one-time S3 Batch Replication job for existing and future documents and use the source-Region key ARN for the destination."
+        ],
+        "rationales": [
+          "Default encryption does not opt SSE-KMS objects into replication. Live replication is not retroactive.",
+          "Enable versioning on both buckets and grant necessary KMS permissions for the source and destination keys. Use live rules plus a targeted existing-object replication job. Scope the role to the required key operations.",
+          "Auditor access does not scope replication. Limit the replication rule and batch job to the intended object set.",
+          "A one-off job does not continuously handle future objects, and the replica must use a key in the destination Region."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Replicating KMS-encrypted objects",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Replication requirements",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-02",
+      "stem": "事務用品会社には、Microsoft Active Directory の利用者と Windows のアクセス制御リストで保護した SMB 共有を使う部門がある。既存のクライアントを変えずに共有を AWS へ移し、同一リージョンの AZ 障害でも共有サービスを継続する。過去の版はバックアップから別のファイルシステムとして復元して確認できればよい。最も運用負荷が少ない構成はどれか。",
+      "options": [
+        "EC2 の Windows サーバー1台に EBS を接続して SMB 共有を作成し、EBS スナップショットを日に一度保存する。",
+        "Regional EFS を複数 AZ に配置し、Windows の SMB クライアントから同じ共有名で直接接続する。",
+        "マルチ AZ の FSx for Windows File Server を AD と連携し、バックアップは別ファイルシステムへ復元する。",
+        "FSx for Windows File Server の単一 AZ とバックアップを使い、復元が終わるまで共有先の名前だけ同じにする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "SMB 共有とバックアップは構成できるが、サーバーを失ったときにリージョン内の別 AZ へ自動切替する構成ではない。",
+        "EFS が提供するのは NFS であり、既存の SMB クライアントをそのまま接続できない。",
+        "マネージドの SMB と Windows ACL を使い、AZ 障害ではスタンバイへ切り替えられる。バックアップからの復元は可用性対策とは別に行う。",
+        "復元できることは AZ 障害中の継続稼働を意味しない。別の稼働先への切り替えが必要。"
+      ],
+      "en": {
+        "stem": "An office supply company uses an SMB share secured by Microsoft Active Directory users and Windows access control lists. It must move that share to AWS without changing clients, tolerate an AZ failure in the Region, and restore past backups into a separate file system for inspection. Which design has the least operational overhead?",
+        "options": [
+          "Host SMB on one Windows EC2 instance with EBS and take daily EBS snapshots.",
+          "Use Regional EFS across AZs and have existing Windows SMB clients connect directly using the share name.",
+          "Use Multi-AZ FSx for Windows File Server with AD integration and restore backups into a separate file system.",
+          "Use a Single-AZ FSx for Windows File Server deployment with backups and keep the old name until restoration finishes."
+        ],
+        "rationales": [
+          "SMB and backups are possible, but a single server provides no automatic failover to another AZ.",
+          "EFS serves NFS, not a direct SMB endpoint for the existing clients.",
+          "Managed SMB and Windows ACLs preserve client behavior, while Multi-AZ provides failover. Backup restoration is a separate process.",
+          "Restorability does not provide share availability during the AZ outage; a failover target is needed."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx high availability",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Active Directory integration",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/aws-ad-integration-fsxW.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Restore to a new FSx file system",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/how-to-restore-backups.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-03",
+      "stem": "予約サービスは Aurora PostgreSQL の書き込みインスタンスを持つ。書き込みを継続しつつ、遅延を多少許容できる集計 SQL を分離したい。別 AZ での自動復旧時には、用意した大きいレプリカを小さい集計用レプリカより優先して昇格させたい。接続先の個別インスタンス ID をアプリに固定しない。どの二つか。",
+      "options": [
+        "書き込みはクラスターエンドポイントを使い、読み取り専用の集計はリーダーエンドポイントへ送る。",
+        "集計も書き込みも書き込み用クラスターエンドポイントへ送り、SQL の `SELECT` は Aurora が別インスタンスへ移すとみなす。",
+        "集計用の一つのリーダーインスタンスの個別エンドポイントをアプリへ固定し、書き込み担当を失ったときは同じ DNS 名を直接更新する。",
+        "別 AZ の大きいレプリカに優先度の高い昇格ティアを、小さい集計用にはそれより低い優先度を設定する。",
+        "別 AZ のリーダーを用意せず、Aurora の分散ストレージだけで常に既存の書き込みインスタンスが即時復旧するようにする。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "クラスターエンドポイントは現在の書き込み先につながる。リーダーエンドポイントは読み取り接続をレプリカへ分散するが、個々の SQL を接続中に再分配するわけではない。",
+        "エンドポイントを分けなければ集計接続は書き込み先へ行く。クエリを自動で別の DB インスタンスに振り分けない。",
+        "特定個体への依存を作り、自動切替で現在のライターに接続し直す目的にも合わない。",
+        "ティアは番号が小さいほど優先される。昇格可能であることを確認したレプリカを優先先として構成する。",
+        "ストレージの耐障害性は昇格対象が用意されていることとは別。候補レプリカの優先度を指定する要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A booking service has an Aurora PostgreSQL writer. It wants to isolate reporting queries that can tolerate replica lag while continuing writes. If automatic recovery is needed, a prepared larger replica in another AZ must be preferred over smaller reporting replicas for promotion. The application must not pin individual instance IDs. Which two actions fit?",
+        "options": [
+          "Send writes to the cluster endpoint and read-only reports to the reader endpoint.",
+          "Send reporting and write traffic to the writer cluster endpoint and rely on Aurora to redirect each `SELECT` automatically.",
+          "Pin reporting to one individual replica endpoint and manually update that hostname for failover.",
+          "Assign the larger replica in another AZ a higher promotion priority than the smaller reporting replicas.",
+          "Omit cross-AZ readers and assume the distributed storage will always restart the existing writer immediately."
+        ],
+        "rationales": [
+          "The cluster endpoint follows the current writer. The reader endpoint distributes read connections, not individual SQL queries on an existing connection.",
+          "The reporting connections go to the writer, which does not automatically reroute the SELECT statements.",
+          "It pins an instance and substitutes manual rerouting for the cluster's automatic writer failover.",
+          "A lower tier number means higher priority. Set it on the verified promotion candidate in another AZ.",
+          "Storage resilience is separate from having a promotable replica. This does not establish a preferred failover target."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora endpoints",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora reader endpoints",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora high availability",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-04",
+      "stem": "設備修理の新しい DynamoDB テーブルでは、機械 ID ごとに作業履歴を時刻順に表示する。機械1台あたりの負荷は事前検証した範囲にある。更新に成功した直後は、対象機械の履歴にその更新が反映されなければならない。全表スキャンをせず、並べ替え用の独自集計は作らない。どれが適切か。",
+      "options": [
+        "機械をパーティションキーとした GSI を作り、GSI の `Query` に強い整合性を指定する。",
+        "機械 ID と時刻順のソートキーを持つベーステーブルを、`ConsistentRead` の `Query` で読む。",
+        "機械で絞り込む `Scan` を実行し、強い整合性で読んだ結果をアプリ側のメモリで時刻順に並べる。",
+        "元の履歴テーブルを DAX でキャッシュし、直前の更新分まで必ず反映した結果をキャッシュから読む。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "グローバルセカンダリインデックス（GSI）では強い整合性の読み取りを使えない。直後の書き込みがまだ反映されていない場合がある。",
+        "対象キーだけを時刻順に取得し、ベーステーブルの強い整合性を利用できる。同時刻があり得る場合はソートキーに一意な識別子を組み合わせる。",
+        "読み取りの条件を満たす場合もあるが、対象全体を走査したあとに絞り込む。全表スキャンを避ける要件に反する。",
+        "DAX のキャッシュは結果整合性の読み取りを高速化する。強い整合性を指定した読み取りはキャッシュで答えない。"
+      ],
+      "en": {
+        "stem": "A new DynamoDB table will display repairs for one machine in timestamp order. Per-machine load is within tested limits. Immediately after a successful update, that machine's displayed history must reflect it. The solution must avoid table-wide scans and custom sorting aggregates. Which design fits?",
+        "options": [
+          "Create a GSI partitioned by machine ID and request strongly consistent `Query` results from it.",
+          "Use machine ID and a time-ordered sort key in the base table, then `Query` the machine with `ConsistentRead`.",
+          "Use a strongly consistent table scan filtered by machine and sort the resulting records in application memory.",
+          "Cache the history through DAX and serve the reads from cache as guaranteed to contain the latest update."
+        ],
+        "rationales": [
+          "Global secondary indexes do not support strongly consistent reads, so recent writes may not appear yet.",
+          "Query only the intended partition in sort-key order, using strong consistency on the base table. Add a unique suffix if writes can share a timestamp.",
+          "Even if reads are strong, it scans the table before filtering and therefore violates the no-scan requirement.",
+          "DAX accelerates eventually consistent reads. Strongly consistent requests are not served from its cache."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB read consistency",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB Query",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DAX consistency",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-05",
+      "stem": "ゲーム会社は Valkey 互換のコマンドを使って対戦の一時状態を保持している。二つの対応リージョンで、各地域のプレイヤーからローカルの読み書きを受け付け、書き込んだ状態も地域間で複製したい。リージョン間の反映が遅れることは許容し、即時の全世界整合性は要求しない。アプリに Redis 互換プロトコル以外のアクセス方式を新設しない。どれか。",
+      "options": [
+        "DynamoDB に状態を置き、DAX のエンドポイントで Redis 互換の読み書きと双方向の地域間複製を提供する。",
+        "ElastiCache for Valkey の耐久性を単一リージョンで有効にし、他リージョンからも同じクラスターに書き込む。",
+        "MemoryDB Multi-Region を使い、対応する各リージョンのクラスターをアプリのローカル接続先にする。",
+        "ElastiCache Global Datastore のプライマリとセカンダリを置き、セカンダリへも通常時から直接書き込む。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "DAX は DynamoDB 用のキャッシュで、既存の Redis 互換クライアントの接続先ではない。",
+        "リージョン内の耐久性と、両方の地域でローカル書き込みを受けることは別。これは後者を満たさない。",
+        "各リージョンで読み書きし、変更を非同期で複製できる。成功した書き込みが全リージョンに即座に見える設計ではない。",
+        "通常はプライマリが書き込みを受け、セカンダリは読み取り用。耐久機能が追加されたことも二つの地域の同時書き込みを意味しない。"
+      ],
+      "en": {
+        "stem": "A gaming company stores match state through Valkey-compatible commands. Two supported Regions must both accept local reads and writes and replicate changes between Regions. The company tolerates delayed visibility across Regions and does not require immediate global consistency. It does not want to add a new application protocol beyond its Redis-compatible access. Which design fits?",
+        "options": [
+          "Store state in DynamoDB and use DAX as a Redis-compatible endpoint for reads, writes, and bidirectional replication.",
+          "Enable ElastiCache for Valkey durability in one Region and send writes from both locations to that one cluster.",
+          "Use MemoryDB Multi-Region and connect each application's traffic to its local regional cluster.",
+          "Create an ElastiCache Global Datastore and write directly to the secondary during ordinary operation."
+        ],
+        "rationales": [
+          "DAX is a DynamoDB cache, not a server for the existing Redis-compatible clients.",
+          "In-Region durability does not provide local writes in both Regions.",
+          "Each regional cluster supports reads and writes and asynchronously replicates changes. A successful write is not immediately visible everywhere.",
+          "The primary accepts writes and secondaries are ordinarily read-only. Adding durability does not make the deployment accept writes in both Regions."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "MemoryDB Multi-Region",
+          "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/multi-region.how.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache Global Datastore requirements",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Getting-Started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache durability constraints",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-06",
+      "stem": "経理会社は EC2 の EBS ボリュームのうち `Backup=Ledger` だけを毎日スナップショットにし、14日で古い自動生成分を削除したい。最新の自動生成分を指定した AZ で復元する演習では、初回読み取り時のデータ読み込みを待たず、本番相当の性能で開始したい。ほかのボリュームと過去の手動スナップショットはこの設定で管理しない。どの二つか。",
+      "options": [
+        "タグで対象を選ぶ Data Lifecycle Manager ポリシーに、日次スケジュールと14日の保持を設定する。",
+        "Data Lifecycle Manager の既定ポリシーを使い、手動で作ったものを含むすべての既存スナップショットを一括削除する。",
+        "スナップショットを S3 のオブジェクトとして扱い、バケットのライフサイクルルールから14日で削除する。",
+        "普通のスナップショットから EBS ボリュームを作った直後に、全ブロックが最高性能で読めるものとして演習する。",
+        "指定 AZ で必要な期間だけ高速スナップショット復元を有効にし、復元に使える状態を確認してボリュームを作る。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ターゲットタグと経過日数を使って、ポリシーが新しく作った EBS スナップショットを管理する。",
+        "手動のスナップショットをこの方針で削除せず、指定タグだけを対象にする必要がある。DLM は任意の手動作成分を既定ポリシーで削除しない。",
+        "EBS スナップショットは利用者が S3 バケットで直接管理するオブジェクトではない。S3 のライフサイクルルールは対象にできない。",
+        "通常は初回読み取りでブロックを取得するため遅延があり得る。初回読み込みを待たない条件には適切な初期化設定が必要。",
+        "有効なスナップショットと AZ の組合せから初期化済みボリュームを作れる。追加費用を避けるため必要な範囲に絞る。"
+      ],
+      "en": {
+        "stem": "A finance company needs daily snapshots only for EBS volumes tagged `Backup=Ledger` and wants the automated copies to expire after 14 days. Drills using the most recent managed snapshot in a particular AZ must start at full volume performance without waiting for first-read loading. Do not use this policy to manage other volumes or old manual snapshots. Which two actions fit?",
+        "options": [
+          "Use a tag-targeted Data Lifecycle Manager snapshot policy for daily creation and fourteen-day retention.",
+          "Use a default Data Lifecycle Manager policy to delete all existing snapshots, including manually created ones.",
+          "Treat EBS snapshots as S3 objects and apply a fourteen-day expiration rule on a bucket.",
+          "Create an ordinary volume from a snapshot and assume all blocks are immediately available at full performance.",
+          "Enable Fast Snapshot Restore in the drill AZ for the needed interval and confirm readiness before creating the volume."
+        ],
+        "rationales": [
+          "Target tags and age-based retention govern the EBS snapshots created by the policy.",
+          "The scope must be limited to the approved tags and exclude manual snapshots. A default DLM policy does not delete arbitrary manually created snapshots.",
+          "EBS snapshots are not objects managed directly in a customer S3 bucket and are not governed by S3 Lifecycle.",
+          "Ordinary restores can load blocks on first read. Avoiding that initial penalty requires an appropriate initialization option.",
+          "An enabled snapshot-and-AZ pair can create a fully initialized volume. Limit usage to the required scope to control added cost."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Data Lifecycle Manager snapshot policy",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-ami-policy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS fast snapshot restore",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
