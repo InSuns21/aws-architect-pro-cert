@@ -20,3 +20,6 @@
 
 ### A-04〜08
 - 8/75（択一5、複数3）。Task 1.1と1.2は各4問。ずれやすいWebSocketの切断保証、SageMaker推論方式、管理型RAG、地域別推論と組織ポリシー、Gatewayの認証を日英全肢と公式資料で点検。残りTask 1.3〜1.5でDomain 1を完了させる。
+
+### A-09〜16
+- 16/75（択一11、複数5）。Task 1.3・1.4を各4問追加。Direct Connectの障害範囲、DataSync差分、双方向DNS、Outpostsの局所運転、PrivateLinkと重複アドレス、NAT64、検査経路の対称性、Global Acceleratorの固定IPを一次資料と全肢の日英照合で確認。次はTask 1.5の3問。

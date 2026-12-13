@@ -417,6 +417,427 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-09",
+      "task": "1.3",
+      "stem": "決済会社はデータセンターと AWS を二本の専用回線（Direct Connect）で接続した。メンテナンス中に一方の接続設備が止まると、同じ接続拠点にあるもう一方も使えなかった。今後は拠点ひとつと別拠点の装置ひとつの同時停止でも専用回線を保ちたい。AWS が示す最大の回線冗長性を得る構成はどれか。",
+      "options": [
+        "異なる二つの Direct Connect 拠点で、それぞれ別々の装置につながる接続を二本設ける。",
+        "現在の拠点の物理接続一本に、論理的に区切った二つの仮想インターフェイスを追加する。",
+        "異なる二つの Direct Connect 拠点に一接続ずつ設ける。",
+        "同じ Direct Connect 拠点で接続を追加し、その拠点全体の障害にはインターネット経由の Site-to-Site VPN のみを使う。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "接続拠点と装置の両方を分ける。一拠点を失っても、残る拠点で一装置の故障から回復する経路が残る。",
+        "論理インターフェイスを増やしても物理接続と拠点の障害は共通する。",
+        "拠点単独の障害には備えられるが、残る拠点の装置も故障すると専用回線を失う。",
+        "通信の代替経路にはなるが、拠点障害に対して専用回線を保つ条件とは異なる。"
+      ],
+      "en": {
+        "stem": "A payments company connects its data center to AWS through two dedicated Direct Connect links. Maintenance at one connection facility made both links unavailable because they share the same location. The company must retain dedicated connectivity even when an entire location and one device at another location fail simultaneously. Which design provides AWS's maximum connection resiliency?",
+        "options": [
+          "At each of two Direct Connect locations, establish two connections that terminate on separate devices.",
+          "Add two logically separate virtual interfaces to one current physical connection.",
+          "Set up one connection in each of two Direct Connect locations.",
+          "Add connections in the same Direct Connect location; use only an internet-based Site-to-Site VPN for a site outage."
+        ],
+        "rationales": [
+          "This separates location and device failure domains. After one location fails, a device failure at the surviving location still leaves a path.",
+          "Logical interfaces do not remove the shared physical and location failure domains.",
+          "This withstands a location outage but loses dedicated connectivity if the remaining location's device also fails.",
+          "The VPN may preserve connectivity, but does not preserve a dedicated link when the location fails."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Direct Connect — Resiliency Toolkit",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-10",
+      "task": "1.3",
+      "stem": "設計会社は既存の NFS ファイルサーバーを使用し続ける。毎晩、解析用の入力を同じリージョンの S3 バケットにコピーし、日中に変わったファイルだけを追加転送したい。現地アプリの保存先は変更せず、コピーの検証を自作しない。どの方式が最も適切か。",
+      "options": [
+        "利用者の保存先を S3 File Gateway の新しい共有に変更し、その共有へファイルを書き込む。",
+        "S3 レプリケーションを設定し、NFS のファイルサーバーを直接レプリケーションの送信元に指定する。",
+        "既存 NFS に到達できる場所に DataSync エージェントを置き、NFS から S3 へのタスクを作る。差分の転送と検証を設定し、毎晩実行する。",
+        "S3 用の Transfer Family サーバーを設置するだけで、既存 NFS の変更分が自動で S3 に送られるようにする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "ファイル共有を S3 に対応付ける方式だが、既存の保存先を変更しない条件に反する。",
+        "S3 レプリケーションの送信元は S3 バケットであり、NFS を転送元にはできない。",
+        "既存サーバーはそのままで、DataSync が差分転送とデータ検証を担う。",
+        "SFTP などの転送窓口を設けるだけでは NFS 上の差分を自動で取り込めない。"
+      ],
+      "en": {
+        "stem": "An engineering company must keep using its existing NFS file server. Each night it must copy analysis inputs to an S3 bucket in the same Region and transfer only changed files on subsequent runs. The on-premises application's storage path must not change, and the company does not want to write its own copy verification. Which solution is most appropriate?",
+        "options": [
+          "Change the application to write to a new S3 File Gateway share.",
+          "Set up S3 Replication with the NFS file server directly as the replication source.",
+          "Deploy a DataSync agent where it can reach NFS, create an NFS-to-S3 task, configure changed-file transfers and verification, and schedule it nightly.",
+          "Create a Transfer Family server for S3 and expect it alone to copy changes automatically from the existing NFS server."
+        ],
+        "rationales": [
+          "The gateway maps a file share to S3 but changes the application's storage destination.",
+          "S3 Replication starts from an S3 bucket, not an NFS server.",
+          "DataSync manages changed-file transfers and verification while leaving the existing server in place.",
+          "Providing a transfer endpoint such as SFTP does not by itself discover and copy changed NFS files."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync — NFS source location",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-nfs-location.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync — Task options",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/API_Options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-11",
+      "task": "1.3",
+      "stem": "放送局の AWS 内アプリは、局内 DNS サーバーが管理する `studio.example` を名前で引きたい。逆に局内の端末は、Route 53 の非公開ホストゾーンで管理する `cloud.example` を名前で引きたい。Direct Connect は稼働中で、双方の既存 DNS の管理範囲や公開 DNS は変更しない。必要な対応を二つ選べ。",
+      "options": [
+        "非公開ゾーンを関連付けた VPC に Resolver のインバウンドエンドポイントを作り、局内 DNS で `cloud.example` をそのアドレスに転送する。",
+        "Resolver のアウトバウンドエンドポイントのアドレスへ、局内 DNS から `cloud.example` を転送する。",
+        "AWS 内から局内 DNS への問い合わせを Resolver のインバウンドエンドポイントに送るようルールを作る。",
+        "Resolver のアウトバウンドエンドポイントと `studio.example` の転送ルールを作り、送信先を局内 DNS にする。必要な AWS 側 VPC にルールを関連付ける。",
+        "両方の名前領域を公開ホストゾーンへ移し、DNS の委任を変更する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "局内から AWS に入る検索はインバウンドで受ける。関連付けたゾーンから非公開の答えを返せる。",
+        "アウトバウンドは AWS から外部 DNS へ問い合わせを送る方向に使う。",
+        "インバウンドは AWS 側で受けるための接続点。局内へ出すにはアウトバウンドを使う。",
+        "名前の末尾によって問い合わせ先を切り替えれば、AWS から局内の権威 DNS を利用できる。",
+        "公開 DNS と管理範囲を維持する要件に反する。"
+      ],
+      "en": {
+        "stem": "A broadcaster's AWS applications need to resolve `studio.example`, which its on-premises DNS servers control. On-premises clients need to resolve `cloud.example`, which is in a Route 53 private hosted zone. Direct Connect is operational, and neither existing DNS authority nor public DNS should change. Which TWO actions are required?",
+        "options": [
+          "Create a Resolver inbound endpoint in a VPC associated with the private zone and configure on-premises DNS to forward `cloud.example` to its addresses.",
+          "Forward `cloud.example` from on-premises DNS to addresses of a Resolver outbound endpoint.",
+          "Create a rule sending AWS queries for the on-premises DNS zone to the Resolver inbound endpoint.",
+          "Create a Resolver outbound endpoint and forwarding rule for `studio.example` targeting the on-premises DNS servers. Associate the rule with the necessary AWS VPCs.",
+          "Move both namespaces to public hosted zones and change DNS delegation."
+        ],
+        "rationales": [
+          "Inbound endpoints receive queries from on premises and can resolve records in the associated private zone.",
+          "Outbound endpoints send queries from AWS to external DNS servers, not the other way round.",
+          "Inbound endpoints receive queries on the AWS side. Forwarding toward on premises uses outbound endpoints.",
+          "Domain-based forwarding allows the AWS VPCs to query the on-premises authority for the relevant names.",
+          "This violates the requirements to preserve public DNS and existing authority."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 — DNS between VPCs and on-premises",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 — Endpoint considerations",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-12",
+      "task": "1.3",
+      "stem": "製紙工場は構内の機械に接続する既存 EC2 アプリを置きたい。工場外への回線が切れても、起動済みのアプリのデータ処理は構内だけで継続する。通常時の EC2 管理には AWS の API を使い、障害時は新規起動やリージョンサービスの利用まで求めない。機械と計算機が構内にあることが必須の場合、どの構成が適切か。",
+      "options": [
+        "近隣の AWS Local Zone で EC2 を起動し、工場と専用線で接続する。",
+        "構内に Outposts ラックを設置し、EC2 と必要なデータを構内に置く。機械への通信はローカルゲートウェイを通す。管理用のリージョン接続が切れた場合に使えない操作は、継続処理から分離する。",
+        "AWS リージョンの EC2 に構内から二本の VPN を張り、外部回線断でも両方の VPN を使い続ける。",
+        "Outposts を構内に設置するが、計測データの処理に必須の DB をリージョンにだけ配置する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "距離が短くても計算機は工場外にあり、外部回線が切れると接続できない。",
+        "ローカル経路によるデータ処理と、サービスリンクに依存する管理操作を分ける。起動済み処理を構内だけで継続する条件に合う。",
+        "トンネル数を増やしても共通の外部経路が失われれば届かず、計算機も構内に置かれない。",
+        "計算機が構内でも、処理が必須のリージョン上の DB に到達できなくなる。"
+      ],
+      "en": {
+        "stem": "A paper mill needs to place an existing EC2 application that connects to factory machinery. Already-running application data processing must continue within the site if the outside link fails. Normal EC2 administration should use AWS APIs; launches and Regional services are not required during the outage. Both machinery and compute must be on the premises. Which architecture fits?",
+        "options": [
+          "Run EC2 in a nearby AWS Local Zone and connect it over a dedicated line.",
+          "Install an Outposts rack on site, keep EC2 and required data locally, and reach the machinery through the local gateway. Separate operations that require the Regional management link from the continuing workload.",
+          "Run EC2 in the AWS Region and use two VPN tunnels that are expected to continue through an external link outage.",
+          "Install Outposts on site but put the database required for every measurement in the Region only."
+        ],
+        "rationales": [
+          "Proximity does not put compute on the site or make the external connection unnecessary.",
+          "This separates local data-plane processing from administration that depends on the service link, fitting continuity of already-running local work.",
+          "Extra tunnels cannot survive loss of their shared outside path, and compute is not on site.",
+          "Local compute does not preserve processing when a mandatory Regional database is unreachable."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — How it works",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — Local gateway",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/outposts-local-gateways.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — Workload continuity",
+          "url": "https://docs.aws.amazon.com/outposts/latest/network-userguide/workload-continuity.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-13",
+      "task": "1.4",
+      "stem": "企業買収後、二社の VPC が同じ IPv4 アドレス範囲を使用している。移行までアドレスは変更できないが、買収側から相手側の監査 API 一つへ非公開でアクセスしたい。相手側から買収側のサーバーへ新しい接続を開始できる必要はなく、ネットワーク全体も開放しない。最も適切な設計はどれか。",
+      "options": [
+        "VPC ピアリングを設定し、双方に相手の IPv4 範囲への経路を追加する。",
+        "相手側で API を Network Load Balancer の背後に置き、PrivateLink のエンドポイントサービスとして許可した相手に公開する。買収側は自社 VPC のインターフェイスエンドポイントに接続する。",
+        "双方を Transit Gateway に接続し、同じ宛先範囲を双方の接続へ自動伝播させる。",
+        "公開 Network Load Balancer を置き、利用者の送信元の公開 IP を許可する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "互いに重複する IPv4 範囲の VPC をピアリングすることはできない。",
+        "利用側 VPC にエンドポイントのアドレスが置かれ、API 単位で接続できる。対向の重複ネットワークへ経路を追加する必要がない。",
+        "同じ宛先アドレスをそのまま交換しても区別できない。特定 API だけに提供する方式にもならない。",
+        "送信元を制限しても通信経路は公開であり、非公開アクセスの要件に反する。"
+      ],
+      "en": {
+        "stem": "Following an acquisition, two companies' VPCs use the same IPv4 range. Addresses cannot change before migration, but the acquiring company needs private access to one audit API in the acquired VPC. The provider does not need to initiate connections to acquiring-company servers, and the wider network must remain inaccessible. Which design is most appropriate?",
+        "options": [
+          "Create VPC peering and add routes to each other's IPv4 ranges.",
+          "Put the API behind a Network Load Balancer and publish it to the approved consumer through a PrivateLink endpoint service. Connect to an interface endpoint in the acquiring company's VPC.",
+          "Attach both VPCs to a Transit Gateway and automatically propagate the same destination range from both attachments.",
+          "Create an internet-facing Network Load Balancer and allow the consumer's public source IPs."
+        ],
+        "rationales": [
+          "VPCs with overlapping IPv4 ranges cannot be peered.",
+          "The endpoint resides in the consumer VPC and exposes only the service. No routes to the overlapping provider network are needed.",
+          "Identical destinations cannot be disambiguated by advertising them as-is. This also is not service-level publication.",
+          "A source restriction does not make an internet-facing endpoint private."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS — PrivateLink in multi-VPC networks",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/aws-privatelink.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-14",
+      "task": "1.4",
+      "stem": "開発部門は IPv6 アドレスだけを持つ VPC サブネットで計算処理を実行する。インターネット上の IPv6 対応 API と、IPv4 の DNS レコードしか持たない別の外部 API の両方にクライアントから接続する。外部からの新規接続を受けず、計算処理に IPv4 アドレスは付けない。必要な変更を二つ選べ。",
+      "options": [
+        "サブネットの DNS64 を有効にし、合成した `64:ff9b::/96` 宛てを、インターネットへの IPv4 経路があるパブリック NAT ゲートウェイへ送る。",
+        "IPv4 外部 API の DNS 応答を変更せず、IPv6 の直接経路を経由して IPv4 アドレスに接続する。",
+        "IPv6 のデフォルト経路を通常のインターネットゲートウェイにして、IPv6 の通信が外向きに限定されることをそのゲートウェイだけで保証する。",
+        "ワークロードに IPv4 アドレスを追加し、IPv4 のデフォルト経路を NAT ゲートウェイに向ける。",
+        "IPv6 のデフォルト経路 `::/0` を外向き専用インターネットゲートウェイへ向ける。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "DNS64 が IPv4 の宛先から IPv6 形式の宛先を作り、NAT ゲートウェイの NAT64 が IPv4 宛ての通信に変換する。",
+        "IPv6 だけの実行環境から IPv4 の宛先に直接送る経路にはならない。",
+        "通常のインターネットゲートウェイは、外部からの新規 IPv6 接続を経路だけで禁止しない。",
+        "IPv4 だけの外部サービスには届くが、計算処理を IPv6 のみに保つ条件を破る。",
+        "直接の IPv6 通信を外向き限定で利用する。合成アドレスはより具体的な経路で NAT64 に向かう。"
+      ],
+      "en": {
+        "stem": "A development team runs compute in an IPv6-only VPC subnet. Workloads initiate connections both to an IPv6-capable internet API and to a different internet API that has only an IPv4 DNS record. No unsolicited inbound connections are allowed, and the compute instances must remain IPv6-only. Which TWO changes are required?",
+        "options": [
+          "Enable DNS64 on the subnet and route synthesized `64:ff9b::/96` destinations to a public NAT gateway with IPv4 internet access.",
+          "Leave the IPv4 API's DNS response unmodified and connect to its IPv4 address over the native IPv6 route.",
+          "Point the IPv6 default route to a standard internet gateway and rely on that gateway alone to enforce outbound-only communication.",
+          "Assign IPv4 addresses to the workloads and route IPv4 default traffic to a NAT gateway.",
+          "Route the IPv6 default route `::/0` to an egress-only internet gateway."
+        ],
+        "rationales": [
+          "DNS64 synthesizes IPv6 destinations for IPv4 names and NAT64 on the NAT gateway translates traffic to IPv4.",
+          "A native IPv6 route does not let an IPv6-only client contact an IPv4 destination directly.",
+          "A standard internet gateway does not itself block unsolicited inbound IPv6 connections.",
+          "This can reach IPv4 services but violates the IPv6-only workload constraint.",
+          "This makes native IPv6 internet traffic outbound-only; the more specific synthesized-address route still directs NAT64 traffic to the NAT gateway."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — DNS64 and NAT64",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — Egress-only internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-15",
+      "task": "1.4",
+      "stem": "研究所の複数 VPC は Transit Gateway で接続し、専用の検査 VPC にある AWS Network Firewall で通信を検査する。行きと帰りが異なるアベイラビリティーゾーン（AZ）の検査先に進むことがあり、接続の状態を記憶するルールが片側の通信を落とす。両方向を同じ検査先に通すための変更はどれか。",
+      "options": [
+        "検査 VPC への接続設定は維持し、送信側のすべての VPC の接続だけでアプライアンスモードを有効にする。",
+        "検査用と送信用の VPC をピアリングし、帰りの通信だけピアリングを使って検査を迂回する。",
+        "検査 VPC の Transit Gateway 接続でアプライアンスモードを有効にする。双方の経路表で行きと帰りの通信を検査 VPC に通す。",
+        "検査 VPC 側の通信ログを増やし、転送経路の設定は変更しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "接続ごとに同じ AZ を利用させる対象は、検査先を載せている VPC の接続。送信側だけでは検査先は固定されない。",
+        "片方向を検査から外しても、両方向が同一の検査点を通る要件を満たせない。",
+        "このモードは一つの通信の往復に同じ検査 VPC 接続の AZ を使う。行きと帰りの経路をそろえると、同じ検査先で状態を追跡できる。",
+        "ログは原因を確認する助けになるが、経路の非対称は直らない。"
+      ],
+      "en": {
+        "stem": "Research VPCs connect through Transit Gateway and use AWS Network Firewall in a dedicated inspection VPC. Requests and responses sometimes reach inspection endpoints in different Availability Zones (AZs). Rules that track connection state then drop one direction. What change keeps both directions at the same inspection endpoint?",
+        "options": [
+          "Leave the inspection VPC attachment unchanged and enable appliance mode only on the sending VPC attachments.",
+          "Peer the inspection and sending VPCs and bypass inspection for responses over peering.",
+          "Enable appliance mode on the inspection VPC's Transit Gateway attachment. Ensure route tables steer both request and response through the inspection VPC.",
+          "Increase network logging in the inspection VPC and leave traffic routes unchanged."
+        ],
+        "rationales": [
+          "The attachment whose AZ must remain consistent is in the inspection VPC. Enabling it only on sources does not pin the inspection endpoint.",
+          "Bypassing inspection in one direction violates the requirement for bidirectional inspection at the same point.",
+          "Appliance mode keeps the inspection VPC attachment's AZ consistent for the life of a flow. Symmetric route tables let the same endpoint track connection state.",
+          "Logs can help identify the problem but do not correct asymmetric traffic paths."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall — Transit gateway attachment",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-tgw-multi-az.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall — Asymmetric routing",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-16",
+      "task": "1.4",
+      "stem": "証券取引の集計会社は、二つのリージョンの Network Load Balancer で独自 TCP プロトコルを受ける。顧客の許可リストには固定の公開 IPv4 アドレスを登録する必要がある。リージョンに障害が発生した後の新規接続を別リージョンへ切り替える際、顧客のアドレス更新や DNS キャッシュの失効を待ちたくない。どの構成が最適か。",
+      "options": [
+        "二つのリージョンの NLB への DNS フェイルオーバーを Route 53 に設定し、DNS 応答の有効時間を短くする。",
+        "CloudFront で複数のオリジンを設定し、既存の独自 TCP 通信をそのまま中継する。",
+        "両 NLB に同じ Elastic IP を割り当て、障害時に片方だけを有効にする。",
+        "Global Accelerator の標準アクセラレーターを作り、両リージョンの NLB を接続先にする。顧客にはアクセラレーターの固定公開 IP を登録してもらう。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "DNS による切替では古い応答が有効な間は前の宛先を使う可能性がある。クライアントへ示す一組の固定アドレスを共通に保つ構成でもない。",
+        "CloudFront の配信は HTTP 系を対象とし、汎用 TCP 接続をそのまま中継する仕組みではない。",
+        "Elastic IP はリージョンに属する。同じリージョンのアドレスを別リージョンの NLB に付け替えられない。",
+        "公開 IP がリージョン別の接続先と分離される。正常性に基づく新規接続の切替はアクセラレーター側で行われ、DNS 応答の更新に依存しない。"
+      ],
+      "en": {
+        "stem": "A securities analytics company receives a proprietary TCP protocol through Network Load Balancers in two Regions. Customers must allowlist fixed public IPv4 addresses. After a Regional failure, new connections should switch to the other Region without customer allowlist updates or waiting for DNS caches to expire. Which design is most appropriate?",
+        "options": [
+          "Use Route 53 DNS failover between the two NLBs, with a short DNS TTL.",
+          "Configure CloudFront with multiple origins to proxy the existing proprietary TCP protocol unchanged.",
+          "Assign the same Elastic IP to both NLBs, enabling only one upon failure.",
+          "Create a Global Accelerator standard accelerator with both Regional NLBs as endpoints. Give customers the accelerator's static public IPs to allowlist."
+        ],
+        "rationales": [
+          "DNS-based failover can leave clients using cached answers. It also does not present one shared stable address pair.",
+          "CloudFront distributes HTTP-based traffic; it is not a generic TCP proxy.",
+          "An Elastic IP is Regional and cannot be reassigned to an NLB in another Region.",
+          "Static client-facing addresses are separate from the Regional endpoints. The accelerator directs new connections based on health without requiring a different DNS answer."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator — How it works",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Global Accelerator routing",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/ga-request-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
