@@ -1,0 +1,338 @@
+{
+  "id": "26",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "26-01",
+      "stem": "食品卸の受注システムでは、既存の EC2 上の設定ファイルを変更する前に、接続されている EBS ボリュームのスナップショット（ある時点の複製）を作成する。完了を待ってから別の担当者の承認を取り、既存のシェルスクリプトを対象インスタンスで実行する。独自の制御コードを最小限にするにはどれか。",
+      "options": [
+        "Systems Manager Run Command を定期実行し、OS 上のスクリプトでスナップショットの作成と完了確認、担当者の承認待ちを処理する。",
+        "Systems Manager Automation で作成、完了待ち、承認、Run Command 呼び出しを順に実行する手順書を作る。",
+        "Systems Manager State Manager の関連付けで、設定の適用とスナップショットの作成を同じ周期で実行する。",
+        "EventBridge Scheduler でスナップショットの作成を呼び、予定完了時刻を基準に Run Command の開始も登録する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "実装は可能だが、待機と承認の制御を独自に実装する必要がある。",
+        "Automation は復旧・運用の手順を順に実行する。AWS API、状態待ち、承認、インスタンス上のコマンドにはそれぞれ組み込みの手順を使える。",
+        "同じ周期では実行順序も完了待ちも保証されず、担当者の承認も取らない。",
+        "予定時刻はスナップショットの完了や担当者の承認を示さない。"
+      ],
+      "en": {
+        "stem": "A food distributor must create a point-in-time EBS snapshot before updating a configuration file on an existing EC2 instance. It must wait for the snapshot to finish, get another operator's approval, and run an existing shell script on the instance. Which approach minimizes custom orchestration code?",
+        "options": [
+          "Schedule Systems Manager Run Command and have an OS script create the snapshot, poll for completion, and wait for operator approval.",
+          "Create a Systems Manager Automation runbook that creates the snapshot, waits for completion, obtains approval, and invokes Run Command.",
+          "Use Systems Manager State Manager associations to apply the configuration and create snapshots on the same schedule.",
+          "Use EventBridge Scheduler to invoke snapshot creation and schedule Run Command at the expected completion time."
+        ],
+        "rationales": [
+          "This is possible but requires custom logic to wait and handle approval.",
+          "Automation runs ordered operational steps and has built-in actions for AWS API calls, waiting for state, approvals, and instance commands.",
+          "A shared schedule guarantees neither ordering nor completion, and it does not obtain operator approval.",
+          "A scheduled time does not establish either snapshot completion or operator approval."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Automation actions reference",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "aws:approve",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-02",
+      "stem": "複数の AWS アカウントで、Systems Manager に登録した Linux の EC2 を運用している。踏み台用サーバーや外部からの着信用ポートなしで担当者がシェルを操作し、監査担当はセッション中に通常のコマンドと出力を中央の CloudWatch Logs から確認したい。SSH や全画面型の対話ツールは不要とする。どの構成が適切か。",
+      "options": [
+        "Session Manager 経由で SSH を実行し、各アカウントのロググループを中央 CloudWatch Logs への転送対象にする。",
+        "Session Manager の標準シェルを使い、終了時に保存したセッションログを中央の S3 バケットから取り込む。",
+        "Session Manager の標準シェルを使い、CloudWatch Logs に実行中のログを送り、各アカウントから中央に集約する。",
+        "Session Manager の標準シェルを使い、CloudTrail のセッション開始と終了の API 記録を中央ログに集約する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "SSH の内容は Session Manager が記録しないため、転送先を整えてもコマンドと出力が届かない。",
+        "ログを後から保管できるが、セッション中の閲覧はできない。",
+        "標準シェルなら着信用ポート不要で、通常のコマンドと出力を実行中に送れる。送信元と集約先のログ権限も設定する。",
+        "CloudTrail が記録するのはセッション開始・終了などの AWS API 操作で、シェル内のコマンドや出力ではない。"
+      ],
+      "en": {
+        "stem": "A company operates Linux EC2 instances registered with Systems Manager across several AWS accounts. Operators need a shell without bastion hosts or inbound ports. Auditors must be able to inspect ordinary commands and output in central CloudWatch Logs during the session. SSH and full-screen interactive tools are not required. Which design meets these requirements?",
+        "options": [
+          "Run SSH through Session Manager and forward each account's log groups to central CloudWatch Logs.",
+          "Use a standard Session Manager shell and ingest completed session logs from a central S3 bucket.",
+          "Use a standard Session Manager shell, stream logs to CloudWatch Logs during use, and centralize them from each account.",
+          "Use a standard Session Manager shell and collect CloudTrail API records for session start and end centrally."
+        ],
+        "rationales": [
+          "Session Manager does not log SSH contents, so forwarding logs does not deliver commands and output.",
+          "This supports retention after a session ends, not review during it.",
+          "The standard shell requires no inbound ports and can stream ordinary commands and output during use. Configure permissions for the source and central destination.",
+          "CloudTrail records AWS API activity such as opening and ending sessions, not commands and output inside the shell."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Streaming session data",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging-cwl-streaming.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Session logging",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs cross-account subscriptions",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-03",
+      "stem": "同一アカウント・リージョンで、AWS Config が社内ポリシーに違反した EBS ボリュームを検出し、EventBridge に評価変更イベントを出す。決められた Automation 手順書にイベント中のボリューム ID を渡して自動修復し、起動時の権限と修復時の権限を分けたい。どの二つを組み合わせるか。",
+      "options": [
+        "EventBridge ルールで Config の非準拠イベントに絞り、対象 ID を入力に変換して Automation 手順書を起動する。",
+        "EventBridge の入力には固定ボリューム ID を設定し、実行時に修復する対象は Config のイベント履歴で確認する。",
+        "EventBridge に修復のための EC2 権限を付け、Automation の実行ロールには手順書を起動する権限だけを与える。",
+        "EventBridge の起動ロールには手順書の起動と指定ロールの受け渡しを許可し、Automation の実行ロールには修復に必要な操作を許可する。",
+        "EventBridge ルールから Run Command を呼び、Systems Manager の管理対象として EBS ボリューム ID を直接指定する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "非準拠になった対象の ID を手順書の引数に渡すことで、対象を固定せずに修復できる。",
+        "履歴で元の対象を後から確認できても、固定入力を受け取った手順書はその ID を処理する。",
+        "権限の分担が逆。修復 API を呼ぶ主体は Automation の実行ロールである。",
+        "起動側の `ssm:StartAutomationExecution` と `iam:PassRole` を対象に絞り、実行側には手順書が呼ぶ EC2 などの必要操作だけを許可する。",
+        "Run Command の対象は管理対象ノードで、EBS ボリュームを指定してそのまま修復する機能ではない。"
+      ],
+      "en": {
+        "stem": "Within one account and Region, AWS Config detects EBS volumes that violate company policy and emits evaluation change events to EventBridge. The company must pass the volume ID from the event to a prescribed Automation runbook and separate invocation permissions from remediation permissions. Which two actions should it combine?",
+        "options": [
+          "Match Config noncompliance in an EventBridge rule, transform the resource ID into an input, and invoke the Automation runbook.",
+          "Configure a fixed volume ID in the EventBridge input and use the Config event history to identify the remediation target at runtime.",
+          "Give EventBridge the EC2 remediation permissions and give the Automation execution role only permission to start the runbook.",
+          "Allow the EventBridge invocation role to start the runbook and pass the designated role, and grant the Automation execution role the required remediation actions.",
+          "Invoke Run Command from the EventBridge rule and specify the EBS volume ID as a Systems Manager managed node."
+        ],
+        "rationales": [
+          "Passing the newly noncompliant resource ID as a runbook parameter avoids hard-coding the remediation target.",
+          "Even if the original resource can be found in history, a runbook receiving a fixed ID processes that ID.",
+          "The roles are reversed: the Automation execution role calls the remediation APIs.",
+          "Scope the caller's `ssm:StartAutomationExecution` and `iam:PassRole`; grant the execution role only the EC2 and other actions the runbook needs.",
+          "Run Command targets managed nodes; it does not directly remediate an EBS volume specified as the target."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Run automations based on EventBridge events",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM configuration for Automation",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-setup-iam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config EventBridge monitoring",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/monitor-config-with-cloudwatchevents.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-04",
+      "stem": "画像検索 API は 1 つの ALB ターゲットグループを持ち、同じ性能の EC2 にリクエストを均等に配る。測定上、1 台あたり毎分 600 件までは応答時間の目標を守れる。時間ごとの流量は読めず、負荷に応じて台数を減らして費用も抑えたい。どのスケーリング設定が適切か。",
+      "options": [
+        "ALB のターゲットグループ全体の `RequestCount` を台数で割らず、毎分 600 件を維持するターゲット追跡を設定する。",
+        "`ALBRequestCountPerTarget` を毎分 600 件に保つターゲット追跡を設定し、縮小を有効にする。",
+        "応答時間の平均を目標値に置いたターゲット追跡を設定し、リクエスト件数による台数調整は行わない。",
+        "毎日ピーク実績に合わせて台数を増やし、前日の低負荷時刻に合わせてスケジュールで台数を元に戻す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "台数を増やしても外部から届く合計件数は下がらない。平均化せずにターゲット追跡の対象にしても 1 台あたりの負荷を制御できない。",
+        "1 台あたりの指標は台数を増やすと下がり、測定で確認した処理限界に対応する。ターゲット追跡は負荷が落ちたときの縮小にも使える。",
+        "平均応答時間は台数に反比例する指標とは限らない。実測で裏付けがある 1 台あたりの流量指標の方が目的に適合する。",
+        "時刻が予測できないため、固定時刻の予定では負荷が上下するたびに調整できない。"
+      ],
+      "en": {
+        "stem": "An image search API distributes requests evenly across identical EC2 instances in one ALB target group. Tests show that an instance can meet the latency objective at up to 600 requests per minute. Demand is unpredictable, and the company wants to reduce capacity and cost when traffic falls. Which scaling configuration fits?",
+        "options": [
+          "Set a target tracking policy of 600 requests per minute on the ALB target group's total `RequestCount`, without dividing by capacity.",
+          "Set target tracking to maintain `ALBRequestCountPerTarget` at 600 requests per minute and enable scale-in.",
+          "Set target tracking on average response time and do not adjust capacity based on request counts.",
+          "Schedule additional capacity around yesterday's peak and return to the original capacity at yesterday's quiet time."
+        ],
+        "rationales": [
+          "Adding instances does not lower the total incoming request count. Tracking that total does not control load per instance.",
+          "A per-target metric falls with added capacity and corresponds to the measured capacity per instance. Target tracking can also scale in as load falls.",
+          "Average response time need not change inversely with capacity. Per-target request rate directly reflects the measured operating limit.",
+          "With unpredictable timing, a fixed schedule cannot respond when load rises or falls."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Target tracking scaling policies",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-05",
+      "stem": "給与計算 API の EC2 グループにはターゲット追跡がある。数週間の実績を見ると平日の負荷上昇に繰り返しの形があるが、曜日や季節で開始時刻が変わる。新しい予測を実稼働の台数に反映する前に見比べ、採用時は起動が遅い EC2 を負荷上昇前から準備し、急な上振れには引き続き対応したい。どれが適切か。",
+      "options": [
+        "曜日ごとにスケジュールで最小台数を上げ、予測の代わりに直近のピーク時刻を月末に手動で見直す。",
+        "予測スケーリングを台数に即反映し、ターゲット追跡のアラームで誤った予測があれば翌日に調整する。",
+        "ターゲット追跡の CPU 目標を低くして常に余裕を持たせ、台数を変えずに CloudWatch のグラフを検証する。",
+        "予測スケーリングを予測のみで評価し、採用後は先行起動時間を設定して台数に反映する。ターゲット追跡も残す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "既知の時刻には使えるが、実績から計算した予測の事前評価と、それに基づく負荷上昇前の起動はできない。",
+        "事前に予測だけを評価する要件に違反する。ターゲット追跡があっても、すでに台数へ反映した予測を事前評価したことにはならない。",
+        "余裕は持てるが、需要周期を使って必要な時刻の前から起動する設計ではない。",
+        "予測のみでは実台数が変わらない。先行起動で準備を早め、予測を超える実負荷にはターゲット追跡が対応する。"
+      ],
+      "en": {
+        "stem": "A payroll API uses EC2 target tracking. Weeks of data show recurring weekday load ramps whose start times vary by weekday and season. The team must review forecasts before letting them affect production capacity. If accepted, it wants to start slow-booting instances before the ramp while still covering sudden demand spikes. Which design meets these goals?",
+        "options": [
+          "Raise minimum capacity on a weekday schedule and review recent peak times manually at month-end instead of using a forecast.",
+          "Enable predictive scaling immediately and use target tracking alarms to adjust bad forecasts the next day.",
+          "Lower the CPU target to maintain constant headroom and review CloudWatch graphs without adopting a forecast.",
+          "Evaluate predictive scaling in forecast-only mode, then enable forecast-driven scaling with a launch lead time. Keep target tracking enabled."
+        ],
+        "rationales": [
+          "This works for known times but does not give a reviewable forecast or launch instances based on it.",
+          "This violates the requirement to review the forecast before it affects capacity. Target tracking does not turn an applied forecast into a prior evaluation.",
+          "This provides headroom but does not use demand cycles to launch capacity before the predicted need.",
+          "Forecast-only mode leaves capacity unchanged. A launch lead time starts instances earlier, and target tracking addresses demand that exceeds the forecast."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How predictive scaling works",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Scheduled scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-06",
+      "stem": "決済システムの障害対応では、事前承認を得た後、同一リージョンにある指定済みの EC2 群へ復旧スクリプトを配る。手順書の起動者には直接の管理権限を与えず、修復用ロールは指定対象に必要な操作だけを行う。修復対象を 1 台ずつ処理し、最初の失敗で残りへの配布を止めたい。どの二つを組み合わせるか。",
+      "options": [
+        "障害対応者に EC2 と Systems Manager の管理権限を与え、承認後に本人の権限で手順書を実行する。",
+        "指定された手順書の起動と専用ロールの受け渡しだけを起動者に許可し、承認を経て専用ロールで更新する。",
+        "対象を同時に実行し、エラーしきい値を `0` に設定することで、失敗があれば起動済みの作業も止める。",
+        "手順書を 1 台ずつ実行し、エラーしきい値を `1` にして、障害が 1 件までなら自動復旧を優先する。",
+        "対象を個別に指定できる手順書を対象ごとに適用し、同時実行数を `1`、エラーしきい値を `0` に設定する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "承認の有無にかかわらず、対応者が直接操作できるので権限分離の要件を満たさない。",
+        "親の手順書で `aws:approve` などの事前承認を取り、承認後に対象別の処理を開始する。専用ロールは必要な手順書・対象ノード・操作に絞る。",
+        "エラーしきい値は新規配布を止める。すでに実行中の処理が終わる場合があり、1 台ずつの要件も満たさない。",
+        "`1` では 1 件目の失敗後にも次の対象へ進み、2 件目で配布を止める。",
+        "承認後に対象ごとの処理を 1 台ずつ行い、最初の失敗で新規配布を止める。修復失敗が Automation の失敗として伝わるようにする。"
+      ],
+      "en": {
+        "stem": "A payment system requires prior approval before deploying a recovery script to designated EC2 instances in one Region. The runbook initiator must not have direct administrative permissions, and the remediation role may perform only the required actions on the designated targets. Process one target at a time and stop dispatching after the first failure. Which two actions should be combined?",
+        "options": [
+          "Grant responders EC2 and Systems Manager administrative rights and run the approved runbook under the responder's identity.",
+          "Allow the initiator only to start the specified runbook and pass its dedicated role, then use the role to update after approval.",
+          "Run targets concurrently and set the error threshold to `0` so any failure stops operations that have already started.",
+          "Run the runbook one instance at a time and set the error threshold to `1`, favoring recovery if there has been only one failure.",
+          "Use a per-target runbook execution, with maximum concurrency of `1` and an error threshold of `0`."
+        ],
+        "rationales": [
+          "Even with approval, responders can operate directly, violating the separation requirement.",
+          "Obtain prior approval in a parent runbook, for example with `aws:approve`, before starting per-target processing. Scope the dedicated role to necessary documents, targets, and actions.",
+          "The threshold stops new dispatches. In-flight operations may finish, and concurrent dispatch violates the one-at-a-time requirement.",
+          "A threshold of `1` permits dispatch after the first failure and stops it after the second.",
+          "After approval, process targets one at a time and stop dispatching after the first failure. Ensure remediation errors surface as Automation failures."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control automations at scale",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM configuration for Automation",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-setup-iam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "aws:approve",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
