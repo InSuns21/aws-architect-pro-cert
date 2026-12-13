@@ -1,0 +1,171 @@
+{
+  "id": "S21",
+  "status": "complete",
+  "overview": "Amazon SNS は、トピックに発行したイベントを、それぞれの購読先へプッシュ配信するサービス。用途は同じイベントを複数の独立した処理系へ通知することと、購読条件に応じた配信先の選別。処理速度の差や長い停止を吸収したい購読先には専用SQSを置く。一つの仕事を競合するワーカーの誰かが処理するだけならSQS単独が自然。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
+  "understanding": [
+    "ファンアウトの単位：一度の発行を、許可された複数の購読へ分配する。業務の進捗や再試行を独立させるには、担当アプリごとにキューを置き、処理完了・滞留・消費失敗を各担当で管理する。Publish の成功はトピックが受理したことを示し、全購読先での配信完了・業務完了は示さない。",
+    "フィルタの置き場：購読ごとに FilterPolicy を付けて、不要なイベントをコンシューマーへ送らない。発行側が小さなメッセージ属性を契約にできるなら MessageAttributes、既存JSONのイベント種別やネストした項目を利用するなら MessageBody を選ぶ。対象外イベントを復旧対象に混ぜない。複数システムのイベントを集約し、統一ルールで多くのターゲットへ流すなら EventBridge も比較する。",
+    "配信完了と処理完了は異なる状態：SNSがSQSへ送信できなかった失敗にはSNS購読DLQ、SQS受信後にワーカーが処理・削除できなかった失敗にはSQS消費DLQ。購読フィルタの不一致は正常な未配信であって、DLQへは入らない。監視も配信・フィルタ・キュー滞留・業務処理を区別する。",
+    "再生の責任境界：通常のプッシュ通知を長期の消費履歴とみなさない。FIFOトピックで事前にアーカイブを有効化すれば、購読単位の ReplayPolicy で保管範囲から再配信できる。アーカイブ外の期間や処理済み副作用は戻せない。再生先が意図した購読か、対象期間とフィルタが適切かを確認する。"
+  ],
+  "memorization": [
+    "SNS Standard はベストエフォート順序と少なくとも1回の配信を設計前提とする。厳密な順序を要するコンシューマーは Standard 経路の後ろに置かない。",
+    "FilterPolicy はトピック全体でなく購読単位。FilterPolicyScope の既定は MessageAttributes、MessageBody を選ぶとJSON本文を評価する。",
+    "通常のフィルタでは指定されたキーごとに条件を満たし、同じキーの候補値はそのうち一つとの一致でよい。指定していないキーは判定しない。変更が完全に反映されるまで最大15分かかり得る。",
+    "SQS購読でRaw Message Deliveryを有効にするとSNSのJSONエンベロープを外す。当該構成でメッセージ属性が10個を超える場合、SNSはクライアント側エラーとして扱い配信しない。",
+    "SNS FIFOトピックはSQS FIFOとSQS Standardの両方へ配信できる。順序と重複抑止が必要な宛先はSQS FIFOを選び、Standard宛先には同じ保証を期待しない。",
+    "SNS FIFOの送信重複排除は5分が対象。FifoThroughputScope=Topic ならトピック全体、MessageGroup ならグループ単位。コンテンツベース重複排除の対象は本文で、属性は含まれない。",
+    "SNS購読の RedrivePolicy は購読先に届けられないイベントを購読DLQへ隔離する。DLQに置くSQSは購読と同一アカウント・同一リージョンとし、必要な送信・暗号鍵権限も整える。",
+    "別アカウントのSQS購読では、キュー所有者が購読要求を出す方法なら購読確認が不要。元トピックの購読許可と、対象トピックから sqs:SendMessage を受け付けるキューポリシーは別。",
+    "SNSトピックのSSE-KMSはトピックでのメッセージ本文の保存時暗号化。メッセージ属性などのメタデータ、購読先キュー側の保存時暗号化、各経路の通信暗号化は別に扱う。",
+    "FIFOのアーカイブと再生は、トピックの ArchivePolicy と購読の ReplayPolicy の組合せ。配信に失敗した分だけを扱う購読DLQや、消費失敗のSQS DLQとは異なる。"
+  ],
+  "comparisons": [
+    "SNS＋購読者別SQS vs SQS単独：同じ出来事を請求・配送へ各1コピーならSNS＋専用キュー。同種のワーカーならSQS単独で競合消費。前者では購読・キューをチームごとに独立管理できるが、発行・配信・SQS操作などの費用とポリシー確認が増える。",
+    "SNS＋SQS vs SNS→Lambda：消化速度を制御し、対象コンシューマーが停止しても独立したバックログを保つならSQSを介す。直結は中間資源を減らせるが、SNS配信後のLambda非同期実行の失敗処理とSNS配信自体の失敗を分け、長期滞留の管理手段も別に設計する。",
+    "SNS vs EventBridge：単一の出版主題の同報と購読者ごとの条件付けならSNS。多数のAWS/SaaS/独自イベントをバスで受け、イベントパターンや異なるターゲットを管理するならEventBridge。リプレイを使う場合はSNS FIFOの購読再生とEventBridgeのイベントバスへの再生の境界が違う。バスはFIFOの代替として選ばない。",
+    "SNS Standard vs SNS FIFO：宛先の自由度や厳密な順序不要を優先するならStandard。製品や注文など業務キー内の順序を複数の下流処理系で維持するならFIFO＋宛先SQS FIFO。配信先の要件ごとにキュー種別を分け、ホットなメッセージグループと重複処理の対策を別に設計する。"
+  ],
+  "cases": [
+    "設計例1：データ所有アカウントAの注文イベントから、請求アカウントBへ請求対象だけ配送する（図）。Bの受信キュー所有者がAのSNSトピックを購読し、AはBに絞って sns:Subscribe を許可、Bの受信キューと購読DLQは該当トピックARNに制約して sns.amazonaws.com からの sqs:SendMessage を許可する。FilterPolicyScope=MessageBody、FilterPolicy={ \"eventType\": [\"OrderPlaced\"], \"billable\": [true] } は、双方成立したイベントだけ配送する。対象外・形式不正・権限で配信失敗・キューで処理失敗を監視で区別し、SSE-KMSを使うならトピック・各キューが使う鍵の権限を別々に確認する。",
+    "設計例2：同一製品の在庫更新を順序通りECと店舗へ反映したい。製品IDを MessageGroupId、業務イベントIDを MessageDeduplicationId にしたSNS FIFOに、両アプリのSQS FIFOを購読する。別製品は並行消化し、先行操作が未完なら後続適用を止める。品質分析は順序非必須ならSQS Standardへ分けられる。新規購読者が旧イベントを受け取る要件があれば事前にアーカイブを有効化し、キューの保持期間、再生時の冪等性、追加コストまで明示する。",
+    "設計例3：外部のWebhookにプッシュ通知したいが、相手の一時障害やレート制限がある。SNS StandardのHTTPS購読で確認・再試行の方針と購読DLQを設け、受信側は署名を検証し、同じ業務イベントを何度受けても1回の結果にする。相手側の停止が長く配信速度も自分で制御したいなら、SNS→SQS→自社配信ワーカーに変更する。"
+  ],
+  "pitfalls": [
+    "「フィルタで除外したイベントはDLQから復旧できる」ではない。不一致は正しく適用された選別で、配信試行自体がない。再取得が必要なら保管と購読再生を設計し、フィルタのスコープや反映時間も確認する。",
+    "「Publishが成功したので全アプリで反映された」ではない。発行、購読先への配信、業務イベントのコミットは別。時刻や件数が必要なら購読ごとに測定する。",
+    "「FIFOを使えば外部副作用まで必ず1回」ではない。厳密な配信保証は宛先とフィルタ等の条件に依存し、送信重複排除と受信処理の原子性は別。外部決済などは業務上の冪等キーが必要。",
+    "「別アカウントで必要なのはIAM許可だけ」ではない。誰が購読を作るか、購読確認が必要か、SNSがSQSへ送れるか、KMS鍵が使えるかまで別々に確認する。aws:SourceArn を購読先ARNと取り違えない。",
+    "「Raw Message Deliveryは見た目だけの変更」ではない。下流のパーサ契約が変わり、SQS購読の属性数制限にも影響する。移行では旧・新のエンベロープと属性を用いた受け入れ試験を入れる。",
+    "「課金はPublishの回数だけ」ではない。トピック種別、購読先への配信、キューAPI、SSE-KMS、アーカイブ・再生等を構成に応じて確認する。単価はリージョン・利用条件に依存するため覚えるより関係項目を判断する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S21/cross-account-fanout.svg",
+      "alt": "アカウントAのSNSトピックから、フィルタに一致したイベントを同一リージョンのアカウントBの請求キューへ配信。B所有の購読で配信不能の場合はB内の購読DLQに隔離し、不一致は隔離しない。",
+      "caption": "図：同一リージョン内のクロスアカウントSNS購読。Bの受信キュー所有者が購読を作成する。破線はSNSが配信できない場合の隔離を示す。SQSの消費失敗用DLQは図外。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS メッセージ配信と宛先",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/message-delivery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS 購読フィルタ — マッチ条件と設定伝播",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-subscription-filter-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS 購読フィルタのスコープ",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering-scope.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS Raw Message Delivery — エンベロープとSQS属性制限",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS FIFO トピックから Standard/FIFO SQS への配信",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS FIFO の順序保証",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-topic-message-ordering.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS FIFO の重複排除と保証条件",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-dedup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS FIFO アーカイブと再生の概要",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-archiving-replay.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS FIFO 購読の ReplayPolicy",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/message-archiving-and-replay-subscriber.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS 配信再試行 — プロトコル別挙動",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS 購読の配信失敗用DLQ",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-dead-letter-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNSからSQSを購読するキューポリシー",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNSから別アカウントのSQSを購読する権限と確認",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-send-message-to-sqs-cross-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS TopicのSSE-KMSと暗号化対象",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-server-side-encryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSのSSE-KMS — 送信主体・消費者の権限",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-key-management.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda とSNS — 直接購読時の非同期呼び出しと再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sns.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS HTTPS通知の署名検証",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-verify-signature-of-message.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS CloudWatch — 発行・配信失敗・フィルタのメトリクス",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-monitoring-using-cloudwatch.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS DLQ — 消費失敗の隔離",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSアプリケーション統合サービス選定ガイド",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/application-integration-on-aws-how-to-choose.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EventBridge のイベントアーカイブと再生",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon SNS 料金",
+      "url": "https://aws.amazon.com/sns/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons — 2026-07-31 公式パッケージ",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
