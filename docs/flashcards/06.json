@@ -1,0 +1,369 @@
+{
+  "id": "06",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "06-F01",
+      "prompt": "Direct Connect（社内とAWSを専用線でつなぐサービス）で、接続拠点の停止にも備えたい。専用接続を2本とも同じ接続拠点に置けば十分か。",
+      "answer": "十分ではない。複数の接続拠点を使い、それぞれで接続先の機器も分ける。",
+      "distinction": "同じ拠点で機器を分けても、拠点全体の停止には備えられない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S06"
+      ],
+      "sources": [
+        {
+          "title": "Direct Connect の耐障害性",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/disaster-recovery-resiliency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F02",
+      "prompt": "Direct ConnectにMACsec（直結した機器間で通信を暗号化する方式）を設定した。MACsecが暗号化する両端はどの機器か。",
+      "answer": "利用者側の接続機器とDirect Connect拠点のAWS側の接続機器。",
+      "distinction": "MACsecはその区間の保護であり、社内アプリからVPC上のアプリまで暗号化する仕組みではない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S06"
+      ],
+      "sources": [
+        {
+          "title": "Direct Connect の MACsec",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F03",
+      "prompt": "Direct Connectの回線上で、社内ルーターからTransit Gateway（複数ネットワークをつなぐ中継）までを、公開IPを使わずIPsec（IP通信を暗号化する方式）で保護したい。どのVPNを使うか。",
+      "answer": "プライベートIPのSite-to-Site VPNをDirect Connectのトランジット仮想インターフェイス（回線上の論理接続）に重ねる。",
+      "distinction": "公開IPのVPN接続先を使う方式と異なり、VPNの暗号化区間の両端に非公開IPを使う。",
+      "task": "1.3",
+      "serviceIds": [
+        "S06",
+        "S07",
+        "S02"
+      ],
+      "sources": [
+        {
+          "title": "Direct Connect 上のプライベート IP VPN",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F04",
+      "prompt": "AWS Site-to-Site VPNを1接続用意した。AWS側のトンネル更新で通信が途切れにくくなるよう、社内ルーターで何本のトンネルを設定するか。",
+      "answer": "接続に用意される2本とも設定する。片方の更新中にも他方を使えるようにする。",
+      "distinction": "2本は同一接続内のトンネル。社内ルーターそのものの障害対策には、別ルーターや別接続も検討する。",
+      "task": "1.3",
+      "serviceIds": [
+        "S07"
+      ],
+      "sources": [
+        {
+          "title": "VPN トンネル更新時の経路",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/routing-vpn-tunnel-updates.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F05",
+      "prompt": "Transit Gatewayが、社内の同じIP範囲をDirect Connectゲートウェイとインターネット経由のSite-to-Site VPNからBGP（経路情報を交換する仕組み）で学習した。優先する静的設定がない場合、どちらが優先されるか。",
+      "answer": "Direct Connectゲートウェイから学習した経路。VPNを予備経路にできる。",
+      "distinction": "同じ範囲での比較。より狭い範囲をVPNが広告すると、宛先がその範囲内なら、より具体的な経路が先に選ばれる。",
+      "task": "1.3",
+      "serviceIds": [
+        "S02",
+        "S06",
+        "S07"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway の経路優先順位",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F06",
+      "prompt": "Transit Gatewayに接続したSite-to-Site VPNで、同じ優先度の複数経路に通信を分けるECMPを使いたい。VPNは静的経路と動的経路のどちらにするか。",
+      "answer": "BGP（経路情報を交換する方式）を使う動的経路にする。Transit Gateway側でVPN ECMPも有効にする。",
+      "distinction": "静的な経路を使うVPNではECMPを使えない。2本とも設定することと、通信を両方へ配分することは別。",
+      "task": "1.3",
+      "serviceIds": [
+        "S02",
+        "S07"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway の VPN ECMP 設定",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/create-tgw.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F07",
+      "prompt": "社内DNSがVPC内の非公開名を引けるようにしたい。Route 53 Resolver（名前に対応するIPアドレスを調べる機能）のどの接続先へ問い合わせを転送するか。",
+      "answer": "インバウンドエンドポイント（社内からのDNS問い合わせを受け取る入口）のIPアドレスへ転送する。",
+      "distinction": "アウトバウンドは逆向きで、VPCから社内DNSへ問い合わせる経路。",
+      "task": "1.3",
+      "serviceIds": [
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "社内から VPC への DNS 転送",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-forward-network-to-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F08",
+      "prompt": "中央VPCのRoute 53 Resolverの入口に社内DNSから問い合わせが届く。別VPCだけに関連付けた非公開DNSゾーンのレコードを返すには、そのゾーンをどこに関連付けるか。",
+      "answer": "入口を配置した中央VPCにも関連付ける。",
+      "distinction": "中央VPCから別VPCへ通信できることだけでは、中央VPCで非公開DNSゾーンを参照できることにはならない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S08",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Resolver エンドポイントの設置場所と設定",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F09",
+      "prompt": "複数のVPCから、社内で管理する corp.example の名前を引きたい。Route 53 Resolverのアウトバウンドエンドポイント（VPCから社内へのDNS出口）に加え、各VPCに何を関連付けるか。",
+      "answer": "corp.example 宛の問い合わせを、アウトバウンドエンドポイント経由で社内DNSへ送る転送ルール。",
+      "distinction": "エンドポイントだけでは、どのドメインの問い合わせをどこに送るか決まらない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S08",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Resolver エンドポイントの設置場所と設定",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F10",
+      "prompt": "VPCに関連付けたDNS転送ルールが、同じVPCにあるインバウンドエンドポイント（DNSの入口）へ問い合わせを戻す向きになっている。何が起こり得るか。",
+      "answer": "DNS転送のループ。問い合わせが同じ入口と出口を行き来し続ける。",
+      "distinction": "受け付けるDNS名は、このルールで自分へ送り返さないよう、ゾーンへの関連付けや転送先を見直す。",
+      "task": "1.3",
+      "serviceIds": [
+        "S08",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Resolver の転送ループ回避",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-resolver-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F11",
+      "prompt": "社内のNFS（ネットワーク越しにファイルを読む方式）共有の大量ファイルを、移行期限までに何度か差分転送してS3に寄せたい。どのサービスを選ぶか。",
+      "answer": "AWS DataSync。初回の全量コピー後、データの変更分だけを転送する設定でタスクを繰り返す。",
+      "distinction": "既存アプリに継続的なファイル共有を提供するS3 File Gatewayとは役割が異なる。",
+      "task": "1.3",
+      "serviceIds": [
+        "S63",
+        "S64",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "DataSync の概要",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync で変更したファイルを転送する設定",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F12",
+      "prompt": "社内アプリのSMB（ファイル共有の通信方式）を変更せず、継続的にファイルをS3へ保存したい。どのStorage Gateway機能を選ぶか。",
+      "answer": "S3 File Gateway。社内へSMB共有を提供し、S3にファイルをオブジェクトとして保存する。",
+      "distinction": "DataSyncの転送タスクはコピー処理であって、アプリが継続して開くSMB共有の提供ではない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S64",
+        "S63",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 File Gateway の概要",
+          "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F13",
+      "prompt": "取引先は既存のSFTPクライアント（SSH接続で安全にファイルを送るソフト）を変えられない。SFTPサーバーの運用を減らしつつ受信ファイルをS3へ入れるには、何を使うか。",
+      "answer": "AWS Transfer FamilyのSFTPサーバーを使い、S3を保存先にする。",
+      "distinction": "Storage GatewayのSMB/NFS共有は、取引先のSFTP接続先にはならない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S92",
+        "S24",
+        "S64"
+      ],
+      "sources": [
+        {
+          "title": "Transfer Family の概要",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F14",
+      "prompt": "工場の設置場所から機器を動かせず、AWSが管理する計算・保存用の設備を工場内で使いたい。どのサービスを選ぶか。",
+      "answer": "AWS Outposts。利用者の施設にAWSの設備を配置し、AWSのサービスを現地で使う。",
+      "distinction": "Local ZonesはAWSの都市圏の設備であり、工場内の設備ではない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S80",
+        "S79"
+      ],
+      "sources": [
+        {
+          "title": "Outposts の概要",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/what-is-outposts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F15",
+      "prompt": "特定の都市の利用者の近くでEC2を動かしたい。AWSに対応拠点があり、自社への機器設置は避けたい。同じ親リージョンのVPCをどう延ばすか。",
+      "answer": "対象のAWS Local Zoneにサブネット（VPC内のIP範囲）を作る。",
+      "distinction": "Local Zoneは親リージョンの拡張で、独立した新リージョンではない。利用できるサービスも場所ごとに確認する。",
+      "task": "1.3",
+      "serviceIds": [
+        "S79",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Local Zones の動作",
+          "url": "https://docs.aws.amazon.com/local-zones/latest/ug/how-local-zones-work.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F16",
+      "prompt": "既存の自社サーバーでAmazon EKS Anywhereを使い、コンテナを配置・管理するKubernetesを運用する。クラスターの更新と保守はAWSと利用者のどちらが担うか。",
+      "answer": "利用者。EKS Anywhereでは利用者がクラスターの作成・更新・保守を管理する。",
+      "distinction": "AWS側が管理用の制御基盤を運用する通常のAmazon EKSと、責任範囲が異なる。",
+      "task": "1.3",
+      "serviceIds": [
+        "S111",
+        "S17"
+      ],
+      "sources": [
+        {
+          "title": "EKS の配置方式と管理責任",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-deployment-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F17",
+      "prompt": "既存のActiveMQアプリが、JavaのメッセージングAPIであるJMSと、接続方式のOpenWireを使う。クライアントの書き換えを抑える移行先はどれか。",
+      "answer": "Amazon MQ for ActiveMQ。対応するJMSクライアントとOpenWireを維持できる。",
+      "distinction": "SQSは別のAPIを使うため、既存のOpenWireクライアントの接続先だけの変更では移行できない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S73",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon MQ の移行ガイド",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/migration-guide/concept-chapter-about.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F18",
+      "prompt": "Amazon MQ for ActiveMQを稼働系・待機系の2台で構成した。停止時の切り替え後もクライアントが再接続するよう、接続先をどう設定するか。",
+      "answer": "ActiveMQのFailover Transport（別の接続先へつなぎ直す方式）に、2つの接続先を登録する。",
+      "distinction": "稼働中の一方だけを固定すると、待機系の切り替え後の接続先に到達できない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S73"
+      ],
+      "sources": [
+        {
+          "title": "ActiveMQ の配置方式",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F19",
+      "prompt": "Amazon MQ for RabbitMQの複数AZ（別々の障害区画）クラスターで、1台の停止後に別ノードから処理を引き継げるよう、キューの内容を複製したい。どのキュー種別か。",
+      "answer": "クォーラムキュー（quorum queue）。複数ノードで内容を複製し、多数が利用可能なら新しい担当ノードを選べる。",
+      "distinction": "クラスターのノードを複数にすることと、個々のキューを複製することは別の設計判断。",
+      "task": "1.3",
+      "serviceIds": [
+        "S73"
+      ],
+      "sources": [
+        {
+          "title": "Amazon MQ の RabbitMQ クォーラムキュー",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/quorum-queues.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-F20",
+      "prompt": "Amazon MQ for ActiveMQでメッセージの滞留が増え、永続メッセージ用の保存領域が設定上限に近づいていないか確かめたい。CloudWatchでどの指標を見るか。",
+      "answer": "StorePercentUsage。メッセージ保存用の上限に対する使用率を見る。",
+      "distinction": "メッセージ件数だけでは、1件あたりの大きさが違う場合に保存領域の使用率は分からない。",
+      "task": "1.3",
+      "serviceIds": [
+        "S73"
+      ],
+      "sources": [
+        {
+          "title": "Amazon MQ の ActiveMQ 向け CloudWatch 指標",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/activemq-logging-monitoring.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
