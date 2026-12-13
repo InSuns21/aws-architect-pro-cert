@@ -3136,6 +3136,271 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-61",
+      "task": "5.1",
+      "stem": "ネットワークチームは二つのリージョンで、組織単位（OU）配下のすべてのアカウントに同じ CloudFormation の監査リソースを配布する。新規アカウントにも自動導入し、部門再編で OU から外れたときは既存リソースを残したい。どの構成が適切か。",
+      "options": [
+        "各アカウントのスタックを手動作成し、別 OU へ移動したら手作業で作り直す。",
+        "自己管理型の StackSets に全アカウント ID を都度入力し、AWS Organizations の自動適用が働くとみなす。",
+        "サービス管理型の StackSets で対象 OU と二つのリージョンを指定し、自動デプロイとアカウント除外時のスタック保持を設定する。",
+        "CloudFormation のネストされたスタックを一つのアカウントで作り、OU 配下の全アカウント・全リージョンに展開されると期待する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "新規移動時に自動導入しない。",
+        "OU の加入・離脱と連動する自動デプロイはサービス管理型の権限を使う。",
+        "新規加入で作成し、除外後も既存リソースを維持できる。保持したスタックは元の StackSet の管理から外れる。",
+        "ネストはテンプレートの分割であり、複数アカウントへの展開対象指定ではない。"
+      ],
+      "en": {
+        "stem": "A network team distributes identical CloudFormation audit resources to every account in an OU in two Regions. New accounts must receive them automatically, and existing resources must be retained if an account leaves the OU during restructuring. Which approach fits?",
+        "options": [
+          "Manually create stacks per account and rebuild them after OU moves.",
+          "Enter account IDs manually into a self-managed StackSet and expect Organizations automatic deployment.",
+          "Use a service-managed StackSet targeting the OU and both Regions. Enable automatic deployment and retain stacks on account removal.",
+          "Create nested stacks in one account and expect them to deploy throughout the OU in both Regions."
+        ],
+        "rationales": [
+          "This does not automatically deploy to new accounts.",
+          "OU-triggered automatic deployment uses service-managed permissions.",
+          "Accounts joining the OU get the stacks automatically, and retained stacks remain after removal but are no longer managed by that StackSet.",
+          "Nesting structures templates; it does not target multiple accounts and Regions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — StackSets automatic deployments",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-62",
+      "task": "5.1",
+      "stem": "変更管理チームは、CloudFormation による本番展開で暗号化を欠く構成を作成前に止めたい。一方、緊急時にサービスのコンソールから既存リソースが直接変更されることもある。展開前の拒否と、実運用中に基準から外れた設定の検出を行う方法を二つ選べ。",
+      "options": [
+        "対象の CloudFormation リソース型に、暗号化を検査して失敗時は展開を拒否する Hook を適用する。",
+        "Hooks を警告モードだけにして、違反があれば展開が必ず中止されるとみなす。",
+        "テンプレートを Git に置くことだけで、AWS 側の設定変更は自動的に元へ戻るとみなす。",
+        "CloudFormation Hook だけで既存リソースの直接変更も常時監視する。",
+        "AWS Config で実リソースの設定を記録し、暗号化ルールの評価結果で直接変更後の違反を検出する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Hook の失敗モードで違反をプロビジョニング前に拒否できる。",
+        "警告と拒否は異なる。警告モードでは展開を続ける。",
+        "版管理だけでは実環境の監視や修復を行わない。",
+        "Hook は適用対象の作成・更新などの処理で評価するもので、既存環境の定常監視を置き換えない。",
+        "展開経路に依存せず設定を評価できる。検出後の修復には別途手順を設定する。"
+      ],
+      "en": {
+        "stem": "A change-management team must block unencrypted production configurations before CloudFormation provisions them. During incidents, operators may directly change an existing resource through its service console. Which TWO measures provide pre-deployment rejection and detection of noncompliant settings in operation?",
+        "options": [
+          "Apply a CloudFormation Hook that checks encryption on the target resource types and fails deployment on violation.",
+          "Configure Hooks only in warning mode and expect violations to stop deployment.",
+          "Keep templates in Git and rely on that alone to restore resources after direct changes.",
+          "Use only the CloudFormation Hook to continuously monitor direct edits to existing resources.",
+          "Record live resource state with AWS Config and evaluate an encryption rule to detect violations after direct edits."
+        ],
+        "rationales": [
+          "A Hook in fail mode can reject a violating configuration before provisioning.",
+          "Warning and enforcement are distinct. Warn mode allows provisioning to continue.",
+          "Version control alone does not monitor or remediate live configuration.",
+          "A Hook evaluates applicable provisioning operations, not continuous configuration state.",
+          "This evaluates live state independently of the deployment path. Remediation is a separate action."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Hooks",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/what-is-cloudformation-hooks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config — Organization rules",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/config-rule-multi-account-deployment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-63",
+      "task": "5.1",
+      "stem": "開発チームは CloudFormation で Lambda と既存 DB への接続設定を定義する。DB パスワードは Secrets Manager が更新し、変更後にスタック再配備を行わず、アプリの次回の再接続では新しい値を利用したい。パスワードそのものはテンプレートや Lambda の設定に保存しない。どの構成か。",
+      "options": [
+        "Secrets Manager の動的参照を Lambda の環境変数の値にし、シークレットの変更だけで関数設定が自動更新されるとみなす。",
+        "テンプレートにシークレットの識別子だけを置き、実行ロールにその値の取得権限を与える。アプリは再接続時に現在の値を取得し、値をログに出さない。",
+        "入力パラメータにパスワードを直書きして `NoEcho` を付け、更新せず同じ値を使い続ける。",
+        "パスワードを CloudFormation の出力に載せ、関数がスタック出力を参照する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "動的参照はスタック操作時に評価される。シークレットだけの変更では値を保持する関数設定を更新しない。",
+        "実行時にシークレットを参照し、固定の設定値・再配備に依存せず新しい値を利用できる。",
+        "表示をマスクしても直書きや古い値の利用は解決しない。",
+        "出力に平文を持たせる設計で、設定から秘密値を分離しない。"
+      ],
+      "en": {
+        "stem": "A team provisions a Lambda function and its existing database connection settings through CloudFormation. Secrets Manager rotates the database password. The application must use the new value when reconnecting without a stack redeployment, and the password itself must not be stored in the template or Lambda configuration. Which design fits?",
+        "options": [
+          "Resolve a Secrets Manager dynamic reference into the Lambda environment variable and expect rotation alone to update that setting.",
+          "Store only the secret identifier in the template and grant the execution role permission to retrieve it. Fetch the current value when reconnecting and do not log it.",
+          "Hardcode the password in a parameter with `NoEcho` and reuse it after rotation.",
+          "Put the password in CloudFormation Outputs and have the function read stack outputs."
+        ],
+        "rationales": [
+          "CloudFormation resolves the dynamic reference in stack operations. Rotation alone does not refresh the stored function configuration.",
+          "Runtime access allows new credentials without storing the value in deployment configuration or redeploying.",
+          "Masking output does not remove hardcoding or update the credential.",
+          "CloudFormation outputs would embed the secret rather than separating it from deployed configuration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Secrets Manager dynamic references",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Secrets Manager — Get a secret",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/retrieving-secrets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-64",
+      "task": "5.1",
+      "stem": "基盤チームは、CloudFormation で管理する本番スタックの更新を運用者が審査する。特に DB が置き換えられる変更を実行前に見つけたい。更新の操作自体は審査が終わるまで開始しない。どの方式が適切か。",
+      "options": [
+        "本番スタックを直接更新し、完了後にスタックイベントを審査する。",
+        "テンプレート形式の検証だけを実行し、構文エラーがなければ置き換えもないとみなす。",
+        "現在のスタックのドリフト検出だけで、新テンプレート適用時の削除・置き換えも把握できると期待する。",
+        "本番スタックの変更セットを作って削除・置き換え予定を確認する。承認された変更セットだけを後から実行する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "更新後のイベントでは、事前の判断ができない。",
+        "構文が正しくても、プロパティの変更によって置き換えが発生し得る。",
+        "ドリフト検出は既存定義と実構成の差を確認する。提案更新による変化は変更セットで調べる。",
+        "作成と実行を分けられる。表示される影響を確認しても、実行時の成否を保証するものではない。"
+      ],
+      "en": {
+        "stem": "A platform team requires operators to review updates to a production CloudFormation stack. They need to detect potential database replacement before any changes begin. Which approach fits?",
+        "options": [
+          "Update the production stack directly and review its events after completion.",
+          "Validate template syntax only and assume that valid syntax means no replacements.",
+          "Run only drift detection on the current stack and expect it to predict deletions and replacements in the new template.",
+          "Create a change set for the production stack, inspect potential deletions and replacements, and execute only the approved change set."
+        ],
+        "rationales": [
+          "Post-update events cannot inform approval before changes occur.",
+          "Valid syntax does not rule out replacements caused by changing properties.",
+          "Drift detection compares current declared and actual state; a change set previews a proposed update.",
+          "Change-set creation is separate from execution. The preview describes impact but does not guarantee runtime success."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Drift detection",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-65",
+      "task": "5.2",
+      "stem": "リリース管理会社は開発アカウントの CodePipeline で一度だけ生成した成果物を、同一リージョンの本番アカウントにデプロイする。本番での再ビルドは行わず、承認後のみ対象ロールが復号して同一成果物を使用する。必要な設定を二つ選べ。",
+      "options": [
+        "パイプラインの標準 AWS 管理キーだけを使い、開発アカウントの鍵ポリシーに本番ロールを追記する。",
+        "成果物を開発アカウントでカスタマー管理 KMS キーにより暗号化し、本番のデプロイ用ロールに対象 S3 オブジェクトへの読み取りと KMS 復号を許可する。",
+        "本番のアクションで同じソースの最新版を取得し、承認後に本番で再ビルドする。",
+        "本番用の IAM ユーザーの長期キーをビルド成果物に同梱する。",
+        "承認ステージを本番アクションの前に配置し、パイプラインが引き受けられる本番のアクションロールを構成する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "別アカウントの利用を許可できるカスタマー管理キーを用意する。AWS 管理キーのポリシーを任意に編集できない。",
+        "成果物へのアクセスにはバケット側・ロール側の S3 許可と KMS 許可が必要。",
+        "再ビルド禁止に反し、承認した成果物と一致する保証がない。",
+        "認証情報を成果物に含めると漏えいの恐れがあり、対象ロールによる一時的な委任を置き換えない。",
+        "承認と別アカウントの実行権限を分け、検証した同じ成果物を段階的に展開できる。"
+      ],
+      "en": {
+        "stem": "A release team builds an artifact once using CodePipeline in a development account, then deploys it to a production account in the same Region. Production must not rebuild, and its designated role should decrypt and use the same artifact only after approval. Which TWO settings are needed?",
+        "options": [
+          "Keep the pipeline's default AWS managed key and edit its key policy to add the production role.",
+          "Encrypt artifacts with a customer managed KMS key in development and allow the production deployment role both scoped S3 reads and KMS decryption.",
+          "Fetch the latest source in production and rebuild it there after approval.",
+          "Bundle long-term production IAM user keys in the build artifact.",
+          "Put an approval stage before the production action and configure a production action role that the pipeline may assume."
+        ],
+        "rationales": [
+          "Cross-account artifact access uses a customer managed key with configurable permissions; AWS managed key policies cannot be edited this way.",
+          "Reading the cross-account artifact requires scoped S3 permissions and permission to use the KMS key.",
+          "This violates the build-once requirement and can deploy something other than the approved artifact.",
+          "This risks exposing credentials and does not use delegated temporary role access.",
+          "This separates approval from target-account execution and promotes the same tested artifact."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipeline — Cross-account pipeline",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipeline — Manual approval",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
