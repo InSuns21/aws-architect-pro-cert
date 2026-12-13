@@ -29,3 +29,6 @@
 
 ### A-20〜25
 - 25/75。Task 2.1の4問とTask 2.2の2問を追加。SAML/SCIM、顧客別外部ID、Roles Anywhere、EKS Pod Identity、KMSローテーション、別アカウントのSecrets Manager。一次資料で仕様を照合し、日英と全肢理由を確認。次はTask 2.2の残り2問。
+
+### A-26〜31
+- 31/75。Task 2.2・2.3各4問を完了。ACM更新、KMSのML-DSA、組織証跡、SCP/RCP、Account Factory、Config評価の配布/集約。次はTask 2.4の4問と2.5の3問。

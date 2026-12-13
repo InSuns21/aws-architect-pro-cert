@@ -1291,6 +1291,318 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-26",
+      "task": "2.2",
+      "stem": "企業は公開サイトで使っている外部認証局の証明書を Application Load Balancer にインポートしている。外部認証局との契約終了後、公開サーバー証明書を AWS で管理し、自動更新したい。独自ドメインは維持し、会社が公開 DNS を管理できる。最も運用負荷が低い方法はどれか。",
+      "options": [
+        "既存のインポート済み証明書を使い続け、ALB に関連付けておけば ACM に更新を任せられると考える。",
+        "AWS Private CA で公開サイト用の秘密証明書を発行し、一般のブラウザーが追加設定なしで信頼するとみなす。",
+        "ALB と同じリージョンの ACM で公開証明書を申請し、DNS 検証の CNAME を公開 DNS に残して、証明書を ALB に関連付ける。",
+        "同じリージョンの ACM で DNS 検証した後、証明書発行直後に検証 CNAME を削除して将来も自動更新に任せる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "インポート済み証明書は ACM のマネージド更新対象外。関連付けだけでは更新されない。",
+        "私設認証局の信頼は、公開ブラウザーが既定で信頼する公開認証局とは異なる。",
+        "発行後も DNS 検証と利用中の関連付けを維持すれば、ACM が更新を管理できる。",
+        "検証用レコードは更新時にも使う。発行後に消すと DNS による自動更新を維持できない。"
+      ],
+      "en": {
+        "stem": "A company imports a public website certificate from an external CA into AWS Certificate Manager for an Application Load Balancer. When the external CA contract ends, the company wants AWS-managed public certificates with automatic renewal. It retains its domain and controls public DNS. Which option minimizes operational effort?",
+        "options": [
+          "Keep the imported certificate attached to the ALB and rely on ACM to renew it.",
+          "Issue a private certificate for the public site through AWS Private CA and assume ordinary browsers trust it without configuration.",
+          "Request a public ACM certificate in the ALB's Region, retain its DNS validation CNAME in public DNS, and associate the certificate with the ALB.",
+          "Use DNS validation for an ACM certificate in the ALB's Region, then remove the validation CNAME immediately after issuance and rely on renewal."
+        ],
+        "rationales": [
+          "Imported certificates are not eligible for ACM managed renewal merely because they are attached to an ALB.",
+          "A private CA is not a publicly trusted CA in ordinary browser trust stores.",
+          "Continued DNS validation and association with the integrated service allow ACM to manage renewal.",
+          "ACM also uses the validation record for renewal. Removing it can prevent DNS-validated automatic renewal."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM — Managed certificate renewal",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM — DNS validation",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-27",
+      "task": "2.2",
+      "stem": "企業は長期間保管するインストーラーについて、将来の量子計算機を考慮した署名方式を先行導入する。配布ファイルは秘密にする必要はないが、利用者が配布側に接続せずに署名を検証できること、署名する秘密鍵を配布しないことが必要。対応ライブラリは導入済みで、署名キーを AWS KMS に置く場合はどれを選ぶか。",
+      "options": [
+        "対称暗号化の KMS キーでファイルを暗号化し、利用者に同じ鍵材料を配る。",
+        "RSA 署名キーの鍵長を増やせば、ML-DSA と同じ量子耐性が得られるとみなす。",
+        "KMS HMAC キーで認証コードを発行し、利用者全員に計算用の秘密鍵を配る。",
+        "ML-DSA の非対称署名キーを作り、KMS で署名する。検証側には公開鍵と署名を渡し、対応ライブラリで検証させる。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "暗号化は署名とは目的が違い、秘密の鍵材料も配らない条件に反する。",
+        "RSA の鍵長を増やすだけでは耐量子署名方式に切り替えたことにはならない。",
+        "HMAC は公開鍵だけで検証する方式ではない。同じ秘密を配ると検証側も認証コードを生成できる。",
+        "ML-DSA は耐量子の署名方式。署名の秘密鍵は外に出さず、検証には公開鍵を使用できる。"
+      ],
+      "en": {
+        "stem": "A company is piloting quantum-resistant signatures for installers that will be retained long-term. Installer contents do not need to be secret, but recipients must be able to verify signatures offline and must not receive the private signing key. Client libraries support the new algorithm. With the signing key in AWS KMS, what should the company choose?",
+        "options": [
+          "Encrypt the file with a symmetric KMS key and give recipients the same key material.",
+          "Use a larger RSA signing key and treat it as having the same quantum resistance as ML-DSA.",
+          "Use a KMS HMAC key for message authentication and distribute the shared secret to every recipient.",
+          "Create an asymmetric ML-DSA signing key, sign in KMS, and give recipients the public key and signature for offline verification with their compatible libraries."
+        ],
+        "rationales": [
+          "Encryption serves a different goal and distributing secret key material violates the requirements.",
+          "Increasing RSA key size does not make it a post-quantum signature scheme.",
+          "HMAC is not public-key verification. Distributing the shared secret also empowers recipients to generate authentication codes.",
+          "ML-DSA is a post-quantum signature scheme. Verification uses the public key and does not require distributing the private key."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Key spec reference",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/symm-asymm-choose-key-spec.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-28",
+      "task": "2.3",
+      "stem": "医療機器グループは AWS Organizations の複数の製品アカウントで、リソース設定を変更した API 操作を継続記録する。新規アカウントにも適用し、各製品管理者に記録の停止や削除を許さない。記録は監査チームの S3 にまとめる。最も管理が簡単な構成はどれか。",
+      "options": [
+        "各製品アカウントに通常の証跡を手動設定し、それぞれの製品管理者が証跡を管理する。",
+        "管理アカウントまたは委任管理者からマルチリージョンの組織証跡を作り、管理イベントを監査用の保護された S3 バケットへ配信する。",
+        "監査チームが CloudTrail のイベント履歴を各アカウントから定期取得する。製品アカウント側には証跡を作らない。",
+        "AWS Config アグリゲーターだけを設定し、API 呼び出しの主体・時刻を含む CloudTrail 管理イベントも収集されると期待する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "新アカウントへの手動設定が必要で、製品管理者が証跡を止めない要件も満たさない。",
+        "組織証跡はメンバーアカウントに適用され、一般のメンバーアカウントからその証跡を変更・停止できない。",
+        "履歴の定期取得は、組織全体に継続適用される中央配信の証跡とは異なる。",
+        "Config は構成と準拠状態の集約を扱うものであり、CloudTrail 管理イベントの保存を代替しない。"
+      ],
+      "en": {
+        "stem": "A medical device group uses AWS Organizations across product accounts and must continuously record resource configuration changes made through APIs. New accounts must inherit collection, and product administrators must not stop or delete it. Audit logs must be consolidated in the audit team's S3 bucket. Which solution is simplest to administer?",
+        "options": [
+          "Manually configure a regular trail in every product account and let product administrators manage their own trails.",
+          "Create a multi-Region organization trail from the management account or delegated administrator. Deliver management events to the protected audit S3 bucket.",
+          "Have auditors periodically query CloudTrail event history in each account without creating a trail.",
+          "Configure only an AWS Config aggregator and expect it also to collect CloudTrail management events with caller identity and time."
+        ],
+        "rationales": [
+          "This requires manual onboarding and does not prevent product administrators from stopping their trails.",
+          "The organization trail applies across member accounts, and ordinary members cannot change or stop it.",
+          "Periodically querying event history is not continuous organization-wide trail delivery.",
+          "Config aggregation of configuration and compliance data does not replace management-event logging."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail — Organization trails",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config — Data aggregation",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-29",
+      "task": "2.3",
+      "stem": "持株会社は、ビジネス部門のメンバーアカウントから特定の API 操作を禁止したい。それとは別に、顧客情報を保存するメンバーアカウントの S3 バケットを、バケットポリシーの誤りがあっても組織外の IAM プリンシパルから読み取れないようにしたい。正当な業務の許可は既存の IAM・リソースポリシーで付与する。必要な統制を二つ選べ。",
+      "options": [
+        "ビジネス部門の組織単位（OU）に、対象 API を拒否するサービスコントロールポリシー（SCP）を適用する。",
+        "対象操作を SCP に許可として載せるだけで、業務に必要なロールへ権限が付与されるとみなす。",
+        "S3 バケットの所有アカウントに SCP を付けるだけで、組織外の IAM プリンシパルにも同じ制約を適用する。",
+        "保護先のメンバーアカウントに、対象 S3 読み取りを組織外のプリンシパルに拒否するリソースコントロールポリシー（RCP）を適用する。",
+        "IAM Access Analyzer で公開・外部共有を検出するだけにし、検出した時点で外部読み取りが必ずブロックされたとみなす。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "SCP は適用先のメンバーアカウントの IAM 主体が実行できる操作に上限を設ける。",
+        "SCP は上限であって権限を付与しない。別の許可ポリシーが必要。",
+        "バケットがメンバーアカウントにあっても、所有アカウントの SCP が組織外の主体へそのまま適用されるわけではない。",
+        "RCP は対応サービスのリソース側に上限を設けるため、誤って許可された外部アクセスを拒否できる。",
+        "検出は確認の手掛かりであり、検出そのものはアクセス拒否を実施しない。"
+      ],
+      "en": {
+        "stem": "A holding company needs to prohibit certain API calls by principals in business-unit member accounts. Independently, it must prevent IAM principals outside the organization from reading S3 customer data in member accounts even if a bucket policy accidentally permits it. Existing IAM and resource policies grant legitimate access. Which TWO organization controls fit?",
+        "options": [
+          "Apply a service control policy (SCP) to the business-unit organizational unit (OU) to deny the APIs.",
+          "List approved actions as allows in the SCP and rely on that alone to grant workload roles permission.",
+          "Attach an SCP only to the S3 bucket owner accounts and expect the same restrictions to follow outside principals.",
+          "Apply a resource control policy (RCP) to the protected member accounts denying the relevant S3 reads from outside IAM principals.",
+          "Use IAM Access Analyzer only to detect public or external access, treating every finding as an automatic block."
+        ],
+        "rationales": [
+          "An SCP limits actions available to IAM principals in affected member accounts.",
+          "An SCP is a ceiling, not a grant. Separate permission policies are still required.",
+          "An owner-account SCP does not automatically restrict IAM principals outside the organization.",
+          "An RCP limits access on the resource side for supported services and can override an accidental external grant.",
+          "A finding identifies access; it does not enforce a deny."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations — SCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations — RCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-30",
+      "task": "2.3",
+      "stem": "開発組織は Control Tower の管理下で新規プロジェクトごとに AWS アカウントを発行したい。新規アカウントは登録済みの組織単位（OU）に入り、標準構成に加えて共通のネットワーク設定を初回から持つ必要がある。毎回の手動構築を避ける仕組みはどれか。",
+      "options": [
+        "請求の集約だけを設定し、利用開始後に担当者が各アカウントで標準ネットワークを作る。",
+        "Config アグリゲーターにネットワークの構成定義を登録し、その定義でアカウントの作成まで行う。",
+        "Account Factory を使い、新規アカウントを登録済み OU に作る。Account Factory Customization の共通設計を適用して、必要な構成を初回に導入する。",
+        "組織単位に SCP を適用し、IAM の API 許可の欄でサブネット構成を指定して自動作成する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "請求統合は構成の導入を自動化しない。",
+        "アグリゲーターはデータ集約用であり、アカウントや環境を作らない。",
+        "アカウント発行と管理下への登録を標準化し、共通の構成も作成時に適用できる。",
+        "SCP は操作の許可上限を制御するもので、サブネットを実際に作成しない。"
+      ],
+      "en": {
+        "stem": "An engineering organization wants to issue a new AWS account for each project under Control Tower. The new account must join an already registered OU and have common network configuration in addition to the baseline from creation. Which solution avoids manual setup for each account?",
+        "options": [
+          "Enable consolidated billing only and have engineers create standard networking after onboarding.",
+          "Register a network blueprint in an AWS Config aggregator to create accounts from it.",
+          "Use Account Factory to create the account in the registered OU. Apply an Account Factory Customization blueprint to provision the required resources at creation.",
+          "Apply an SCP to the OU and put the desired subnets in its IAM action permissions to create them automatically."
+        ],
+        "rationales": [
+          "Consolidated billing does not provision baseline network resources.",
+          "An aggregator collects data and does not provision accounts or resources.",
+          "This standardizes account creation and enrollment and deploys shared resources during provisioning.",
+          "SCPs restrict actions; they do not create subnets."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower — Provision accounts",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/methods-of-provisioning.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower — Account Factory Customization",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/af-customization-page.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-31",
+      "task": "2.3",
+      "stem": "監査チームは複数アカウント・複数リージョンで同じ AWS Config ルールを適用し、結果を一つの画面で見たい。対象リージョンには Config の記録機能が有効で、組織の委任管理者が運用する。設定の配布と結果の集計を両方行う方法はどれか。",
+      "options": [
+        "組織アグリゲーターだけを作り、そこで監査ルールを登録すれば配下のアカウントへ配布されるようにする。",
+        "一つのリージョンで組織ルールを設定し、同じルールが他の全リージョンへ自動コピーされるとみなす。",
+        "組織用 CloudTrail 証跡で管理イベントを集約し、それだけで Config ルール評価結果を確認する。",
+        "対象リージョンごとに組織用の Config ルールを配布し、監査側に組織アグリゲーターを設定して結果を集める。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "アグリゲーターは結果を集める読み取り側の機能で、ルールを配布しない。",
+        "組織ルールを配布する API はリージョン単位。必要なリージョンごとに処理する。",
+        "CloudTrail は API 操作の監査に使う。Config の準拠評価を配布・集計する機能とは異なる。",
+        "配布と集約を別の機能で行うため、各リージョンでの評価結果を一か所から確認できる。"
+      ],
+      "en": {
+        "stem": "Auditors want the same AWS Config rule across multiple accounts and Regions and a single dashboard for results. Recording is enabled in the target Regions and a delegated administrator runs the system. Which design covers both rule deployment and result aggregation?",
+        "options": [
+          "Create only an organization aggregator and register the rule there to deploy to member accounts.",
+          "Deploy an organization rule in one Region and rely on it to copy itself to all other Regions.",
+          "Aggregate management events with an organization CloudTrail trail and use it alone to see Config rule evaluations.",
+          "Deploy the organization Config rule in each target Region and set up an organization aggregator for audit results."
+        ],
+        "rationales": [
+          "An aggregator reads results but cannot deploy rules.",
+          "Organization rule deployment is Regional and must be performed for the target Regions.",
+          "CloudTrail is for API activity; it does not deploy or aggregate Config compliance evaluation.",
+          "This uses separate deployment and aggregation mechanisms, giving one view of evaluations across Regions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Config — Organization rules",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/config-rule-multi-account-deployment.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Config — Data aggregation",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
