@@ -838,6 +838,157 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-17",
+      "task": "1.5",
+      "stem": "通販会社の商品ページは DynamoDB の同じ商品を繰り返し読み、多少古い情報を許容する。一方、倉庫担当者は予約数量を更新した直後の確認画面で書き込み後の値を必ず読みたい。両機能が同じリージョンの同じテーブルを使用する。商品ページの読み取り負荷を下げ、倉庫側の読み取り要件も満たす設計はどれか。",
+      "options": [
+        "すべてを DAX に送り、すべて結果整合性のある読み取りにする。",
+        "商品ページは DAX の結果整合性読み取りを使う。倉庫の確認はベーステーブルを `ConsistentRead` 付きで直接読む。",
+        "どちらも DAX に強い整合性の読み取りを要求し、DAX のキャッシュから同じ保証で返す。",
+        "DAX のキャッシュ保持時間を短くし、倉庫は結果整合性のある読み取りを続ける。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "結果整合性のあるキャッシュ読み取りでは、書き込み直後に古い結果を返し得る。",
+        "商品ページは共有キャッシュで負荷を下げる。確認画面は強い整合性の読み取りを用い、成功済みの書き込みを反映した値を得る。",
+        "DAX は強い整合性の読み取りを DynamoDB に転送し、結果をキャッシュしない。商品ページの低負荷化にならない。",
+        "古い結果を返す時間を減らす対策と、書き込み直後に必ず最新の値を読む保証は異なる。"
+      ],
+      "en": {
+        "stem": "An online retailer's product pages repeatedly read the same DynamoDB items and can tolerate slightly stale values. Warehouse staff, however, must see the committed value immediately when they confirm a quantity change. Both paths use the same table in one Region. Which design reduces product-page read load while preserving the warehouse read guarantee?",
+        "options": [
+          "Send all requests through DAX with eventually consistent reads.",
+          "Use eventually consistent DAX reads for product pages. For warehouse confirmation, read the base table directly with `ConsistentRead`.",
+          "Request strongly consistent reads through DAX for both paths and rely on DAX serving them from cache.",
+          "Shorten the DAX cache TTL and continue using eventually consistent reads for warehouse confirmation."
+        ],
+        "rationales": [
+          "An eventually consistent cached read can return an older value immediately after a write.",
+          "The shared cache reduces load for product pages. Strongly consistent base-table reads reflect successful writes for confirmation.",
+          "DAX passes strongly consistent reads through to DynamoDB and does not cache their results, so this does not reduce product-page read load.",
+          "Reducing staleness is not a guarantee that a read immediately reflects a committed write."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB — DAX consistency models",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-18",
+      "task": "1.5",
+      "stem": "不動産調査会社は Glue Data Catalog に登録済みの S3 テーブルを、同一組織の別 AWS アカウントから Athena で分析させたい。分析担当に許可する列はオーナー側で管理し、元の S3 ファイルの直接読み取りやコピーを許可しない。Lake Formation の管理下にあるデータについて、必要な対応を二つ選べ。",
+      "options": [
+        "オーナーは Lake Formation で必要なテーブルと列だけを分析側の主体に共有・許可する。",
+        "分析担当の IAM ロールに、元バケット全体への `s3:GetObject` を付ける。",
+        "生データを分析側アカウントにそのまま複製し、コピー後の列制御を分析側に任せる。",
+        "分析側で Athena から参照する共有テーブルのリソースリンクを作る。リンクと共有元の必要な Lake Formation 権限を確認し、クエリ結果の保存先を元データと分ける。",
+        "Lake Formation を使わず、Athena のワークグループだけで S3 ファイル内の列を制限する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "カタログの共有と列単位の参照制御を、データの所有側で設定できる。",
+        "生ファイルに直接アクセスできると、テーブルの列制御を経由しない読み取りができる。",
+        "オーナーが制御を維持し、元ファイルのコピーを許可しないという要件に合わない。",
+        "リソースリンクで別アカウントの共有テーブルを Athena から名前で参照する。結果保存先を分け、生ファイルへの直接権限を足さずに分析できる。",
+        "ワークグループは結果の保存先などを設定できるが、列単位のデータ許可の代替ではない。"
+      ],
+      "en": {
+        "stem": "A real-estate research firm wants analysts in another AWS account in the same organization to query S3-backed Glue Data Catalog tables using Athena. The owner must control which columns analysts may read. Analysts must not directly read or copy the source S3 files. For data managed by Lake Formation, which TWO actions are needed?",
+        "options": [
+          "Use Lake Formation to share the required tables and grant access only to the permitted columns for the consuming principal.",
+          "Grant the analyst's IAM role `s3:GetObject` on the entire source bucket.",
+          "Copy the raw dataset to the consuming account and have that account apply its own column controls.",
+          "Create a resource link to the shared table for Athena. Verify the required Lake Formation permissions for the link and target, and use a query-result destination separate from source data.",
+          "Use only Athena workgroups, without Lake Formation, to restrict columns inside source S3 files."
+        ],
+        "rationales": [
+          "Lake Formation supports owner-managed catalog sharing and column-level restrictions.",
+          "Direct access to source files would bypass the catalog table's column restrictions.",
+          "This violates centralized owner control and the restriction on source copies.",
+          "The resource link gives Athena a name for the cross-account shared table. A separate result location avoids granting direct access to the source files.",
+          "Workgroups can configure settings such as the query-result location; they do not replace column-level data grants."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation — Cross-account data sharing",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation — Resource links",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-19",
+      "task": "1.5",
+      "stem": "会計システムは Aurora PostgreSQL を使う。帳簿の更新は一つのリージョンに集約したい。一方、遠隔拠点の報告書は数秒程度の反映遅れを許容するため、遠隔リージョンのデータベースから読みたい。アプリで自前のデータコピーや整合を実装せず、同じ SQL を使い続ける設計はどれか。",
+      "options": [
+        "同じ Aurora クラスターにリーダーを追加し、別リージョンのサブネットをそのリーダーに割り当てる。",
+        "両リージョンで独立の Aurora クラスターを起動し、同じ書き込みをアプリから両方へ送る。",
+        "Aurora Global Database を構成する。主リージョンに書き込み、遠隔リージョンのセカンダリクラスターから報告書を読む。遅延を監視し、鮮度要件を超えた時の扱いを決める。",
+        "DynamoDB グローバルテーブルに切り替え、既存の PostgreSQL の SQL をそのまま実行する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "通常のクラスター内リーダーは同じリージョンで動く。別リージョンで読み取る条件に合わない。",
+        "書き込みが一方だけ成功した場合の整合をアプリが担うことになり、書き込み集約にも反する。",
+        "一つの書き込み先から別リージョンの読み取り用クラスターへデータが複製される。非同期なので鮮度を監視する。",
+        "複数リージョンのデータベースにはなるが、PostgreSQL と同じ SQL とデータモデルではない。"
+      ],
+      "en": {
+        "stem": "An accounting system uses Aurora PostgreSQL. Ledger writes must remain centralized in one Region. Reporting from a distant Region can tolerate several seconds of lag and should read from a local database. The team wants to keep its SQL without implementing application-managed copying or consistency. Which design fits?",
+        "options": [
+          "Add a reader to the same Aurora cluster and assign it a subnet in the other Region.",
+          "Launch independent Aurora clusters in both Regions and have the application send the same writes to both.",
+          "Use Aurora Global Database. Write to the primary Region and run reports on the secondary cluster in the distant Region. Monitor replication lag and define how to handle excessive lag.",
+          "Migrate to DynamoDB global tables and run the existing PostgreSQL SQL unchanged."
+        ],
+        "rationales": [
+          "Readers of the same ordinary cluster are Regional; this does not provide reads in the distant Region.",
+          "The application must handle divergence if only one write succeeds, and writes would no longer be centralized.",
+          "One writer replicates to the read-only cluster in another Region. Replication is asynchronous, so monitor data freshness.",
+          "This gives multi-Region data but does not run the same PostgreSQL SQL or data model."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora — Global Database",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }

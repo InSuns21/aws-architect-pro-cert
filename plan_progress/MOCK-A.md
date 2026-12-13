@@ -23,3 +23,6 @@
 
 ### A-09〜16
 - 16/75（択一11、複数5）。Task 1.3・1.4を各4問追加。Direct Connectの障害範囲、DataSync差分、双方向DNS、Outpostsの局所運転、PrivateLinkと重複アドレス、NAT64、検査経路の対称性、Global Acceleratorの固定IPを一次資料と全肢の日英照合で確認。次はTask 1.5の3問。
+
+### A-17〜19
+- Domain 1の19問完成（当ドメインの択一13・複数6）。DAXの強整合性、Lake Formationの列権限とクエリ側リンク、Aurora Global Databaseの読み取り構成を日英・公式資料で照合。残り56問、次はTask 2.1。
