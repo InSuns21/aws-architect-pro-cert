@@ -1,0 +1,363 @@
+{
+  "id": "41",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "41-01",
+      "stem": "ある会社は CodeCommit のアプリを CodePipeline でビルドし、アプリの依存物に加えてベース OS のパッケージも含んだコンテナを ECR に登録する。ECR の署名は設定済みだが、署名済みでも既知の重大な脆弱性がある成果物は本番へ進めない。配備はパイプラインだけに限られ、検査時とは別のイメージに入れ替わらないようにしたい。どの方法が最適か。",
+      "options": [
+        "コードを取得した直後に InspectorScan の SourceCodeScan を実行する。検査済みのコミットからビルドし、得られた署名済みイメージを配備する。",
+        "ECR の拡張スキャンで重大な検出結果をセキュリティ担当へ通知する。配備では署名だけを確認し、通知の処理を待たずに進める。",
+        "ビルドごとに上書きできないタグを付けて登録し、そのイメージを InspectorScan の ECRImageScan で検査する。重大件数の許容をゼロとし、成功時だけ同じダイジェストを配備する。",
+        "登録した署名済みイメージに InspectorScan をかける。配備時には運用担当が更新できる release タグを使い、タグの現在値から配備する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "ソース検査は有用だが、最終イメージに追加されたベース OS のパッケージまで検査したことにはならない。",
+        "通知は配備を止めない。署名は来歴と完全性の確認に役立つが、脆弱性がないことを示すものではない。",
+        "登録済みイメージの重大な検出で後続の配備を止める。内容の指紋であるダイジェストを固定するので、検査済みイメージと配備物が一致する。",
+        "検査後にタグを動かすと別の内容が配備される。署名済みの別版であっても、当該検査に合格したことにはならない。"
+      ],
+      "en": {
+        "stem": "A company builds an application from CodeCommit in CodePipeline and pushes a container image containing application dependencies and base OS packages to ECR. ECR signing is already configured, but even a signed artifact must not reach production if it has a known critical vulnerability. Deployments can occur only through the pipeline. The image deployed must not differ from the one inspected. Which approach best meets these requirements?",
+        "options": [
+          "Run InspectorScan in SourceCodeScan mode immediately after source retrieval. Build from the scanned commit and deploy the resulting signed image.",
+          "Send critical findings from ECR enhanced scanning to the security team. Verify only the signature at deployment and proceed without waiting for findings.",
+          "Push each build with a unique immutable tag and scan that image with InspectorScan in ECRImageScan mode. Allow zero critical findings and deploy the same digest only on success.",
+          "Use InspectorScan on the pushed signed image. At deployment, resolve a mutable release tag that operators can update and deploy its current target."
+        ],
+        "rationales": [
+          "Source scanning is useful, but it does not establish that the base OS packages added to the final image were scanned.",
+          "Notifications do not block deployment. Signatures help verify provenance and integrity, not the absence of vulnerabilities.",
+          "Critical findings in the pushed image block subsequent deployment. Pinning the digest, a fingerprint of the image contents, keeps the deployed artifact identical to the inspected image.",
+          "The tag can move to different contents after scanning. A different signed build did not necessarily pass this scan."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeCommit source action",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-CodeCommit.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "InspectorScan action reference",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-InspectorScan.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR managed signing",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/managed-signing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECR image tag mutability",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-02",
+      "stem": "保険会社は、複数アカウント・リージョンでスタックを使って EBS ボリュームを作成・更新する。一部のチームは AWS CDK、別のチームは手書きの CloudFormation を使う。暗号化に承認済みの AWS KMS キーを指定しない対象スタックの作成・更新を、適用前にどちらの経路でも拒否したい。承認済みの Guard ルールは用意済みで、直接の EC2 API 操作は別のアクセス制御で禁止済みである。どの設計が最適か。",
+      "options": [
+        "ルール相当の CDK Aspects を各チームの CDK Stage に追加し、全チームが同じ StackSets でスタックを展開する。",
+        "対象アカウントとリージョンへ StackSets で Guard Hook を展開する。対象のボリュームの作成・更新に適用し、違反時は FAIL にする。",
+        "StackSets で Guard Hook を全対象へ配り、WARN モードにして運用担当へ結果を通知する。チームが再提出するまで違反を追跡する。",
+        "AWS Config の変更検出ルールを全対象へ配り、非準拠のリソースを記録して自動修復の対象へ入れる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "CDK の構成を生成するときには検査できるが、手書き CloudFormation の経路には CDK の検査がない。",
+        "同じ CloudFormation の事前検査で両経路を扱う。違反時は警告だけでなく適用が止まる。",
+        "WARN は違反を知らせるが、違反した操作を拒否しない。通知や追跡は強制の代わりにならない。",
+        "作成後の検出と修復には役立つが、この設計では違反リソースが作られる前に拒否できない。"
+      ],
+      "en": {
+        "stem": "An insurer creates and updates EBS volumes using stacks across accounts and Regions. Some teams use the AWS CDK; others write CloudFormation templates by hand. Both paths must reject in-scope stack creates and updates before provisioning when the approved AWS KMS key is not specified. The approved Guard rule already exists, and separate access controls prohibit direct EC2 API changes. Which design best meets these requirements?",
+        "options": [
+          "Add equivalent CDK Aspects to each team’s CDK Stage and use the same StackSets to deploy all stacks.",
+          "Deploy a Guard Hook with StackSets to each target account and Region. Apply it to creation and updates of the relevant volumes and set the failure mode to FAIL.",
+          "Deploy a Guard Hook with StackSets to all targets, set WARN mode, and notify operations. Track violations until the team resubmits.",
+          "Deploy an AWS Config change-triggered rule to all targets and record noncompliant resources for automatic remediation."
+        ],
+        "rationales": [
+          "This validates during CDK synthesis, but hand-written CloudFormation does not pass through that CDK check.",
+          "A common CloudFormation pre-provisioning check covers both paths. A violation stops provisioning rather than only warning about it.",
+          "WARN reports violations without rejecting the offending operation. Notification and tracking do not provide enforcement.",
+          "This can detect and remediate after creation, but does not reject the violating resource before provisioning."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS::CloudFormation::GuardHook",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-guardhook.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation StackSets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aspects and AWS CDK",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-03",
+      "stem": "動画の入稿 API と変換サービスが、EC2 ノード上の Amazon EKS で動く。遅い要求をつないで追える計測はまだない。運用担当は、特定の要求のどの呼び出しで遅れたかを AWS X-Ray で追う一方、負荷試験の時間帯に特定の Pod やノードの CPU・メモリが圧迫されていないかを別の指標で確認したい。標準の仕組みを使うには、どの二つを組み合わせるか。",
+      "options": [
+        "両サービスを AWS Distro for OpenTelemetry で計測し、サービス間で要求のトレース情報を引き継ぐ。処理区間の記録を X-Ray へ送る。",
+        "片方のサービスだけにトレースを追加し、もう片方のログと時刻が近ければ同一要求として扱う。",
+        "各ノードの EC2 CPU メトリクスだけを集計し、その時間帯の変換時間をしきい値と比べる。",
+        "クラスターログを CloudWatch Logs に保管し、ログの取込件数をリソース逼迫の指標とする。",
+        "EKS の CloudWatch Observability アドオンなどで Container Insights を有効にし、Pod とノードの CPU・メモリ指標を負荷試験の時間帯で確認する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "同じトレースに処理区間をつなぐと、API から変換サービスに至るまでの所要時間を呼び出しごとに確認できる。",
+        "並行した要求は同時刻に発生し得る。トレース情報の伝播と両サービスの記録がなければ、要求ごとの区間を確実につなげない。",
+        "ノード CPU の比較だけでは Pod 単位のメモリ状況や、特定の要求の遅い区間が分からない。",
+        "ログが増える理由は多く、CPU やメモリを使い切りかけていることを直接示さない。",
+        "基盤と配置単位の指標を取得し、要求を追うトレースとは別に資源の圧迫を判断できる。"
+      ],
+      "en": {
+        "stem": "A video ingestion API and a conversion service run on Amazon EKS with EC2 nodes. They are not instrumented to trace a slow request across services. Operations wants to identify in AWS X-Ray which call was slow for a given request and separately check whether specific Pods or nodes experienced CPU and memory pressure during load testing. Which two actions use standard tooling to meet these requirements?",
+        "options": [
+          "Instrument both services with AWS Distro for OpenTelemetry, propagate request trace context between services, and export spans to X-Ray.",
+          "Add traces to one service only, and match the other service’s logs by nearby timestamps.",
+          "Aggregate only the EC2 CPU metric per node and compare conversion duration against a threshold for the same time interval.",
+          "Store the cluster logs in CloudWatch Logs and use ingested log counts as a measure of resource pressure.",
+          "Enable Container Insights through the EKS CloudWatch Observability add-on or equivalent setup. Examine Pod and node CPU and memory metrics during the load test."
+        ],
+        "rationales": [
+          "Joining spans into one trace exposes duration by call from the API to the conversion service.",
+          "Concurrent requests can share timestamps. Without propagation and spans from both services, individual request paths are unreliable.",
+          "Node CPU alone does not reveal Pod-level memory pressure or the slow segment of a specific request.",
+          "There are many causes of increased log volume. It is not a direct measure of near-exhausted CPU or memory.",
+          "Infrastructure and workload metrics show resource pressure separately from the trace of an individual request."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Supported instrumentation setups",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Getting-Started-App-Signals.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Monitor EKS cluster data with CloudWatch",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/cloudwatch.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Container Insights for Amazon EKS",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-04",
+      "stem": "社内の経費精算サイトは、専用 VPC の内部ロードバランサーにあり、インターネットへの出入口がない。利用者のいない夜も、ログイン後に試験用の申請を参照し、期待する画面が表示されるかを定期検査したい。監視用リソースはプライベート接続だけを使い、アプリを公開したり監視用サーバーを管理したりしない。どの構成が適切か。",
+      "options": [
+        "実利用者のブラウザーに CloudWatch RUM を追加し、夜間にページ表示の記録がなくなったらログイン障害として通知する。",
+        "Application Signals のサイト認証処理のメトリクスを使い、夜間はリクエストがなくても認証から画面確認まで成功したと判断する。",
+        "内部ロードバランサーのターゲットヘルスチェックでログインページの HTTP 200 を確認し、その結果を業務画面の表示確認とする。",
+        "VPC 内の CloudWatch Synthetics カナリアに試験操作と画面確認を登録する。CloudWatch へのメトリクスと S3 への成果物にプライベートエンドポイントを使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "RUM は実利用の記録であり、利用者がいなければ試験を起こさない。観測ゼロはログイン失敗を示さない。",
+        "メトリクスは実行された処理を示す。リクエストを作らなければ操作一連を検証できない。",
+        "入口が応答しても、ログイン後の申請参照や画面描画は未検査のまま。",
+        "カナリアは利用者がいなくても定期的に試験を実行する。VPC からアプリへ到達し、結果もプライベート経路で送れる。"
+      ],
+      "en": {
+        "stem": "An internal expense site sits behind an internal load balancer in a dedicated VPC with no internet path. Even overnight without users, the team wants regular checks that log in, view a test claim, and verify that the expected screen is displayed. Monitoring must use private connectivity only, without publishing the app or managing monitoring servers. Which design is appropriate?",
+        "options": [
+          "Add CloudWatch RUM to users’ actual browsers and alert on an authentication fault when page-view observations disappear overnight.",
+          "Use Application Signals metrics for authentication and treat a night without requests as a successful authentication and screen check.",
+          "Use the internal load balancer’s target health check to verify HTTP 200 on the login page and treat it as proof that the expense screen renders.",
+          "Configure a CloudWatch Synthetics canary in the VPC to execute the test workflow and check the screen. Use private endpoints for CloudWatch metrics and S3 artifacts."
+        ],
+        "rationales": [
+          "RUM observes real usage and does not generate tests when there are no users. No observations do not prove authentication failed.",
+          "Metrics describe requests that occurred. Without generating a request, this does not exercise the workflow.",
+          "A responding entry page does not check the authenticated claim lookup or screen rendering.",
+          "A canary runs scheduled tests even when there are no users. It can reach the private application and publish its results over private paths."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Running a canary on a VPC",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries_VPC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Synthetic monitoring",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch RUM",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-05",
+      "stem": "ある会社は来月の公開日に、同じアカウントとリージョンで標準ファミリーのオンデマンド EC2 を増やす。最近の使用は 120 vCPU（仮想 CPU）だが、他の部署の使用を含めると公開日の計画は 960 vCPU。現在適用されている調整可能な上限は 768 vCPU で、構成やリージョンは変えられない。上限に達して公開直後の起動が失敗しないようにするには、どの計画が適切か。",
+      "options": [
+        "対象アカウントとリージョンの該当する vCPU 上限を事前に引き上げ申請する。公開前に承認結果と実際の適用上限を確認し、利用率を監視する。",
+        "Service Quotas 自動管理を Auto-Adjust にし、現在の利用率を維持したまま公開日まで自動引き上げを待つ。",
+        "Auto Scaling の最大サイズと希望サイズを公開日の台数に設定し、起動失敗はヘルスチェックによる交換で吸収する。",
+        "すでに足りている別リージョンの vCPU 上限を確認し、同じアカウント内の空き枠として公開日に利用する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "予測した需要は平常時の実績ではなく上限を超える。申請だけでは上限は変わらないので、適用済みの値と余力を確認する。",
+        "現在の使用量は低く、使用率に応じて申請する仕組みは、将来の増員予定だけでは動かない。申請や承認にも時間を要し得る。",
+        "グループ台数の設定は EC2 のアカウント別・リージョン別の上限を変えない。交換を繰り返しても上限は同じ。",
+        "上限はリージョン単位で適用される。別リージョンの余力を、公開先の起動に使うことはできない。"
+      ],
+      "en": {
+        "stem": "A company will add Standard-family On-Demand EC2 capacity on launch day next month in the same account and Region. Recent usage is 120 virtual CPUs (vCPUs), but total planned launch-day demand including other teams is 960 vCPUs. The currently applied adjustable quota is 768 vCPUs, and the configuration and Region cannot change. Which plan best prevents launch failures due to the quota?",
+        "options": [
+          "Request an increase for the applicable vCPU quota in the target account and Region before launch. Verify approval and the applied quota before launch and monitor utilization.",
+          "Enable Service Quotas Automatic Management in Auto-Adjust mode and wait for an increase before launch while current utilization remains unchanged.",
+          "Set Auto Scaling maximum and desired capacity to the launch-day instance count and rely on health-check replacement to absorb launch failures.",
+          "Check unused vCPU quota in another Region and rely on that headroom within the same account on launch day."
+        ],
+        "rationales": [
+          "Projected demand exceeds the quota despite low current usage. A request is not an applied increase, so verify the effective value and headroom.",
+          "Current utilization is low. A usage-based request mechanism does not trigger solely from planned future demand, and approval can take time.",
+          "Auto Scaling group limits do not change EC2 account and Region quotas. Repeated replacements still face the same quota.",
+          "Quotas apply by Region. Headroom in another Region cannot be used for launches in the target Region."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 service quotas",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Requesting a quota increase",
+          "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/request-quota-increase.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Service Quotas Automatic Management",
+          "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/automatic-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-06",
+      "stem": "社内の文書要約サービスは Amazon Bedrock を同期呼び出しする。候補モデルへの変更後、最近増えた書式の文書で品質が落ちていないことを公開前に調べたい。公開後は少数の一時的なスロットリングを吸収したいが、エラーの種類を問わず再試行を続けたり、同じ依頼 ID の結果を上書きしたりしてはならない。どの二つを組み合わせるか。",
+      "options": [
+        "候補モデルのトークン数と遅延を現行モデルと比較し、値が近ければ書式別の要約品質も同じと判断する。",
+        "最近の書式を含む承認済みの同一データで Bedrock Evaluations を実施し、現行と候補モデルの結果を事前に決めた品質基準で比較する。",
+        "すべてのエラーに対して一定間隔で再実行し、毎回新しい依頼 ID を割り当て、最後に完了した出力を業務結果とする。",
+        "一時的なスロットリングだけを対象に、待ち時間を段階的に伸ばしてばらつかせ、回数を制限する。同じ依頼 ID の未登録時だけ結果を保存する。",
+        "認可エラーとスロットリングを同じ規則で再試行し、依頼 ID をキーとして毎回無条件に結果を書き込む。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "速度や出力量は運用指標。新しい書式から重要情報を落とさずに要約したかは別途評価が必要。",
+        "同じ入力と基準で比較すれば、書式の変化を含めた品質低下をモデル切替前に判断できる。",
+        "入力や権限のエラーまで繰り返すうえ、再実行が別の業務依頼として扱われ、結果の重複も防げない。",
+        "再試行の同時集中を減らし、ID を変えず条件付きで書くことで後着の結果で確定値を上書きしない。モデル呼び出し自体の重複を防ぐ保証ではない。",
+        "認可エラーが再試行で解決するとは限らない。ID を同じにしても無条件の書き込みは既存結果を上書きする。"
+      ],
+      "en": {
+        "stem": "An internal summarization service invokes Amazon Bedrock synchronously. Before switching models, the team must check whether quality regresses on document formats that have recently become more common. In production it wants to absorb occasional transient throttling, but must not retry indefinitely across error types or overwrite a result for the same request ID. Which two actions should it combine?",
+        "options": [
+          "Compare token counts and latency for the candidate and current models and treat similar values as proof of equal summary quality across formats.",
+          "Evaluate both models in Bedrock Evaluations with the same approved dataset containing recent formats, and compare their results against predetermined quality criteria.",
+          "Retry every error at a fixed interval, assign a new request ID each time, and use the last completed output as the business result.",
+          "Retry transient throttling with bounded attempts and exponential backoff with jitter. Store the result only if the original request ID does not already exist.",
+          "Apply the same retry rule to authorization and throttling errors, and write each result unconditionally under the request ID."
+        ],
+        "rationales": [
+          "Latency and output size are operational metrics. They do not show whether summaries preserve key information in the new formats.",
+          "Using the same inputs and criteria makes it possible to detect quality regression on changing formats before switching models.",
+          "This keeps retrying invalid input and authorization failures. New IDs also turn retries into separate requests rather than preventing duplicate results.",
+          "This spreads retries and prevents later results from replacing the committed outcome through a conditional write on the original ID. It does not guarantee that the model was invoked only once.",
+          "Retries do not necessarily resolve authorization errors. Unconditional writes still overwrite a result even if the request ID is stable."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Prompt datasets for Bedrock model evaluation",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Troubleshooting Bedrock API error codes",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB conditional PutItem",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_PutItem.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
