@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "skills": {
+    "1.1.1": {
+      "status": "partial",
+      "checked": "2026-12-13",
+      "commit": "08009218434dad28a7995bee64a3c8932545251e",
+      "summary": "設計例を読み、配送・順序と外部システムの業務結果を区別できる本文を確認。",
+      "references": [
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "1. 注文ファンアウト：請求と在庫に別々に届ける",
+          "explains": "SNSと独立したSQSキューで下流の停止や処理速度の影響を分離する。",
+          "sha256": "728684c173753030d3c01da5d249a906fb81b34d340869380a1f03a3453bf658"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "2. SQS FIFO：順序を守る範囲と二重登録を分ける",
+          "explains": "FIFOで順序を保証する範囲と重複排除の範囲を区別する。",
+          "sha256": "5ca4ba00bdac6a6224fe918b20e037d119f43e4744aee8f9241502ae325c8b32"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "5. Kinesis：どの位置から読み直すかを決める",
+          "explains": "Kinesisのパーティションキー、シャード、コンシューマー別の読み直しの判断。",
+          "sha256": "b2b6b946c5ea9cb34888c0a7613e391e7330e86df59274388aa6c77596940edf"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "6. 冪等性：配送と外部システムへの書き込みは別",
+          "explains": "条件付き書き込みと業務上の冪等性。",
+          "sha256": "b8b19fb85b4ba17d9a7a7e0f5a7bf1b9257c8563b4a7f3e15920bf1904d35324"
+        }
+      ],
+      "gap": "Day 02 の改稿済み設問とカードが揃った状態で、複数選択肢を含む設計判断と記憶事項を照合する。"
+    },
+    "1.1.5": {
+      "status": "partial",
+      "checked": "2026-12-13",
+      "commit": "08009218434dad28a7995bee64a3c8932545251e",
+      "summary": "アカウントの境界とリージョンの境界を分け、宛先バスの対応と権限を照合。",
+      "references": [
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
+          "explains": "送信ルール、実行ロール、受信バス方針、対応リージョン、拡張バスと転送制約の切り分け。",
+          "sha256": "efb52193e275b2ed47684746c5d8b5de0a04d1009be8b059bb032d6a398232d4"
+        }
+      ],
+      "gap": "対応する日英問題と暗記カードの改稿結果に対し、新規権限と中継制約を突き合わせる。"
+    },
+    "2.3.4": {
+      "status": "partial",
+      "checked": "2026-12-13",
+      "commit": "08009218434dad28a7995bee64a3c8932545251e",
+      "summary": "Day 01でIAMが与える許可とOrganizationsのSCPによる上限が別であると確認。",
+      "references": [
+        {
+          "role": "lesson",
+          "path": "docs/content/01.json",
+          "anchor": "0-2. AWSと利用者の責任、IAMとSCP",
+          "explains": "SCPは権限の上限を決めるが権限を付与しない。適用対象と管理アカウントの例外を説明。",
+          "sha256": "f5686ea2630ad6f605611bde9ab2a106ece82a8fe9b0e32bccb1640624174942"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/01.json",
+          "anchor": "01-F17",
+          "explains": "OUに設定したSCPの許可だけではメンバーアカウントのロールに権限が付かない。",
+          "sha256": "1233c312f511847139af122b76156a8b96ece4f62a1f439375ea4c0637e99988"
+        }
+      ],
+      "gap": "主講義と日英設問で、RCPとSCPが制約する対象の違いと両方を組み合わせる設計を確認する。"
+    }
+  },
+  "services": {
+    "Amazon SQS": {
+      "status": "verified",
+      "checked": "2026-12-13",
+      "commit": "08009218434dad28a7995bee64a3c8932545251e",
+      "summary": "SQSの基礎、順序、待ち行列の状態遷移、障害復旧とサービス選択を構造化済み本文で確認。",
+      "references": [
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "understanding",
+          "explains": "メッセージを消費側が取得する待ち行列の基本機能。",
+          "sha256": "ae201399e48e69f264acea70034190429b587082a0a548fd223dc9b359ec2b40"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "lifecycle",
+          "explains": "受信、不可視、削除、再取得と失敗隔離を公式アイコン図とともに説明。",
+          "sha256": "d4d490c639dc15656cb7e5b41f2c8441ebc0cd055e91ea31973a23a9e3cc34d2"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "comparisons",
+          "explains": "標準とFIFOの重複・順序・並列性、SNSやEventBridgeとの違い。",
+          "sha256": "3cfb595cf15ff42ff7a8dd86f38b2c8c5b95643dd3fca052d0f5836b9fc12ef3"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "memorization",
+          "explains": "可視性、長いポーリング、保持期間などを設定と保証に分けて整理。",
+          "sha256": "f76db1fea1327466af6b28e0f050c8369c93c4d8f70ff088d4ae7e29e9da681b"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "cases-more",
+          "explains": "順序の単位、接続と権限の切り分け。",
+          "sha256": "73487e5f2875fa0de8980b71ecc5be696177c90752a7f1480d84398f7549a7a3"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S20.json",
+          "anchor": "pitfalls",
+          "explains": "原因修正後の復旧、再処理と業務の冪等性。",
+          "sha256": "08a4dc7e97ba04a91141cdcf82b96f291c852d11a8709ac34fe183548d1d16e6"
+        }
+      ]
+    },
+    "Amazon SNS": {
+      "status": "partial",
+      "checked": "2026-12-13",
+      "commit": "08009218434dad28a7995bee64a3c8932545251e",
+      "summary": "発行・購読、配信の選別と順序、障害側の隔離の本文を確認。",
+      "references": [
+        {
+          "role": "service",
+          "path": "docs/service-details/S21.json",
+          "anchor": "understanding",
+          "explains": "トピックと発行・購読先の役割。",
+          "sha256": "48be671eb1abcdf6980ceb60e6f062466f8b8fd42af27ad1848af10b1c0e7150"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S21.json",
+          "anchor": "memorization",
+          "explains": "購読時の選別条件とメッセージ形式、FIFOの適用条件。",
+          "sha256": "8dddabbb6267dd18524d6b5c34b5bfc2f20a1dd52ba4ac77b597e580d633822a"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S21.json",
+          "anchor": "cases",
+          "explains": "注文で複数購読先へ配り、それぞれのキューで処理する設計。",
+          "sha256": "363c8753937bb5ba22b2645787f70a65e1f17525e35e7589ca42e1cb8abe356f"
+        },
+        {
+          "role": "service",
+          "path": "docs/service-details/S21.json",
+          "anchor": "pitfalls",
+          "explains": "SNSの配送失敗と購読先の業務処理失敗の責任分界。",
+          "sha256": "c4e11db68b9a54e6ac01469b44a9b42505c20743e115d5e7d4b57c09206388f7"
+        }
+      ],
+      "gap": "配信先別の設計判断と復旧・費用上の制約を比較節まで含めて再確認する。"
+    }
+  }
+}
