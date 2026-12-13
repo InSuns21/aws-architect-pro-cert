@@ -4,7 +4,8 @@
   "overview": "AWS Lambdaは、APIの呼び出しやデータの到着をきっかけに、サーバーを管理せずコードを実行するサービスです。本編は従来のLambdaに当たるEvent Functionsの設計と障害対応を扱います。",
   "understanding": [
     "Event Functionsはイベントを受けてハンドラーを実行する。起動時に実行環境を初期化し、実行環境の再利用を前提にせず進捗は外部に保存する。",
-    "同期・直接非同期・イベントソースマッピングで再試行と失敗隔離を担う主体が異なる。AWSは基盤、利用者は業務コード・権限・監視・再処理を担う。"
+    "同期・直接非同期・イベントソースマッピングで再試行と失敗隔離を担う主体が異なる。AWSは基盤、利用者は業務コード・権限・監視・再処理を担う。",
+    "HTTPサーバーをそのまま受け付けるWeb Functionsと、利用者ごとのOS環境を保持するMicroVMsは、イベントごとにハンドラーを呼ぶEvent Functionsとは役割が違う。Managed InstancesはEvent Functionsの容量方式。"
   ],
   "memorization": [
     "予約済み同時実行（Reserved concurrency）：関数専用の同時実行枠の確保であり、同時に上限。初期化済み環境は用意しない。設定そのものに追加料金は不要。",
@@ -12,25 +13,31 @@
     "SQS入力の最大同時実行数：ESMごとの上限。複数キューを同じ関数に接続したら、全キューの上限合計を関数の予約枠以下にする。同期呼び出しなども同じ関数にあるならその余裕を残す。",
     "ESMの専用読み取り枠（Provisioned mode）：キューを確認する担当（Poller）の最小・最大数を設定する。関数環境の事前初期化ではない。SQSのESMでは最大同時実行数設定と併用できない。",
     "必要な同時実行数：平均の概算は、1秒あたりの呼び出し回数×平均実行秒数。200回/秒×0.25秒なら平均50。突発負荷・別関数の枠・下流の上限は別途評価。",
-    "現在の実行時間上限：2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのESMは15分）。Web FunctionsのHTTPは最大15分で別枠。",
+    "現在の実行時間上限：2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのイベントソースマッピングは対象外）。Web FunctionsのHTTPは最大15分で別枠。",
     "SQSの可視性タイムアウト：受信したメッセージを他の受信から一時的に隠す期間。AWSは関数タイムアウトの6倍以上を推奨。まとめ待ち時間も設定する場合はその時間を足す。",
-    "SQSの部分失敗応答：ReportBatchItemFailuresを有効にし、失敗した項目IDを返す。例外で終了すると全件失敗。FIFOは失敗時に止め、失敗分と未処理分を返して順序を守る。"
+    "SQSの部分失敗応答：ReportBatchItemFailuresを有効にし、失敗した項目IDを返す。例外で終了すると全件失敗。FIFOは失敗時に止め、失敗分と未処理分を返して順序を守る。",
+    "Web FunctionsのHTTP上限は最大15分、Durable Executionは別の総実行時間。Durableをイベントソースマッピングから呼ぶ場合、総実行はその呼出しに適用される関数タイムアウトを超えられない。"
   ],
   "comparisons": [
     "AWS Fargate：常時稼働するコンテナ、1回が長いバッチ、実行環境の自由度が必要。 タスクのCPU・メモリなどの稼働量に課金。イメージ、タスクやサービスの運用が必要。",
     "AWS Step Functions：複数処理の分岐・進捗・待機・再試行を可視化し、処理を別サービスに委ねる。 料金の単位はStandardとExpressで異なる。業務コードは関数などの実行先が持つ。コードで複数段階を定義し途中状態を保存するLambda Durable Functionsも比較する。",
-    "Amazon EC2：OS・ネットワーク・常駐処理まで制御したい。 起動中の費用、容量計画やパッチ管理を担う。単発イベント処理だけなら管理が増えやすい。"
+    "Amazon EC2：OS・ネットワーク・常駐処理まで制御したい。 起動中の費用、容量計画やパッチ管理を担う。単発イベント処理だけなら管理が増えやすい。",
+    "Durable Functions：待機と再開を既存Lambdaのコードで管理する。チェックポイントにない外部処理は再実行され得る。Step Functionsは業務手順を状態機械に切り離す選択肢。"
   ],
   "cases": [
     "注文受付と在庫更新：API Gatewayから受付Lambdaを呼びSQSで仕事を受理。作業Lambdaで重複を防いで在庫更新し、滞留と再試行を監視する。",
-    "画像処理：S3イベントからLambdaを直接非同期で起動し、別バケットへ出力。限定した権限、重複・再帰の対策、失敗時の出力先を設ける。"
+    "画像処理：S3イベントからLambdaを直接非同期で起動し、別バケットへ出力。限定した権限、重複・再帰の対策、失敗時の出力先を設ける。",
+    "既存HTTPアプリ：サーバーを動かしたままWeb FunctionsのTLSエンドポイントへHTTPで接続。認証、同時処理、再配備時の切替を確認し、業務状態は外部DBへ保存。",
+    "利用者ごとの処理セッション：MicroVMごとに実行環境を分離し、休止と再開を比較。長期成果物は外部保管し、接続許可とインターネットへの経路を別に決める。",
+    "承認待ちの段階処理：Durable Functionsのチェックポイントを使い、外部台帳への書込みは業務キーで照合・重複防止。"
   ],
   "pitfalls": [
     "予約済み同時実行を増やせばコールドスタートがなくなる。 → 実行枠だけを確保する。重要な公開版の応答遅延対策は初期化済み環境を購入する方式などと比較。",
     "SQS連携でLambdaの非同期DLQを設定すれば十分。 → SQSからはESMが関数を同期呼び出しする。入力キューの再配信・DLQと、成功済み項目を繰り返さない応答を設計。",
     "同じ外部処理は一度しか呼ばれない。 → イベントは重複することがある。冪等性（同じ業務入力を再処理しても結果を重ねない性質）を業務キーと外部システムの仕組みで確保。",
     "関数をVPCのパブリックサブネットに付ければ、インターネットに出られる。 → VPC（AWS上の専用ネットワーク）に接続した関数にはパブリックIPv4が付かない。インターネット向けにはNAT（内部の通信を外へ出す仕組み）等、対応AWSサービスにはVPCエンドポイント（公開インターネットを通らない接続口）を検討。",
-    "同時実行枠を増やせばすべて解決する。 → 下流DBの接続数や取引先の受付上限を超えないようにする。要求数、実行時間、処理枠不足、滞留を分けて監視。"
+    "同時実行枠を増やせばすべて解決する。 → 下流DBの接続数や取引先の受付上限を超えないようにする。要求数、実行時間、処理枠不足、滞留を分けて監視。",
+    "Durableの再開で外部処理まで一度だけにできる、は誤り。外部確定が成功し進捗未記録なら、同じ処理が走り得る。また「MicroVM休止中の計算費がない」は、保持や読み書きの費用もないという意味ではない。"
   ],
   "sections": [
     {
@@ -89,7 +96,7 @@
         {
           "type": "note",
           "title": "Lambdaの種類",
-          "text": "このページの中心は従来のLambdaに当たるEvent Functionsです。Web FunctionsはHTTPアプリ向けの別タイプ、MicroVMsはより長く動くセッション向け。Managed InstancesはEvent Functionsの容量方式であり、別の呼び出し方式ではありません。"
+          "text": "このページの前半は、SAP-C03の設計判断に使うイベント単位の実行・再試行・権限を扱います。後半で、HTTPサーバーを稼働させるWeb Functions、利用者ごとの実行環境を保つMicroVMs、待機と再開をコードに書くDurable Functionsと区別します。Managed InstancesはEvent Functionsの容量方式です。"
         }
       ]
     },
@@ -181,7 +188,7 @@
             ],
             [
               "現在の実行時間上限",
-              "2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのESMは15分）。Web FunctionsのHTTPは最大15分で別枠。"
+              "2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのイベントソースマッピングは対象外）。Web FunctionsのHTTPは最大15分で別枠。"
             ],
             [
               "SQSの可視性タイムアウト",
@@ -310,6 +317,105 @@
           ]
         }
       ]
+    },
+    {
+      "key": "form-factors",
+      "title": "イベント・HTTPサーバー・利用者ごとの実行環境を選ぶ",
+      "body": "画像の加工、既存HTTP API、利用者ごとの作業環境は、始め方と残す状態が違います。正式なサービス名では、関数呼び出しを入口にするEvent Functions、HTTPサーバーを動かすWeb Functions、OS単位で環境を扱うMicroVMsです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入口と状態の持ち主",
+          "rows": [
+            [
+              "用途",
+              "選ぶ方式",
+              "通信・状態と障害時の判断"
+            ],
+            [
+              "S3画像が届くたび、一回ずつ加工",
+              "Event Functions。イベントを受けて用意した入口関数（ハンドラー）を実行。",
+              "入力・出力はS3などに保存し、次の呼出しが同じ環境に来るとは考えない。通知の重複を見込み、出力キーで二重加工や再帰を防ぐ。"
+            ],
+            [
+              "既存のHTTP APIをサーバーとして動かす",
+              "Web Functions。標準的なWebフレームワークのルーティングを保持し、AWSが管理するTLS付きエンドポイントを使える。",
+              "一つの実行環境が複数のHTTPリクエストを並行処理できる。HTTPの認証・入口設定と、下流DBへの接続を別々に確認。実行環境を増減しても読めるよう、注文・セッションの正本は外部保存する。アップデートは変更できない版（リビジョン）を作り、旧版への経路変更も試す。"
+            ],
+            [
+              "利用者ごとに作業を隔離し、一時中断後も続きを処理",
+              "MicroVMs。各利用者・セッション・仕事ごとに、小さなOS環境を分ける。",
+              "休止と再開ではメモリ・ディスクの状態を保つ。終了とは別で、長期の成果物は外部保存。必要なHTTPS入口と認証を決め、既定の公開インターネット向け通信を残すべきか、VPCへの送信経路を使うかを評価する。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "同じトラフィックでも見るメーターが違う（2026年12月確認）",
+          "rows": [
+            [
+              "方式",
+              "先に見積もる量"
+            ],
+            [
+              "Event Functions（オンデマンド）",
+              "呼出回数と、割当メモリ×実行時間。Managed Instancesは同方式の容量選択で、利用する実行基盤に応じた別の料金を確認する。"
+            ],
+            [
+              "Web Functions",
+              "HTTP要求数、CPUを実際に使用した時間、実行環境が稼働中に使用したメモリ。CPU・メモリを並行要求で共有できる。HTTPリクエストの設定上限は15分。"
+            ],
+            [
+              "MicroVMs",
+              "稼働中のCPU・メモリ、休止や起動時の状態コピー（スナップショット）の読書き・保管、通信。休止中の計算料金がなくても、状態保存は別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "試験範囲の読み方",
+          "text": "SAP-C03公式はAWS Lambdaを対象に含め、スキル1.1.4ではAWS Step FunctionsとDurable Functionsを複数段階の処理を再開可能にする設計の例として明示しています。イベントの入口、再試行、権限、容量とあわせて設計を学びます。Web FunctionsとMicroVMsは現行製品の選び分けを補うもので、それぞれの方式名が直接出題されるとは断定しません。"
+        }
+      ]
+    },
+    {
+      "key": "durable",
+      "title": "耐久処理：待機後に再開し、外部の二重確定を防ぐ",
+      "body": "申込受付→承認待ち→外部台帳への反映をLambdaコードで書きたいとします。Durable Functionsでは、完了した段階や待機をチェックポイント（保存した進捗）として記録します。再開時はコードの先頭から再生しますが、完了を記録済みの段階は保存結果を使い、処理をもう一度実行しません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "台帳に書き込めた直後に実行が途切れる場合",
+          "ordered": true,
+          "items": [
+            "申込IDを決め、承認待ちと外部台帳更新を別の段階にする。承認通知を待つ間は、関数を動かし続けずに実行を一時停止する。",
+            "台帳が更新を確定してから、Lambdaがその段階の完了を記録する前に停止する場合がある。次の実行は同じ段階へ来る可能性がある。台帳に申込IDの一意性を設け、条件付き更新や同じキーで結果を返すAPIを使う。",
+            "応答が失われた場合は申込IDで台帳の結果を照合する。実行名で同じ開始要求をまとめることと、段階の途中にある外部書込みを二重にしないことは別。時間・乱数・外部操作は、再生結果がずれないように段階の中で扱う。"
+          ]
+        },
+        {
+          "type": "table",
+          "title": "全体の締切、待機料金、実行方式を分ける",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "総実行と個々の呼出し",
+              "対応するDurable Executionの総実行は最大1年。単一呼出しの上限とは別。イベントソースマッピング経由では、総実行もその呼出しに適用される関数タイムアウトまでに収める。"
+            ],
+            [
+              "待ち時間の費用",
+              "オンデマンドで待機操作により停止中の実行時間料金はかからない。再開を含む計算、進捗の操作・記録データ量・保持は別に計上。容量方式ごとの課金を混同しない。"
+            ],
+            [
+              "Step Functionsとの比較",
+              "既存Lambdaのコードが展開・監査の単位であればDurableを比較。分岐や承認、複数サービスへの呼出しを業務手順として関数から独立させ、実行履歴をチームで追うならStep Functionsを比較。どちらでも外部処理の重複防止は必要。"
+            ]
+          ]
+        }
+      ]
     }
   ],
   "diagrams": [
@@ -318,6 +424,12 @@
       "alt": "同じリージョンでAPI Gatewayから受付Lambdaを同期で呼び、受付関数がSQSに注文を投入する。作業Lambdaの読み取り設定がキューを確認して関数へ渡し、在庫をDynamoDBに反映する。繰り返し失敗するメッセージはSQSの隔離キューへ移る。",
       "caption": "受付の成功と業務の完了を分ける例。矢印は注文データの流れで、SQSからLambdaへの直接呼び出しではありません。",
       "section": 5
+    },
+    {
+      "src": "diagrams/services/S15/durable-external-result.svg",
+      "alt": "Durable Functionsが外部のDynamoDB台帳へ書き込み、進捗を保存する前に停止。再開後は同じ申込IDで台帳を照合し、二重確定を防ぐ。",
+      "caption": "外部台帳で記録が確定しても、関数側に完了が記録されているとは限りません。",
+      "section": 9
     }
   ],
   "sources": [
@@ -459,6 +571,56 @@
     {
       "title": "AWS Architecture Icons（2026-07-31版）",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda Web Functionsの実行環境とエンドポイント",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/web-functions-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda Web FunctionsのHTTP上限",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/web-functions-configuration.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda MicroVMsの実行と休止",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/microvms-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda MicroVMsの入口と外向き通信",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/microvms-networking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Durable Functionsの再生とチェックポイント",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Durable Functionsの重複防止と段階の再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-idempotency.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Durable Functionsとイベントソースマッピングの時間制約",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking-esm.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Durable FunctionsとStep Functionsの選び分け",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-step-functions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQイベントソースマッピングの個別制約",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03分野1：スキル1.1.4と耐久ワークフロー",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
       "checked": "2026-12-13"
     }
   ]
