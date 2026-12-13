@@ -8,8 +8,8 @@
       "stem": "動画サービスはコードをビルドし直さずに再生設定だけを段階配布したい。展開中か、全対象に展開した後の定められた期間にエラーが増えたら、自動で前の設定に戻す。どの二つの策を採るか。",
       "options": [
         "全リクエストを新コードへ同時に移す。",
-        "AWS AppConfig の設定プロファイルと段階展開戦略を使い、アプリは AppConfig Agent で設定を取得する。",
-        "CloudWatch アラームを AppConfig 環境の監視対象として登録し、展開後に観測する時間を設定する。",
+        "AppConfig で設定を段階配布し、アプリから動的に取得する。",
+        "監視する CloudWatch アラームと展開後の観測時間を設定する。",
         "AppConfig へ設定を保存するが、アプリは旧ファイルを読み続ける。",
         "環境変数を設定し直せば、起動済みプロセスが監視機能なしに段階的に値を変えると見なす。"
       ],
@@ -28,8 +28,8 @@
         "stem": "A video service needs to roll out playback configuration gradually without rebuilding the application. Automatically revert the setting on errors during rollout or within a defined period after full deployment. Which TWO steps meet the requirements?",
         "options": [
           "Switch all requests to rebuilt code simultaneously.",
-          "Use an AWS AppConfig configuration profile and gradual deployment strategy, with application retrieval through the AppConfig Agent.",
-          "Configure CloudWatch alarm monitoring in the AppConfig environment and set post-deployment bake time.",
+          "Roll out settings gradually with AppConfig and retrieve them dynamically in the app.",
+          "Configure the CloudWatch alarm and post-deployment bake time for rollback.",
           "Store the configuration in AppConfig but keep the application reading the old file.",
           "Assume changing startup environment variables gradually updates running processes without monitoring."
         ],
@@ -410,7 +410,7 @@
       "options": [
         "AWS Cost Explorer でグラフを一度表示し、担当者のアラート購読は作らない。",
         "各部門で AWS Budgets に月額予算だけを設定し、超過予測をいつも平常からの逸脱と同一とみなす。",
-        "管理アカウントで BusinessUnit を対象にする AWS Cost Anomaly Detection のモニターを作り、検出結果を担当先につなぐアラート購読を構成する。",
+        "管理アカウントで、BusinessUnit 別の Cost Anomaly Detection の監視と通知を設定する。",
         "EC2 CPU 使用率の CloudWatch アラームを使い、全サービスの分類別費用の異常を判定する。"
       ],
       "correct": [
@@ -427,7 +427,7 @@
         "options": [
           "View an AWS Cost Explorer chart once and do not configure alert subscriptions.",
           "Create only monthly budgets and treat a forecast overrun as equivalent to unusual spend in every case.",
-          "In the management account, create an AWS Cost Anomaly Detection monitor for BusinessUnit and configure alert subscriptions that route findings to the responsible teams.",
+          "Configure Cost Anomaly Detection and alerts by BusinessUnit in the management account.",
           "Use CloudWatch alarms on EC2 CPU utilization to represent anomalous category-level spending across all services."
         ],
         "rationales": [
@@ -604,7 +604,7 @@
         "部門の予算設定だけ変更し、請求の内訳が予算比率に従って自動配賦されると見なす。",
         "中央アカウントのタグに3部門の名称を書けば、タグに含まれる文字列数で実費が均等分割される。",
         "Cost Categories の分割ルールを作れば、常に詳細な AWS Cost and Usage Report の明細値も書き換えられる。",
-        "費用カテゴリの分割ルールで共有費を固定割合で配賦して画面で確認する。データエクスポートにはその分割結果が反映されないため、精算レポート側でも合意のルールを明示的に適用する。"
+        "画面には分割ルール、精算レポートには同じ割合を用いた独自集計を使う。"
       ],
       "correct": [
         3
@@ -621,7 +621,7 @@
           "Change departmental budgets and assume actual billed line items are automatically allocated in proportion to those budgets.",
           "Put all three names in one central-account tag and assume billing divides the charges by the number of strings.",
           "Create a split charge rule and rely on it to rewrite the detailed AWS Cost and Usage Report line items.",
-          "Apply a fixed split charge rule to view the shared allocation on the cost category page. Apply the same agreed calculation explicitly in the settlement report because the export does not include the split results."
+          "Use a split charge rule in the console and apply the same allocation in the custom report."
         ],
         "rationales": [
           "Budgets are monitoring targets, not an allocation mechanism.",
@@ -651,7 +651,7 @@
         "全拠点を最寄りリージョンの新規バケットに強制し、元バケットを廃止する。",
         "新規メディアを S3 Glacier Deep Archive に入れれば、クライアントと S3 の間のインターネットの伝送が速くなると見なす。",
         "既存の通常エンドポイントだけを使い続け、機能を有効にしただけで全アップロードが加速経路へ移行すると仮定する。",
-        "S3 Transfer Acceleration を有効にし、代表経路で通常と高速化エンドポイントを同等のアップロードで比較する。費用に見合う遠隔クライアントだけを高速化エンドポイントへ設定する。"
+        "通常と加速エンドポイントを比較し、効果のある遠隔拠点だけで S3 Transfer Acceleration を使う。"
       ],
       "correct": [
         3
@@ -668,7 +668,7 @@
           "Force every office to use a new bucket in the nearest Region and retire the original bucket.",
           "Store new media in S3 Glacier Deep Archive and assume that this accelerates client-to-S3 internet transfers.",
           "Continue using only the standard endpoint and assume enabling acceleration automatically moves all uploads to the accelerated path.",
-          "Enable S3 Transfer Acceleration and compare equivalent uploads on standard and accelerated endpoints for representative routes. Configure only remote clients with worthwhile improvements to use the accelerated endpoint."
+          "Benchmark both endpoints, then use S3 Transfer Acceleration only on routes that benefit."
         ],
         "rationales": [
           "This violates the requirement to retain the original bucket location.",
@@ -696,8 +696,8 @@
       "stem": "保険会社の内部 API は、ログイン、申請一覧の取得、詳細の確認の順で使う。実利用がない夜間も異常を検知したい。API は VPC 内からのみ到達できる。二つの対応はどれか。",
       "options": [
         "カナリアを一度起動してスケジュールを無効にする。",
-        "CloudWatch Synthetics のカナリアをスケジュールし、テスト用の主体で3手順を実行して各結果を確認させる。",
-        "カナリアを内部 API に到達する VPC へ配置し、CloudWatch へのメトリクス送信と S3 への成果物保存の経路も用意する。",
+        "Synthetics スクリプトを定期起動し、一連の操作を検証する。",
+        "カナリアを VPC に置き、CloudWatch と S3 へ結果を送れるようにする。",
         "ALB では静的な1エンドポイントだけを確認し、ログインと申請取得を検証済みとみなす。",
         "実ユーザーのブラウザーからのみデータを集め、利用者がいない時間も試験が走ると見なす。"
       ],
@@ -716,8 +716,8 @@
         "stem": "An insurer's internal API is used in sequence: sign in, list claims, and view details. Detect failures overnight without real users. The API is reachable only inside a VPC. Which TWO actions fit?",
         "options": [
           "Run the canary once and disable its schedule.",
-          "Schedule a CloudWatch Synthetics canary with a test identity to execute and verify all three steps.",
-          "Run the canary in a VPC that can reach the API, with routes for CloudWatch metrics and S3 artifacts.",
+          "Schedule a Synthetics script to check the full sequence of operations.",
+          "Run the canary in the VPC and allow delivery to CloudWatch and S3.",
           "Check only one static ALB health endpoint and treat it as proof that signs-in and claim fetches work.",
           "Collect only real-user browser telemetry and assume it runs synthetic tests when no users visit."
         ],
@@ -747,11 +747,11 @@
       "task": "4.1",
       "stem": "工場の新システムは Amazon EFS を使う。オンプレミス NFS のファイルを AWS DataSync で移し、元の数値ユーザーID・グループID・アクセス権を保持しなければならない。新システムへの切替は短くし、初回転送後の差分だけを最終停止時に転送する。二つの対策はどれか。",
       "options": [
-        "EFS アクセスポイントですべてのユーザーIDとグループIDを固定し、元の値も同時に保持する。",
-        "最終切替時にだけ全ファイルのコピーを開始する。",
-        "稼働中に初回転送し、変更分のみを転送する設定で最終書き込み停止後に追加実行し、差分と権限を確認する。",
-        "試験前にファイルのアクセス権を全員書き込み可に変える。",
-        "NFS 源から EFS へのタスクで POSIX 所有権とアクセス権の保持を設定する。EFS への接続に、利用者IDを強制するアクセスポイントを使わない。"
+        "EFS アクセスポイントで移行専用の UID/GID を強制し、全ファイルをその所有者にそろえる。",
+        "元のファイルを停止してから全量転送し、その後に移行先を公開する。",
+        "先行コピー後、元の更新を止めて変更分だけ転送し、権限を検証する。",
+        "テスト用にアクセス権を一律へ直してから移行先に移す。",
+        "POSIX 所有権と権限を保持し、ID を強制しない EFS 接続で転送する。"
       ],
       "correct": [
         2,
@@ -767,11 +767,11 @@
       "en": {
         "stem": "A factory's new system uses Amazon EFS. Migrate files from on-premises NFS using AWS DataSync and preserve numeric user IDs, group IDs, and permissions. Keep the cutover brief by transferring only changes during the final write freeze after the initial transfer. Which TWO actions meet these requirements?",
         "options": [
-          "Set an EFS access point to a fixed user and group ID for all entries and assume original IDs will also be preserved.",
-          "Wait until final cutover to start copying all files.",
-          "Run the first transfer while the source is live, rerun for changed data after stopping final writes, and verify changes and permissions.",
-          "Set universal write permissions before testing.",
-          "Configure POSIX ownership and permission preservation on the NFS-to-EFS task. Do not access EFS through an access point that enforces a different identity."
+          "Enforce a migration UID and GID through the EFS access point so all files share one owner.",
+          "Freeze source writes before the initial full copy and open the destination afterward.",
+          "Copy first, then transfer and verify changes and permissions after freezing source writes.",
+          "Normalize permissions for testing before copying them to the destination.",
+          "Preserve POSIX ownership and permissions over an EFS connection that does not enforce a fixed ID."
         ],
         "rationales": [
           "Forcing one identity cannot faithfully retain multiple original owners.",
@@ -801,9 +801,9 @@
       "options": [
         "本番環境のDBを毎月テスト復元で置き換え、動作しない場合にだけ元へ戻す。",
         "リソースに付く復元テストのタグをすぐ取り除いて、自動クリーンアップを促進する。",
-        "EventBridge が新しい復元状態を受け取ったら検証処理を起動し、検証結果を AWS Backup のテスト結果へ返す。",
+        "EventBridge で復元を検知して検証し、結果を AWS Backup へ返す。",
         "バックアップジョブが成功したときに復元テストを成功と記録し、データベースには接続しない。",
-        "AWS Backup の復元テスト計画で対象リソースとスケジュールを設定し、本番とは分離した環境へ復元する。"
+        "AWS Backup の計画で、分離された環境へ定期復元する。"
       ],
       "correct": [
         2,
@@ -821,9 +821,9 @@
         "options": [
           "Replace the production DB each month with the test restore and roll back only on problems.",
           "Immediately remove the restore-test tag to speed up automatic deletion.",
-          "Trigger a validation workflow from the restore state through EventBridge and report the result to AWS Backup's restore test.",
+          "Use EventBridge to run validation on restore and report the result to AWS Backup.",
           "Mark the restore test successful whenever a backup job succeeds, without connecting to a database.",
-          "Use an AWS Backup restore testing plan for the resource and schedule, restoring into an environment separated from production."
+          "Schedule AWS Backup restore tests into an isolated environment."
         ],
         "rationales": [
           "This violates the no-production-change requirement.",
@@ -852,7 +852,7 @@
       "stem": "DynamoDB のイベント受付テーブルには、長い低負荷期間と予測しにくいピークがある。通常時の未使用容量へ課金される設定を避けたいが、一度だけ計画された広告配信で現在の実績ピークの3倍まで急増する。必要な上限とホットキーでないことは確認済みである。課金方式と急増対策の組み合わせはどれか。",
       "options": [
         "年間を通じて予測される最高値のプロビジョンド容量を固定し、未使用分は課金されないと見なす。",
-        "オンデマンドを基本にし、広告前にウォームスループットを増やすか、十分な時間をかけて負荷を上げてから本番負荷を切り替える。",
+        "オンデマンドを使い、広告前にウォームスループットを確保する。",
         "DynamoDB TTL を有効にして保存項目を削除すれば、広告による書き込みを全量処理できるとみなす。",
         "オンデマンドへ変更すれば実績ピークに関係なく、直後にあらゆる負荷を瞬時に受けられると見なす。"
       ],
@@ -869,7 +869,7 @@
         "stem": "A DynamoDB ingestion table has long quiet periods and unpredictable peaks. Avoid paying for idle provisioned capacity in normal operation, but a scheduled promotion will suddenly raise traffic to three times the established peak. Applicable quotas have been verified and requests are not concentrated on a hot key. Which combination addresses pricing and the surge?",
         "options": [
           "Set fixed provisioned capacity at the highest expected load for the whole year, assuming unused capacity is free.",
-          "Use on-demand as the baseline. Before the promotion, raise warm throughput or ramp up load with enough lead time before shifting all production demand.",
+          "Use on-demand, with warm throughput in place before the promotion.",
           "Enable DynamoDB TTL to delete older items and assume this handles all promotional writes.",
           "Switch to on-demand and assume any load immediately after the change works independently of previous peaks."
         ],
@@ -899,7 +899,7 @@
       "stem": "決済基盤の CloudFormation スタックで更新を自動化している。別のサービス設定を更新する間も、同じスタックの状態保存用資源だけは、デプロイ実行ロールの誤ったテンプレートが削除や置き換えを要求しても通常は実行させない。計画された例外は別権限で扱う。どの構成を使うか。",
       "options": [
         "変更セットを出力するが、保護ポリシーを設定せずに常に自動実行する。",
-        "対象論理 ID に対して Update:Delete と Update:Replace を拒否するスタックポリシーを設け、通常のロールにポリシー上書き権限を与えない。",
+        "該当IDの置換・削除をスタックポリシーで拒否し、通常ロールの上書きを禁じる。",
         "スタックの終了保護だけを有効にし、更新中の個別資源置換も必ず止まるとみなす。",
         "UpdateReplacePolicy の Retain だけで、置換操作自体を失敗させる。"
       ],
@@ -916,7 +916,7 @@
         "stem": "A payments platform automates updates to a CloudFormation stack. During unrelated service updates, the stateful resource must not normally be deleted or replaced even if the deployment role submits an erroneous template. Planned exceptions require separate authority. Which configuration should be used?",
         "options": [
           "Generate a change set but execute it automatically every time without resource protections.",
-          "Set a stack policy denying Update:Delete and Update:Replace for the resource's logical ID. Do not give the normal role permission to override the policy.",
+          "Deny replacement and deletion in the stack policy; deny overrides for the normal role.",
           "Only enable termination protection and assume it always blocks replacement of an individual resource during an update.",
           "Use only Retain in UpdateReplacePolicy to make a replacement operation fail."
         ],
@@ -946,7 +946,7 @@
       "stem": "放送番組の配信元は二つのリージョンに S3 バケットを持ち、対応する S3 Multi-Region Access Point の同じ名前から読み書きする。平常時は片方にトラフィックを送り、障害時に運用担当者がルートを入れ替える。切替した後に未複製の更新が見えず、復旧後に逆方向の変更も反映したい。適切な説明はどれか。",
       "options": [
         "パッシブ側を10%の配分にして、パッシブのまま常に10%を処理する。",
-        "ルーティングをアクティブ／パッシブで用意し、切替の制御とは別に、必要な両方向のレプリケーションと遅延監視を構成する。切替で複製されるとは見なさない。",
+        "アクティブ／パッシブ経路と、必要な両方向のレプリケーションを別に構成する。",
         "バケットのバージョニングを有効にするだけで、両方向へ必ず複製される。",
         "フェイルオーバー制御を実行すれば、その時点ですべての旧バケットオブジェクトが新バケットへ同期される。"
       ],
@@ -963,7 +963,7 @@
         "stem": "A broadcaster has origin S3 buckets in two Regions and uses one supported S3 Multi-Region Access Point name for reads and writes. Normally one Region receives traffic, and operators swap routes during a disruption. They must account for updates still pending at failover and carry changes in the opposite direction after recovery. Which statement is correct?",
         "options": [
           "Set the passive route to a 10% traffic allocation and keep it passive while it processes one-tenth of requests.",
-          "Configure active/passive routing and separately implement appropriate bidirectional replication and lag monitoring. Do not treat a routing change as replication.",
+          "Configure active/passive routing separately from the needed bidirectional replication.",
           "Enabling bucket versioning alone ensures both directions replicate.",
           "Initiating failover synchronizes all objects from the original bucket to the new active bucket immediately."
         ],
@@ -1139,7 +1139,7 @@
       "stem": "配布パイプラインが検証用と本番用を別々にビルドした結果、公開依存ライブラリが途中で更新され、承認済み ZIP と異なる ZIP を配布した。設定だけをデプロイ時に変更し、承認済みの実行物と本番の実行物を同じにしたい。どの設計が適切か。",
       "options": [
         "検証後の ZIP は削除し、承認ログに基づいて本番用を再構成する。",
-        "一度だけ作成した CodePipeline のビルド出力を保持し、同じ実行の同一アーティファクトを検証と本番の入力にする。",
+        "CodePipeline の一度のビルド出力を、検証と本番の両方で使用する。",
         "検証と本番で同じ ZIP のファイル名を使う。",
         "本番で同じブランチから最新版の依存関係を取得して再ビルドする。"
       ],
@@ -1156,7 +1156,7 @@
         "stem": "Separate staging and production builds deployed a ZIP different from the approved ZIP after a public library changed. Inject environment settings at deployment, and ensure the tested artifact and production artifact are identical. Which design is appropriate?",
         "options": [
           "Delete the tested ZIP and reconstruct production output from approval logs.",
-          "Retain one CodePipeline build output and use the same artifact from the same pipeline execution for staging and production.",
+          "Use one CodePipeline build output for both staging and production.",
           "Use the same ZIP filename for staging and production.",
           "Rebuild from the same branch in production with the newest dependencies."
         ],
@@ -1329,7 +1329,7 @@
         "影響を受けた AZ の健全性が確認できないまま、当該 AZ のみに負荷を集中させる。",
         "AWS FIS の実験で障害AZの全依存サービスを一斉に停止し、それを緊急の経路変更に利用する。",
         "Amazon Route 53 のリージョン間切替で本番リージョン全体を停止し、新しい公開URLを発行する。",
-        "事前に対応させたロードバランサーに ARC zonal shift を適用し、問題の AZ からのシフトを開始する。影響と回復を監視し、不要になったら終了する。"
+        "ロードバランサーで ARC zonal shift を開始し、問題の AZ を一時的に除外する。"
       ],
       "correct": [
         3
@@ -1346,7 +1346,7 @@
           "Concentrate all load in the affected AZ before confirming its health.",
           "Use AWS FIS to stop every dependency in the impaired AZ and treat this as emergency routing control.",
           "Stop the entire Region using Amazon Route 53 Regional failover, and publish a new public URL.",
-          "Start an ARC zonal shift for the affected AZ on the previously enabled load balancer. Monitor impact and recovery, and end the shift when no longer needed."
+          "Use ARC zonal shift on the load balancer to temporarily avoid the impaired AZ."
         ],
         "rationales": [
           "Sending traffic into the failure boundary is the opposite of the requirement.",
@@ -1375,7 +1375,7 @@
       "options": [
         "前回のタスク定義を全て廃止してから新しいタスクを起動する。",
         "希望タスク数だけを増やす。",
-        "ECS ローリングのデプロイメントサーキットブレーカーとロールバックを有効にし、戻し先となる完了済みデプロイがあることを確認する。",
+        "ECS のサーキットブレーカーと完了済み版へのロールバックを有効にする。",
         "エラーを一定時間無視し、デプロイ失敗検出を設定しない。"
       ],
       "correct": [
@@ -1392,7 +1392,7 @@
         "options": [
           "Discard all previous task definitions before launching new tasks.",
           "Only increase the desired task count.",
-          "Enable the ECS rolling deployment circuit breaker and rollback, with a completed deployment available as the rollback target.",
+          "Enable the ECS deployment circuit breaker and rollback to a completed deployment.",
           "Ignore errors for a grace period without configuring deployment failure detection."
         ],
         "rationales": [
@@ -1473,7 +1473,7 @@
       "stem": "チケット販売の SaaS で、イベント主催者の一つが持つ極端な負荷が、共用 DB の枯渇を通して他の全主催者の受付に影響する。同じ公開 URL を維持しながら、アプリ独自の障害境界を作り、拡大時は一つの境界に顧客を無制限に追加しない設計を採る。どの方法が適切か。",
       "options": [
         "アプリの計算処理だけ複数セルへ分け、すべてを現在の共用DBに接続する。",
-        "主催者の確定した識別子で振り分ける薄い入口を置き、計算と状態を持つ独立セルを複数構成する。セルごとの限界を決め、限界に近づいたらセルを追加する。",
+        "主催者 ID で独立セルへ振り分け、状態を共有せず、容量はセル追加で拡張する。",
         "一つの巨大なセルだけを使用し、同時処理数を増やすことで顧客間の障害を分離する。",
         "全要求をランダムにどのセルへ送っても、各セルで同じ主催者の状態を書き込まずに一貫して処理できると仮定する。"
       ],
@@ -1490,7 +1490,7 @@
         "stem": "In a ticketing SaaS platform, one organizer creates extreme demand and exhausts a shared database, affecting every organizer. Keep the same public URL, establish application-level fault boundaries, and do not put unlimited customers into one boundary as demand grows. Which design is appropriate?",
         "options": [
           "Divide compute across cells while keeping the current database shared by all of them.",
-          "Use a thin router keyed by stable organizer identity and multiple independent cells with compute and state. Set a per-cell limit and add cells as capacity is approached.",
+          "Route by organizer ID to independent cells with isolated state, adding cells for capacity.",
           "Keep one large cell and add concurrency to isolate failures among customers.",
           "Route every request randomly to any cell and assume consistent organizer state without writing it in each cell."
         ],
@@ -1519,7 +1519,7 @@
       "task": "4.2",
       "stem": "顧客台帳の DynamoDB 項目をバッチ処理が誤って多数削除した。ポイントインタイムリカバリ（PITR）は有効で、削除前の時刻は利用可能な範囲内にある。旧テーブルを証拠として残しながら、当時の台帳を新しいテーブルで復元したい。以前は Streams から更新を処理し、TTL で期限切れ項目を削除していた。二つの作業はどれか。",
       "options": [
-        "復元後に Streams・TTL・PITR等の設定を確認し、必要な項目を構成する。ストリーム利用側は新しいストリームに接続し、検証後にアプリの参照先を変える。",
+        "Streams・TTL 等を設定し直し、検証後に新しいテーブルとストリームへ切り替える。",
         "復元先の名前が変わっても以前のストリーム ARN とアプリ設定をそのまま用い、再接続を確認しない。",
         "削除直前の検証済み時刻を指定して、新しいテーブル名へ PITR 復元する。",
         "PITR を無効にして、削除した項目が DynamoDB Streams に永続的に残ることを頼りにする。",
@@ -1539,7 +1539,7 @@
       "en": {
         "stem": "A faulty batch deleted many items from a DynamoDB customer register. Point-in-time recovery (PITR) is enabled, and the pre-deletion time is within the restorable range. Keep the original table as evidence, and make the earlier data available in a new table. The original used Streams for change processing and TTL to expire records. Which TWO actions are needed?",
         "options": [
-          "After restore, reconfigure Streams, TTL, and PITR as required. Point stream consumers at the new stream and switch application references after validation.",
+          "Reconfigure settings such as Streams and TTL, then switch to the new table and stream after validation.",
           "Reuse the old stream ARN and application settings unchanged and skip reconnect verification.",
           "Restore to a verified moment just before the deletion under a new table name.",
           "Disable PITR and rely on DynamoDB Streams retaining all deleted items permanently.",
@@ -1573,7 +1573,7 @@
       "options": [
         "一方のAZのターゲットをすべて削除すれば、残るNLBノードとクライアントの通信は常に同一AZになるとみなす。",
         "クロスゾーン負荷分散を有効にし続ける。Application Load Balancer と同じように、NLBと対象間のクロスゾーン転送が無償になるとみなす。",
-        "対象ターゲットグループのクロスゾーン負荷分散を無効にし、各AZの処理容量と正常性を検証する。クライアントからNLBまでのAZ間通信は別に測定する。",
+        "対象グループのクロスゾーン負荷分散を停止し、各 AZ の処理容量を確認する。",
         "NLB のアイドルタイムアウトだけを長くし、通信のAZ境界が変わったとみなす。"
       ],
       "correct": [
@@ -1590,7 +1590,7 @@
         "options": [
           "Delete all targets in one AZ and assume the remaining client-to-NLB connections will always be local to each client.",
           "Leave cross-zone load balancing on and assume the NLB target path is free across AZs, as with an Application Load Balancer.",
-          "Disable cross-zone load balancing for the target group and validate capacity and health in each AZ. Measure client-to-NLB cross-zone traffic separately.",
+          "Disable target-group cross-zone balancing and confirm capacity in each AZ.",
           "Increase only the NLB idle timeout and treat it as a change to AZ routing."
         ],
         "rationales": [
@@ -1722,7 +1722,7 @@
       "task": "3.3",
       "stem": "経理部は Savings Plans 購入後もオンデマンド費用が残ると気付いた。追加契約を検討する前に、契約の一時間あたりの約束額が使い切られているかと、割引を適用できる使用量のうちどの部分が対象になったかを分けて確認したい。確認すべき二つの値はどれか。",
       "options": [
-        "カバレッジレポートで、割引適用可能な使用量の費用のうち対象になった割合と残る部分を確認する。",
+        "カバレッジレポートで、適用可能な費用のうち割引を受けた割合を確認する。",
         "CloudWatch の CPU 利用率から契約費が使用された割合を計算する。",
         "カバレッジが低いため、適用可能な使用の内訳や契約利用率を調べずに新しい契約を購入する。",
         "利用率レポートで、購入済みの約束額のうち実際の使用へ適用された割合を確認する。",
@@ -1742,7 +1742,7 @@
       "en": {
         "stem": "Finance still sees On-Demand charges after purchasing Savings Plans. Before adding a commitment, it needs to distinguish whether it uses the hourly amount already committed and what portion of eligible usage costs receives the discount. Which TWO values should it review?",
         "options": [
-          "Check the coverage report for the share of eligible usage costs covered and the remaining uncovered portion.",
+          "Check the coverage report for the eligible usage cost receiving the discount.",
           "Derive the portion of commitment used from CloudWatch CPU utilization.",
           "Buy a new commitment on low coverage without checking eligible usage or utilization.",
           "Check the utilization report for the share of purchased commitment applied to usage.",
@@ -1823,7 +1823,7 @@
       "options": [
         "リージョン内の自動切替を有効にしていれば、別リージョンが必ず自動昇格するまで待つ。",
         "昇格せずに待機側の読み取り接続先へ書き込む。",
-        "待機クラスターを手動で昇格し、昇格確認後にアプリの書き込みを新しい主系へ向ける。複製遅延の影響を確認する。",
+        "待機クラスターを昇格し、確認後に書き込み先を切り替える。",
         "主リージョンが停止していても、新旧リージョンへすべての書き込みを同時に送る。"
       ],
       "correct": [
@@ -1840,7 +1840,7 @@
         "options": [
           "Wait for automatic cross-Region promotion because local automatic failover is enabled.",
           "Write to the secondary reader endpoint without promotion.",
-          "Manually promote the secondary cluster, then redirect application writes after verifying promotion. Assess replication lag.",
+          "Promote the secondary cluster, then verify it and redirect writes.",
           "Send every write to both old and new Regions simultaneously despite the primary outage."
         ],
         "rationales": [
@@ -1915,8 +1915,8 @@
       "task": "4.1",
       "stem": "映像スタジオはオンプレミスの NetApp ONTAP から Amazon FSx for NetApp ONTAP へ大規模ボリュームを移す。データは既に重複排除・圧縮されており、その利点を転送でも使いたい。切替までは元で書き込みを続け、最終更新後にだけ移行先を新しい書き込み先として公開する。二つの策はどれか。",
       "options": [
-        "切替時は元への書き込みを停止して最終更新を適用し、フェーズを確認してから複製関係をブレークし、移行先を読み書き可能にしてクライアントを切り替える。",
-        "ネットワークを確立して NetApp SnapMirror を構成し、初回転送と増分更新で元の効率化済みデータを移行先へ送る。",
+        "元を停止して最後の差分を確認後、複製関係を解除して移行先へ切り替える。",
+        "NetApp SnapMirror で初回と増分を転送し、圧縮・重複排除を維持する。",
         "複製の初回実行中に移行先を書き込み可能にして、両方への書き込みを許可する。",
         "全ファイルを S3 へ読み出して再構成し、ネットワーク転送でも元の圧縮・重複排除の状態を確実に保つ。",
         "稼働中の元に対する最後の差分は確認せず、最初のコピーの完了だけでクライアントを切り替える。"
@@ -1935,8 +1935,8 @@
       "en": {
         "stem": "A video studio moves a large volume from on-premises NetApp ONTAP to Amazon FSx for NetApp ONTAP. Data is already deduplicated and compressed, and the transfer should benefit from that. Continue source writes until cutover and expose the destination as the new write target only after the final update. Which TWO steps are appropriate?",
         "options": [
-          "At cutover, stop source writes and apply and verify the final update. Break the relationship, make the destination writable, and redirect clients.",
-          "Establish connectivity and configure NetApp SnapMirror for initial and incremental transfers of the storage-efficient source data.",
+          "Stop source writes, verify the final update, break the relationship, and switch clients.",
+          "Use NetApp SnapMirror for initial and incremental copies preserving data reduction.",
           "Make the target writable during initial replication and allow both sides to take writes.",
           "Read all files into S3 and rebuild them, assuming this preserves the source's block-level deduplication and compression during transfer.",
           "Redirect clients when the first copy ends without checking for final source changes."
@@ -1970,7 +1970,7 @@
         "保守開始時に各メトリクスの収集を停止する。",
         "遅延とエラー率のどちらかで通知する OR の複合アラームを作る。",
         "各個別アラームから独立して当番へ通知し、保守状態では何もしない。",
-        "両方のアラームが ALARM である条件の複合アラームを作り、通知は複合側だけに設定する。保守を示すアラームをアクション抑止の指定に使う。"
+        "AND の複合アラームに通知を付け、保守アラームでアクションを抑止する。"
       ],
       "correct": [
         3
@@ -1987,7 +1987,7 @@
           "Stop collecting all underlying metrics when maintenance begins.",
           "Page through a composite alarm using OR between latency and error alarms.",
           "Page independently from each underlying alarm and leave maintenance unconfigured.",
-          "Create a composite alarm requiring both child alarms to be in ALARM, with paging only on the composite. Configure the maintenance alarm as the action suppressor."
+          "Page on an AND composite alarm and suppress actions during maintenance."
         ],
         "rationales": [
           "This violates the requirement to continue evaluation.",
@@ -2064,7 +2064,7 @@
         "DMS の全件ロードだけを行えば、すべてのプロシージャも同時に等価な PostgreSQL へ変換されると仮定する。",
         "PostgreSQL を空で始め、Oracle のソースコードは変換せず、ストアドプロシージャを初回実行時に自動生成させる。",
         "表の行数が一致すれば、ストアドプロシージャの動作も同じと判断する。",
-        "DMS Schema Conversion で変換評価レポートを生成する。自動変換結果をレビューし、要対応項目を修正して、対象DBで挙動を検証する。"
+        "DMS Schema Conversion の評価を行い、変換できない定義を特定する。"
       ],
       "correct": [
         3
@@ -2081,7 +2081,7 @@
           "Use DMS full load alone and assume it also converts every stored procedure to equivalent PostgreSQL code.",
           "Start with an empty PostgreSQL database and have the first procedure calls generate procedures from unchanged Oracle code automatically.",
           "Treat matching row counts as proof that the stored procedures behave identically.",
-          "Generate an assessment report in DMS Schema Conversion. Review automatic conversions, resolve action items, and test behavior in the target database."
+          "Run a DMS Schema Conversion assessment and identify objects requiring manual conversion."
         ],
         "rationales": [
           "Moving table data is not equivalent to translating and testing program objects.",
@@ -2208,10 +2208,10 @@
       "stem": "計算量の大きい動画メタデータ解析をオンデマンドの AWS Lambda Event Function で行う。現在は低いメモリ設定で CPU が制約になり、処理が長引く。メモリ不足は起きていない。経営側は応答時間を短くしつつ、一回の実行にかかる費用も減らしたい。二つの行動はどれか。",
       "options": [
         "CPU だけを固定する設定を変え、メモリはそのままにする。",
-        "同じアーキテクチャなどの条件をそろえ、課金実行時間と割り当てメモリから実行当たりの料金を比較し、遅延目標も満たす設定を選ぶ。",
+        "割り当てメモリと課金時間から、一回当たり費用を比較する。",
         "予約済み同時実行数を増やすだけで、一回の実行に使える CPU の配分を増やす。",
         "メモリ使用率が低いので、CPU には影響しないと仮定してメモリを最小まで下げる。",
-        "代表的な入力に対して複数のメモリ設定を試し、実行時間の短縮と割り当てメモリの増加の両方を測定する。"
+        "同じ入力でメモリ設定を変え、実行時間を測る。"
       ],
       "correct": [
         1,
@@ -2228,10 +2228,10 @@
         "stem": "A CPU-bound on-demand AWS Lambda Event Function analyzes video metadata. Its low memory setting yields long execution times, but it does not run out of memory. The business needs lower latency and lower cost per invocation. Which TWO actions should the team take?",
         "options": [
           "Change the independently configured CPU setting while leaving memory unchanged.",
-          "With the same architecture and other conditions, compare price per invocation using billed duration and allocated memory, selecting a configuration that also meets latency targets.",
+          "Compare cost per invocation using allocated memory and billed duration.",
           "Increase reserved concurrency only to give each individual invocation more CPU.",
           "Because memory use is low, set memory to its minimum and assume CPU is unaffected.",
-          "Test representative inputs at several memory settings and measure both the runtime reduction and allocated memory increase."
+          "Measure runtime at several memory settings using the same inputs."
         ],
         "rationales": [
           "On-demand Event Functions allocate CPU in proportion to memory rather than by a separate CPU setting.",
@@ -2307,7 +2307,7 @@
       "stem": "研究会社が数年前から蓄積した S3 オブジェクトを同じリージョンの分離された S3 バケットへ移す。新しいデータは既存の S3 レプリケーションルールで既に届いているが、ルール作成より前の既存対象が未転送である。アプリでオブジェクトを読み書きする独自バッチを作らず、失敗分を追跡したい。適切な方法はどれか。",
       "options": [
         "S3 バージョニングを停止し、古いバージョンを削除して複製を起動する。",
-        "対象オブジェクトの一覧やレプリケーション状態に基づいて S3 Batch Replication を実行する。Batch Operations の実行ロールと完了レポートを設定する。",
+        "既存対象を S3 Batch Replication に追加し、完了レポートで追跡する。",
         "既存ルールを無効化と有効化し、作成前の全対象オブジェクトへ自動的に再適用されると見なす。",
         "新規書き込みをすべて停止し、CloudFront のキャッシュ無効化ジョブを使って移動する。"
       ],
@@ -2324,7 +2324,7 @@
         "stem": "A research company is moving years of S3 objects to an isolated bucket in the same Region. New objects already reach the destination through an existing S3 replication rule, but matching older objects remain unreplicated. Avoid custom code that reads and writes each object and track failures. Which approach is appropriate?",
         "options": [
           "Disable S3 Versioning and delete old versions to start replication.",
-          "Run S3 Batch Replication against an object list or replication-status selection. Configure a Batch Operations role and completion report.",
+          "Run S3 Batch Replication for existing objects and track the completion report.",
           "Disable and re-enable live replication and assume it automatically applies to all previous objects.",
           "Stop all writes and use a CloudFront invalidation job to move objects."
         ],
@@ -2353,7 +2353,7 @@
       "task": "3.2",
       "stem": "調査会社は、3つのアベイラビリティーゾーン（AZ）の EC2 からインターネット上のデータ提供元へ継続的に大容量の接続を行う。現在は全AZが1つのゾーン型 NAT ゲートウェイを経由し、AWS請求ではAZ間転送費が大きい。外部接続とAZ障害時の他AZの継続を維持する。増やす時間料金よりAZ間転送費の削減が大きいことは確認済み。どの設計が適切か。",
       "options": [
-        "各 AZ にゾーン型 NAT ゲートウェイを置き、各プライベートサブネットの既定経路を同じ AZ のものへ設定する。",
+        "各プライベートサブネットを同じ AZ の NAT ゲートウェイに向ける。",
         "すべての既定経路を S3 ゲートウェイエンドポイントへ送り、一般インターネットの提供元にも接続する。",
         "NAT ゲートウェイを今の AZ の別サブネットへ移し、全 AZ が引き続き同じゲートウェイを使う。",
         "パブリックIPのない EC2 の既定経路だけをインターネットゲートウェイに変更する。"
@@ -2370,7 +2370,7 @@
       "en": {
         "stem": "A research company continuously transfers large amounts of data from EC2 in three Availability Zones (AZs) to internet data providers. All zones currently route through one zonal NAT gateway, and inter-AZ transfer charges are significant. Preserve external access and continued service in other AZs during a zonal outage. The team has confirmed inter-AZ savings exceed the extra hourly charges. Which design is appropriate?",
         "options": [
-          "Deploy a zonal NAT gateway in each AZ. Route each private subnet's default traffic to the gateway in the same AZ.",
+          "Route each private subnet through a NAT gateway in its own AZ.",
           "Send all default traffic to an S3 gateway endpoint, including requests to arbitrary internet providers.",
           "Move the single NAT gateway to another subnet in its current AZ and continue sharing it across all zones.",
           "Change only the default route for EC2 instances without public IP addresses to point to an internet gateway."
@@ -2402,7 +2402,7 @@
       "options": [
         "二つの DynamoDB テーブルのリージョン間へ定期バックアップをコピーし、アプリに常に最新と扱わせる。",
         "対象リージョンに独立した二つの DynamoDB テーブルを作り、同じ名前を付ける。",
-        "新規に DynamoDB のマルチリージョン強整合性（MRSC）グローバルテーブルを作り、二つのレプリカと同じ対応セットの別リージョンのウィットネスを構成する。",
+        "MRSC グローバルテーブルに二つのレプリカと別リージョンのウィットネスを置く。",
         "二つのリージョンだけに DynamoDB の結果整合性グローバルテーブルを構成し、ローカルの強整合読み取りを指定して別リージョンの最新書き込みも強制する。"
       ],
       "correct": [
@@ -2419,7 +2419,7 @@
         "options": [
           "Periodically copy DynamoDB backups and treat restored data as always current.",
           "Create two independent DynamoDB tables and use the same name in each Region.",
-          "Create a new DynamoDB multi-Region strong consistency (MRSC) global table with two replicas and a witness in another Region in the same supported set.",
+          "Use an MRSC global table with two replicas and a witness in a third Region.",
           "Set up a two-Region eventual consistency global table and assume a locally strongly consistent read forces the most recent write from the other Region to be visible."
         ],
         "rationales": [
@@ -2447,7 +2447,7 @@
       "task": "5.4",
       "stem": "EC2 Auto Scaling グループのワーカーが Amazon SQS のキューを処理する。ワーカーは外部サービスを待つ時間が多く、CPU は一貫して低い。しかし受付の急増で待ち時間が伸びるので、処理可能な台数に対する滞留量で動的に台数を変えたい。最低1台あり、処理時間は測定済み。どの指標が適切か。",
       "options": [
-        "取得可能なメッセージ数を InService の台数で割ったメトリクスを使い、許容待ち時間と処理時間から目安を決めてターゲット追跡する。",
+        "SQS の取得可能件数を InService 台数で割り、ターゲット追跡に使う。",
         "キュー全体の滞留を各ワーカー数と無関係の固定目標として使う。",
         "年間を通じた最大台数へ固定し、増減処理を廃止する。",
         "平均 CPU のみを目標にし、外部待ちで CPU が低くても滞留を追跡できると見なす。"
@@ -2464,7 +2464,7 @@
       "en": {
         "stem": "EC2 Auto Scaling workers consume messages from Amazon SQS. CPU stays low because workers often wait on dependencies, but intake surges increase queue delay. Dynamically scale based on backlog relative to available worker capacity. At least one worker stays in service, and processing time has been measured. Which metric is appropriate?",
         "options": [
-          "Use retrievable messages divided by the InService instance count, then target-track against a value derived from acceptable latency and processing time.",
+          "Target-track the SQS visible backlog divided by the InService instance count.",
           "Use total queue backlog as a fixed target unrelated to worker count.",
           "Fix the group at annual peak size and remove scaling.",
           "Target only average CPU and assume it tracks backlog despite low CPU during external waits."
@@ -2494,7 +2494,7 @@
       "task": "5.1",
       "stem": "多数の EC2 のログ収集設定が手作業で変わる。Systems Manager 管理下の承認済み EC2 に対し、タグで選択し、今後起動する対象にも標準設定を継続して適用したい。どの方法が適切か。",
       "options": [
-        "設定を反復適用できる SSM ドキュメントにし、State Manager の関連付けで対象タグと適用スケジュールを指定する。",
+        "タグ対象の State Manager 関連付けで SSM ドキュメントを定期実行する。",
         "現在のノードの一台だけを手で修正する。",
         "CloudTrail にホスト側のログ収集設定を配布させる。",
         "Run Command を今日一度だけ実行する。"
@@ -2511,7 +2511,7 @@
       "en": {
         "stem": "Manual configuration changes can undo log collection on multiple EC2 instances. Apply the standard continually to approved Systems Manager managed nodes, including future instances, selected by tag. Which method is appropriate?",
         "options": [
-          "Define repeatable configuration in an SSM document and use a State Manager association with tag targets and a schedule.",
+          "Schedule a tag-targeted State Manager association using an SSM document.",
           "Manually correct only one current node.",
           "Have CloudTrail distribute the in-host log collection configuration.",
           "Run Command once today."
@@ -2541,7 +2541,7 @@
       "task": "3.4",
       "stem": "大量の手数料照会を扱う Aurora クラスターで、直近3か月はストレージ I/O が総費用の45%を占める。読み取りと書き込みを減らせず、ノードの実行時間も変えない。予測可能な構成変更として、月間費用を比較する。適切な対応はどれか。",
       "options": [
-        "Aurora I/O-Optimized を候補にし、そのコンピューティング料金と保存料金を実測された負荷で試算し、Standard の I/O 込み費用と比較する。",
+        "I/O-Optimized の計算・保存費を Standard の I/O 込み費と比較する。",
         "ストレージの実測量を考慮せず、I/O-Optimized の追加費用は常にゼロと見なす。",
         "Standard を維持し、I/O-Optimized は I/O 操作ごとの追加単価が高い方式だと見なす。",
         "RDS Proxy を追加すれば既存のストレージの全I/O課金がなくなると見なす。"
@@ -2558,7 +2558,7 @@
       "en": {
         "stem": "Storage I/O made up 45% of an Aurora cluster's charges over three months. The application cannot reduce reads or writes, and node hours will stay the same. The team wants to compare monthly costs for a predictable configuration change. Which action is appropriate?",
         "options": [
-          "Consider Aurora I/O-Optimized, estimate its compute and storage charges with observed workload data, and compare with the all-in Standard cost including I/O.",
+          "Compare I/O-Optimized compute and storage against Standard including I/O.",
           "Ignore actual storage usage and assume I/O-Optimized can have no additional costs.",
           "Keep Standard because I/O-Optimized charges a higher additional amount per operation.",
           "Add RDS Proxy and assume it eliminates all existing storage I/O charges."
@@ -2687,10 +2687,10 @@
       "task": "5.4",
       "stem": "Auto Scaling グループの起動時に、登録前の EC2 でソフトウェア準備と自己検査を行う。準備中のインスタンスに通常トラフィックを渡さず、準備に時間が掛かるときは所定の上限内で待機を延長したい。二つの対策はどれか。",
       "options": [
-        "起動ライフサイクルフックで Pending:Wait を使い、成功時に CompleteLifecycleAction を通知する。",
+        "起動フックで待機し、準備完了時に CompleteLifecycleAction を送る。",
         "ワーカー起動時の権限を全て削除し、フックへの成功通知が自動的に送られることを期待する。",
         "終了ライフサイクルフックだけを設定し、起動前の待機を実施させる。",
-        "時間が必要な際は RecordLifecycleActionHeartbeat で待機時間を延ばし、タイムアウト時の挙動も設定する。",
+        "必要に応じてハートビートで待機を延長し、期限切れ時の結果を設定する。",
         "ALB の接続解除遅延だけを変えて、新規インスタンスの準備を待たせる。"
       ],
       "correct": [
@@ -2707,10 +2707,10 @@
       "en": {
         "stem": "An Auto Scaling group must prepare software and run self-tests on new EC2 instances before registration. Do not route normal traffic to instances while preparing. Extend the wait within allowed limits if startup takes longer. Which TWO actions meet the requirements?",
         "options": [
-          "Use an EC2 launch lifecycle hook with Pending:Wait and signal CompleteLifecycleAction when preparation succeeds.",
+          "Wait on a launch hook and send CompleteLifecycleAction when initialization succeeds.",
           "Remove all worker startup permissions and assume completion will be signaled to the hook without configuration.",
           "Configure only a termination lifecycle hook to wait before launch.",
-          "Extend the wait with RecordLifecycleActionHeartbeat if needed, and configure what happens on timeout.",
+          "Extend the wait with heartbeats if needed and configure the timeout result.",
           "Change only the ALB deregistration delay to hold a newly launched instance during preparation."
         ],
         "rationales": [
@@ -2739,7 +2739,7 @@
       "task": "5.1",
       "stem": "手作業で作られた既存の DynamoDB テーブルを、既存の CloudFormation スタックに取り込む。データも現在の物理名も変えない。テーブルは他のスタックの管理下になく、取り込み対象の種類としてサポートされている。どの手順が適切か。",
       "options": [
-        "テンプレートに既存テーブルに対応する宣言と DeletionPolicy を追加する。物理識別子を対応付けて IMPORT 変更セットを実行し、その後のずれを確認する。",
+        "定義と DeletionPolicy を追加し、物理 ID を対応付けた IMPORT 変更セットを使う。",
         "通常の更新変更セットで同じ物理名を指定した新規テーブルを追加し、既存テーブルが自動的に関連付けられるとみなす。",
         "実物にスタック名のタグを書き込むだけで、CloudFormation の論理IDに登録されるとみなす。",
         "実物を削除して同じ名前で作り直せば、元のテーブルが保持されると見なす。"
@@ -2756,7 +2756,7 @@
       "en": {
         "stem": "A manually created DynamoDB table must be brought into an existing CloudFormation stack without changing data or its physical name. It is not already managed by a stack, and its resource type supports import. Which steps are appropriate?",
         "options": [
-          "Add a template declaration and DeletionPolicy for the existing table. Map its physical identifier and execute an IMPORT change set, then check drift.",
+          "Add the declaration and DeletionPolicy; use an IMPORT change set mapped to the physical ID.",
           "Add a new resource with the same physical name in a regular update change set and assume the current table is automatically attached.",
           "Add the stack-name tag to the resource and assume this registers the CloudFormation logical ID.",
           "Delete the table and create it again under the same name, assuming the original table is preserved."
@@ -2786,7 +2786,7 @@
       "task": "5.2",
       "stem": "CodeBuild の統合試験はプライベート RDS と公衆インターネット上の依存リポジトリに接続する。RDS を公開できない。CodeBuild に VPC アクセスを設定するとき、どの方法を選ぶか。",
       "options": [
-        "プライベートサブネットと専用セキュリティグループを指定する。そのグループから RDS への接続を許し、公開リポジトリには外向きの NAT 経路を使う。",
+        "プライベートサブネットを使い、RDS はグループで許可、外部通信は NAT に向ける。",
         "RDS を試験時間だけ公開する。",
         "S3 ゲートウェイエンドポイントを全宛先の代わりにする。",
         "CodeBuild が作るインターフェイスには公開 IP が自動で付くとみなし、パブリックサブネットとインターネットゲートウェイだけを設定する。"
@@ -2803,7 +2803,7 @@
       "en": {
         "stem": "CodeBuild integration tests need private RDS and a public internet dependency repository. RDS must not be exposed publicly. How should CodeBuild VPC access be configured?",
         "options": [
-          "Select private subnets and a dedicated security group. Authorize that group to reach RDS, and use outbound NAT for the public repository.",
+          "Use private subnets with security-group access to RDS and NAT for public egress.",
           "Expose RDS publicly only during testing.",
           "Use an S3 gateway endpoint for all destinations.",
           "Use only public subnets and an internet gateway, assuming CodeBuild interfaces receive public IPs automatically."
@@ -2835,7 +2835,7 @@
       "options": [
         "リージョン範囲の Reserved Instances だけを購入し、指定 AZ の容量確保として使う。",
         "Compute Savings Plans だけを購入し、対象 AZ で必ず20台を起動できるとみなす。",
-        "指定 AZ・型・プラットフォームなどを指定した EC2 On-Demand Capacity Reservation を確保し、締め処理のインスタンスをその予約へ合わせる。",
+        "対象 AZ と型を指定して On-Demand Capacity Reservation を取る。",
         "Spot で価格とキャパシティーの配分を設定し、締め期間中20台の確保を保証する。"
       ],
       "correct": [
@@ -2852,7 +2852,7 @@
         "options": [
           "Purchase only Regional Reserved Instances and use them to reserve capacity in the designated AZ.",
           "Buy Compute Savings Plans only and assume this guarantees 20 launches in the designated AZ.",
-          "Obtain EC2 On-Demand Capacity Reservations matching the AZ, instance type, and platform, and match the month-end instances to the reservations.",
+          "Use an On-Demand Capacity Reservation for the required AZ and instance type.",
           "Use a price-and-capacity-based allocation for Spot and treat it as a guarantee for 20 instances during the run."
         ],
         "rationales": [
@@ -3131,10 +3131,10 @@
       "stem": "翻訳会社が x86 の EC2 フリートを AWS Graviton に変えて費用を抑えたい。AWS Compute Optimizer の費用見積もりでは削減が期待できるが、一部の処理はネイティブライブラリとベンダー配布のバイナリを利用する。標準の処理時間を悪化させず、差し戻せるようにする二つの対策はどれか。",
       "options": [
         "CPU 利用率の割合だけが同じなら、処理時間も一件当たりの費用も同じだと見なす。",
-        "高い割引率の長期契約を購入してから、互換性の検証対象を選ぶ。",
+        "x86 用 AMI とベンダーバイナリを維持したまま Graviton に切り替える。",
         "x86 用 AMI のまま全台のインスタンスタイプだけを Graviton に変える。",
-        "同等の入力で小さな Graviton フリートへ段階的に切り替え、一件あたりの費用・処理時間を測定し、問題があれば従来フリートに戻す。",
-        "Compute Optimizer の移行の手間と性能リスクも確認し、移行候補について OS・バイナリ・ライブラリの arm64 対応を検証する。"
+        "一部の処理を Graviton に移し、単位費用と所要時間を比較する。",
+        "推奨候補の OS とライブラリの arm64 対応を確認する。"
       ],
       "correct": [
         3,
@@ -3151,10 +3151,10 @@
         "stem": "A translation company wants to lower EC2 fleet costs by migrating from x86 to AWS Graviton. AWS Compute Optimizer estimates savings, but some jobs depend on native libraries and vendor binaries. Preserve typical processing time and keep rollback possible. Which TWO actions are appropriate?",
         "options": [
           "Assume equal CPU utilization percentage proves equal processing time and cost per job.",
-          "Buy the highest-discount long-term commitment before choosing and testing workloads.",
+          "Switch instance types to Graviton while retaining the x86 AMI and vendor binaries.",
           "Leave the x86 AMI unchanged and change only the instance type on every node.",
-          "Gradually send equivalent jobs to a small Graviton fleet, measure unit cost and processing time, and switch back to the old fleet if needed.",
-          "Review Compute Optimizer migration effort and performance risk, and check arm64 support for the OS, binaries, and libraries of candidate workloads."
+          "Trial Graviton on a subset and measure unit cost and processing time.",
+          "Check arm64 compatibility of the OS and libraries for recommended candidates."
         ],
         "rationales": [
           "Comparison requires actual throughput, duration, and pricing, not utilization percentage alone.",
@@ -3184,7 +3184,7 @@
       "options": [
         "既定値0なら、ログが一行もない時間にもフィルターが毎分0を発行する。",
         "エラーメトリクスのデータ欠損を全て正常にして収集障害を無視する。",
-        "ディメンションを指定せず、マッチ時の値を1、既定値を0にする。ログ受信ゼロなら値が出ないため、欠損の扱いをアラームで区別する。",
+        "一致は1、既定値は0、ディメンションは無しとし、アラームで欠損を識別する。",
         "テナントをディメンションに使いながら既定値も0にする。"
       ],
       "correct": [
@@ -3201,7 +3201,7 @@
         "options": [
           "A default value of zero makes the filter emit zero every minute even when no logs arrive.",
           "Treat all missing error metrics as healthy and ignore collection failures.",
-          "Publish 1 per match and set a default value of 0 without dimensions. A minute with no ingested events has no value, so configure the alarm to distinguish missing data.",
+          "Emit 1 for matches, default to 0 without dimensions, and distinguish missing data in the alarm.",
           "Set a tenant dimension and a default value of 0."
         ],
         "rationales": [
@@ -3469,7 +3469,7 @@
       "task": "5.3",
       "stem": "同一 AWS リージョンで20個の業務アカウントにまたがるサービスを監視する。運用チームが中央アカウントで、選定済みロググループ、メトリクス、トレースをアカウント切替なしに調査したい。元ログをすべて独自の再配信基盤へ複製することは望まない。どの方式か。",
       "options": [
-        "中央監視アカウントに CloudWatch クロスアカウント観測のシンクを作り、同じリージョンの業務アカウントに必要なデータ種別を共有するリンクを作成する。",
+        "中央に CloudWatch のシンクを作り、同じリージョンの業務側からリンクする。",
         "各アカウントのログだけを S3 へ送って、CloudWatch のメトリクスとトレースも自動で共同調査できると見なす。",
         "CloudTrail の証跡を作り、サービスのログ・メトリクス・トレースのすべてを置き換える。",
         "全業務アカウントへ管理者として手動で切り替えて画面を確認する。"
@@ -3486,7 +3486,7 @@
       "en": {
         "stem": "Operations monitors a service across 20 workload accounts in one AWS Region. From the central account, the team needs to investigate selected log groups, metrics, and traces without switching accounts. It does not want to copy all source logs through a custom forwarding system. Which design fits?",
         "options": [
-          "Create a CloudWatch cross-account observability sink in the monitoring account and links sharing the necessary telemetry from source accounts in the same Region.",
+          "Create a central CloudWatch sink and link source accounts in the same Region.",
           "Send only logs to S3 and assume metrics and traces will automatically be available for joint CloudWatch investigation.",
           "Create a CloudTrail trail to replace application logs, metrics, and traces.",
           "Manually switch into every source account as an administrator to view its console."
@@ -3518,7 +3518,7 @@
       "options": [
         "Hook を WARN のまま維持し、違反の警告だけで実際の作成が必ず中止されると見なす。",
         "CloudTrail で不適合な操作後に通知が来るようにし、それを作成前に拒否したものと扱う。",
-        "対象資源のプロビジョニング前に暗号化設定を検査する CloudFormation Hook を構成する。試験で WARN の結果を確認後、対象本番で FAIL にする。",
+        "CloudFormation Hook で暗号化を検査し、試験は WARN、本番は FAIL にする。",
         "AWS Config の定期ルールだけを入れ、不適合な本番バケットが実際に作成される前に CloudFormation 要求を必ず拒否すると見なす。"
       ],
       "correct": [
@@ -3535,7 +3535,7 @@
         "options": [
           "Leave the hook in WARN mode and assume every warning halts provisioning.",
           "Notify on a CloudTrail event after creation and treat the notification as pre-provisioning denial.",
-          "Configure a CloudFormation Hook that checks the target resource's encryption before provisioning. Review WARN behavior in testing and use FAIL on applicable production stacks.",
+          "Check encryption with a CloudFormation Hook: WARN in the test account, FAIL in production.",
           "Use only a scheduled AWS Config rule and assume it denies every noncompliant CloudFormation request before the resource is created."
         ],
         "rationales": [
