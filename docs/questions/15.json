@@ -1,0 +1,333 @@
+{
+  "id": "15",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "15-01",
+      "stem": "通信会社はネットワークアカウントの Transit Gateway を使い、複数の製品 VPC に共通の DNS・監視サービスを提供する。各製品 VPC は共通 VPC に接続できるが、他製品に対する経路を受け取らない。各 VPC の IPv4 範囲は重複しない。共通 VPC は汎用ルーターとして動かさない。どの設定が最適か。",
+      "options": [
+        "すべての VPC 接続を一つの Transit Gateway 経路表に関連付け、全 VPC の経路をその表へ伝播させる。",
+        "製品から入る通信に使う表には共通 VPC 宛の経路だけを置き、共通 VPC から入る通信に使う表には各製品への戻り経路を置く。各 VPC のサブネット経路表にも対応する経路を設定する。",
+        "製品 VPC の経路は共通側に伝えるが、製品側には共通 VPC への経路を作らない。",
+        "一つの表に全経路を入れ、セキュリティグループだけに製品間の遮断を任せる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "製品の受信経路表に他製品の経路が入ってしまう。",
+        "接続の関連付けで入ってきた通信が見る表を決め、伝播または静的経路で各表に必要な宛先だけを入れる。",
+        "復路の準備だけでは製品から共通サービスへ通信を開始できない。",
+        "通信の許可と経路の有無は別で、他製品への経路を提供しない条件を満たさない。"
+      ],
+      "en": {
+        "stem": "A telco uses a Transit Gateway in its network account to present shared DNS and monitoring services to product VPCs. Each product VPC must reach the shared VPC but must not receive routes to other products. VPC IPv4 ranges do not overlap. The shared VPC is not a generic router. Which configuration is BEST?",
+        "options": [
+          "Associate all attachments with one Transit Gateway route table and propagate all VPC routes to it.",
+          "Put only shared VPC routes in the Transit Gateway table used by ingress from product attachments. Put return routes to products in the table used by ingress from the shared-services attachment. Configure corresponding subnet routes in the VPCs.",
+          "Propagate product routes into the shared-services table without adding any shared VPC route on the product side.",
+          "Put all routes in a single table and rely only on security groups for product isolation."
+        ],
+        "rationales": [
+          "Product traffic would use a table containing other products' routes.",
+          "Association selects the table used by traffic entering through an attachment. Populate only required destinations through propagation or static routes.",
+          "Return routing alone does not provide a path from products to shared services.",
+          "Traffic authorization and route presence are distinct. This still provides routes to other products."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway route tables and association",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway isolated routing and shared services",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-02",
+      "stem": "運用アカウント A に Secrets Manager の接続情報を置く。アプリの専用ロールは別アカウント B にあり、接続情報をコピーせず、A のロールに引き受け直さずに一つのシークレットだけを取得する。今は AWS 管理キーで暗号化されている。最適な変更はどれか。",
+      "options": [
+        "A のシークレットのポリシーだけで B のロールを許可し、AWS 管理キーは変更しない。",
+        "B のロールにシークレット取得と復号を許可するだけで、A 側のリソースポリシーは変更しない。",
+        "シークレットを B へ定期コピーし、B のキーで暗号化する。",
+        "A の顧客管理キーを使う設定に変える。A のシークレットとキーの各ポリシーで B の対象ロールを許可し、B の IAM でも指定したシークレット取得と対象キーの復号を許可する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "別アカウントからの取得では、AWS 管理の Secrets Manager キーをそのまま使えず、ロール側の許可も要る。",
+        "別アカウントからのアクセスには A 側も対象のロールを許可する必要がある。",
+        "B の復号は可能になるが、コピーしない条件に反する。",
+        "シークレットを読む許可と、その鍵で復号する許可の両方が必要。鍵の利用は秘密情報取得に必要な操作に絞る。"
+      ],
+      "en": {
+        "stem": "An operations account A stores a connection secret in Secrets Manager. An application role in account B must retrieve just this secret without copying it or assuming another role in A. It is currently encrypted with an AWS managed key. Which change is BEST?",
+        "options": [
+          "Allow B's role only in the secret resource policy and keep the AWS managed key.",
+          "Add retrieval and decryption permissions only to B's role, leaving the resource policies in A unchanged.",
+          "Periodically copy the secret to B and encrypt it with B's key.",
+          "Use a customer-managed key in A. Authorize the specific B role in A's secret resource policy and key policy. In B's IAM policy, allow reading that secret and decrypting with the specified key."
+        ],
+        "rationales": [
+          "Cross-account access cannot use the AWS managed Secrets Manager key and also needs permissions on the caller side.",
+          "A must also authorize the external access in the applicable resource policies.",
+          "This could enable decryption in B but violates the no-copy constraint.",
+          "Reading the secret and using the KMS key are distinct permissions. Scope key use to operations needed for retrieving the secret."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cross-account Secrets Manager access",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Secrets Manager key integration",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-03",
+      "stem": "出版社は、元画像を S3 に保存し、S3 の通知を同じリージョンの SQS へ送り変換する。災害時に別リージョンへ切り替える。第二リージョンまで複製された元画像なら、主リージョンの未処理キューを取得できなくても変換を再開したい。複製前のデータ損失の可能性は許容するが、処理を再投入しても結果を二重に作ってはならない。二つの対策はどれか。",
+      "options": [
+        "バージョン管理を使って元画像を第二リージョンへ複製する。復旧側にも処理キューと処理基盤を用意し、複製済みの元画像を復旧時に列挙して再投入できる手順を試験する。",
+        "主リージョンの SQS キューを同名で第二リージョンに作れば、保留中のメッセージも共有されるとみなす。",
+        "S3 の通知を最初から第二リージョンの SQS へ直接配信し、元画像の複製は行わない。",
+        "複製された画像を再投入し、変換のたびに乱数を使う別名で出力する。",
+        "再試行でも同じ業務 ID を使い、復旧側でも同じ ID の結果を一度だけ確定する。例えば安定した出力キーで条件付き作成を行い、既存結果を再利用する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "復旧基点を主リージョンの待ち行列ではなく、復旧リージョンで実際に読める入力にする。複製待ちの元画像まで保証するわけではない。",
+        "リージョンが異なれば別のキューであり、名前だけで待機メッセージを複製しない。",
+        "S3 の直接通知先 SQS はバケットと同じリージョンが必要。メッセージだけでは元画像も復旧しない。",
+        "同じ画像の再処理が別名の結果を作ってしまうため、重複出力を防げない。",
+        "通知や再投入が重複しても結果を増やさない。出力も主リージョンから複製するなら、切替後の書き込み主体と複製の扱いを事前に決める。"
+      ],
+      "en": {
+        "stem": "A publisher stores source images in S3 and queues conversions using S3 notifications to SQS in the same Region. After switching Regions, processing must resume for images that reached the recovery Region even if the primary queue is unavailable. Loss before replication is acceptable, but resubmission must not create duplicate results. Which TWO actions meet the requirements?",
+        "options": [
+          "Replicate versioned source images to the second Region. Prepare a recovery queue and processing capacity and test listing replicated sources to rebuild work during failover.",
+          "Create an SQS queue with the same name in the second Region and assume it shares pending messages.",
+          "Send S3 event notifications directly to an SQS queue in the second Region and do not replicate source objects.",
+          "Requeue replicated images and write every conversion to a fresh random output name.",
+          "Reuse a stable business ID across retries and commit one result per ID at the recovery site. For example, conditionally create a stable output key and reuse an existing result."
+        ],
+        "rationales": [
+          "Recover from inputs that can actually be read in the destination Region, not from the unavailable primary queue. In-flight replication is not guaranteed.",
+          "A same-named queue in another Region is a different resource and does not replicate pending messages.",
+          "Direct S3-to-SQS notifications require the queue and bucket to be in the same Region. A notification would not restore the underlying image.",
+          "Repeated processing creates separate results and therefore violates the no-duplicate requirement.",
+          "Repeated notifications or requeueing do not multiply outputs. If outputs are also replicated, plan write ownership and replication behavior across failover."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 notification destinations",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 conditional writes",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-04",
+      "stem": "小売会社は同じ AWS アカウントの共有データレイクに、地域コード、商品、購入金額、連絡先を持つ表を保存する。地域担当者が Athena エンジン3から担当する地域だけを見られるようにし、連絡先の列はどの担当者にも見せない。表のコピーは作らず、利用者が元 S3 ファイルを直接ダウンロードして制限を回避できないようにする。どの設計が最適か。",
+      "options": [
+        "Athena のクエリ例に `WHERE` を書き、担当者に表全体と S3 の読み取りを許可する。",
+        "購入金額の列を KMS で暗号化し、連絡先と地域コードのファイル読み取り権限は全員に残す。",
+        "Lake Formation で地域条件と許可する列を組み合わせたデータフィルターを担当ロールへ付ける。元データの S3 は Lake Formation の管理経路に限り、利用者の直接読み取り権限を外す。",
+        "地域別に S3 データのコピーを作り、担当者に対応するコピーを見せる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "任意のクエリから条件を削除でき、S3 に直接読み取りもできるため権限として機能しない。",
+        "必要なのは行と列の利用制御であり、別列の暗号化では制約を満たさない。",
+        "同じ表に対し行・列の権限を適用できる。別経路の読み取り権限を残すと、SQL エンジンのフィルターを回避できる点が重要。",
+        "権限は分けられるが、表をコピーせず管理する条件に反する。"
+      ],
+      "en": {
+        "stem": "A retailer's shared data lake has one table containing region code, products, purchase amount, and contact details. Analysts in the same account use Athena engine version 3 and may see only their territory's rows and no contact column. Do not copy the table or let analysts bypass the restriction by downloading raw S3 files. Which design is BEST?",
+        "options": [
+          "Publish an example WHERE clause but grant analysts access to the full table and raw S3 objects.",
+          "Encrypt only purchase amounts and keep file access to contact data and regional records open to analysts.",
+          "Grant role-specific Lake Formation data filters combining a territory row predicate with allowed columns. Use the managed Lake Formation access path and remove analysts' direct read permissions on raw S3 data.",
+          "Copy data into separate regional datasets and grant access to the corresponding copy."
+        ],
+        "rationales": [
+          "Analysts can remove the optional predicate or download raw files.",
+          "Encrypting a different field does not enforce the required row and column boundaries.",
+          "This governs rows and columns without duplicating the table. Raw file permissions would bypass query-engine filters.",
+          "This can separate access but violates the no-copy requirement."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation row and column filters",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation data filtering considerations",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering-notes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-05",
+      "stem": "企業は Bedrock の Converse と ConverseStream で社内向け回答を生成する。現在はアプリコードで Guardrails を指定しているが、誤った更新で指定がなくなることがある。承認済みの検査設定とその数値バージョンがリクエストにない場合、同じ実行ロールが他の許可を持っていても推論を拒否したい。最適な強制方法はどれか。",
+      "options": [
+        "アプリの実行ロールに Guardrails の適用権限だけを追加し、推論リクエストは今までどおりにする。",
+        "対象の推論権限に関し、`bedrock:GuardrailIdentifier` で承認済み ID・数値版と一致しない要求を明示的に拒否する。正しい版を指定した場合と、未指定や別版の場合をいずれも試験する。",
+        "推論プロンプトに『ガードレールを使うこと』と追記して、呼び出し側の IAM は変更しない。",
+        "CloudWatch で未指定の呼び出しを見つけ、監査報告書にまとめる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "適用できる権限と、適用しなければ呼び出せない条件は別。",
+        "対応する API で、他の許可があっても、必要な設定が付いていない要求を権限評価で止められる。この条件が全ての Bedrock API に同じように使えるとはみなさない。",
+        "文章中の指示は推論リクエストに必要な設定が付いていることを強制しない。",
+        "監査は違反の発見に有用だが、呼び出し時に推論を拒否する条件ではない。"
+      ],
+      "en": {
+        "stem": "An enterprise uses Bedrock Converse and ConverseStream. Application code normally supplies a guardrail, but a bad deployment can omit it. Deny inference requests that omit the approved guardrail and numeric version, even if the execution role has other allows. Which enforcement design is BEST?",
+        "options": [
+          "Add only permission to apply a guardrail and leave inference calls otherwise unchanged.",
+          "Explicitly deny the relevant inference permissions when bedrock:GuardrailIdentifier does not match the approved guardrail ID and numeric version. Test requests with the correct version, a missing guardrail, and an incorrect version.",
+          "Instruct the model in the prompt to use the guardrail and leave IAM unchanged.",
+          "Detect missing settings in CloudWatch and summarize them in the audit report."
+        ],
+        "rationales": [
+          "Permission to use a guardrail does not make it mandatory.",
+          "For supported APIs the deny blocks noncompliant requests despite other allows. Do not assume the same enforcement applies to every Bedrock API.",
+          "Prompt instructions cannot enforce required inference request settings.",
+          "Monitoring can find violations later but does not deny them at invocation time."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enforce Bedrock Guardrails in inference requests",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Guardrails permissions",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "15-06",
+      "stem": "出版社は、読まれる時期がばらばらな大サイズの画像を S3 に保管し、必要になれば復元待ちなしで読みたい。変換 Lambda の x86_64 用ライブラリには Arm 版があり、負荷試験で比較できる。サービスの速度と成果物を維持しながら、画像保管と変換処理の両方の費用を抑える二つの対策はどれか。",
+      "options": [
+        "S3 Intelligent-Tiering の即時取得の範囲を使い、復元待ちのある任意のアーカイブ階層は無効のままにする。アクセス実績と管理費用を比較する。",
+        "全画像を S3 Glacier Deep Archive に移し、読み取りがあれば復元完了まで利用者を待たせる。",
+        "Lambda を最小メモリに変更し、所要時間が伸びても必ず総費用が下がるとみなす。",
+        "Arm64 版の依存物で変換関数をビルドし、同じ入力で成果物、所要時間、失敗率と実測費用を x86_64 版と比較する。条件を満たした場合だけ段階的に切り替える。",
+        "Arm64 へ移すとき、すべての x86_64 のネイティブバイナリをそのまま再利用する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "アクセスが読めないデータを自動で分類できる。復元が必要な階層を有効にしなければ、指定の読み取り条件を保てる。",
+        "保管費は抑え得るが、復元を待てない条件に反する。",
+        "メモリが減っても時間が延びれば費用が下がらないことがあり、速度要件も破り得る。",
+        "アーキテクチャの変更には依存物の確認が要る。ここでは性能と出力を守りながら費用対効果を実測できる。",
+        "ネイティブバイナリは命令セットに依存する。互換性の確認や再ビルドを省略できない。"
+      ],
+      "en": {
+        "stem": "A publisher stores large images in S3 with unpredictable future access and needs reads without a restore wait. Its x86_64 Lambda conversion dependencies have compatible Arm builds available for benchmarking. Which TWO changes can reduce storage and compute costs while preserving required speed and output?",
+        "options": [
+          "Use the instant-access tiers of S3 Intelligent-Tiering without enabling optional archive tiers that require restoration. Compare actual access savings against monitoring fees.",
+          "Move all images to S3 Glacier Deep Archive and make users wait for restoration on access.",
+          "Set Lambda to the smallest memory size and assume total costs always fall even if duration increases.",
+          "Build with compatible arm64 dependencies and compare outputs, duration, failure rate, and measured cost against x86_64. Roll out gradually only if all criteria pass.",
+          "Switch to arm64 while reusing every existing x86_64 native binary unchanged."
+        ],
+        "rationales": [
+          "Automatic tiering suits unpredictable access. Leaving restore-based tiers disabled preserves immediate retrieval.",
+          "This can reduce storage cost but violates the no-restore-wait requirement.",
+          "Longer duration can offset memory reductions and violate latency requirements.",
+          "Architecture changes require compatible dependencies. The comparison establishes whether savings preserve required performance and output.",
+          "Native binaries depend on instruction architecture and cannot be assumed compatible."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Intelligent-Tiering access tiers",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda architecture and dependencies",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
