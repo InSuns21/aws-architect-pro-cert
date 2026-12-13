@@ -1,0 +1,358 @@
+{
+  "id": "05",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "05-01",
+      "stem": "大学は Bedrock で、資料を検索してから生成モデルに回答させる RAG（検索拡張生成）を導入する。人事規程と学生向け規程はすでに別々の S3 バケットにあり、索引を別々に管理してよい。学生向けアプリの実行権限では、アプリが誤って人事側の検索先を指定した場合でも、検索の時点で拒否されなければならない。自前の検索基盤を運用しない構成はどれか。",
+      "options": [
+        "一つの Knowledge Base に資料をまとめ、アプリが指定する資料区分で検索を絞り込む。両アプリに同じ検索権限を与える。",
+        "一つの Knowledge Base に資料をまとめ、モデルへの指示で学生に人事情報を返さないようにする。",
+        "権限境界ごとに Bedrock Knowledge Base（資料を取り込み検索する仕組み）と検索用の索引を分ける。取り込み権限は各資料に限り、学生アプリには学生用 Knowledge Base の識別子に対する検索操作だけを許可する。",
+        "モデル推論用のロールから人事バケットの読み取り権限を外す。両アプリは人事も含む同じ Knowledge Base を検索する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "検索条件の指定を誤ると両方を検索できる。検索対象に絞り込む指定は、別の検索先に対する権限の拒否ではない。",
+        "生成時の指示は、その前に人事資料が検索されること自体を止めない。",
+        "取り込む資料と検索できる先を別々の権限で絞る。検索権限が学生用 Knowledge Base に限定されていれば、人事用を指定した呼び出しは拒否される。",
+        "取り込み済みの人事資料は索引に残る。生成側の S3 権限を変更しても、Knowledge Base の検索権限は変わらない。"
+      ],
+      "en": {
+        "stem": "A university is adopting retrieval-augmented generation (RAG) with Bedrock: retrieve documents before generating an answer. HR and student policy documents are in separate S3 buckets, and separate indexes are allowed. The student application's permissions must cause retrieval to be denied even if it accidentally targets HR content. Which design meets these requirements without operating a custom search platform?",
+        "options": [
+          "Use one knowledge base and let callers filter documents by category. Give both applications identical retrieval permissions.",
+          "Use one knowledge base and instruct the model not to reveal HR information to students.",
+          "Use a separate Bedrock knowledge base and index for each authorization boundary. Scope ingestion permissions to each corpus and authorize the student application to retrieve only on the student knowledge base ARN.",
+          "Remove read access to the HR bucket from the model invocation role. Let both applications retrieve from the same knowledge base that already includes HR content."
+        ],
+        "rationales": [
+          "A bad filter can retrieve either corpus. A retrieval parameter is not an authorization denial at a separate target.",
+          "Generation instructions do not prevent HR material from being retrieved before generation.",
+          "This scopes ingestion and retrieval separately. With retrieval permission on only the student knowledge base ARN, a request targeting HR is denied.",
+          "Ingested HR content is already in the index. Changing S3 permissions for model invocation does not change knowledge base retrieval permissions."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Knowledge Bases overview",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Knowledge Base service role",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Retrieve authorization",
+          "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-02",
+      "stem": "製造会社は部品情報を検索する Bedrock Knowledge Base を構築する。意味が近い別の言い方だけでなく、部品番号のような文字列も検索の手掛かりとして使いたい。これらを一回の検索に組み込み、本番の検索用ストアは一つのアベイラビリティーゾーン（AZ）の障害に備える。既存の OpenSearch Serverless Classic を用いて自前の検索サーバーを運用しない設計はどれか。",
+      "options": [
+        "本番の検索用コレクションで冗長性を有効にする。検索条件に使える本文フィールドを持つ索引を用意し、Knowledge Base の検索で HYBRID を指定する。",
+        "冗長性を有効にし、検索に SEMANTIC を指定する。部品番号は生成モデルが補う。",
+        "冗長性を無効にし、本文とベクトルを使う HYBRID を指定する。",
+        "冗長性を有効にし、本文フィールドを索引に入れない。質問の表記は事前に正規化して SEMANTIC だけを使用する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "冗長性により別AZに待機用の処理能力を置く。HYBRID は意味を数値化したベクトルと本文の両方を検索に使う。部品番号が実データで見つかるかは索引と評価データで確認する。",
+        "別AZへの備えはできるが、SEMANTIC はベクトルだけで探す。生成モデルが後から作る番号は、本文検索の代わりにならない。",
+        "両方の検索はできるが、Classic の冗長性を外すと別AZの待機用構成がなくなる。",
+        "表記をそろえても本文検索は追加されない。HYBRID で本文も検索するには対応する本文フィールドが必要。"
+      ],
+      "en": {
+        "stem": "A manufacturer is building a Bedrock knowledge base for parts information. One search request must consider both semantically related phrasing and literal strings such as part numbers. The production search store must tolerate an Availability Zone failure. Which design uses its existing OpenSearch Serverless Classic platform without operating search servers?",
+        "options": [
+          "Enable redundancy on the production collection. Use an index with a filterable text field and set the knowledge base query to HYBRID.",
+          "Enable redundancy and set retrieval to SEMANTIC. Have the generation model supply part numbers.",
+          "Disable redundancy and use HYBRID to search text and vectors.",
+          "Enable redundancy, omit the text field, normalize query spelling, and use only SEMANTIC."
+        ],
+        "rationales": [
+          "Redundancy provides standby capacity in another AZ. HYBRID searches vector embeddings and raw text. Verify part-number retrieval against representative data and the index configuration.",
+          "This addresses AZ failure, but SEMANTIC searches vectors only. A generated part number is not a substitute for raw-text retrieval.",
+          "This addresses both retrieval modes but removes Classic standby capacity in another AZ.",
+          "Normalization does not add raw-text search. Hybrid retrieval requires a suitable text field."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Configure Bedrock retrieval",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "OpenSearch Serverless Classic availability",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "OpenSearch Serverless collection redundancy",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/s3-opensearch-vector-bucket-integration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-03",
+      "stem": "住宅設備の会社は、契約者が修理状況を調べる生成 AI エージェントを作る。会社の認証基盤が発行する署名付きトークンで、利用者を確認する。利用者間で会話中の一時状態を共有せず、外部機能への呼び出しは AgentCore Gateway を経由して既存の読み取り専用 Lambda だけに限定する。修理情報の所有者確認は Lambda 側で別途行う。要件を満たす二つの設計はどれか。",
+      "options": [
+        "全利用者で同じ実行セッション ID を指定し、一時ファイルに利用者名を付けて区別する。",
+        "AgentCore Runtime の受信側で署名付きトークン（JWT）を検証し、契約者ごとの会話に別の実行セッション ID を使う。クライアントから受け取った ID を無条件に再利用しない。",
+        "エージェントに管理者の認証情報を渡し、プロンプトに『読み取りだけ』と書く。",
+        "Gateway は使わず、Runtime から直接 Lambda を呼ぶ。",
+        "既存 Lambda を AgentCore Gateway の機能（ツール）の呼出先として公開する。Runtime から Gateway への呼び出しを認証し、Gateway のサービスロールにはその Lambda の起動だけを許可する。Runtime に Lambda を直接起動する権限は与えない。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "ファイル名だけでは実行環境や会話の状態を分離できない。同じセッションは一時状態を共有する。",
+        "セッションは実行環境の分離単位。署名検証・発行者等の確認で身元を確かめ、適切なセッションのみ使う。一時状態の分離は、修理情報の所有者確認とは別である。",
+        "モデルへの指示は権限を狭めない。管理者の資格で呼べる操作は依然として広すぎる。",
+        "読み取り専用の関数を使っても、Gateway 経由に限定する要件を外している。",
+        "入口と呼出先の許可は別に制御する。Gateway のロールを単独の読み取り関数に絞ることで、他の関数をエージェントに開放しない。"
+      ],
+      "en": {
+        "stem": "A home equipment company builds a generative AI agent for subscribers to check repair status. Use signed tokens from its identity provider, keep temporary conversation state isolated between users, and route tool calls through AgentCore Gateway only to an existing read-only Lambda function. The Lambda function separately checks ownership of repair records. Which TWO design choices meet these requirements?",
+        "options": [
+          "Use one runtime session ID for all users and name temporary files after users.",
+          "Validate JWTs at AgentCore Runtime, use separate runtime session IDs for subscriber conversations, and do not blindly reuse client-supplied IDs.",
+          "Give the agent administrative credentials and instruct it in the prompt to read only.",
+          "Skip Gateway and invoke Lambda directly from Runtime.",
+          "Expose the existing Lambda function as an AgentCore Gateway tool target. Authenticate Runtime calls to Gateway, restrict the Gateway service role to invoking that function, and do not allow Runtime to invoke Lambda directly."
+        ],
+        "rationales": [
+          "File naming is not an isolation boundary for runtime or conversation state. One session shares temporary state.",
+          "The session is the runtime isolation unit. Validate token signature and issuer and use the correct session. Session isolation is separate from repair-record authorization.",
+          "A prompt does not reduce permissions. Administrative credentials still authorize far more than the permitted reads.",
+          "Even an invocation of the read-only function violates the requirement to route through Gateway.",
+          "Incoming caller authorization is separate from target authorization. Scoping the Gateway role to the read-only function does not expose other functions to the agent."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Runtime isolated sessions",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Runtime authentication",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway targets",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-add-target-api.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway outbound authorization",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-outbound-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-04",
+      "stem": "不動産会社は SageMaker AI のモデルで、届いた200 MBの間取りファイルから特徴を抽出する。1件の処理は数分で、利用者は受け付けた後に結果通知を待てる。到着間隔は不規則で、夜間には長く処理が来ない。利用者が送るたびに受け付け、夜間バッチの締め切りは設けない。独自の待ち行列やジョブ起動システムを運用せず、仕事がないときに実行台数をゼロにする構成はどれか。",
+      "options": [
+        "通常のリアルタイム推論を使い、利用者の送信に対して処理完了まで応答を待たせる。",
+        "Serverless Inference の同期の呼出先を使う。S3 に入力を置くことで、モデル呼び出しの入力サイズ・処理時間の上限を回避する。",
+        "Batch Transform のジョブを毎晩まとめて起動する。",
+        "Asynchronous Inference（要求を受け付け、結果は後で返す方式）を使う。S3 の入力を指定して受付キューへ送り、結果を S3 に書く。完了は SNS で通知し、待ち件数に合わせて実行台数をゼロまで減らせるよう設定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "小さな入力と即時応答向きで、この容量・処理時間を通常のリアルタイム API に載せる選択ではない。利用者を待機接続に固定する必要もない。",
+        "Serverless Inference の上限がなくなるわけではない。S3 に置くことだけでは SageMaker が入力をキューに積み、長時間処理して通知する仕組みにならない。",
+        "オフライン一括処理には向くが、夜間締め切りに依存せず到着分を順次処理する要件に合わない。",
+        "大きい入力と数分の処理を、利用者の接続から切り離せる。要求がないときは台数をゼロにでき、ゼロから増やす設定では起動の待ち時間も考慮する。"
+      ],
+      "en": {
+        "stem": "A real-estate company uses a SageMaker AI model to extract features from incoming 200 MB floor-plan files. Each takes several minutes; users can submit and wait for notification. Arrivals are irregular with long overnight idle periods. Accept work on arrival rather than at a batch cutoff. Which design scales compute to zero while idle without operating a custom queue or job launcher?",
+        "options": [
+          "Use ordinary real-time inference and keep the user's request open until processing finishes.",
+          "Use synchronous Serverless Inference. Put inputs in S3 to bypass the serving limits for invocation size and processing time.",
+          "Start a nightly Batch Transform job for all arrivals.",
+          "Use Asynchronous Inference. Submit S3 inputs to the managed request queue, write results to S3, configure SNS notifications, and set backlog-based scaling down to zero."
+        ],
+        "rationales": [
+          "Ordinary real-time calls do not support this input size and processing duration; holding a user connection open is also unnecessary.",
+          "Storing files in S3 does not remove the Serverless Inference limits or provide service-managed queuing and completion notifications for long jobs.",
+          "Batch Transform suits offline batches, but this design delays work until a nightly cutoff.",
+          "This supports the larger input and long processing without holding open a user request. Compute can scale to zero, with startup delay when scaling from zero."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI inference options",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Asynchronous Inference",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Async inference automatic scaling",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference-autoscale.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-05",
+      "stem": "報道機関は、字数制約が多い記事要約を Bedrock で作る。承認済みモデルを変えず、応答をその場で返す必要がある。入力は長く固定の編集規則と、毎回異なる記事の組合せ。利用中のオンデマンド推論モデルと API は明示的なプロンプトキャッシュに対応し、固定部分は最小長を満たす。同じ規則への呼び出しがキャッシュの有効期間内に繰り返される。品質を維持しながら、入力費用と応答時間を減らす最も直接的な変更はどれか。",
+      "options": [
+        "承認済みモデルを、安価で小さい別モデルへ直ちに切り替える。",
+        "固定の編集規則を入力先頭に置き、その直後をキャッシュの区切りにする。規則の後ろに毎回の記事を置き、キャッシュの再利用が起きた量と費用を測る。",
+        "毎回異なる記事を最初に置き、その後に編集規則とキャッシュの区切りを置く。",
+        "その場で応答する呼び出しを夜間のバッチ推論へ移す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "費用を下げられる可能性はあるが、承認済みモデルを維持する条件に反する。品質も別途評価が要る。",
+        "モデルが共通の入力前半を再利用できる。記事まで含めた生成済み回答を使い回すわけではなく、キャッシュへの初回書き込みも含め実測で効果を判断する。",
+        "キャッシュの区切りまでの入力が記事ごとに変わるため、固定規則が同じでも同じ前半として再利用しにくい。",
+        "まとめて処理する用途には向くが、利用者がその場で結果を受け取る条件に反する。"
+      ],
+      "en": {
+        "stem": "A news organization summarizes articles with strict editorial rules using Bedrock. Keep the approved model and return each result interactively. Requests contain long, fixed editorial instructions followed by different articles. The on-demand model and API support explicit prompt caching, the fixed portion meets the minimum length, and requests reuse it within the cache lifetime. Which change most directly reduces input cost and latency without changing quality requirements?",
+        "options": [
+          "Immediately replace the approved model with a smaller, cheaper one.",
+          "Put the fixed editorial instructions first and place the cache checkpoint immediately after them. Append each changing article and measure cache reads and cost.",
+          "Put the changing article first, then the rules and cache checkpoint.",
+          "Move the interactive calls to overnight batch inference."
+        ],
+        "rationales": [
+          "It may reduce cost, but violates the approved-model requirement and needs a new quality evaluation.",
+          "The model can reuse the shared input prefix, not a previously generated answer for a different article. Measure savings including cache writes.",
+          "The input before the checkpoint changes with each article, defeating reuse of the prefix even though the rules are fixed.",
+          "Batch inference can suit offline workloads but violates the interactive-response requirement."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock prompt caching",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock batch inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-06",
+      "stem": "製薬会社の資料保管アカウントは S3 に社内手順書を置く。検索アカウントの Amazon Bedrock Knowledge Base は同じリージョンにあり、承認済みの `manuals/` 配下だけを取り込む。対象の S3 オブジェクトは保管側が管理する AWS KMS キーで暗号化されている。バケットを公開せず、資料のコピーもせず、既存の他用途の権限を広げずに取り込む。どの二つの施策が必要か。",
+      "options": [
+        "Knowledge Base のサービスロールに対象範囲の S3 読み取り権限を付け、保管側の S3 バケットポリシーでもそのロールに対象範囲へのアクセスを許可する。取り込み元の設定を `manuals/` に限定する。",
+        "保管側のバケットポリシーで検索アカウント全体に全オブジェクトの読み取りを許可する。取り込み元だけ `manuals/` に設定する。",
+        "呼び出しアプリのロールだけに、S3 と KMS のすべての操作を許可する。",
+        "検索アカウントの KMS キーに復号権限を設定する。保管側の S3 オブジェクトの鍵は変えず、アクセス許可も変更しない。",
+        "実際に暗号化に使った KMS キーのキーポリシーで、指定したサービスロールに必要な復号を許可する。そのロールの IAM ポリシーにも、該当キーでの復号権限を設定する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "別アカウントの S3 では、呼び出し側と保管側の許可をそろえる。対象一覧の取得を必要な範囲に絞り、オブジェクト取得は `manuals/` 配下だけを許可する。",
+        "取り込み元の設定は権限の境界ではない。全オブジェクトへの広い許可は不要で、鍵による復号許可も別に必要。",
+        "取り込み時に使うのは Knowledge Base のサービスロール。利用アプリに広いデータアクセスを与えてもサービスロールの不足を解決しない。",
+        "別の鍵では、保管側の既存の鍵で暗号化したオブジェクトを読めない。",
+        "別アカウントでの KMS 利用には、鍵の所有側と利用側の両方に許可が必要。S3 オブジェクトへの読み取り許可だけでは復号できない。"
+      ],
+      "en": {
+        "stem": "A pharmaceutical company keeps internal procedures in an S3 bucket in its archive account. An Amazon Bedrock knowledge base in a search account in the same Region must ingest only objects under the approved `manuals/` prefix. Objects are encrypted with a customer-managed AWS KMS key controlled by the archive account. Do not make the bucket public, copy data, or broaden other workloads' access. Which TWO actions are required?",
+        "options": [
+          "Grant the knowledge base service role scoped S3 read permissions. Allow that role access to the same scope in the archive bucket policy, and configure the data source to ingest only `manuals/`.",
+          "Grant the entire search account access to all objects in the bucket policy. Set only the data source to `manuals/`.",
+          "Grant all S3 and KMS actions to the application caller role only.",
+          "Authorize decryption with a KMS key in the search account. Keep the archive objects encrypted with their existing key and leave access policies unchanged.",
+          "Allow required decryption for the specified service role in the policy of the KMS key actually used. Also allow decryption on that key in the role's IAM policy."
+        ],
+        "rationales": [
+          "Cross-account S3 access needs caller-side and owner-side permission. Restrict listing to the needed scope and allow object reads only under `manuals/`.",
+          "A data source configuration is not an access boundary. A bucket-wide grant is unnecessary, and the encryption key still requires separate permission.",
+          "Ingestion uses the knowledge base service role. Broad caller access does not grant permissions to that role.",
+          "A different key cannot decrypt objects encrypted with the existing archive key.",
+          "Cross-account KMS use requires key-owner and caller-side permission. S3 object read permission alone cannot decrypt the object."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Knowledge Base service role",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Amazon S3 data source",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/s3-data-source-connector.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS KMS cross-account key policy",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
