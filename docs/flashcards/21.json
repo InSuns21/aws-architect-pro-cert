@@ -1,0 +1,353 @@
+{
+  "id": "21",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "21-F01",
+      "prompt": "災害復旧試験でDBが起動したのは障害の8分後。接続先の切替と取引確認を終え、利用者が処理できたのは障害の17分後だった。業務再開までのRTO（復旧目標）との比較に使う実績はどちらか。",
+      "answer": "17分。障害発生から、定めた業務機能を再開できるまでを測る。",
+      "distinction": "DB起動までの8分は工程の一つ。業務再開が条件なら、接続切替や確認にかかった時間も含める。",
+      "task": "4.2",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の業務別復旧目標",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F02",
+      "prompt": "14:00に障害。復旧先にある13:55のバックアップは壊れており、正常に使えたデータは13:35時点だった。RPO（許容できる失われた時間幅）と比較する実際のデータ損失の幅は何分か。",
+      "answer": "25分。障害時点と、実際に復元できた最新のデータ時点との差を使う。",
+      "distinction": "最新のバックアップが存在する時刻と、業務で利用できる状態に戻せた時刻は別。",
+      "task": "4.2",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の復旧時点の目標",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F03",
+      "prompt": "単一AZの障害には耐えるオンラインサービスについて、リージョン全域が止まったときのRTOとRPOも、そのAZ試験の数値で保証できるか。",
+      "answer": "保証できない。対象とする障害範囲に合わせ、別リージョンで使えるデータと復旧手順の実績を評価する。",
+      "distinction": "AZ間での復旧と、リージョンの設備や操作APIも使えなくなる場合の復旧では、残る依存先が違う。",
+      "task": "4.2",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の障害範囲と復旧目標",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F04",
+      "prompt": "backup/restore（バックアップから作り直す災害復旧方式）で、DBの最新のコピーは別リージョンにある。業務環境を再現するインフラ定義は主リージョンだけに置いた。主リージョンが失われても、このバックアップだけで環境を再現できるか。",
+      "answer": "できるとは限らない。復旧先で実行できるインフラ構成の定義、設定、リリース成果物なども準備する。",
+      "distinction": "データを復元できることと、データを使うネットワークやアプリを作り直せることは別。",
+      "task": "4.2",
+      "serviceIds": [
+        "S65",
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected のバックアップと復元方式",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F05",
+      "prompt": "pilot light（データなど最低限の資源を待機させる方式）で、主系DBの誤削除も復旧側に反映された。複製の遅れが短ければ、別の時点のバックアップを持たなくてよいか。",
+      "answer": "よくない。複製は誤削除などの変更も反映し得るので、正常だった時点から戻せる別の復旧点を用意する。",
+      "distinction": "複製の遅れに対するRPOと、誤操作からの復元に使える履歴の保持は別の対策。",
+      "task": "4.2",
+      "serviceIds": [
+        "S65",
+        "S100"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の復旧戦略とバックアップ",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F06",
+      "prompt": "AWS Elastic Disaster Recoveryで、復旧用EC2の試験起動を行う。主系のディレクトリサービスにつながると本番サーバーの登録を上書きするおそれがある。試験用EC2はどんなネットワークに起動するか。",
+      "answer": "本番のディレクトリサービスへ接続しない隔離サブネットに起動する。",
+      "distinction": "試験用で起動したことだけでは、本番の認証や外部サービスに通信しないことを保証しない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S100",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Elastic Disaster Recovery の認証基盤を含む試験",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/FAQ.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F07",
+      "prompt": "warm standby（縮小規模で動作中の待機系）で、主系障害時に全機能の最小処理は成功したが、通常時のピーク負荷にはまだ耐えられない。この状態はwarm standbyの特徴と矛盾するか。",
+      "answer": "矛盾しない。平時は縮小した構成を動かし、切替後に必要な処理能力へ増強する方式。",
+      "distinction": "pilot lightでは主要なアプリに追加の起動や配備が必要。warm standbyの縮小規模でも、基本機能は動かせる。",
+      "task": "4.2",
+      "serviceIds": [
+        "S105"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected のウォームスタンバイ方式",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F08",
+      "prompt": "待機リージョンにアプリを縮小して常時動かす。復旧目標に必要な台数がリージョンのサービスクォータ（リソースの利用上限）を超えている。障害が起きてから上限を確認して十分か。",
+      "answer": "不十分。復旧先のサービスクォータと必要な容量を、平時の試験で事前に確認する。",
+      "distinction": "待機系でアプリが起動済みでも、制限で増強できなければ目標の処理能力に達しない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "復旧設計における復旧側リソースと上限",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F09",
+      "prompt": "2リージョンで本番処理を分担している。障害後に残った側で新しいリソースを作る操作に頼らず処理を続けたい。残存側の容量は通常の半分の負荷だけで見積もってよいか。",
+      "answer": "よくない。正常なリージョンだけで障害前の必要負荷を処理できる余力を平時から持つ。",
+      "distinction": "通常時の負荷分散は、その片系が失われた状態での十分な処理能力を示さない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の静的安定性",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp05.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F10",
+      "prompt": "2リージョンのアプリが両方とも利用者に応答する。DBはAurora Global Databaseの1つのプライマリと複数のセカンダリがある。アプリ層が両側で動くなら、DBも複数リージョンで独立して書き込めるか。",
+      "answer": "独立して書き込めない。Aurora Global Databaseで書き込みを確定するDBクラスターはプライマリ1つ。",
+      "distinction": "書き込み転送を使ってセカンダリから操作を受けても、書き込みはプライマリで処理される。",
+      "task": "4.2",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database のプライマリとセカンダリ",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F11",
+      "prompt": "Aurora PostgreSQL Global Databaseで、災害時に未複製の変更をどれだけ失う可能性があるかを、セカンダリごとにCloudWatchで見たい。どの指標を確認するか。",
+      "answer": "AuroraGlobalDBRPOLag。セカンダリがプライマリからどの程度遅れているかをRPOの観点で確認する。",
+      "distinction": "接続先が応答していても、未複製の更新まで届いたことにはならない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S29",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database が公開する RPO 遅延指標",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F12",
+      "prompt": "Aurora Global Databaseの主・副DBクラスターでエンジンのメジャー版は同じだが、マイナー版は異なる。このままAWSが管理するリージョン間スイッチオーバーを実行できるか。",
+      "answer": "できない。主・副のメジャー版とマイナー版をそろえる必要がある。",
+      "distinction": "パッチ版はエンジンとバージョンによって差を許容する場合がある。マイナー版の互換条件と混同しない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database のマネージド切替のバージョン条件",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F13",
+      "prompt": "DynamoDBのグローバルテーブルでMRSC（リージョン間で強い整合性を保つ方式）を選んだ。同じテーブルでTTL（項目の有効期限で自動削除する機能）も使えるか。",
+      "answer": "使えない。MRSCのグローバルテーブルはTTLに対応していない。",
+      "distinction": "非同期で複製するMRECではTTLに対応する。ただし別レプリカでTTLの削除を受け取る処理には書き込み容量を使う。",
+      "task": "4.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB グローバルテーブルの整合性方式と TTL",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F14",
+      "prompt": "Global Acceleratorで、待機リージョンのトラフィックダイヤル（通常の流入割合）を0にした。主リージョンに正常な接続先がなくなったときも、待機リージョンが選ばれない設定か。",
+      "answer": "選ばれ得る。障害時に別リージョンの正常なエンドポイントを探すとき、Global Acceleratorはダイヤルの値を無視する。",
+      "distinction": "0は通常時の配分を止める設定で、待機リージョンを障害時の候補から除く設定ではない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S10"
+      ],
+      "sources": [
+        {
+          "title": "Global Accelerator の障害時のトラフィックダイヤル",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.unhealthy-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F15",
+      "prompt": "Amazon Application Recovery Controller（ARC）のルーティング制御で障害時に経路を切り替える。通常の管理用コンソールに接続できない場合にも備え、どの接続先を事前に運用手順に控えるか。",
+      "answer": "ARCのクラスターにある、5つのリージョンのデータプレーン接続先。切替操作に使える接続先を事前に記録する。",
+      "distinction": "管理用の設定操作と、障害中に切替状態を更新する操作は異なる経路を使う。",
+      "task": "4.2",
+      "serviceIds": [
+        "S105",
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "Amazon ARC ルーティング制御のクラスター接続先",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F16",
+      "prompt": "Aurora Global Databaseの障害対応で別リージョンをプライマリにし、新しい書き込みを受けた。旧リージョンが復旧したら、旧側のDBが再同期する前にアプリだけ戻してよいか。",
+      "answer": "よくない。旧側がセカンダリとして追いついたことを確認したうえで、計画切替を行う。",
+      "distinction": "ネットワークや旧リージョンの復帰は、障害中の書き込みまで旧側が取得したことを意味しない。",
+      "task": "4.2",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database の障害後の計画切替",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F17",
+      "prompt": "DynamoDBのMREC（リージョン間で非同期複製する方式）で複数項目をトランザクションで同時に変更した。別リージョンから読み取るときに、その変更が必ず全件そろって初めて見えるか。",
+      "answer": "必ずしもそろわない。トランザクションの一括性は実行リージョンに限られ、別リージョンでは一部の変更が先に見える場合がある。",
+      "distinction": "同じリージョンでのトランザクション保証を、非同期複製の先にまで適用できるとは限らない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB MREC のリージョン間トランザクションの扱い",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F18",
+      "prompt": "AWS Fault Injection ServiceでDB接続を意図的に失敗させる訓練を行う。処理の失敗率が許容ラインを超えたら、当番が気付く前でも自動で訓練を止めるには何を設定するか。",
+      "answer": "CloudWatchのアラームをAWS FISの停止条件として設定する。",
+      "distinction": "通知するだけのアラームと、実験停止に連動させた条件は異なる。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "AWS FIS の停止条件",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F19",
+      "prompt": "AWS Backupの復元テストで復元ジョブが成功した。これだけで、復元したDBで請求額が正しく再計算できることまで確認済みと言えるか。",
+      "answer": "言えない。復元した資源から業務データを読み出し、必要な照合や処理を別に実行する。",
+      "distinction": "復元ジョブの成功は資源を作り直せたことを示す。アプリやデータの妥当性は別の検証。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup 復元テストと復元後の業務検証",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-F20",
+      "prompt": "復旧試験でEC2の起動だけを調べてきた。リージョンのリソース作成APIが新しい要求を処理できない場合にも、設計どおり復旧できるか確かめたい。試験で何を使えない前提にするか。",
+      "answer": "復旧中の新規作成・設定変更に使う管理APIを使えない前提にし、既存の資源と通信・切替経路で動けるか確かめる。",
+      "distinction": "データの読み書きや配信が動いていても、構成を作り直す管理操作が同じように動くとは限らない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "AWS Well-Architected の復旧とデータプレーン",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp04.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
