@@ -1,0 +1,373 @@
+{
+  "id": "26",
+  "status": "sample",
+  "summary": "運用手順の実行と承認、シェル接続の監査、イベントからの修復を分離する。現在の需要、将来の予測、異常な資源の置換を別の仕組みとして組み合わせる。",
+  "sections": [
+    {
+      "title": "1. AutomationとRun Command：順序を管理するか、コマンドを配るか（5.4.1・5.4.5）",
+      "body": "例：業務アプリの設定を書き換える前に、Amazon EBSのバックアップを作り、作業者とは別の担当者の承認を取る。手順の管理とOS上の実行を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "マネージドノード",
+              "AWS Systems Managerに登録し、エージェントや対応機構から管理できるサーバー等。"
+            ],
+            [
+              "Automation",
+              "待機、AWS API操作、条件分岐、承認などを順に行うSystems Managerの機能。"
+            ],
+            [
+              "ランブック",
+              "自動化する手順の定義。対象、実行順、失敗時と成功の条件を記述する。"
+            ],
+            [
+              "Run Command",
+              "対象ノードにコマンドを送り、実行状況と出力を確認する機能。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "分離した権限で順番を守る",
+          "items": [
+            "AWS Systems Manager Automationでスナップショットを開始し、状態が完了になるまで待ってから承認を求める。承認の期限切れ・拒否・作成失敗は設定変更へ進ませない。",
+            "承認後、AutomationからRun Commandで対象ノードにOSのスクリプトを実行する。実行者のロール、呼び出せる手順書、対象、実行ロールの引き渡しを必要範囲に限定する。",
+            "単発の診断コマンドを配るだけならRun Command単体でよい。OSコマンドの配布だけを使ってAWS APIの完了待ちや人間承認を自作する必要はない。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Run Command",
+          "登録済みノードで一つのコマンド配布",
+          "到達・対象・合否・実行権限を確認",
+          "ログ、実行幅、失敗しきい値を管理",
+          "AWS側操作や承認を順序立てたい"
+        ],
+        [
+          "Automation＋Run Command",
+          "AWS操作と待機・承認・OS処理を調整",
+          "ロール、入力、失敗分岐の設計が必要",
+          "手順書を版管理し、予行する",
+          "OS上の単発作業だけ"
+        ]
+      ]
+    },
+    {
+      "title": "2. Session Manager：接続の記録と操作内容の記録（5.4.1）",
+      "body": "例：運用者が、外部からの着信用ポートを開かず本番のLinuxを点検する。個人の認証で接続し、通常シェルの操作と出力を保存する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "監査の二つの層",
+          "rows": [
+            [
+              "対象",
+              "何を証明するか"
+            ],
+            [
+              "CloudTrailのAPI記録",
+              "誰がセッションを開始・終了する操作をしたか。各コマンドの内容や出力すべてではない。"
+            ],
+            [
+              "Session Managerの通常セッションのログ",
+              "対応設定の通常セッションの内容。CloudWatch LogsへのストリーミングやS3への記録を選び、読み取りと保持を制限する。"
+            ],
+            [
+              "SSH・ポート転送",
+              "通信経路として内容は暗号化され、Session Managerのセッション内容ログは利用できない。通常シェルの監査要件に同一扱いで採用しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "接続経路とログを試す",
+          "items": [
+            "Systems Manager Agent、対象ノードの権限、AWSサービスへの送信経路（パブリック経路または対応するVPCエンドポイント）を確認。Session Managerのために外部からのSSH着信を開けない。",
+            "運用者は承認された対象とセッション文書に限定する。操作内容が必要なら、SSH・ポート転送のセッションを許可しない。ログを担当アカウントの保存先へ集約する経路と暗号化を別途設定する。",
+            "責務を分け、接続者が自分の監査記録を消せないようにする。ログが必要な運用で、実際の端末出力と監査先を照合せず接続成功だけを完了条件にしない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. EventBridge：違反を検知しても、現状を再確認してから修復（5.4.1・5.4.2）",
+      "body": "例：AWS Configが運用規則違反を検出したストレージを、承認済みの手順で修復する。通知の重複や、検出後に担当が直したものへの再実行を想定する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割の分離",
+          "rows": [
+            [
+              "段階",
+              "何をするか"
+            ],
+            [
+              "AWS Config",
+              "設定や規則の評価。違反イベントの資源ID、規則名、準拠状態を得る。"
+            ],
+            [
+              "Amazon EventBridge",
+              "必要な通知だけに絞り、対象IDを承認済みのAutomationへ渡す。"
+            ],
+            [
+              "修復ランブック",
+              "対象の現在状態を検証してから必要な変更を実行する。期待した状態なら追加変更をしない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "重複・誤整合・失敗を扱う",
+          "items": [
+            "対象の規則・状態・アカウント・リージョンをルールで絞り、入力変換で対象IDを指定欄に渡す。EventBridgeがランブックを起動するロールと、実際に修復するAutomationのロールを分ける。",
+            "同じイベントが再送されても修復の結果が重複しないようにする。最新状態を再照合し、必要なら条件付きな更新や対象別の排他を使う。影響が広い修復は承認や一回当たりの上限を置く。",
+            "EventBridgeから起動先へ届けられない失敗は再試行とデッドレターキュー（失敗イベント置き場）で扱い、起動後のランブック内の失敗は別に監視する。通知だけでよい場合は変更権限を渡さない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. ターゲット追跡：台数に応じて動く指標を選ぶ（5.4.3・5.4.4）",
+      "body": "例：画像検索は負荷が読めず、サーバーを増やすと同じ流量でも一台当たりの仕事が減る。応答目標を守る台数へ自動調整する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "負荷と容量の指標",
+          "rows": [
+            [
+              "指標",
+              "採否"
+            ],
+            [
+              "ALBRequestCountPerTarget",
+              "ALB（アプリケーションロードバランサー）が送る、一台当たり・一分当たりの平均処理水準をターゲット追跡の値として使える。"
+            ],
+            [
+              "キュー残数÷処理台数",
+              "台数に応じて変わる一台当たりの仕事。処理時間と許容待ち時間から目標を求める。"
+            ],
+            [
+              "全体の要求数／全体のキュー残数",
+              "同じ負荷なら台数を増やしても直ちに値が下がらない。単独ではターゲット追跡の容量比例指標に適さない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "需要調整と故障置換を分ける",
+          "items": [
+            "代表負荷で一台が許容遅延内に処理できる量を測る。最小・最大台数、測定間隔、準備が済むまでの時間を設定し、負荷が上下両方向へ動く場合を試す。",
+            "目標を守るために台数を調整する設定と、異常なサーバーを置き換える正常性検査は別。必要な場合はグループに負荷分散側の正常性検査を有効化し、起動中の猶予とアプリの準備完了を確認する。",
+            "台数を増やしても共有DBなど別の制約が詰まったままなら、サービスやアカウントの上限と下流容量を点検。無条件の最大値引上げや配置だけでは応答目標を保証しない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "5. 予測とスケジュール：実績が上がる前に用意する（5.4.3）",
+      "body": "例：給与処理の利用は繰り返し増えるが時期によって開始がずれる。起動に時間がかかるサーバーを、必要時刻より前から用意したい。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "採用前に予測を評価する",
+          "items": [
+            "時刻が明示された業務なら予定スケーリングで、業務開始前の容量と終了後の戻しを計画する。時刻が変動しても履歴にパターンがあるなら予測スケーリングを検討する。",
+            "予測のみの方式で履歴と見比べ、将来の負荷上昇より前に容量を準備できるか確認する。採用したら準備時間と最大容量の扱いを設定する。",
+            "EC2 Auto Scalingの予測スケーリングは容量を増やすが、予測が下がっても単独で減らさない。急な上振れ対応と縮小にはターゲット追跡などを併用し、上限と費用を監視する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ターゲット追跡",
+          "測った需要に応じて増減する",
+          "起動が間に合わない先行確保に弱い",
+          "容量比例の指標・準備時間を設定",
+          "長い事前起動が必要な繰返し負荷だけ"
+        ],
+        [
+          "予定スケーリング",
+          "利用時刻が予定表で分かる",
+          "時刻の変更を反映する運用が必要",
+          "開始前と終了後の設定を管理",
+          "開始が読めない急増"
+        ],
+        [
+          "予測スケーリング",
+          "履歴に繰返しがあり先に増やす",
+          "十分な観測が必要、単独では縮小しない",
+          "予測と実績・上限・費用を比較",
+          "不規則な突発負荷だけ"
+        ]
+      ]
+    },
+    {
+      "title": "6. インシデント対応：自動化を止める条件も用意する（5.4.2・5.4.5）",
+      "body": "例：決済処理の障害時に指定ノードへ修復を配る。一度に全体を触らず、最初の失敗で残りのノードへ配らない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "安全用の取り決め",
+          "rows": [
+            [
+              "制御",
+              "設計の要点"
+            ],
+            [
+              "承認と権限",
+              "人間承認の要否、対象アカウント・リージョン、手順書の版と実行ロールを固定。起動した人に直接の管理権限を追加しない。"
+            ],
+            [
+              "配布の幅",
+              "同時に触る範囲（台数、区画）を制限。Run Commandで一台ずつなら最大同時数1、最初のエラーで止めるならエラー上限0。"
+            ],
+            [
+              "再試行",
+              "一時障害だけを段階的に間隔を延ばして再試行する。繰り返し失敗したら処理を遮断し、人へ引き継ぐ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "本番を変更する前後に確認する",
+          "items": [
+            "まず診断とバックアップを行い、既に直っていないか判定し、対象を小さくして承認する。同時数1とエラー上限0でも、監視した終了コードが合否を正しく表すかを試す。",
+            "作業の進行・失敗・戻しを記録し、業務の疎通で成否を確認する。修復対象を別区画に分けて、同じ失敗が全体に広がらない設計にする。",
+            "C03の5.4では、しきい値の暗記だけでなく、制御された修復、メトリクスと予定スケーリング、正常性に基づく置換、安全な手順と対応を区別する。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "公式5.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "試験公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automationの処理",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automationの承認",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automationロール",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-setup-iam.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Run Commandの実行幅",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Session Manager概要",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Session Managerログ",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Systems Manager用VPC接続",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeからAutomation",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeの入力変換",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-transform-target-input.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge再試行",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge失敗キュー",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto Scalingターゲット追跡",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSキュー追跡",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "グループの正常性検査",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "予定スケーリング",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "予測スケーリング",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "準備中の計測",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "再試行の間隔と安全性",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel_mitigate_interaction_failure_limit_retries.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
