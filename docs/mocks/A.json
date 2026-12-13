@@ -3671,6 +3671,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-71",
+      "task": "5.3",
+      "stem": "同一リージョンにある複数部門の CloudWatch Logs を監査アカウントに連続転送する。組織の中央化ルールは利用できないが、各部門が設定を管理できる。監査基盤ではイベントを受けて絞り込むとともに S3 に保管し、同じ転送処理が自分のログを繰り返し送らないようにしたい。どの構成が適切か。",
+      "options": [
+        "各部門で毎月一度だけ S3 へのエクスポートタスクを起動し、連続イベント処理の代わりにする。",
+        "監査アカウントにストリームにつながる CloudWatch Logs の論理宛先を作り、送信元を許可する。部門のサブスクリプションフィルターから転送し、配信基盤自身のログを対象から除く。",
+        "別アカウントであることを考慮せず、受信側の権限設定を一切追加しない。",
+        "監査側の配信関数のログも、同じ関数に戻る購読に含める。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "期間単位のエクスポートではリアルタイムのイベント転送にならない。",
+        "イベントを継続して受け渡し、監査側で処理・保管できる。配信経路が生成するログを外すことで自己再帰を避ける。",
+        "アカウントをまたぐ宛先に対する利用許可が必要。",
+        "自身のログで次の実行が起きる経路を作ると、繰り返し送信と課金増加の原因になる。"
+      ],
+      "en": {
+        "stem": "An audit account needs a continuous feed from CloudWatch Logs in several departmental accounts in the same Region. Organization centralization is not available, but each department can configure its sources. Audit must process the event stream and archive data in S3 without the forwarding workflow recursively shipping its own logs. Which design fits?",
+        "options": [
+          "Run one monthly S3 export in each department and treat it as continuous event processing.",
+          "Create a CloudWatch Logs logical destination backed by a stream in the audit account and authorize the senders. Subscribe departmental log groups and exclude the delivery workflow's own log groups.",
+          "Add no recipient-side permissions and ignore that the feed crosses accounts.",
+          "Subscribe the audit delivery function's own logs back to that same function."
+        ],
+        "rationales": [
+          "A scheduled export is not a continuous log stream.",
+          "This provides a continuous stream for audit processing and storage. Excluding the forwarder's logs prevents recursive ingestion.",
+          "Cross-account delivery requires authorization on the logical destination.",
+          "Feeding a function its own logs can cause recursive invocations and extra costs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs — Cross-account subscriptions",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs — Recursion prevention",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions-recursion-prevention.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-72",
+      "task": "5.4",
+      "stem": "店舗の会計 API は依存先の一時的な制限でタイムアウトする。すべての呼び出し元が同じ間隔で再送するため、復旧直後に依存先が再び過負荷になる。失敗応答の前に決済が記録済みの場合もあり、重複引き落としは禁止。適切な対応を二つ選べ。",
+      "options": [
+        "各段階が固定間隔で無制限に再試行する。",
+        "再試行するエラーを一時的なものに絞り、試行回数または時間に上限を設け、待ち時間を段階的に伸ばして乱数でばらつかせる。",
+        "決済を再送するたびに新しい論理リクエストとして別の識別子を作る。",
+        "失敗時だけ即時に並行して同じ決済を二つ送る。",
+        "同じ決済操作の再送には同じ冪等性キーを使う。依存先でそのキーによる重複の排除と既存結果の再利用を実装する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "同期した要求が集中し続け、段階ごとの再試行で負荷も掛け算になる。",
+        "同時に殺到する再送をずらし、上限で障害が長引いた場合の追加負荷を止める。",
+        "元の決済が成功していた場合に、新規の決済として処理される可能性がある。",
+        "依存先の負荷と重複決済の危険を増やす。",
+        "応答を失った後も同じ更新として扱い、二重引き落としを防げる。"
+      ],
+      "en": {
+        "stem": "A store's checkout API times out when a dependency is temporarily throttled. All callers retry at the same interval, overloading the service again during recovery. A payment may have committed before the failed response, so duplicate charges are prohibited. Which TWO changes fit?",
+        "options": [
+          "Retry forever at a fixed interval in every call layer.",
+          "Retry only transient errors, cap attempts or elapsed time, and use exponential backoff with randomized jitter.",
+          "Generate a new logical request identifier for every retry.",
+          "Send two concurrent copies of the same payment immediately after failure.",
+          "Reuse one idempotency key for retries of the same payment, and implement de-duplication and reuse of the established result at the dependency."
+        ],
+        "rationales": [
+          "Synchronized attempts maintain the retry wave, and retrying in every layer multiplies load.",
+          "Randomized delays de-correlate callers, and the cap bounds added load during extended failure.",
+          "The service could treat a retried, already committed payment as a new charge.",
+          "This increases dependency load and duplicate-charge risk.",
+          "Retries remain the same logical mutation even after a lost response, preventing duplicate charges."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Control and limit retries",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Retry with backoff",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-73",
+      "task": "5.4",
+      "stem": "動画配信の EC2 Auto Scaling グループでは毎週水曜のイベント開始時に需要が急増する。インスタンスの立ち上がりに時間が掛かる一方、イベントが延長した場合の変動にも対応したい。平日ずっと最大台数を維持せず、開始時に余裕を用意するにはどうするか。",
+      "options": [
+        "開始前に最小台数などを引き上げるスケジュールと、実測の適切な負荷指標によるターゲット追跡を組み合わせる。終了後は最小台数を戻す。",
+        "開始前の増強はせず、開始後に利用者の失敗報告が来たら手動で毎回拡張する。",
+        "最大台数を曜日に関係なく常時起動しておく。",
+        "イベント時も平常時も固定台数で、アラームはログだけに記録する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "予測できる急増に先回りし、追加の変動には指標を見て追従できる。",
+        "起動時間が掛かるため、開始時に容量を確保する要件に反する。",
+        "開始時の容量は確保するが、平常時の余分な計算費を避ける条件に反する。",
+        "イベント延長などの実需要の変化に応じた調整ができない。"
+      ],
+      "en": {
+        "stem": "A streaming service's EC2 Auto Scaling group sees a sharp increase at the start of its weekly Wednesday event. Instances take time to warm up, and demand may also vary if the event runs long. Which design makes capacity available at the start without running at peak capacity all week?",
+        "options": [
+          "Schedule a higher capacity floor before the event and combine it with target tracking on a suitable load metric. Restore the normal floor afterward.",
+          "Do not pre-scale and expand manually only after viewers report failures.",
+          "Keep peak capacity running regardless of the day.",
+          "Use one fixed fleet size and record alarms without any scaling actions."
+        ],
+        "rationales": [
+          "Scheduled capacity handles the known spike in advance; target tracking responds to additional demand changes.",
+          "With startup delays, reactive manual scaling cannot meet the at-start capacity goal.",
+          "This guarantees readiness at the expense of the explicit off-peak cost constraint.",
+          "A fixed fleet cannot adapt to variations such as a longer event."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling — Scheduled scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling — Target tracking",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-74",
+      "task": "5.4",
+      "stem": "社内経費システムは ECS サービスを Application Load Balancer の後ろで運用する。障害時にコンテナのプロセスは実行中でも、API がエラーを返し続ける。異常なタスクへの通信を止め、そのタスクも管理者が介入せず交換したい。ただし起動直後の一時的な準備時間は許容する。どの構成が適切か。",
+      "options": [
+        "タスクが実行中かどうかだけを監視し、プロセスが継続しているタスクは残す。",
+        "CloudWatch にエラーを記録するだけにし、担当者が手動で障害タスクを入れ替える。",
+        "ALB の正常性チェックは常に固定 200 を返すパスにし、失敗時も全タスクへ送り続ける。",
+        "ECS サービスにアプリの実行可否を判定する ALB ターゲットグループの正常性チェックを関連付ける。起動時の猶予を設定し、以降は不健康タスクの自動置換を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "プロセスが動いている障害例を検出できない。",
+        "自動で通信の除外と置き換えを行う要件に反する。",
+        "業務 API の異常を検出できず、障害タスクを対象から外せない。",
+        "ALB の判定で異常なターゲットへの通常のルーティングを抑え、ECS は猶予後の異常タスクを置き換える。正常な残存容量も別途確保する。"
+      ],
+      "en": {
+        "stem": "An internal expense system runs an ECS service behind an Application Load Balancer. A failed container process can remain running while the API returns errors. The team must stop routing to the bad task and replace it automatically, while allowing a normal application startup time. Which design fits?",
+        "options": [
+          "Check only whether each task is running and keep those whose processes remain alive.",
+          "Log errors in CloudWatch and have an operator replace bad tasks manually.",
+          "Point the ALB health check at a path that always returns 200 and keep routing to all tasks.",
+          "Associate the ECS service with an ALB target-group health check that reflects application readiness. Configure a startup grace period and rely on automatic replacement of tasks that remain unhealthy."
+        ],
+        "rationales": [
+          "This misses application failure when the process stays alive.",
+          "This does not automatically remove traffic and replace the task.",
+          "An always-healthy path hides relevant application failures and prevents removal from service.",
+          "The health check normally removes unhealthy targets from routing; ECS replaces unhealthy tasks after the grace period. Adequate healthy remaining capacity must also be maintained."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS — Service parameters",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS — Service scheduling",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-75",
+      "task": "5.4",
+      "stem": "同じアカウントとリージョンの多数の EC2 に、本番の保守作業を Systems Manager で自動適用する。最初に担当者が対象と手順を承認し、小さなグループから実行する。一定数で失敗したら新しい対象への開始を抑止し、すでに開始済みの実行は別途確認する。必要な対策を二つ選べ。",
+      "options": [
+        "Automation ランブックの変更操作より前に `aws:approve` を置き、対象と手順を確認する承認者を指定する。",
+        "承認通知を作業終了後だけ送る。",
+        "同時実行数とエラーしきい値を設定し、しきい値到達時に未開始対象への配布を止める。",
+        "失敗が増えたら、同時実行数を全台に上げて残りを直ちに起動する。",
+        "全対象へ手作業でコマンドを実行し、実行履歴は保存しない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "承認が得られるまでランブックの実行を止められ、明示した担当者からの判定で進められる。",
+        "事後通知では保守操作を事前に止められない。",
+        "同時実行数で影響範囲を制限し、エラーしきい値で追加対象への開始を抑止する。既に始まった処理は確認が必要。",
+        "異常時に新しい対象への開始を減らす要件に反する。",
+        "承認、段階適用、エラーによる配布停止のいずれも仕組みとして保証しない。"
+      ],
+      "en": {
+        "stem": "A production team uses Systems Manager to perform maintenance across many EC2 instances in one account and Region. A designated operator must first approve scope and procedure, and rollout must start in small batches. If enough executions fail, stop dispatching to additional targets and separately inspect in-flight work. Which TWO controls fit?",
+        "options": [
+          "Put an `aws:approve` step before the mutating Automation steps and designate approvers for scope and procedure.",
+          "Send a notification asking for approval only after maintenance completes.",
+          "Set concurrency and an error threshold so dispatch stops to additional targets when the failure limit is reached.",
+          "When failures increase, raise concurrency to the whole fleet and start the remaining work immediately.",
+          "Run ad hoc commands manually on all targets without keeping execution history."
+        ],
+        "rationales": [
+          "The runbook pauses before changes and proceeds only after designated approval.",
+          "A post-action notification cannot gate a change in advance.",
+          "Concurrency bounds the rollout, and the error threshold stops new dispatch. Executions already started still need review.",
+          "This broadens rollout exactly when the requirement is to stop new work.",
+          "This does not enforce approval, limiting rollout size, or stopping deployment after errors."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager — Manual approval",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager — Rate controls",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
