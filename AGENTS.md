@@ -25,3 +25,8 @@
 ## Official diagram assets (required)
 
 - Use official AWS Architecture Icons for AWS services, https://aws.amazon.com/architecture/icons/. Use unchanged icon data, record source/version/license, label communication and boundary. See docs/diagrams/README.md. INFRA-ICONS owns updates. No hand-drawn substitute for available AWS service symbols.
+
+## Reading and recall quality
+- Link service mentions via the service index; use standard service names and stable IDs. Prefer paragraphs grouped by idea, tables for alternatives and constraints, AWS icon diagrams placed next to the corresponding explanation (diagram.section = 1-based section number). Do not collect all figures at the bottom. Aim for a meaningful table or diagram per technical section where useful; avoid artificial diagrams or repetitive tables. Review existing completed lessons and services for text-heavy sections; create revisions rather than padding prose.
+- Flashcards must teach AWS technical knowledge or design decisions, NOT exam administration (question counts, score thresholds, domain weights, task numbers, exam version trivia). Put such facts in exam guidance only. Preserve IDs for unchanged cards; use new IDs for replacements so old recall history does not carry over. Audit existing cards for low-value metadata and duplicate facts.
+- UX: service deep links, lesson table of contents and flashcard free navigation must work on desktop/mobile; avoid forced rating before navigation. Use consistent spacing and keep instructional UI copy concise.
