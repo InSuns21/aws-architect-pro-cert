@@ -1,0 +1,272 @@
+{
+  "id": "01",
+  "status": "complete",
+  "summary": "C02の経験を捨てず、C03の五分野で設計判断を診断する。サービス名より先に、変えられない要件と障害の範囲を言葉にする。",
+  "sections": [
+    {
+      "title": "1. 試験仕様と診断：まず要件を一行にする",
+      "body": "試験は75問・180分。公式の合格基準は換算スコア750で、正答率75%やこのサイトの模試点とは換算できない。まず「絶対条件・比較軸・障害時に守る範囲」を一行に書く。たとえば注文の突発増を吸収し、数分の後処理遅延まで許容するなら、SQS Standardで受付と処理を分離し、業務キーで二重処理を防ぐ。即時結果が契約なら、キューへの受け渡しを処理完了と見なす案は不採用。同期で応答する範囲を絞り、後処理だけを非同期にする。6問の診断では正誤に加え、誤答を「要件の見落とし」「仕様の混同」「比較軸の取り違え」に分類する。1回6問で分野全体の強弱は断定しない。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SQS Standardで負荷を平準化",
+          "受付と完了が別でよい",
+          "少なくとも1回の配信。順序と重複を想定",
+          "キュー滞留と処理能力を監視",
+          "受付時に最終結果が必要"
+        ],
+        [
+          "同期API＋非同期の後処理",
+          "その場で必要な結果だけ確定",
+          "同期部分の失敗・応答期限を設計",
+          "同期部分を小さく保つ",
+          "絶対条件を同期範囲で達成できない"
+        ]
+      ]
+    },
+    {
+      "title": "2. C02の知識をC03の判断に使い直す",
+      "body": "C02の4分野からC03は5分野に再編された。IAMやネットワークなどの設計知識は引き続き有効だが、旧分野ごとの配点を持ち込まない。生成AIを既存システムに組み込む設計（1.2）と責任あるAI（2.5）は、単なるサービス名の追加ではない。例えば既存の社内検索を改善する際、アクセス制御を残したまま根拠付きの回答を作るなら、認可を通った資料を検索し生成の根拠とする。必要が資料一覧だけなら検索のままでよい。既存の認証を捨ててモデルのフィルターだけに任せるのは要件違反。旧問題は正しい設計手法を取り出す用途に使い、現行分野の診断にはC03準拠の独自問題を使う。",
+      "rows": [
+        [
+          "C03分野",
+          "配分",
+          "復習時の問い"
+        ],
+        [
+          "設計・実装",
+          "25%",
+          "要件と障害時の振る舞いを構成で説明できるか"
+        ],
+        [
+          "セキュリティ・コンプライアンス・ガバナンス",
+          "25%",
+          "誰が何をどの境界で実行できるか"
+        ],
+        [
+          "コスト最適化",
+          "15%",
+          "どの利用量・経路が費用を増やすか"
+        ],
+        [
+          "耐障害性・移行・事業継続",
+          "15%",
+          "どこから、何を、どれだけの時間で戻すか"
+        ],
+        [
+          "運用上の優秀性・自動化",
+          "20%",
+          "異常をどう検知し、誰が何を止めるか"
+        ]
+      ]
+    },
+    {
+      "title": "3. 五分野を一つの設計条件に結び付ける",
+      "body": "例：営業時間に注文が集中し、データは認可済みアカウントだけが読み、障害時は一定時間内に受付を再開する。設計・実装ではSQSで負荷を分離。セキュリティではIAMの許可と組織ガードレールを分ける。コストでは通常時の常時稼働とピーク増強を分けて測る。耐障害性ではRTO（再開まで許容できる時間）とRPO（失ってよいデータ期間）を明記。運用ではCloudWatchで滞留時間を監視し、復旧手順までテストする。リージョン全体の停止も要件なら、同一リージョン内の冗長構成だけでは足りない。別リージョンでの起動・切替・データ復元を検証する。",
+      "rows": [
+        [
+          "問い",
+          "観測・確認項目"
+        ],
+        [
+          "設計は何を保証するか",
+          "同期の成功条件と後続処理の完了条件"
+        ],
+        [
+          "どこまで止まる想定か",
+          "AZ、リージョン、誤操作など障害の種類"
+        ],
+        [
+          "何が合格の証拠か",
+          "監視のしきい値と復旧テストの記録"
+        ]
+      ]
+    },
+    {
+      "title": "4. 生成AI：根拠・認可・回答制御を分けて設計する",
+      "body": "規程を根拠に問い合わせへ答える例では、利用者を認証し、権限確認済みの資料だけを検索して、その抜粋と質問をモデルに渡す（RAG：検索で補って生成する方式）。Bedrock Guardrailsの文脈グラウンディングチェックは根拠から外れた回答の検出に使えるが、資料の正しさ、利用者の権限、回答の完全な正確性を保証しない。根拠がない場合に回答を止める経路と人手への引継ぎを用意し、許可外の資料への問い合わせ、改定直後、根拠なしを評価セットにする。自由文の作成が不要で回答の承認済み文面が必須なら、検索から承認済み回答を返し、生成を外す。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "検索＋Bedrockで説明",
+          "複数資料を要約し出典を示す",
+          "検索前後でデータ認可。根拠の品質に依存",
+          "資料更新と評価セットを維持",
+          "回答文を事前承認することが必須"
+        ],
+        [
+          "承認済み回答だけ返す",
+          "回答の文面を固定したい",
+          "未登録の質問は人手対応へ",
+          "回答管理とエスカレーション",
+          "資料横断の要約が必須"
+        ]
+      ]
+    },
+    {
+      "title": "5. ガバナンスと耐障害性：権限境界と障害境界を混ぜない",
+      "body": "例：本番アカウントで許されない操作はOrganizationsのSCPで上限を設け、許可する具体的な操作はIAMポリシー側で付ける。SCPを付けても操作権限は付与されない。同じシステムが単一AZ障害から自動復旧を求めるなら、RDSのMulti-AZ DBインスタンスを候補にする。単一スタンバイは読み取り負荷の分散に使わず、復旧時のアプリ再接続を試験する。読み取り性能が独立した要件なら読み取り専用レプリカ等を別に比較する。リージョン全断や誤削除の対策は別立てで、バックアップ、復元先、切替訓練を要件に合わせる。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SCP＋IAM許可",
+          "複数アカウントに権限の上限が要る",
+          "SCP単独では付与なし",
+          "OU適用前に影響を試す",
+          "個別の権限付与だけで足りる"
+        ],
+        [
+          "RDS Multi-AZ DBインスタンス",
+          "別AZのスタンバイへ切替",
+          "同一リージョン。単一スタンバイで読取不可",
+          "接続回復を試験",
+          "リージョン全断・読取分散だけが主目的"
+        ]
+      ]
+    },
+    {
+      "title": "6. コストと運用：通知、制御、購入約束を区別する",
+      "body": "例：夜間バッチが処理しきれずコストも超過する。CloudWatchは処理滞留や異常を検知し、AWS Budgetsは予算に対する実績・予測を監視する。予算通知はリアルタイムの支出上限ではない。処理能力の上限、再試行の制限、例外時の担当者と手順はワークロード側で設計する。継続的に使う適格なコンピュート利用ならSavings Plansを比較するが、時間当たりの利用額コミットなので、変動するピーク利用まで短い履歴だけで契約しない。まず負荷を測り、恒常分と突発分を分け、変更後にコストと処理時間の両方を比較する。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CloudWatchアラーム",
+          "滞留や異常を指標で捕まえる",
+          "欠測を正常とみなせるか明示",
+          "応答担当・誤検知を定期点検",
+          "請求実績だけが必要"
+        ],
+        [
+          "AWS Budgetsの通知",
+          "予算との差を可視化",
+          "計測や通知に遅れがあり上限ではない",
+          "通知先を運用に接続",
+          "即時停止が必要"
+        ],
+        [
+          "Savings Plansを比較",
+          "適格な利用の安定部分",
+          "時間当たり利用額をコミット",
+          "稼働の変更と適用率を点検",
+          "恒常分が読めない突発利用"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/01/grounded-answer.svg",
+      "alt": "認可済みの規程の検索結果と質問をAmazon Bedrockへ渡し、根拠付き回答を返す。根拠不足は人へ引き継ぐ。",
+      "caption": "根拠付きの回答。検索時のアクセス制御は、生成後のチェックとは別。"
+    },
+    {
+      "src": "diagrams/01/boundaries.svg",
+      "alt": "AWS OrganizationsのSCPはメンバーアカウントの許可の上限。単一リージョン内のAmazon RDSは二つのAZをまたいでスタンバイに切り替わる。",
+      "caption": "権限の上限とAZ障害の境界。SCPは運用時のデータ経路ではない。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS公式 SAP-C03 試験ガイド",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "AWS公式資格ページ：試験時間・問題数",
+      "url": "https://aws.amazon.com/certification/certified-solutions-architect-professional/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "AWS公式 SAP-C02 と SAP-C03 の比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "Amazon SQS Standard キュー",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Amazon Bedrock Guardrails",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+      "checked": "2026-12-13",
+      "task": "1.2 / 2.5"
+    },
+    {
+      "title": "Amazon Bedrock Knowledge Bases",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "AWS Organizations SCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "RDS Multi-AZ DB インスタンスの単一スタンバイ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "AWS Well-Architected: 災害復旧の計画",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "AWS Budgets によるコスト管理",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "checked": "2026-12-13",
+      "task": "3.3"
+    },
+    {
+      "title": "Amazon CloudWatch アラーム",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "AWS Savings Plans の概要",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "AWS Architecture Icons 公式配布",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
