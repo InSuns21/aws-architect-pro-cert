@@ -2828,7 +2828,7 @@
     {
       "id": "A-55",
       "task": "4.2",
-      "stem": "顧客ポータルの復旧要件では、主リージョン障害時に第二リージョンの稼働中の全階層で、追加のアプリ起動なしにまず少量のトラフィックを受けたい。平常時に全量を両リージョンへ配信する必要はない。データは継続複製し、切替後に必要量まで拡張する。どの方式か。",
+      "stem": "顧客ポータルの復旧要件では、主リージョン障害時に第二リージョンの稼働中の全階層で、追加のアプリ起動なしにまず少量のトラフィックを受けたい。平常時に全量を両リージョンへ配信する必要はない。データは継続複製し、切替後に必要量まで拡張する。この要件を満たす中で、平常時の復旧先のアプリ実行容量を最小にする方式はどれか。",
       "options": [
         "バックアップとリストア。障害時にアプリを初めて配置する。",
         "パイロットライト。データだけ複製してアプリ階層を停止する。",
@@ -2845,7 +2845,7 @@
         "稼働要件は満たし得るが、平常時の同時配信と全量分の能力を用意することは必要でなく、費用を増やす。"
       ],
       "en": {
-        "stem": "A customer portal must receive a small amount of traffic on an already-running complete stack in a second Region after a primary outage, without first starting application servers. Serving normal full traffic in both Regions is not required. Data is replicated continuously, and the secondary Region scales out after failover. Which strategy fits?",
+        "stem": "A customer portal must receive a small amount of traffic on an already-running complete stack in a second Region after a primary outage, without first starting application servers. Serving normal full traffic in both Regions is not required. Data is replicated continuously, and the secondary Region scales out after failover. Which strategy meets the requirements with the least running standby application capacity?",
         "options": [
           "Backup and restore, with the application provisioned only after the outage.",
           "Pilot light, retaining replicated data but leaving the application tier off.",
@@ -2873,6 +2873,266 @@
         {
           "title": "AWS whitepaper — DR options",
           "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-56",
+      "task": "4.2",
+      "stem": "電力サービスは決済アプリの RTO（復旧までに許される時間）と RPO（失ってよい直近データの時間幅）を定めた。チームは構成を変更するたび、定義済み目標に照らした設計上の弱点を確認し、定期的に実際の復旧を訓練したい。どの運用が適切か。",
+      "options": [
+        "Resilience Hub にアプリと目標を登録して変更後に評価し、改善を適用する。定期訓練で手順を実行し、実際の復旧時間と復旧時点を記録する。",
+        "評価ツールの推定値だけが目標以下なら、復旧の手順や訓練を廃止する。",
+        "CloudTrail の管理イベントを保存し、イベント件数を RTO と RPO の代わりにする。",
+        "一度だけバックアップ成功を確認し、その後の構成変更による影響は評価しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "設計の評価と実測は別の証拠。両方を行うことで、構成が目標を満たす見込みと復旧手順の実効性を確認できる。",
+        "実際の切替権限・依存サービス・データの利用可能性は、推定だけでは検証していない。",
+        "操作履歴の件数は復旧所要時間とデータ損失量を測らない。",
+        "作成成功は復旧成功や目標達成の証拠ではなく、変更で条件も変わり得る。"
+      ],
+      "en": {
+        "stem": "A utility has defined the recovery time objective (RTO) and the tolerable data-loss window (RPO) for its payment application. The team wants to assess design weaknesses against those objectives as architecture changes and periodically rehearse recovery. Which approach fits?",
+        "options": [
+          "Define the application and goals in Resilience Hub, assess changes, and apply improvements. Run periodic drills and record measured recovery time and data point.",
+          "Eliminate recovery procedures and drills whenever the assessment estimates are within targets.",
+          "Store CloudTrail management events and use the event count in place of RTO and RPO.",
+          "Verify that one backup succeeds and ignore subsequent architectural changes."
+        ],
+        "rationales": [
+          "Design assessment and measured recovery are distinct forms of evidence. Together they test design fitness and operational execution.",
+          "Estimates do not validate actual permissions, dependencies, or usable restored data.",
+          "An API event count does not measure restoration time or data loss.",
+          "A successful backup does not demonstrate recovery objectives, and later changes can invalidate assumptions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Resilience Hub — Overview",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/what-is.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery objectives and strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-57",
+      "task": "4.2",
+      "stem": "申込サービスは主リージョンと待機リージョンを持つ。データ更新は主リージョンだけで行う。DB 障害で主リージョンが書き込めなくなったら、待機側の DB 昇格が確認できてからトラフィックを送る。画面だけ表示できる場合に誤って書き込みを受けないようにする対策を二つ選べ。",
+      "options": [
+        "画面トップが 200 を返したら、DB が書き込めなくても全機能が正常と判断する。",
+        "復旧の手順に複製状態の確認、旧書き込み先の停止、新書き込み先の昇格と検証を含める。",
+        "待機側 DB が読み取り専用のままでも DNS が切り替われば、書き込みは負荷分散装置が自動で解決するとみなす。",
+        "両方のリージョンで常に書き込みを許可し、切替時はログの更新順を無視する。",
+        "待機側が実際に主要処理を行える準備条件を定義し、復旧の切替制御をその検証後にだけ有効にする。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "画面の正常性は主要機能のデータ書き込みの準備を示さない。",
+        "単一の書き込み元を維持し、想定した復旧時点で安全に再開できるか検証する。",
+        "ネットワークの切替だけでは DB の書き込み役割は変わらない。",
+        "単一書き込みの制約を壊し、同時に二つの正本が生まれ得る。",
+        "トラフィックの切替操作と、データ・アプリの準備完了を順序付けて制御できる。"
+      ],
+      "en": {
+        "stem": "A registration service runs in a primary and a standby Region. Only the primary may update data. If the primary database fails, the standby must take traffic only after its database promotion is confirmed. A renderable page alone must not allow unsafe writes. Which TWO choices fit?",
+        "options": [
+          "Treat a 200 from the landing page as full health even if the database cannot accept writes.",
+          "Include replication checks, fencing the old writer, and promoting and verifying the new writer in the recovery runbook.",
+          "Switch DNS while the standby DB is read-only and rely on the load balancer to make writes possible.",
+          "Enable writes in both Regions all the time and ignore update order during failover.",
+          "Define a readiness gate for critical transactions in the standby and enable recovery routing only after validation."
+        ],
+        "rationales": [
+          "A renderable page does not prove that the required data operation works.",
+          "This preserves a single writer and verifies safe resumption at the expected recovery point.",
+          "Network routing does not change the database's writer role.",
+          "This violates the single-writer design and can produce divergent histories.",
+          "This orders traffic changes after database and application readiness."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS whitepaper — Disaster recovery options",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-58",
+      "task": "4.3",
+      "stem": "設計会社は、業務アカウントの侵害や誤操作後にも EBS のバックアップを復元できるようにしたい。対応する AWS Backup のコピー機能を使用でき、業務管理者に復旧側のコピーを削除させない。さらに、保存の成功だけでなく復元にかかる時間も定期的に記録したい。適切な対応を二つ選べ。",
+      "options": [
+        "独立した権限を持つ復旧用アカウントにバックアップをコピーし、業務側からは必要なコピー操作だけ許可した保管先を使う。",
+        "業務側と同じ管理ロールだけで操作できる同一アカウントの別ボールトへ保存し、管理権限は共通のままにする。",
+        "バックアップジョブが成功した記録から、復元所要時間も満たしたと判断する。",
+        "AWS Backup の復元テストを定期化し、テストの復元時間と必要な検証結果を記録する。",
+        "本番 EBS ボリュームのタグを変更しさえすれば、バックアップコピーも自動で保護される。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "業務側の管理権限と復旧コピーの管理を分けるため、一つのアカウントの侵害に依存しない。",
+        "保管先の名前が違っても、業務管理者の削除権限が共通なら要求された権限分離にはならない。",
+        "作成に成功したことと、必要時間内に復元できることは別である。",
+        "定期的な復元テストで、復旧ポイントが使えるかと処理時間の実測を確認できる。",
+        "タグの変更だけではバックアップコピーの権限分離や復元の試験は行われない。"
+      ],
+      "en": {
+        "stem": "An engineering company must recover EBS backups after compromise or operator error in a workload account. AWS Backup copy support is available and workload administrators must not be able to delete the recovery-side copy. The company must also periodically record actual restore duration. Which TWO actions fit?",
+        "options": [
+          "Copy backups to a separately administered recovery account and allow only necessary copy access from the workload account.",
+          "Store copies in a different vault in the same account administered by the same role.",
+          "Infer restore timing from a successful backup job.",
+          "Schedule AWS Backup restore tests and record restore durations and required validation results.",
+          "Change the tags on production EBS volumes and assume that recovery copies become protected."
+        ],
+        "rationales": [
+          "Separating backup administration from the workload account prevents workload permissions from controlling recovery copies.",
+          "A separate vault name does not isolate privileges when the same workload administrator controls deletion.",
+          "Backup success does not measure the time required to restore.",
+          "Periodic restore tests measure duration and check whether recovery points can be used.",
+          "Tags alone neither isolate copy permissions nor exercise restore."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup — Cross-account copies",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup — Restore testing",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-59",
+      "task": "4.3",
+      "stem": "予約 API のチームは、一台の実行サーバーが停止してもリクエスト成功率が目標を下回らないことを試したい。先に小さな対象で AWS Fault Injection Service（意図的に障害を起こす実験サービス）を使用する。実験の影響が許容範囲を越えたら自動で中止する必要がある。どの実施方法が最も適切か。",
+      "options": [
+        "正常時の指標を定めず、すべてのインスタンスを停止して実験後に利用者の問い合わせ件数を見る。",
+        "実験実行後の CPU 平均値だけを気にし、正常な API 成功率の仮説は置かない。",
+        "利用者は影響を受けないと宣言し、どのサーバーが対象かは実験開始後に確認する。",
+        "正常時の成功率を定義し、対象を限定した実験テンプレートを作る。悪化が許容範囲を越えたことを示す CloudWatch アラームを停止条件に設定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "一台の障害という想定より大きく、異常時に自動停止する条件もない。",
+        "CPU だけでは予約の成功を測れず、実験中の中止にも使っていない。",
+        "実験前に影響範囲を制限して測る必要がある。宣言は影響の抑制にならない。",
+        "検証する仮説と安全限界を分け、閾値に達した場合に AWS FIS が実験を中止できる。"
+      ],
+      "en": {
+        "stem": "A reservation API team wants to verify that losing one worker does not push request success below its objective. It will first use AWS Fault Injection Service on a limited target. The experiment must automatically stop if impact exceeds acceptable bounds. Which approach fits?",
+        "options": [
+          "Stop every instance without a steady-state metric, then review support complaints afterward.",
+          "Observe only average CPU after the experiment without a steady-state API success hypothesis.",
+          "Declare that customers are unaffected, then identify targets after the experiment starts.",
+          "Define steady-state success, create an experiment template with a limited target, and use a CloudWatch alarm for unacceptable degradation as the stop condition."
+        ],
+        "rationales": [
+          "This exceeds the intended failure and has no automatic bounds.",
+          "CPU alone does not demonstrate reservation success and is not configured to stop the experiment.",
+          "The blast radius should be bounded before execution. A declaration does not control impact.",
+          "This defines an observable hypothesis and an independent safety threshold that FIS can use to stop the experiment."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS FIS — Stop conditions",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-60",
+      "task": "4.3",
+      "stem": "配送計画 API は RDS for PostgreSQL の単一 DB インスタンスを使う。一つの AZ または DB インスタンス障害で自動的に待機側へ切り替わる必要がある。読み取りの負荷分散は不要で、アプリは一時的な接続切断から再接続できる。どの構成が適切か。",
+      "options": [
+        "単一 AZ のままにして、障害発生後に手動でバックアップから別の DB を復元する。",
+        "一台の同期スタンバイを別 AZ に置く RDS Multi-AZ DB インスタンス配置を選び、フェイルオーバー後の再接続を試験する。",
+        "リードレプリカを一台作れば、別途の昇格や検証なしで Multi-AZ スタンバイと同じ自動切替が有効になるとみなす。",
+        "現在の DB と同じ AZ にスタンバイだけ増やせば、AZ 全体の障害にも耐えられる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "手動復元は自動切替ではない。",
+        "読取り規模を増やさずに DB の待機構成を作れる。スタンバイは通常の読み取りには使えないが、この要件には不要。",
+        "通常のリードレプリカは読み取り規模の拡張や昇格用で、同じ自動切替のスタンバイではない。",
+        "同じ AZ の設備障害で両方が影響を受ける。"
+      ],
+      "en": {
+        "stem": "A dispatch API uses one RDS for PostgreSQL DB instance. It needs automatic database failover when an AZ or DB instance fails. There is no requirement to spread reads, and the application can reconnect after a temporary interruption. Which configuration fits?",
+        "options": [
+          "Keep Single-AZ and manually restore a different DB from backup after a failure.",
+          "Enable an RDS Multi-AZ DB instance deployment with one synchronous standby in a different AZ, and test client reconnection after failover.",
+          "Create a read replica and assume it automatically fails over like Multi-AZ without any promotion procedure.",
+          "Add a standby in the same AZ and assume it survives an AZ-wide failure."
+        ],
+        "rationales": [
+          "Manual restore does not provide automatic failover.",
+          "This provides a failover standby, not a read-scaling endpoint, which is exactly what is needed.",
+          "A standard read replica is for read scaling or explicit promotion, not the same automatic standby failover mechanism.",
+          "A failure affecting that AZ can affect both instances."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — Multi-AZ DB instance deployments",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
           "checked": "2026-12-13"
         }
       ]
