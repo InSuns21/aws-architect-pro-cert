@@ -2619,6 +2619,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-22",
+      "task": "2.1",
+      "stem": "文書承認アプリのIAMロールは開発初期に広い権限を与えられた。本番移行前に権限を絞る。CloudTrailには普段の処理が記録されているが、四半期に一度しか実行しない例外処理は検証期間に含まれていない。一部サービスは利用された操作を個々の権限単位に特定できない。不要な許可を減らしつつ、まれな正規処理を止めない手順を2つ選べ。",
+      "options": [
+        "CloudTrailに記録されたロールの利用状況からIAM Access Analyzerでポリシー候補を生成する。",
+        "CloudTrail上の通常処理だけから作られた候補を、既存ポリシーに代えてすべての本番ロールへ自動適用する。",
+        "記録のない例外処理を実行して検証し、該当権限・対象リソース・条件を候補に合わせて見直して段階適用する。",
+        "Access Analyzerの外部アクセス検出を有効にし、四半期処理に使った操作一覧を検出結果から抽出する。",
+        "権限境界を設定して、通常処理の直近の操作だけを一律許可する。ロールに付いたポリシーは維持する。"
+      ],
+      "rationales": [
+        "ポリシー候補は観測された使い方から権限の一覧を作るため、過剰な既存許可を見直す起点になる。",
+        "生成物は観測されなかった正規操作を網羅しない。確認せず権限を置き換えると例外処理を止める。",
+        "まれな正規操作を検証に加え、操作レベルの情報がない箇所も実環境に合う許可に縮める。段階適用なら影響も観測できる。",
+        "外部アクセス検出は許可による共有範囲を調べる機能であり、発生した操作や記録期間外の利用を再現しない。",
+        "権限境界はロールに権限を新しく与えず、許可の上限になるだけ。例外操作を欠く一律の上限で要件を満たせない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A document approval app's IAM role received broad permissions during development. Reduce them before production. CloudTrail recorded normal processing, but an exception workflow runs once per quarter and was absent from the observation period. For some services, the used permissions cannot be derived at individual action granularity. Which two steps reduce unnecessary permissions without breaking rare legitimate processing?",
+        "options": [
+          "Generate a candidate policy with IAM Access Analyzer using the role's activity recorded by CloudTrail.",
+          "Automatically replace existing policies on all production roles with the candidate generated from normal CloudTrail activity alone.",
+          "Exercise the unobserved exceptions, review candidate permissions, resources, and conditions against the tests, and roll out incrementally.",
+          "Enable Access Analyzer external access findings and extract the API operations used by the quarterly workflow from the findings.",
+          "Set a permissions boundary that allows only actions recently used in routine processing. Leave the attached role policies in place."
+        ],
+        "rationales": [
+          "A candidate derived from observed actions provides a baseline for reducing the existing permissions.",
+          "Generation cannot cover unobserved legitimate actions. Replacing existing permissions without review can break exception processing.",
+          "Exercise rare legitimate actions and narrow service-level placeholders to appropriate permissions. A phased deployment provides a chance to observe the impact.",
+          "External access findings identify sharing allowed by policies. They do not reconstruct past actions or activity outside the recorded period.",
+          "A permissions boundary defines a ceiling; it does not grant permissions. A uniform ceiling that omits the exception actions fails the requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM Access Analyzerのポリシー生成、操作レベル情報と制約",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-generation.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
