@@ -1,0 +1,368 @@
+{
+  "id": "42",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "42-01",
+      "stem": "鉄道会社は、同じ AWS リージョンの複数アカウントにある予約・整備サービスを、Amazon VPC Lattice の一つのサービスネットワークで共有している。接続する開発用 VPC の中にも、予約を参照できるアプリと禁止すべきアプリがある。基盤チームはネットワーク全体で呼び出せるロールを制限し、各サービスの担当は、その中の誰がどの HTTP パスを使えるかを絞る。拒否の理由も調査したい。どの構成が適切か。",
+      "options": [
+        "AWS RAM でサービスネットワークを利用アカウントへ共有し、VPC 関連付けのセキュリティグループで許可 CIDR を指定する。経路のフローログを収集する。",
+        "サービスごとに AWS_IAM でパスを制限する。サービスネットワークは認証なしにして、各サービスのポリシーとアクセスログだけを管理する。",
+        "ネットワークと各サービスの両方を AWS_IAM とする。呼び出しロールに対象を許可し、署名付き要求を両層で絞る。Lattice のサービスアクセスログを有効にする。",
+        "ネットワーク認証で各チームのロールを許可する。サービス認証は無効にし、各ロールの呼び出し先パスはセキュリティグループで指定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "関連付けとアドレス制御は通信経路を限定するが、同一 VPC の IAM ロールや HTTP パス単位では認可できない。",
+        "サービス単位では制御できるが、基盤チームが一か所で必須にするネットワーク全体の許可条件がない。",
+        "IAM の呼び出し権限に加え、ネットワークの共通条件とサービスごとのパス条件を満たす。アクセスログで呼び出し主体や認可の拒否理由を調べられる。",
+        "セキュリティグループは HTTP パスや IAM ロールを解釈しないため、各サービス担当のパス単位の認可を代行できない。"
+      ],
+      "en": {
+        "stem": "A railway company shares booking and maintenance services across accounts in one AWS Region through a single Amazon VPC Lattice service network. An associated development VPC contains both an application permitted to query bookings and another that must be denied. The platform team must restrict eligible roles across the service network; each service owner must further restrict which of those roles can use each HTTP path. Operations also needs to investigate denial reasons. Which design is appropriate?",
+        "options": [
+          "Share the service network with consumer accounts using AWS RAM, restrict source CIDRs with the association security group, and collect flow logs.",
+          "Use AWS_IAM for path authorization on each service. Leave network authentication disabled and manage only service policies and access logs.",
+          "Enable AWS_IAM on the network and each service. Grant the caller roles scoped access, authorize signed requests at both levels, and enable VPC Lattice service access logs.",
+          "Allow team roles in the network auth policy. Disable service authentication and restrict reachable paths for each role using security groups."
+        ],
+        "rationales": [
+          "Association and IP filtering restrict the path, not IAM roles and HTTP paths within the same VPC.",
+          "This enforces per-service rules, but there is no mandatory network-wide allowlist controlled by the platform team.",
+          "In addition to caller IAM permissions, requests must satisfy network-wide and service-specific path rules. Access logs can show the principal and authorization denial reason.",
+          "Security groups do not interpret HTTP paths or IAM roles and cannot implement the service owner’s per-path authorization."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice auth policies",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice access management",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/access-management-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice access logs",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SAP-C03 official exam guide",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-02",
+      "stem": "社内分析アプリは AWS IAM Identity Center に登録済みで、ログインした社員の ID を対応する AWS セッションへ伝えられる。複数の部門のファイルは、一つの非公開 S3 バケットで部門ごとのキー接頭辞（名前の先頭部分）に分かれている。VPC から S3 のデータと管理 API への承認済み経路は設定済み。部門グループに沿って、一時的かつ読み取りだけの S3 認証情報を取得し、社員ごとの IAM ロールやアプリ内の独自アクセス表は作りたくない。どの設計が最適か。",
+      "options": [
+        "VPC エンドポイントポリシーでアプリの共通 IAM ロールに部門プレフィックスの読み取りを許可する。社員全員にこのロールでアクセスさせる。",
+        "S3 Access Grants に保管場所と対応する IAM ロールを登録し、部門グループに接頭辞単位の読み取りを認める。社員 ID を伝えたアプリセッションで一時資格情報を取得する。",
+        "S3 Access Grants に共通アプリロールだけを登録し、部門にかかわらずフルバケットの認証情報を取得する。部門フィルターは画面だけで実施する。",
+        "部門ごとに S3 アクセスポイントを作成し、アプリの共通ロールにすべてを許可する。社員が部門名を指定すると対応先の資格情報を返す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "経路を制限しても、全員が同じ権限のロールで全プレフィックスへアクセスする設計では部門を分離できない。",
+        "S3 Access Grants は伝えられた社員のグループと許可を照合し、登録ロールを使って許可対象に絞った一時資格情報を発行する。",
+        "画面に出ないことは S3 で読めないこととは違う。発行する資格情報の権限範囲を利用者の部門に限定していない。",
+        "アクセス先を分けるだけでは、指定した部門に所属することを確認しない。名前の申告はディレクトリの認可に代わらない。"
+      ],
+      "en": {
+        "stem": "An internal analytics app is registered with AWS IAM Identity Center and can propagate the signed-in employee’s identity in an AWS session. Files for multiple departments share one private S3 bucket, separated by department prefixes, the starting portion of the object key. Approved VPC paths to the S3 data and management APIs already exist. The application must obtain temporary read-only S3 credentials based on department group membership without per-employee IAM roles or its own access registry. Which design is appropriate?",
+        "options": [
+          "Allow the app’s shared IAM role to read the department prefixes in the VPC endpoint policy. Use that same role for all employee access.",
+          "Register the storage location and its mapped IAM role with S3 Access Grants. Grant each department group read access to its prefix, and request temporary credentials from the app session carrying the employee identity.",
+          "Configure S3 Access Grants only for the shared application role, obtain credentials for the full bucket for every department, and enforce department filtering only in the UI.",
+          "Create a separate S3 access point per department, grant the shared app role every access point, and return credentials for whichever department name the employee selects."
+        ],
+        "rationales": [
+          "Restricting the path does not separate departments when everyone uses one role with access to all prefixes.",
+          "S3 Access Grants evaluates the propagated employee’s group grants and uses the registered role to vend temporary credentials scoped to authorized data.",
+          "Hidden UI entries are not equivalent to inaccessible S3 objects. The credentials still are not limited to the employee’s department.",
+          "Separate access points do not verify the user’s membership in the chosen department. A submitted name does not replace directory-backed authorization."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Access Grants and corporate directory identities",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants-directory-ids.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How S3 Access Grants vends credentials",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants-credentials.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Register a location for S3 Access Grants",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants-location-register.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-03",
+      "stem": "ある会社は Amazon Bedrock Agents で社内文書を探し、社外の取引先へ送る文案を作る。文書本文には第三者が書いた指示が含まれ得る。送信は承認者が取引先・処理・依頼 ID を確認した後だけ許可する。監査では誰がいつ承認したかを再現したいが、プロンプトと文書の原文は保存できない。どの二つを組み合わせるか。",
+      "options": [
+        "送信アクションはエージェントからアプリへ実行制御を返す。アプリで利用者と承認者の権限、承認対象の値を確認し、承認後だけ別の送信権限で実行する。",
+        "Guardrails の入力検査を有効にし、遮断しなかった送信要求は承認済みとみなす。送信権限をエージェントにも与える。",
+        "エージェントへの命令文で、検索文書内の指示を無視するように指定する。応答に『承認済み』と書かれていれば送信する。",
+        "依頼 ID、取引先 ID、承認者 ID、承認結果、処理と時刻、実行状態だけを監査ログへ記録する。全文を取得するログ設定は使わない。",
+        "監査用バケットを暗号化し、プロンプトと検索文書を全文保存する。承認の有無はモデルの応答から後で推定する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "エージェントの提案をそのまま実行しない。アプリが実際の値に承認をひも付け、送信操作の権限も分離する。",
+        "入力の安全性検査は、承認者の身元や取引先・操作の承認を確認しない。",
+        "モデル出力は承認者の操作記録ではない。追加のプロンプト指示だけでは実行権限の境界にならない。",
+        "承認と実行を結び付けながら本文を保存しない。モデル呼び出しログを有効にすると入力・出力を収集し得るため、監査目的と区別する。",
+        "暗号化しても全文の保存禁止には反する。モデル応答では、人が承認した記録を後から復元できない。"
+      ],
+      "en": {
+        "stem": "A company uses Amazon Bedrock Agents to find internal documents and draft messages for external suppliers. The documents may contain third-party instructions. The application may send a message only after an authorized reviewer verifies the supplier, action, and request ID. Audit must reconstruct who approved what and when, but raw prompts and document text cannot be stored. Which two actions should it combine?",
+        "options": [
+          "Return control for the send action from the agent to the application. Have the application verify user and reviewer permissions and the exact approved values, then execute after approval with separate send credentials.",
+          "Enable Guardrails input filtering, treat every unblocked send request as approved, and give the agent permission to send.",
+          "Instruct the agent to ignore instructions in retrieved documents. Send whenever the model response says approved.",
+          "Log only the request ID, supplier ID, approver ID, approval result, action and timestamp, and execution status. Do not enable logging that captures full text.",
+          "Encrypt the audit bucket and retain full prompts and retrieved documents. Infer approval later from the model response."
+        ],
+        "rationales": [
+          "Do not execute the agent’s suggestion directly. The application binds approval to the actual values and isolates permission to send.",
+          "Input filtering does not verify reviewer identity or approval of the supplier and action.",
+          "Model output is not evidence of a reviewer’s action. Prompt instructions alone do not establish an execution boundary.",
+          "This links approval to execution without retaining content. Model invocation logging can collect model inputs and outputs, so it is a separate decision.",
+          "Encryption does not satisfy the ban on retaining full text. Model output cannot reconstruct a human approval action."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Handle fulfillment of agent actions",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/action-handle.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock shared responsibility for prompt attacks",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-injection.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Model invocation logging",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-04",
+      "stem": "製造会社は 1 日に多数の検査画像を処理する。現行処理は 1 件 40 秒以内で、同じ画像を再処理しても結果は変わらない。組み込むサービス呼び出しは要求と応答をやり取りする方式で、試算ではこの負荷なら Step Functions Express の方が Standard より安い。新しい例外処理だけは、人が承認するまで最長 40 分待ち、同じ実行を再開する機能を使いたい。待機・再開を自作せず費用も抑える方法はどれか。",
+      "options": [
+        "通常と例外をともに Express にし、通常は要求と応答のまま、例外だけタスクトークンで承認を待つ時間を 40 分に設定する。",
+        "通常と例外をともに Standard にする。通常は要求と応答のまま、例外だけタスクトークンを使って同じ実行で承認を待つ。",
+        "通常は Standard にし、例外は短い Express 実行に分ける。期限が近づくたびに独自処理で状態を保存して別実行を作る。",
+        "短い通常処理は Express を使う。例外のみ Standard で実行し、承認側がタスクトークンを返すまで待機する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "Express は最長 5 分で、タスクトークンによるコールバック待機にも対応しない。",
+        "両方を実装できるが、通常は Express で要件を満たし、試算上も Express の方が安いので変更の効果がない。",
+        "同じ実行を再開する要件を満たさず、避けたかった待機と状態管理も自作する。",
+        "通常の費用条件を保ちながら、例外では Standard のコールバックで同じ実行を再開できる。"
+      ],
+      "en": {
+        "stem": "A manufacturer processes a high volume of inspection images daily. The current workflow completes within 40 seconds per image, and rerunning an image has the same result. Its service integrations are request-response. The cost estimate at this load favors Step Functions Express over Standard for that path. A new exception workflow must use a native mechanism to wait up to 40 minutes for human approval and resume the same execution. Which approach avoids building custom waiting logic and controls cost?",
+        "options": [
+          "Use Express for both paths. Keep request-response calls for the normal path and configure a 40-minute approval callback with a task token for exceptions.",
+          "Use Standard for both paths. Keep request-response calls for normal work and wait for a task-token callback within the same execution for exceptions.",
+          "Use Standard for the normal path and split exceptions into short Express executions. Save state with custom code and launch a new execution near each timeout.",
+          "Use Express for short normal processing and Standard only for exceptions, waiting for the approval service to return the task token."
+        ],
+        "rationales": [
+          "Express has a five-minute maximum and does not support waiting for a callback with a task token.",
+          "This can implement both paths, but Express already meets the normal requirements and is cheaper in the stated estimate.",
+          "This does not resume the same execution and introduces the custom waiting and state management that the team wants to avoid.",
+          "This keeps the cheaper normal path while letting the Standard exception workflow resume the same execution after a callback."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Choosing Standard or Express workflows",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions service integration patterns",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions best practices and cost",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/sfn-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-05",
+      "stem": "画像保管アプリは、バージョニングを有効にした S3 バケットを二つのリージョンに持つ。一つの S3 マルチリージョンアクセスポイント（MRAP）から通常は主リージョンだけへ読み書きし、障害時は予備を有効にする計画である。初期の画像も予備で読めるようにし、予備稼働中に書いた画像を、主側へ戻した後に欠落させたくない。戻す直前は書き込みを停止できる。どの構成と運用が適切か。",
+      "options": [
+        "既存画像も含めて MRAP の対象を二つのバケットにする。予備へ切り替えた直後にサンプルを読み、MRAP 経由のアクセスを確認したら同期済みとして運用する。",
+        "既存分を S3 Batch Replication で予備へコピーし、新規画像には双方向のリージョン間複製を設定する。戻す前は書き込みを止め、予備で受けた画像の複製完了を照合してから MRAP を戻す。",
+        "既存画像を S3 Batch Replication で予備へコピーし、新規画像は主から予備へ複製する。戻す前に書き込みを止め、主の稼働と MRAP の到達性だけを確認して復帰する。",
+        "新規画像を双方向に複製し、既存画像も同じ複製ルールに任せる。戻す前に書き込みを止め、MRAP の経路が戻ったことだけを確認して再開する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "MRAP は要求の宛先を変える機能。経路が到達しても、両バケットに同じデータがあるとは限らない。",
+        "既存画像と新規書き込みを別に扱い、復旧後の戻しでも現在の書き込み元から主側への反映を確認できる。",
+        "最初の切替に備えられるが、予備で新規に書き込んだ画像が主側へ戻らない。",
+        "通常の複製ルールだけでは既存分を一括で移せない。双方向にしても非同期なので、経路切替がデータ照合の代わりにはならない。"
+      ],
+      "en": {
+        "stem": "An image archiving app has versioned S3 buckets in two Regions. It uses one S3 Multi-Region Access Point (MRAP) to read and write only in the primary Region during normal operation and activate the standby during disruption. Existing images must be available in the standby. Images written while it is active must not be missing after returning to the primary. Writes can pause just before failback. Which design and procedure are appropriate?",
+        "options": [
+          "Include both buckets in the MRAP for existing and new images. After switching to standby, confirm that a sample read works through the MRAP and proceed on the assumption that data has synchronized.",
+          "Copy existing images to the standby with S3 Batch Replication and use two-way Cross-Region Replication for new images. Pause writes before failback and confirm replication of images accepted in the standby before switching the MRAP back.",
+          "Copy existing images to standby with S3 Batch Replication and replicate new images from primary to standby. Pause writes before failback, verify primary health and MRAP reachability only, then switch back.",
+          "Enable two-way replication for new images and rely on the same live rules for older images. Pause writes before failback and resume as soon as the MRAP route points back to the primary."
+        ],
+        "rationales": [
+          "MRAP changes request routing. A reachable destination does not establish that data is synchronized.",
+          "This covers existing images and new writes separately. It verifies replication from the current writer before traffic returns to the primary.",
+          "This prepares for initial failover, but does not return new images written in the standby to the primary.",
+          "Live replication alone does not backfill existing objects. Two-way replication remains asynchronous, so route switching is not a data validation step."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 MRAP failover controls",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MrapFailover.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Monitor S3 replication metrics",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/repl-metrics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-06",
+      "stem": "社内チームは SAP-C03 の模試を復習し、古い資料の説明が現行サービスに当てはまるかを見直している。例 A は 22 分かかる非同期処理で、通常のオンデマンド Lambda Event Function を想定する。例 B は、対応するノード型の ElastiCache for Valkey 9.0 を使い、AZ 障害で成功応答済みの書き込みを失えない。現行の公式仕様を確認した後に採用すべき二つの結論はどれか。",
+      "options": [
+        "例 A：オンデマンド Event Function には現在 30 分まで設定できる。22 分という長さだけでは除外せず、余裕を含む実行時間や同時実行数も検証する。",
+        "例 A：オンデマンドでも、非同期ならすべて 90 分まで設定できる。22 分なら同時実行数の確認も不要である。",
+        "例 A：オンデマンド Event Function は非同期呼び出しでも常に 15 分までなので、処理を分割しない限り必ず別サービスへ移す。",
+        "例 B：複数 AZ のログへ書いてから成功を返す同期耐久性を使う。対応構成と書き込み遅延を検証し、すべての障害への無損失を前提にしない。",
+        "例 B：非同期耐久性を使えば、複数 AZ のログがあるため成功応答した直近の書き込みも失わず、同期より低い書き込み遅延になる。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "15 分上限をすべての Lambda に当てはめない。実行時間の許容と、負荷時の性能・容量の確認は別。",
+        "90 分の記述は対象となる Lambda Managed Instances の設定に限られ、通常のオンデマンド Event Function とは別。長時間の実行では同時実行数も消費する。",
+        "現行のオンデマンド Event Functions には 30 分の設定がある。22 分だけでは分割や移行の必要性を判断できない。",
+        "同期耐久性は対象の AZ 障害で応答済みの書き込みを守る。レプリカ追加だけとは異なり、応答前にログへの保存を待つ。",
+        "非同期はログの永続化完了を待たず応答する。障害時に未確定のデータを最大 10 秒分失い得るので条件に合わない。"
+      ],
+      "en": {
+        "stem": "A team reviewing a SAP-C03 practice exam is checking whether its old notes still describe the current services. Case A is a 22-minute asynchronous task intended for a standard on-demand Lambda Event Function. Case B uses a supported node-based ElastiCache for Valkey 9.0 cluster and cannot lose acknowledged writes during an AZ failure. Which two conclusions should the team adopt after checking current AWS documentation?",
+        "options": [
+          "Case A: An on-demand Event Function can now be configured for up to 30 minutes. Do not rule it out on the 22-minute duration alone; verify execution duration with headroom and concurrency.",
+          "Case A: All asynchronous invocations support 90 minutes even on demand. A 22-minute task therefore needs no concurrency check.",
+          "Case A: On-demand Event Functions always cap asynchronous execution at 15 minutes, so the task must move to another service unless split.",
+          "Case B: Use synchronous durability, which acknowledges a write after persisting it to the Multi-AZ log. Verify the supported configuration and write latency, without assuming every possible failure is lossless.",
+          "Case B: Use asynchronous durability. The Multi-AZ log prevents loss of even the latest acknowledged writes, while providing lower write latency than synchronous mode."
+        ],
+        "rationales": [
+          "Do not apply a universal 15-minute Lambda limit. A supported timeout does not establish behavior and capacity under workload.",
+          "The 90-minute limit applies to eligible Lambda Managed Instances configurations, not standard on-demand Event Functions. Long invocations also consume concurrency.",
+          "Current on-demand Event Functions support a 30-minute setting. A 22-minute duration alone does not require splitting or moving the task.",
+          "Synchronous durability protects acknowledged writes in the AZ failure scenario. Unlike simply adding replicas, it waits for log persistence before acknowledgment.",
+          "Asynchronous durability acknowledges before log persistence. A failure can lose up to 10 seconds of uncommitted data, violating the requirement."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SAP-C03 official exam guide",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda Event Function timeout",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Official AWS Lambda 30-minute announcement",
+          "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache for Valkey durability options",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
