@@ -1685,7 +1685,7 @@
         "options": [
           "Prefer client-side same-AZ DNS routing but keep cross-zone load balancing from the NLB to its targets.",
           "Leave cross-zone load balancing on and assume the NLB target path is free across AZs, as with an Application Load Balancer.",
-          "Disable target-group cross-zone balancing and confirm capacity in each AZ.",
+          "Turn off target-group cross-zone routing, confirm that each AZ can serve its load, and measure both cross-AZ paths separately.",
           "Keep cross-zone balancing enabled and equalize target counts, assuming the NLB will always pick a target in its own AZ."
         ],
         "rationales": [
@@ -2225,7 +2225,7 @@
           "Add the new columns, immediately drop the old column, and switch apps. Roll back only the old binary if needed.",
           "Backfill the new columns once and let the old version keep writing only to the old column during rollout.",
           "Keep a snapshot with the old schema, restore it on rollback, and investigate updates accepted during the newer release afterward.",
-          "Add new columns first; keep representations synchronized during coexistence with compatible writes and a validated backfill. Remove old columns only after the old app and rollback window are retired."
+          "Add columns first, synchronize both representations and validate the backfill, then retire old columns only after the rollback window."
         ],
         "rationales": [
           "Removing the old column during rollout prevents coexistence and an application-only rollback.",
@@ -2508,7 +2508,7 @@
       "rationales": [
         "追加料金は避けられるが、見積もった配信元転送費は $2,600。二つを合わせた Shield 利用案より高い。",
         "測定値の合計は $700＋$400＝$1,100。動画に対する重複取得をまとめられ、共通費用を除いた差は月 $1,500。",
-        "測定された削減の対象は動画の重複取得。動的 API の設定を変える条件にも合わない。",
+        "測定された削減は動画のオリジン取得から得られる。API 側だけでは動画の取得が減らず、追加料金を回収できる根拠もない。",
         "キャッシュがヒットしていた動画まで配信元に取りに行く。重複取得を抑える目的に反する。"
       ],
       "en": {
@@ -2522,7 +2522,7 @@
         "rationales": [
           "This avoids the Shield charge but leaves $2,600 of measured origin egress, above the combined Shield design.",
           "Measured total is $700 plus $400, or $1,100. Consolidating video cache misses saves $1,500 per month before common costs.",
-          "The measured savings came from duplicate video fetches, and this changes forwarding for the API instead.",
+          "Measured savings come from reducing video origin fetches. Shield on the API alone does not reduce them, and no measured savings justify that added cost.",
           "This fetches even previously cached objects from the origin and works against the goal of avoiding duplicate transfers."
         ]
       },
@@ -3691,7 +3691,7 @@
     },
     {
       "id": "B2-70",
-      "stem": "企業の本番は複数の AWS アカウントとリージョンにあり、ログは CloudWatch Logs に入る。中央運用者は見るだけではなく、新たに取り込む承認済みロググループのデータを監査用リージョンの別アカウントへ複製し、そのコピーに独立した保持期間を適用したい。規制対象外のグループは転送せず、過去ログのコピーは別案件とする。アプリや各グループに個別の転送処理を導入しない構成はどれか。",
+      "stem": "同一の AWS Organizations に属する監査・本番アカウントがあり、送信元と宛先はログ集約の対応リージョンを使う。本番ではログは CloudWatch Logs に入る。中央運用者は見るだけではなく、新たに取り込む承認済みロググループのデータを監査用リージョンの別アカウントへ複製し、そのコピーに独立した保持期間を適用したい。規制対象外のグループは転送せず、過去ログのコピーは別案件とする。アプリや各グループに個別の転送処理を導入しない構成はどれか。",
       "options": [
         "組織の CloudWatch Logs 集約ルールで対象アカウント・リージョン・ロググループを絞り、宛先の独立した保持を設定する。",
         "CloudWatch の OAM リンクを使い、元リージョンのログを中央から表示し、中央画面の設定でコピーの保持を指定する。",
@@ -3708,7 +3708,7 @@
         "組織トレイルは AWS API 等の監査用。任意の CloudWatch Logs グループの内容をコピーしない。"
       ],
       "en": {
-        "stem": "Production spans AWS accounts and Regions and writes to CloudWatch Logs. The audit team needs more than remote viewing: newly ingested events from approved groups must be copied into a separate audit account and Region with independent retention on the copies. Exclude unapproved groups, handle historical backfill separately, and avoid custom forwarding on every application or log group. Which design fits?",
+        "stem": "The production and audit accounts are in the same AWS organization and use Regions that support log centralization. Production workloads write to CloudWatch Logs. The audit team needs more than remote viewing: newly ingested events from approved groups must be copied into a separate audit account and Region with independent retention on the copies. Exclude unapproved groups, handle historical backfill separately, and avoid custom forwarding on every application or log group. Which design fits?",
         "options": [
           "Use an organization log centralization rule scoped to source accounts, Regions, and log groups, and set independent destination retention.",
           "Use CloudWatch OAM links to view source logs centrally and set retention on the supposed copies from the central console.",
@@ -3854,7 +3854,7 @@
         "両方の認証方式が使える移行段階にし、新規ロールを別のエントリとして追加できる。",
         "AWS のクラスター情報を読む IAM 権限は、Kubernetes の名前空間とリソースへの操作許可ではない。",
         "クラスター管理者権限は画面非表示で制限できない。Pod とログの読み取りを超えて許可してしまう。",
-        "アクセスエントリで Kubernetes 側のグループにつなぎ、名前空間内で必要な `pods` と `pods/log` の読み取りだけを許可する。"
+        "`STANDARD` タイプのアクセスエントリで別アカウントのロールを Kubernetes 側のグループにつなぎ、名前空間内で必要な `pods` と `pods/log` の読み取りだけを許可する。"
       ],
       "en": {
         "stem": "An EKS cluster uses `aws-auth` for existing operators and some worker authentication. A new developer role in another account needs read-only access to Pods and logs in one test namespace. The company is adopting EKS access entries gradually; this rollout must preserve existing `aws-auth` users and must not grant reads in other namespaces or across the cluster. Which TWO changes should it make?",
@@ -3870,7 +3870,7 @@
           "This enables both authentication paths during migration and lets the new principal be added separately.",
           "An IAM grant for EKS metadata is not Kubernetes authorization to read resources in a namespace.",
           "Hiding links cannot restrict cluster administrator privileges; this grants far more than Pod and log reads.",
-          "The entry maps AWS identity to a Kubernetes group. Scope its RBAC permissions to reads of `pods` and `pods/log` in the test namespace."
+          "A `STANDARD` entry can reference another account's IAM role and maps AWS identity to a Kubernetes group. Scope its RBAC permissions to reads of `pods` and `pods/log` in the test namespace."
         ]
       },
       "task": "2.1",
