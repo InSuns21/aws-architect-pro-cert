@@ -3351,6 +3351,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-04",
+      "task": "1.1",
+      "stem": "設備点検アプリはAWS AppSyncからDynamoDBを更新する。現場の端末は圏外でも点検項目を編集できる。同じ項目を2台が変更した場合、自動で結合せず、後から同期した利用者にサーバー側の現在値を示して採用内容を決めさせる。DynamoDBへの更新はすべてAppSyncを通る。どの二つを組み合わせるか。",
+      "options": [
+        "AppSyncでバージョン付きデータソースとバージョンベースの競合検出を使い、同期時にクライアントが読んだ版を送る。",
+        "AppSyncの競合解決をAutomergeに設定し、データ型に応じて新旧の値を結合する。",
+        "AppSyncの競合解決を楽観的同時実行制御に設定し、古い版で拒否されたら返された現在値を表示する。",
+        "競合検出を無効にし、同期時の端末の時計だけを比較して新しい内容を保存する。",
+        "バックエンドで前回の版を無視し、同期が失敗したら同じ更新を無条件で再試行する。"
+      ],
+      "rationales": [
+        "サーバーが管理する版と端末が読んだ版を比較できるため、同期時の競合を判定できる。",
+        "Automergeはデータ型ごとの規則で競合を処理する。利用者が内容を選ぶまで変更を保留する要件には適さない。",
+        "楽観的同時実行制御は不一致を検出して変更を拒否し、現在のサーバー側の項目を応答に含める。表示や再送はアプリが扱う。",
+        "端末時計は同じ項目への更新が競合したかを示さず、端末のずれもある。",
+        "版を無視した再試行は利用者へ競合を見せずに上書きするおそれがある。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A field inspection app updates DynamoDB through AWS AppSync. Devices can edit checklist items offline. If two devices edit the same item, do not merge their changes automatically. Show the later synchronizing user the current server item and let the user decide which edit to keep. All writes to DynamoDB go through AppSync. Which two steps meet the requirements?",
+        "options": [
+          "Use a versioned data source with AppSync version-based conflict detection. Send the previously read version with each synchronization.",
+          "Set AppSync conflict resolution to Automerge, merging old and new values according to their data type.",
+          "Set AppSync conflict resolution to optimistic concurrency and display the current item returned on rejection of a stale version.",
+          "Disable conflict detection and compare only device clocks to decide which update to store.",
+          "Ignore the earlier version in the backend and automatically retry rejected updates without conditions."
+        ],
+        "rationales": [
+          "Comparing the server-managed version with the version the device read enables conflict detection during synchronization.",
+          "Automerge applies data-type-specific rules and does not defer the decision to the user.",
+          "Optimistic concurrency rejects a version mismatch and returns the current server item. The application owns the presentation and any subsequent submission.",
+          "Device clocks neither demonstrate that an update conflicts nor eliminate clock skew.",
+          "Ignoring versions can overwrite a change without showing the user the conflict."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AppSyncの競合検出、楽観的同時実行制御、Automerge",
+          "url": "https://docs.aws.amazon.com/appsync/latest/devguide/conflict-detection-and-resolution.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
