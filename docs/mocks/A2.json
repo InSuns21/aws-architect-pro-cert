@@ -157,6 +157,219 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-02",
+      "task": "1.1",
+      "stem": "建材メーカーは、同じ内容を多くの利用者に配る図面 PDF を Amazon CloudFront で配信する。キャッシュにない PDF は Amazon S3 から取得する。利用者が S3 に直接アクセスして配信の制御を回避できないようにし、S3 のパブリックアクセスブロックと、AWS KMS のカスタマー管理キーによる暗号化を維持する。認証を付ける独自の中継サーバーは運用しない。この条件を満たす変更を二つ選べ。",
+      "options": [
+        "OACを使い、バケットポリシーだけを配信に付与する。暗号化キーの権限は管理者だけに残す。",
+        "通常のS3バケットを配信元にし、OACで配信元リクエストに常に署名する。",
+        "S3ウェブサイト用の配信元を使い、OACで配信元リクエストに常に署名する。",
+        "利用者に署名付きURLを配り、配信元のS3への認証にはOACの代わりにそのURLを使う。",
+        "S3読み取り・KMS復号の両方を、指定配信からのアクセスに限って許可する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "バケットポリシーだけで KMS の復号は許可されない。CloudFront が対象キーを使って復号できないと、キャッシュにない PDF を取得できない。",
+        "通常の S3 バケット配信元では OAC が使える。常に署名すると CloudFront から S3 への通信は HTTPS になり、S3 は署名付きのリクエストを評価できる。",
+        "S3 のウェブサイト用エンドポイントは CloudFront ではカスタム配信元として設定する必要があり、OAC には対応しない。",
+        "署名付き URL は利用者から CloudFront へのアクセスを制御する。CloudFront が S3 に送るリクエストを認証する OAC の代用にはならない。",
+        "PDF の取得には S3 のオブジェクト読み取りと KMS の復号が必要。両方の許可を対象ディストリビューションに絞り、バケットの一般公開は不要。"
+      ],
+      "en": {
+        "stem": "A building materials manufacturer uses Amazon CloudFront to distribute identical drawing PDFs to many users. CloudFront retrieves uncached PDFs from Amazon S3. Users must not be able to bypass the distribution by accessing S3 directly. S3 Block Public Access and encryption with an AWS KMS customer managed key must remain enabled. The company will not operate a custom authentication proxy. Which TWO changes meet these requirements?",
+        "options": [
+          "Use OAC and grant the distribution access only in the bucket policy. Retain key access for administrators alone.",
+          "Use a regular S3 bucket origin and configure OAC to always sign requests to the origin.",
+          "Use an S3 website origin and configure OAC to always sign requests to the origin.",
+          "Distribute signed URLs to viewers and use those URLs instead of OAC to authenticate to the S3 origin.",
+          "Allow S3 reads and KMS decryption only for access from the specified distribution."
+        ],
+        "rationales": [
+          "The bucket policy does not grant permission to decrypt with KMS. Without that permission CloudFront cannot retrieve an uncached PDF.",
+          "OAC supports a regular S3 bucket origin. Always signing requests also uses HTTPS between CloudFront and S3, and lets S3 evaluate the signed request.",
+          "A website endpoint must be configured as a custom origin and does not support OAC.",
+          "Viewer signed URLs control access from viewers to CloudFront. They are not a substitute for OAC for authenticating requests that CloudFront sends to S3.",
+          "Retrieving the PDFs requires both permission to read the S3 objects and permission to decrypt with KMS. Both grants can be restricted to the specified distribution without making the bucket public."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Restrict access to an S3 origin",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-54",
+      "task": "4.2",
+      "stem": "データセンター上のアプリを障害時に AWS へ復旧する。災害時にも失う変更を直近15分以内に抑えることを目標とし、復旧の手順と所要時間を検証したい。平常時は復旧先で本番と同じ台数を動かさない。元サーバーの OS は AWS Elastic Disaster Recovery に対応する。要件に合う二つの対策はどれか。",
+      "options": [
+        "Application Migration Serviceのテスト起動手順を使い、完了後は移行元からの複製を終了する。",
+        "Elastic Disaster Recoveryで準備用サブネットに連続複製し、復旧インスタンスの起動設定を準備する。",
+        "毎晩サーバーのイメージをAWSにコピーし、訓練では前夜のイメージで復元する。",
+        "本番の切替なしで復旧先を訓練起動し、復旧時間と戻ったデータの時点を測る。",
+        "復旧先に本番と同数のインスタンスを常時稼働させ、同期後の接続切替のみを訓練する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "一度の移行完了を目的とする構成であり、継続する災害対策と復旧訓練とは異なる。",
+        "準備領域に複製し、平常時に本番と同じ台数の実行環境を維持せずに復旧起動できる。",
+        "夜間コピーは連続複製ではない。復旧時には直近の変更を失い得る。",
+        "複製の稼働と、実際に OS・アプリが目標内に復旧することは別なので、起動と検証が必要。",
+        "計算機を常時用意しないという費用制約に反する。"
+      ],
+      "en": {
+        "stem": "A data-center application needs disaster recovery in AWS. It targets no more than 15 minutes of lost changes after a disaster and wants to verify the recovery process and duration. It will not run a full production fleet at the recovery site during normal operations. The source operating systems are supported by AWS Elastic Disaster Recovery. Which TWO actions meet the requirements?",
+        "options": [
+          "Use Application Migration Service test launches and end replication from the source after finalizing migration.",
+          "Continuously replicate to a staging subnet using Elastic Disaster Recovery and prepare recovery instance launch settings.",
+          "Copy server images to AWS every night and run recovery drills using the previous night's images.",
+          "Perform recovery drills without a production cutover, measuring recovery time and the timestamp of recovered data.",
+          "Keep as many instances running at the recovery site as in production and drill only the connection switch after synchronization."
+        ],
+        "rationales": [
+          "Finalizing a one-time migration is not an ongoing disaster recovery and drill strategy.",
+          "Staging replication enables on-demand recovery launches without running full production compute in normal operation.",
+          "Nightly copies do not continuously capture writes and can miss recent changes.",
+          "Successful replication alone does not prove the application can meet recovery objectives; drills test actual recovery.",
+          "Always running a full fleet violates the standby cost requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic Disaster Recovery — Overview",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-32",
+      "task": "2.4",
+      "stem": "監査部門は S3 に保存した月次決算資料を7年間保護する。保存した各バージョンは期間中に改変・永久削除できないようにし、バケット所有アカウントの管理者にも例外を与えない。後任者が保持期間を短縮することも防ぐには、どの設計が適切か。",
+      "options": [
+        "Object Lockのコンプライアンスモードで各バージョンに7年の保持を設定する。",
+        "Object Lockのガバナンスモードで7年保持し、監査管理者に保持を迂回する権限を残す。",
+        "バージョニングで旧版を残し、ライフサイクルで旧版が7年後に期限切れになるようにする。",
+        "各バージョンにリーガルホールドを設定し、7年後に解除する権限を監査管理者に与える。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "保護されたバージョンは期間中、アカウントのルートユーザーでも永久削除できず、保持期間を短縮できない。",
+        "運用上の例外を作れるため、管理者にも例外を与えない条件に反する。",
+        "バージョニングだけでは権限を持つ管理者が特定バージョンを永久削除できる。",
+        "特定の権限で解除できるため、管理者が期間中に削除できないという要件を満たさない。"
+      ],
+      "en": {
+        "stem": "An audit department stores monthly closing records in S3 and needs to protect each stored version from modification or permanent deletion for seven years, with no exception for the bucket-owning account's administrators. Which design also prevents future administrators from shortening retention?",
+        "options": [
+          "Apply seven-year retention to each version with Object Lock in compliance mode.",
+          "Apply seven-year retention in Object Lock governance mode and allow audit administrators to bypass retention.",
+          "Retain prior versions with versioning and configure Lifecycle to expire them after seven years.",
+          "Place a legal hold on each version and grant audit administrators permission to remove it after seven years."
+        ],
+        "rationales": [
+          "A protected version cannot be permanently deleted even by the account root user, and retention cannot be shortened.",
+          "Administrative bypass violates the requirement for no administrator exception.",
+          "Versioning alone still lets a sufficiently authorized administrator permanently delete specific versions.",
+          "The hold can be removed with suitable permission, failing the requirement for protection against administrators."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon S3 — Object Lock",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-43",
+      "task": "3.2",
+      "stem": "演奏動画サービスは CloudFront を運用中だが、新作公開直後に世界各地のキャッシュから配信元へ同じサムネイルの生成要求が集中する。生成結果は画像 ID とサイズが同じなら同じで、利用者の追跡用クエリ文字列には依存しない。配信元の処理費を減らせる二つの変更はどれか。",
+      "options": [
+        "画像サイズを配信元へ転送するがキャッシュキーから除き、同じ画像IDの応答を共有する。",
+        "配信元に近いリージョンでOrigin Shieldを検討し、追加料金と重複生成の削減額を比較する。",
+        "キャッシュキーに画像IDとサイズだけを反映し、追跡用パラメーターで分割しない。",
+        "キャッシュキーに画像ID、サイズ、およびすべての追跡用クエリを反映する。",
+        "キャッシュ期間をゼロにし、配信元が公開直後も都度最新の画像を返すようにする。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "サイズが出力を変えるので鍵から外すと別サイズを誤配信し得る。",
+        "共通の追加キャッシュ層が複数地域からの同じ要求をまとめ、配信元での重複生成を減らし得る。",
+        "内容に関係しない値で同じ画像が複数のキャッシュ項目に分かれるのを防げる。",
+        "出力が変わらない情報を増やすとキャッシュを細分化し、重複要求が増え得る。",
+        "繰り返しの配信元負荷と費用を減らす目的に逆行する。"
+      ],
+      "en": {
+        "stem": "A performance-video site uses CloudFront, but cache misses worldwide trigger duplicate origin thumbnail generation after each release. Output depends only on image ID and size, not viewer-tracking query strings. Which TWO changes can reduce origin processing cost?",
+        "options": [
+          "Forward size to the origin but exclude it from the cache key and share responses for the same image ID.",
+          "Consider Origin Shield in a Region close to the origin and compare charges with savings from fewer duplicate renders.",
+          "Include only image ID and size in the cache key, without splitting entries by tracking parameters.",
+          "Include image ID, size, and every tracking query parameter in the cache key.",
+          "Set cache duration to zero so the origin returns a freshly generated image on every request after release."
+        ],
+        "rationales": [
+          "Size affects output; ignoring it can return the wrong image variant.",
+          "A common additional cache layer can consolidate identical requests across Regions and avoid duplicate origin transformations.",
+          "This prevents irrelevant parameters from splitting reusable copies of the same image.",
+          "Extra request attributes fragment caching even though output is identical and can increase duplicate requests.",
+          "This sends repeated work to the origin rather than reducing cost."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Origin Shield",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Cache key",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
