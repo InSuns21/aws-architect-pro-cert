@@ -1,0 +1,601 @@
+{
+  "id": "38",
+  "status": "complete",
+  "summary": "集約、検出と更新、監査証拠、アプリの認可、鍵と証明書、データ所在地とAI証跡を分け、多アカウントのセキュリティを組み立てます。",
+  "sections": [
+    {
+      "title": "1. Security Lake：ログを同じ形式で集め、共有を絞る",
+      "body": "セキュリティログは通信や操作などの出来事の記録です。Amazon Security Lakeは対応するデータを集約し、共通の分類で分析しやすくします。現在の資源設定を知るAWS Configとは記録の目的が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "設計上の意味"
+            ],
+            [
+              "OCSFとParquet",
+              "OCSFはイベントを共通の項目で表す仕様。Parquetは列ごとに読みやすいファイル形式。Security Lakeは対応するAWSソースを変換してS3に保管する。"
+            ],
+            [
+              "独自ソースと集約先",
+              "非AWSのイベントも条件を満たす独自ソースとして加えられる。ロールアップリージョンを構成すると選択リージョンのデータを集約できる。所在地要件があれば無条件に集めない。"
+            ],
+            [
+              "購読者の権限",
+              "データアクセスとクエリアクセスの方式を分け、担当者が必要とするソースだけ許可する。ログ作成者と監査側の権限を分離する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "複数部門の調査に同じイベント分類を使う",
+          "items": [
+            "対象リージョン・アカウントとイベント種別を列挙し、システムで生成するイベントを個別に確認する。組織のCloudTrail記録やAWS Configの設定履歴とは目的を整理する。",
+            "Security Lakeで対応ログを取り込み、独自ソースは仕様と欠損を確認する。選択したリージョンのS3保管先と、中央の購読者権限を設計する。",
+            "長期保存、圧縮、クエリ費用、滞留の監視を設け、未許可のソースが購読できないことを試す。転送できない地域では地域内の分析を検討する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "イベントを集めて保存することと脅威を判定することは別",
+          "text": "Security Lakeは記録を調査しやすくしますが、それだけで脆弱性の発見、設定評価、修正まで実行されるわけではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Security Lake＋購読者",
+          "複数種のログを共通形式で調査",
+          "対象データ、形式と所在地の確認",
+          "取込・保管・クエリ・購読管理",
+          "特定ログの保管のみ"
+        ],
+        [
+          "構成やイベントを個別に記録",
+          "証拠の原本や設定状態の取得",
+          "各サービスの形式が別",
+          "個別保持と分析を管理",
+          "統一クエリが必須"
+        ]
+      ]
+    },
+    {
+      "title": "2. GuardDuty、Inspector、Security Hub：検出と修正を分担",
+      "body": "セキュリティの検出結果（finding）は、脅威の兆候や確認した弱点などを知らせる記録です。異常行動、ソフトウェアの弱点、設定の基準違反を区別します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "サービス",
+              "何をするか"
+            ],
+            [
+              "Amazon GuardDuty",
+              "対応するテレメトリを使って、通常と異なる疑わしい活動や脅威の兆候を検出する。修正やソフトウェアの更新そのものではない。"
+            ],
+            [
+              "Amazon Inspector",
+              "対象EC2、ECRのコンテナイメージ、Lambdaなどの関連リスクや脆弱性を継続評価する。評価の対象・種類・スキャン方式はサービスで確認。"
+            ],
+            [
+              "Security Hub CSPMとSecurity Hub",
+              "CSPMは設定基準の確認と検出結果の集約・正規化。現在のSecurity Hubは複数の信号を関連付けてリスクの判断と優先付けを支援する。CSPMのASFFとSecurity LakeのOCSFは同一形式ではない。"
+            ],
+            [
+              "Systems Manager Patch Manager",
+              "管理対象ノードに対する更新の検査や適用を行う。基準、適用日、再起動、保守時間を定義する。コンテナやLambdaは通常、修正版の構築・配備が必要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "重要な脆弱性を見つけ、管理ノードで段階的に直す",
+          "items": [
+            "Inspectorで検出範囲と未検査資源を確認し、実際の用途や到達範囲を含めて優先順位を付ける。GuardDutyの警告は別の運用手順で調査する。",
+            "テスト環境でPatch Managerの対象・ベースライン・失敗時の手順を検証する。保守枠で適用し、サービス再開・再検査まで確認する。",
+            "ECRイメージやLambda依存部で見つけた弱点は修正版を再構築・再配備し、古い版の置換状況を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "検出が消えても直った証拠とは限らない",
+          "text": "対象が終了した、検出が抑制された、検査対象から外れた場合もあります。稼働中の対象で修正版と再検査を確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Inspector＋Patch Manager",
+          "対象ノードの弱点を継続確認、保守枠で更新",
+          "管理対象、対応OS、ベースラインに依存",
+          "試行、操作記録、再検査",
+          "イメージや関数コードの修正のみ"
+        ],
+        [
+          "GuardDuty＋Security Hub",
+          "疑わしい活動の調査と優先付け",
+          "パッチも侵害確認も自動ではない",
+          "委任管理と対応手順",
+          "単なるOS更新管理の要件"
+        ]
+      ]
+    },
+    {
+      "title": "3. Artifactと監査証拠：AWSの資料と自組織の状態を分ける",
+      "body": "責任共有モデルでは、AWSがクラウド基盤の責任を持ち、利用者は利用するサービスや設定に応じてデータ、権限、構成などを管理します。監査ではどの責任についての証拠かを先に分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "証拠",
+              "何を示せるか"
+            ],
+            [
+              "AWS Artifact",
+              "AWSの監査報告書・準拠書類や対象契約を確認する。対象サービス・適用期間・受領者条件を確かめる。自分の構成が適合している証拠ではない。"
+            ],
+            [
+              "自組織の設定・操作",
+              "AWS Configの構成と評価、CloudTrailの操作履歴、変更承認や復旧訓練の記録を要件に対応付ける。収集時点、アカウント、保持方法を記録する。"
+            ],
+            [
+              "AWS Audit Managerの状態",
+              "2026年4月30日から新規アカウント設定不可のメンテナンスモード。既存の有効範囲での継続と、新規導入を分ける。AWS Configは同じ証拠収集・報告機能の代替ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "社内監査で基盤と業務統制の証拠を組み立てる",
+          "items": [
+            "AWS側管理の証拠はArtifactの対象版と対象サービスを確認し、必要な受領者にだけ共有する。",
+            "自社側は統制ごとに必要なログ、設定履歴、承認や定期レビューを明確にし、漏れを洗い出す。判断や例外を示す手作業の証拠も残す。",
+            "新規システムはAWS ConfigのConformance Packs等で評価を揃え、CloudTrailとその他の統制証拠を別途収集する。ArtifactやConfigの表示だけで監査完了としない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "監査資料をダウンロードしても構成は変わらない",
+          "text": "構成変更と是正も、制御が実際に機能したという証拠も別です。AWSと利用者の責任、対象の期間を分けて示します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ArtifactのAWS報告書",
+          "AWS管理範囲の統制を示す",
+          "自社側の設定や運用は別証拠",
+          "資料の版・利用条件を管理",
+          "自組織のアクセス権限を証明"
+        ],
+        [
+          "設定・操作・承認を独立収集",
+          "自社の統制の実施を示す",
+          "各証拠で証明できる条件が違う",
+          "保持、照合、閲覧を管理",
+          "AWS基盤の監査報告のみ"
+        ]
+      ]
+    },
+    {
+      "title": "4. Directory ServiceとVerified Access：身元情報とアプリ入口",
+      "body": "ディレクトリは利用者・グループ等の情報を管理します。AWS Verified Accessはアプリの入口で信頼情報とポリシーを照合します。ユーザーをディレクトリに登録することと、アプリのアクセスを許すことは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "部品",
+              "対応する要件"
+            ],
+            [
+              "AWS Managed Microsoft AD",
+              "AWS上の管理型Microsoft AD。要件に応じて既存ADとの連携を設計し、名前解決・ネットワーク・グループ管理を確認する。"
+            ],
+            [
+              "AD Connector",
+              "対応AWSサービスの認証要求を既存ADへ中継する。独立したマネージドディレクトリや汎用認証プロキシとは異なり、既存ADへの疎通が必要。"
+            ],
+            [
+              "AWS Verified Access",
+              "アプリ単位のアクセス時に、対応するID信頼プロバイダーと必要に応じて端末の信頼情報を評価する。ADそのものをエンドポイントの信頼プロバイダーとみなさない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "社内台帳を指定職群・管理端末だけに公開する",
+          "items": [
+            "既存社員をどのID基盤で認証し、どの情報がVerified Accessの対応プロバイダーから得られるか確認する。",
+            "アプリの入口を設定し、許可グループ・端末状態などを評価する。直接経路が制限を迂回しないようバックエンドの許可範囲を点検する。",
+            "社員の異動・端末の非準拠・認証元に障害がある場合を検証する。既存AD認証の対応AWSサービスだけ必要ならAD Connectorも比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "ネットワークへ入れることはアプリ全体を許すことではない",
+          "text": "アプリの認可・管理者権限は別途設計します。認証元のスコープ、ユースケースに対応したエンドポイント種別、拒否時の検証を行います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Verified Access＋信頼情報",
+          "アプリ単位でID・端末を評価",
+          "プロバイダーと端末属性に対応が必要",
+          "ルール審査、監査ログ",
+          "ADドメインサービス自体が必須"
+        ],
+        [
+          "Managed Microsoft AD／AD Connector",
+          "AD機能、または既存ADへの対応サービス接続",
+          "名前解決、回線、運用責任",
+          "ディレクトリ権限と可用性",
+          "アプリ単位の動的認可だけ"
+        ]
+      ]
+    },
+    {
+      "title": "5. CloudHSMとPrivate CA：鍵を使う主体と証明の連鎖",
+      "body": "HSMは暗号鍵を保護し暗号処理を行う装置です。認証局（CA）は証明書に署名し、発行相手と公開鍵の対応を証明します。鍵の保護と、証明書を何に発行するかを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "要素",
+              "設計上の責任"
+            ],
+            [
+              "AWS CloudHSM",
+              "専有のHSMクラスタで鍵を扱う。利用者側がユーザー、鍵権限、クラスタの回復計画、対応クライアントを運用する。鍵の抽出可否は属性と運用方式で確認する。"
+            ],
+            [
+              "AWS Private CA",
+              "プライベートなルート・下位CA・端末証明書の階層を管理できる。既存社内ルートがAWS Private CAの下位CAを署名する構成も候補。私設CAの信頼設定は配布する。"
+            ],
+            [
+              "鍵と証明書の境界",
+              "CAの署名用秘密鍵、個々の端末の秘密鍵、検証に使う公開証明書を区別する。認証局をAWSで管理することと任意の鍵を持ち出せることは同じではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "既存の社内ルートを保ち、AWS上のサービス証明書を発行する",
+          "items": [
+            "社内ルートの運用とAWSの発行用下位CAを分け、信頼チェーン、署名の権限、発行先と有効期限を定める。",
+            "証明書の失効確認と切替手順を検証する。独自アプリが直接HSMを制御する必要がある場合は、CloudHSMを要件に照らして比較する。",
+            "鍵ローテーション、権限分離、災害復旧と証明書更新を練習する。一般ブラウザーに認識される公開証明書が要件なら管理型の公開証明書を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "HSMを使うだけでは社内CAの統制が完成しない",
+          "text": "端末の信頼ストア、発行先の識別、失効、更新を別々に試します。鍵を使う担当と発行承認担当も整理します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AWS Private CAの管理型階層",
+          "内部証明書を統制して発行",
+          "利用者への信頼設定は別",
+          "発行・失効・更新を管理",
+          "既設独自HSMで直接暗号処理が必須"
+        ],
+        [
+          "CloudHSMを用いる独自PKI等",
+          "既存機器やアプリの鍵制御要件",
+          "クライアント運用と回復を利用者が設計",
+          "鍵とHSMの運用負荷",
+          "規格外の要件がなく管理型CAで十分"
+        ]
+      ]
+    },
+    {
+      "title": "6. 組織統制・データ所在・AI監査：証跡の穴を作らない",
+      "body": "組織の統制は複数アカウントに共通した操作境界を与えます。データ所在では保管だけでなく、AIが処理する場所、ログへのコピー、復旧先も確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "制御・証拠",
+              "見えることと見えないこと"
+            ],
+            [
+              "SCPとリージョン",
+              "SCPは対象アカウントの権限の上限。aws:RequestedRegionは操作を受けるサービスエンドポイントのリージョンを表し、全ての結果の保存・処理地域を保証しない。グローバルサービスへの影響も確認する。"
+            ],
+            [
+              "組織CloudTrailとAWS Config",
+              "組織証跡で対象イベントを集め、AWS Configのアグリゲーターで実際に記録された設定と準拠状態を参照する。アグリゲーターを置くだけではソース側の記録は始まらない。"
+            ],
+            [
+              "Bedrockの操作履歴と本文ログ",
+              "CloudTrailの対応イベント記録と、モデル呼び出しログの入力・出力は別。後者は既定で無効、対応するbedrock-runtimeの呼び出しで使用し、宛先は同一アカウント・リージョン。"
+            ],
+            [
+              "モデル処理の地域",
+              "リージョン横断推論で選ばれる宛先は推論プロファイルによる。地理指定の範囲と許可リージョンを見比べ、単一リージョン要件ならプロファイルを一律に許可しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "規制業務の生成AIで必要な証跡だけを残す",
+          "items": [
+            "許可する処理地域、ユーザーやロール、必要な操作記録、禁止する本文保存を定義する。モデル経路とログ経路を別々にレビューする。",
+            "CloudTrailの記録対象、S3の集中保管・設定変更権限・保持・改変検証を選ぶ。CloudTrailの整合性検証はダイジェストの配信設定に加えて実際の検証が必要。",
+            "本文記録が許され必要ならBedrockの対応APIと保存場所を確認し、暗号化・アクセス・削除日を設定する。不要なら運用指標と担当者の操作履歴を用い、本文が別経路に出ていないことを検証する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "「組織集約済み」だけではAI監査の証明にならない",
+          "text": "APIやモデルの経路によって対象が異なり、証跡に実際に何が残るかは設定を試して確認します。監査側の閲覧権限とデータ主体の機密要件も両立させます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CloudTrail＋Config＋必要分のBedrockログ",
+          "操作・構成・限定された内容を監査",
+          "記録対象、エンドポイント、保管地域が異なる",
+          "保持設計、権限、テスト",
+          "本文保存が禁じられる場合の本文ログ"
+        ],
+        [
+          "組織SCP＋推論経路と格納先を明示",
+          "地域と操作の統制が必要",
+          "SCP単独でデータ移転全体は保証しない",
+          "例外管理、検証、地域一覧の更新",
+          "許可した海外処理も全部止める方式"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/38/security-lake-subscriber.svg",
+      "alt": "対応するCloudTrail等のイベントがSecurity LakeでOCSFとParquetに整形され、選択した集約範囲のS3に保管される。分析担当へは許可した購読範囲のみ提供する。",
+      "caption": "ログ発生元・集約範囲・購読者を分けます。別リージョン集約の可否は所在地要件と照合します。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/38/bedrock-audit-paths.svg",
+      "alt": "Bedrockの対応API操作履歴はCloudTrail経由で組織のS3保管へ。入出力用のモデル呼び出しログは必要時だけ有効にし、同一アカウントかつ同一リージョンのCloudWatch LogsまたはS3へ。",
+      "caption": "組織の操作履歴と、入力・出力を含み得るモデル呼び出しログには、別の設定と保存条件があります。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド：分野2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.3/2.4"
+    },
+    {
+      "title": "Security Lakeのデータソースと変換",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/source-management.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Security Lakeの購読権限",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "GuardDutyとは",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Amazon Inspectorとは",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Security HubとCSPM",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Security Hubの統合結果",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Security Hub CSPMのASFF",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-findings.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Systems Manager Patch Manager",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "AWS責任共有モデル",
+      "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "AWS Artifactの報告書",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/downloading-documents.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "AWS Audit Managerの利用変更とConfigの差",
+      "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "AWS Configのアグリゲーター",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "AWS Managed Microsoft AD",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_microsoft_ad.html",
+      "checked": "2026-12-13",
+      "task": "2.1"
+    },
+    {
+      "title": "AD Connectorの対応範囲",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ad_connector_app_compatibility.html",
+      "checked": "2026-12-13",
+      "task": "2.1"
+    },
+    {
+      "title": "Verified Accessの評価",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/how-it-works.html",
+      "checked": "2026-12-13",
+      "task": "2.1"
+    },
+    {
+      "title": "Verified AccessのID信頼プロバイダー",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/user-trust.html",
+      "checked": "2026-12-13",
+      "task": "2.1"
+    },
+    {
+      "title": "CloudHSMのクラスターモード",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-hsm-types.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "Private CAの認証階層",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-hierarchy.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "外部のルートとAWS Private CA",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaExternalRoot.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "組織SCPと複数リージョンの設計",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/multi-region-architecture.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "組織とCloudTrailの証跡",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "CloudTrailログの整合性検証",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "BedrockのAPIイベントをCloudTrailで記録",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "Bedrockのモデル呼び出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "Bedrockの地理範囲のあるクロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "2.3/2.4"
+    },
+    {
+      "title": "IAM：aws:RequestedRegionと影響範囲",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "CloudHSMの鍵属性の適用範囲",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cloudhsm_cli-key-attributes-table.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    }
+  ]
+}
