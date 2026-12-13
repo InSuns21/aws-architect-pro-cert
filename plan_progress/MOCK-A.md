@@ -32,3 +32,6 @@
 
 ### A-26〜31
 - 31/75。Task 2.2・2.3各4問を完了。ACM更新、KMSのML-DSA、組織証跡、SCP/RCP、Account Factory、Config評価の配布/集約。次はTask 2.4の4問と2.5の3問。
+
+### A-32〜38
+- Domain 2の19問を揃え、全38/75問。Object Lock、顧客/AWS監査証拠、リージョン限定、モデル呼び出しログ、Guardrails、AgentCore Identity、承認時点の版固定。一次資料＋日英全肢を確認。次はDomain 3、Task 3.1から。
