@@ -59,11 +59,11 @@
       "task": "1.4",
       "stem": "映像資料の管理会社が、既存の S3 バケットを Amazon VPC の EC2 と、専用線でその VPC に接続したオンプレミスの処理装置の両方から使う。EC2 は現在 S3 ゲートウェイエンドポイントを利用し、追加の時間・処理量課金を避けたい。新しい処理装置にもパブリックインターネットを通らない経路が必要だが、両方で通常の S3 リージョン名を変えずに使う。二つの変更はどれか。",
       "options": [
-        "S3 インターフェイスエンドポイントでインバウンド Resolver 経由だけのプライベート DNS を選ぶ。オンプレミスの DNS をインバウンド側へ転送し、EC2 のゲートウェイ経路を維持する。",
-        "オンプレミスのアプリから専用線経由で、既存ゲートウェイエンドポイントをそのまま使う。",
-        "インターフェイスエンドポイントを作成し、インバウンド限定にせずプライベート DNS を有効にして EC2 の名前解決もそちらに切り替える。",
-        "オンプレミスから VPC 内の同一リージョンの S3 インターフェイスエンドポイントへ接続できるようにする。",
-        "オンプレミスの DNS に AWS 側のアウトバウンド Resolver エンドポイントのIPを登録して、オンプレミスからの問い合わせを受信させる。"
+        "S3 のプライベート DNS をインバウンド Resolver 経由だけにし、社内の問い合わせを転送する。",
+        "社内アプリから専用線経由で S3 ゲートウェイエンドポイントを使う。",
+        "インターフェイスエンドポイントのプライベート DNS を全クライアントに適用する。",
+        "社内から同一リージョンの S3 インターフェイスエンドポイントへの経路を設ける。",
+        "社内 DNS から AWS のアウトバウンド Resolver へ問い合わせを転送する。"
       ],
       "correct": [
         0,
@@ -79,11 +79,11 @@
       "en": {
         "stem": "A media archive uses an existing S3 bucket from both EC2 in a VPC and an on-premises processor connected to that VPC through a dedicated link. EC2 currently uses an S3 gateway endpoint and should avoid additional hourly and processing charges. The on-premises processor also must avoid the public internet. Both clients must keep using the standard Regional S3 hostname. Which TWO changes are appropriate?",
         "options": [
-          "Enable private DNS only for inbound Resolver queries on the S3 interface endpoint. Forward on-premises DNS to the inbound endpoint and keep the gateway path for EC2.",
-          "Use the existing gateway endpoint directly across the dedicated link from on premises.",
-          "Enable unrestricted private DNS on the interface endpoint so EC2 DNS also resolves to that endpoint.",
-          "Make a same-Region S3 interface endpoint in the VPC reachable from on premises.",
-          "Configure on-premises DNS to send its queries to the AWS outbound Resolver endpoint."
+          "Enable S3 private DNS for inbound Resolver queries only; forward on-premises DNS.",
+          "Use the S3 gateway endpoint from on-premises clients over the dedicated link.",
+          "Enable unrestricted private DNS on the interface endpoint for all clients.",
+          "Route on-premises clients to a same-Region S3 interface endpoint.",
+          "Forward on-premises DNS queries to the AWS outbound Resolver endpoint."
         ],
         "rationales": [
           "Queries entering from on premises resolve to interface endpoints, while VPC EC2 traffic can stay on the gateway path. Both use the standard hostname.",
@@ -111,10 +111,10 @@
       "task": "2.1",
       "stem": "士業会社が、内部 Application Load Balancer に載った Web 管理画面を委託先に使わせる。委託先にネットワーク全体への VPN 接続は提供しない。対応する OIDC の利用者基盤と対応済みの端末の信頼情報があり、許可した利用者と準拠端末がそろう場合だけ各 Web リクエストを許可したい。最も適切なのはどれか。",
       "options": [
-        "Client VPN に利用者認証だけを設定し、接続後の端末状態は確認しない。",
-        "ALB のセキュリティグループに委託先の送信元 IP を登録する。",
-        "公開 ALB を作り、委託会社名を HTTP ヘッダーで送れば信頼情報として認可する。",
-        "AWS Verified Access を内部 ALB に接続し、利用者と端末の信頼プロバイダーを関連付け、両条件を強制するアクセスポリシーを適用する。"
+        "Client VPN で利用者を認証し、管理画面のサブネットだけに経路を限定する。",
+        "ALB のセキュリティグループを委託先の送信元 IP のみにする。",
+        "公開 ALB に委託会社名の HTTP ヘッダーを条件としたルールを設定する。",
+        "Verified Access で内部 ALB を公開し、利用者と端末の条件を適用する。"
       ],
       "correct": [
         3
@@ -128,10 +128,10 @@
       "en": {
         "stem": "A professional-services company must let contractors use a web administration app behind an internal Application Load Balancer. Contractors must not receive network-wide VPN access. Supported OIDC user identity and supported device trust signals are available. Allow each web request only when both the user and the device satisfy the conditions. Which design is MOST appropriate?",
         "options": [
-          "Configure Client VPN with user authentication only and do not verify device posture after connection.",
-          "Allow contractor source IP addresses in the ALB security group.",
-          "Create a public ALB and authorize requests using a caller-supplied contractor-name header as its trust signal.",
-          "Connect AWS Verified Access to the internal ALB, associate user and device trust providers, and apply a policy requiring both conditions."
+          "Authenticate users with Client VPN and restrict routing to the application's subnet.",
+          "Restrict the ALB security group to contractor source IP addresses.",
+          "Configure a public ALB rule that matches the contractor name in an HTTP header.",
+          "Use Verified Access for the internal ALB and require both identity and device conditions."
         ],
         "rationales": [
           "This grants network access and does not evaluate device compliance per request.",
@@ -205,10 +205,10 @@
       "task": "1.2",
       "stem": "カード会社の独自モデルは GPU で動作し、取引ごとの不正判定を API で同期的に返す。常時リクエストがある。既に SageMaker Model Monitor を利用している。監査では、SageMaker AI が受け付けた推論の入力・出力を一部サンプリングし S3 に保存する必要がある。入力は小さく、モデルは短時間で回答できる。追加の推論受付システムを作らず要件に合う構成はどれか。",
       "options": [
-        "GPU 対応の SageMaker AI リアルタイム推論エンドポイントを使い、データキャプチャで入出力の一部を S3 に保存する。",
-        "SageMaker Serverless Inference のプロビジョンド同時実行で GPU とデータキャプチャを有効にする。",
-        "SageMaker AI 非同期推論を使い、受付IDをその場の不正判定として返す。",
-        "SageMaker AI Batch Transform を夜間に実行し、日中の API では以前の取引の結果を返す。"
+        "GPU の SageMaker AI リアルタイム推論で、入出力を S3 へサンプリングする。",
+        "SageMaker Serverless Inference で GPU とデータキャプチャを有効にする。",
+        "GPU の SageMaker AI 非同期推論で実行し、API は受付IDを返す。",
+        "SageMaker AI Batch Transform の結果を保存し、API から既存結果を取得する。"
       ],
       "correct": [
         0
@@ -222,10 +222,10 @@
       "en": {
         "stem": "A card issuer's custom model requires a GPU and must synchronously return a fraud decision for each transaction. Traffic is continuous. The company already uses SageMaker Model Monitor. Auditors require SageMaker AI to sample a portion of the inference inputs and outputs and save them to S3. Requests are small, and inference is fast. Which design meets these requirements without adding a separate inference intake system?",
         "options": [
-          "Use a GPU-backed SageMaker AI real-time inference endpoint and enable data capture to sample inputs and outputs to S3.",
-          "Use provisioned concurrency on SageMaker Serverless Inference and enable GPUs and data capture.",
-          "Use SageMaker AI Asynchronous Inference and return the receipt identifier as the fraud decision.",
-          "Run SageMaker AI Batch Transform overnight and return a previous transaction's result in the daytime API."
+          "Use SageMaker AI real-time inference on GPUs and sample input and output to S3.",
+          "Enable GPU and data capture on a SageMaker Serverless Inference endpoint.",
+          "Run GPU-backed SageMaker AI Asynchronous Inference and return a receipt ID.",
+          "Store SageMaker AI Batch Transform results and look up existing results through the API."
         ],
         "rationales": [
           "Real-time inference can return synchronous results and run on GPU-backed instances. Configure the capture percentage and S3 output location.",
@@ -257,11 +257,11 @@
       "task": "2.5",
       "stem": "社内調達エージェントが Gateway 経由で単価照会・発注・取消ツールを呼び出す。認証済みの担当者の種類と、リクエストに含まれる金額によって許可範囲が異なる。プロンプトに規則を書くだけでは足りず、エージェントが異なるツールや金額を選んでも実行時に拒否できる必要がある。二つの策はどれか。",
       "options": [
-        "対象ツールを直接利用できる経路を必要な管理用主体へ限定し、エージェントは Gateway の強制判定を通るよう IAM 権限等を制御する。",
-        "AgentCore Gateway に Policy を強制モードで設定し、Cedar ルールで認証済み主体・対象ツール・入力条件を確認する。明示許可のない操作を拒否する。",
-        "最初のシステム指示に上限を記載し、Gateway とバックエンドの権限は全員に同じものを渡す。",
-        "Gateway のポリシーをログモードだけにし、本番でも違反が記録されればツールの呼び出しを未実行とみなす。",
-        "ツール一覧取得の認可だけで、後続の各ツール呼び出しの実際の引数のチェックを行わない。"
+        "ツールの直接呼び出しを制限し、エージェントを Gateway 経由に固定する。",
+        "Gateway の強制モードで、Cedar により主体・ツール・引数を認可する。",
+        "金額上限を指示文に書き、Gateway とバックエンド権限は担当者で共通にする。",
+        "Gateway でログモードを使い、違反した操作を実行後に調査する。",
+        "ツール一覧取得時に認可し、後続の実行時は個別引数を確認しない。"
       ],
       "correct": [
         0,
@@ -277,11 +277,11 @@
       "en": {
         "stem": "An internal procurement agent calls price lookup, ordering, and cancellation tools through a Gateway. Permissions vary by the authenticated employee's category and the amount in the request. A prompt is not sufficient: unauthorized selections or amounts must be rejected at execution. Which TWO actions meet these requirements?",
         "options": [
-          "Restrict direct access to the tools to trusted administrative principals, and constrain the agent's IAM or equivalent permissions so it must traverse Gateway enforcement.",
-          "Attach Policy in enforcing mode to the AgentCore Gateway and check the authenticated principal, tool, and input conditions with Cedar. Reject operations with no explicit permit.",
-          "Describe the limit in the system prompt and grant everyone identical Gateway and backend permissions.",
-          "Keep the Gateway policy only in log mode in production and treat a logged violation as an unexecuted call.",
-          "Authorize tool discovery only and do not evaluate the arguments of subsequent calls."
+          "Restrict direct calls to tools and require the agent to use the Gateway.",
+          "Use Gateway enforcement with Cedar authorization for principal, tool, and arguments.",
+          "Set spending limits in the prompt and share Gateway and backend access across employees.",
+          "Use Gateway log mode and investigate violations after tool execution.",
+          "Authorize tool discovery without evaluating each invocation's arguments."
         ],
         "rationales": [
           "A direct-access path would bypass the evaluated Gateway controls unless independently restricted.",
@@ -309,10 +309,10 @@
       "task": "1.5",
       "stem": "保守会社は Amazon DynamoDB の作業履歴を機械IDで参照している。全体の0.1%未満が要対応で、担当班ごとに対応期限順で一覧したい。元の読み取りパターンを変えず、テーブル全体を毎回走査せずに参照したい。一覧は数秒の遅れを許容し、実際の更新は元の項目に対して行う。適切なデータ設計はどれか。",
       "options": [
-        "テーブルのスキャンで担当班を絞り、条件に合う項目だけで読み取り容量が計上されると見なす。",
-        "担当班IDと期限を全履歴の項目に設定し、全履歴を複製する索引を追加する。検索後に要対応か判定する。",
-        "現在の機械IDをパーティションキーとした Local Secondary Index を作り、担当班IDだけで全機械の要対応項目を Query する。",
-        "要対応の間だけ索引用の担当班IDと対応期限を項目に設定し、それらをキーとする Global Secondary Index を作る。解決時に索引用属性を削除し、担当班を指定して索引を Query する。"
+        "Scan で担当班と要対応の状態を絞り、毎回テーブル全体を読む。",
+        "全履歴を担当班IDと期限の GSI に入れ、検索後に要対応だけ残す。",
+        "機械IDを共有する LSI を作り、担当班IDだけで全機械を検索する。",
+        "班ID・期限を要対応の項目だけに持たせ、スパース GSI を検索する。"
       ],
       "correct": [
         3
@@ -326,10 +326,10 @@
       "en": {
         "stem": "A maintenance provider reads Amazon DynamoDB work history by machine ID. Fewer than 0.1% of items need action, and dispatchers need a due-date-ordered list by team. Preserve the existing access pattern without scanning the table for each list. The list tolerates a few seconds of delay, and updates target the base item. Which data design is appropriate?",
         "options": [
-          "Scan with a team filter and assume that only matching items consume read capacity.",
-          "Set team ID and due date on all history items and build an index that includes the entire history. Filter for pending action after retrieval.",
-          "Create a Local Secondary Index with the existing machine-ID partition key and Query unresolved work across all machines using team ID only.",
-          "Set index-only team and due-date attributes only while an item needs action and use them as the Global Secondary Index keys. Remove the attributes when resolved and Query by team."
+          "Scan the table and filter for the requested team and unresolved status.",
+          "Index all history by team and due date, then filter for actionable items.",
+          "Create an LSI sharing the machine key and query all machines by team ID.",
+          "Set team and due-date index keys only on actionable items and query the sparse GSI."
         ],
         "rationales": [
           "A Scan reads items before filtering, so it does not efficiently read only the rare matches.",
@@ -455,10 +455,10 @@
       "task": "1.1",
       "stem": "複数の AWS アカウントにあるコンテナが、共通の調達API群を Amazon VPC Lattice サービスネットワーク経由で呼び出している。各仮想ネットワークからの到達性は設定済みだが、請求APIを呼べるのは請求処理用の IAM ロールだけにしたい。同じ仮想ネットワーク内でも複数のロールを使う。呼び出し元アプリは AWS 方式でリクエストに署名できる。最も適切な構成はどれか。",
       "options": [
-        "請求サービスで AWS_IAM 認証を有効にし、サービスの認証ポリシーと必要な呼び出し側権限を請求ロールに絞る。呼び出し側はロールの認証情報を使い SigV4 でリクエストに署名する。",
-        "請求サービスの許可を仮想ネットワークの範囲に絞り、同じ仮想ネットワーク内のロールの違いはセキュリティグループが署名から判定すると見なす。",
-        "サービスは NONE のままにし、請求アプリがリクエストに IAM ロール名を通常の HTTP ヘッダーで付けたら、Lattice が署名済みの身元として扱うと見なす。",
-        "各仮想ネットワークとサービスネットワークの接続だけで IAM ロールが照合されるため、請求サービスの認証方式は NONE のままにする。"
+        "請求サービスを AWS_IAM にし、SigV4 で署名した請求ロールを許可する。",
+        "サービスの認証を NONE にし、セキュリティグループで請求チームの VPC に絞る。",
+        "サービスの認証を NONE にし、通常の HTTP ヘッダーで請求ロールを指定する。",
+        "接続元の VPC をサービスネットワークに関連付け、サービスの認証を NONE にする。"
       ],
       "correct": [
         0
@@ -472,10 +472,10 @@
       "en": {
         "stem": "Containers in several AWS accounts access shared procurement APIs through an Amazon VPC Lattice service network. Connectivity from each virtual network is already configured. Only the billing workload's IAM role may call the billing API. Multiple roles are used within the same virtual network, and callers can sign requests using the AWS signing method. Which configuration is MOST appropriate?",
         "options": [
-          "Enable AWS_IAM auth on the billing service and restrict the service auth policy and required caller-side permissions to the billing role. Sign requests with SigV4 using the role credentials.",
-          "Restrict access to the virtual network and assume security groups pick out the calling role from the signature within that network.",
-          "Keep auth type NONE and assume Lattice trusts an ordinary HTTP header that declares the IAM role as a signed identity.",
-          "Keep auth type NONE on the billing service because attachment of each virtual network to the service network already checks the IAM role."
+          "Enable AWS_IAM on the billing service and allow the billing role using SigV4.",
+          "Use NONE for service auth and restrict the security group to the billing team's VPC.",
+          "Use NONE for service auth and identify the billing role with a regular HTTP header.",
+          "Associate caller VPCs with the service network and use NONE for service auth."
         ],
         "rationales": [
           "AWS_IAM auth identifies the caller from the request signature. The service auth policy limits which roles can call the billing API, independently of network reachability.",
@@ -554,10 +554,10 @@
       "task": "2.4",
       "stem": "既存の CloudTrail Lake 利用企業が、監査用に保管していた組織証跡のイベントを、今年発生したイベントと一緒に SQL で調べたい。昔の原本S3ログを変えず、古い記録が保持期間から外れないようにする。どの方法か。",
       "options": [
-        "保持期間をコピーから数日だけに設定し、昔のイベントも新規イベントとして扱われると見なす。",
-        "証跡を新しく作り、既存S3ログがイベントデータストアに逆方向から自動収集されるとみなす。",
-        "管理アカウントで組織イベントデータストアへ証跡の履歴をコピーし、最古のイベント時刻と追加保管期間を含む保持期間を設定する。",
-        "CloudTrail のログ整合性検証だけを有効にし、S3 のダイジェストを SQL エンジンとして使う。"
+        "履歴をイベントデータストアへコピーし、保持期間をコピー時点から数日にする。",
+        "組織証跡を新規作成し、既存のS3出力をそのまま新しい証跡に参照させる。",
+        "管理アカウントで履歴を組織ストアにコピーし、最古のイベントを覆う保持期間を設ける。",
+        "ログ整合性検証で生成されるダイジェストを、履歴検索の入力にする。"
       ],
       "correct": [
         2
@@ -571,10 +571,10 @@
       "en": {
         "stem": "An existing CloudTrail Lake customer wants to query historic organization trail events together with this year's events in SQL, without altering the original S3 logs. Keep the oldest required records within retention. Which method is appropriate?",
         "options": [
-          "Set retention to a few days from import and assume old events are treated as new.",
-          "Create a new trail and assume the data store automatically ingests all historical objects from S3.",
-          "From the management account, copy historic trail events to the organization event data store. Set retention to include the age of the oldest events plus the additional holding period.",
-          "Enable log integrity validation and use S3 digest files as a SQL engine."
+          "Copy history to the event data store and set retention to only a few days from import.",
+          "Create an organization trail and point it at the existing S3 destination.",
+          "Copy history from the management account and set retention to cover the oldest events.",
+          "Use digests generated by log integrity validation as the historical query input."
         ],
         "rationales": [
           "Old events may be outside retention based on their event times.",
@@ -992,10 +992,10 @@
       "task": "1.3",
       "stem": "食品工場で、工場内の Linux VM が生産ラインのセンサーを読み取り、ローカルの設備管理DBへ書き込む。AWS リージョンにデータを移さずに、リージョン内の既存 Amazon ECS と共通のサービス管理方式を採用したい。アプリは受信用負荷分散装置を必要とせず、稼働中の処理は AWS との短時間の回線断で止めたくない。適切な構成はどれか。",
       "options": [
-        "工場内VMを AWS Fargate の実行ホストとして登録する。",
-        "工場内 VM を Amazon ECS Anywhere の外部インスタンスとして登録し、EXTERNAL 起動タイプでタスクを実行する。アプリの依存先は構内に配置し、切断中は管理操作を前提としない。",
-        "リージョンにある Amazon ECS サービスで処理し、工場の回線断でも構内DBへ操作が届くと見なす。",
-        "工場内 VM を ECS Anywhere へ登録し、各外部タスクに awsvpc モードとマネージド Application Load Balancer を必須にする。"
+        "工場内 VM を AWS Fargate の実行ホストとして登録し、タスクを配置する。",
+        "工場内 VM を ECS Anywhere に登録し、EXTERNAL タスクと構内の依存先を組み合わせる。",
+        "リージョンの ECS でタスクを動かし、構内DBへは既存の工場回線を経由させる。",
+        "ECS Anywhere のタスクに awsvpc と ALB を使い、工場内 VM へ配置する。"
       ],
       "correct": [
         1
@@ -1009,10 +1009,10 @@
       "en": {
         "stem": "At a food plant, local Linux VMs read production-line sensors and write to an on-premises equipment database. Use the same service-management approach as existing regional Amazon ECS without moving plant data to the Region. The application needs no inbound load balancer, and already-running processing should survive a brief connectivity loss to AWS. Which design is appropriate?",
         "options": [
-          "Register the plant VMs as AWS Fargate hosts.",
-          "Register local VMs as Amazon ECS Anywhere external instances and use the EXTERNAL launch type. Keep application dependencies on premises and do not rely on management operations while disconnected.",
-          "Run processing in regional Amazon ECS and assume it can still write to the plant database while plant connectivity is down.",
-          "Register the VMs with ECS Anywhere and require awsvpc networking and a managed Application Load Balancer for each external task."
+          "Register the plant VMs as Fargate hosts and place tasks on them.",
+          "Use ECS Anywhere EXTERNAL tasks on plant VMs with local dependencies.",
+          "Run tasks in regional ECS and reach the plant database over the existing connection.",
+          "Use awsvpc and an ALB with ECS Anywhere tasks placed on plant VMs."
         ],
         "rationales": [
           "Fargate does not register existing on-premises VMs to execute tasks.",
@@ -1039,10 +1039,10 @@
       "task": "2.4",
       "stem": "大学のデータ保管用アカウントは一つの S3 汎用バケットを所有している。別アカウントの研究プロジェクトは、自分の VPC から承認済み接頭辞だけを読む。個別の S3 アクセスポイントを研究側が管理する一方、バケットの所有権と承認の最終権限は保管側に残す。また、研究者に直接バケット全体を許可しない。どの設計が適切か。",
       "options": [
-        "公開ネットワーク起点で作成したアクセスポイントを、後から設定変更だけで指定 VPC 起点へ切り替える。",
-        "研究側でアクセスポイントポリシーを作成するだけで、外部アカウントのバケットに書き込む権限も得られると見なす。",
-        "バケットポリシーで研究アカウントの全主体に全プレフィックスの読み取りを許可し、配布する URL だけを限定する。",
-        "研究側に指定 VPC のネットワーク起点を持つクロスアカウント S3 アクセスポイントを作る。保管側のバケットポリシーでそのアクセスを承認し、アクセスポイントと IAM の許可を読み取りと対象接頭辞へ絞る。"
+        "インターネット起点でアクセスポイントを作成し、承認後に VPC 起点へ変更する。",
+        "VPC 起点のアクセスポイントで接頭辞を許可し、所有バケット側のポリシーは変更しない。",
+        "研究側にバケット全体の読み取りを許可し、VPC からの配布URLだけを接頭辞に制限する。",
+        "指定 VPC 起点で読み取り接頭辞を限定し、所有側もアクセスポイントを承認する。"
       ],
       "correct": [
         3
@@ -1056,10 +1056,10 @@
       "en": {
         "stem": "A university's data-storage account owns one S3 general purpose bucket. A research project in another account must read only approved prefixes from its own VPC. The research team administers its own S3 access point, while the storage account retains bucket ownership and ultimate authorization. Do not grant researchers direct whole-bucket access. Which design is appropriate?",
         "options": [
-          "Create an internet-origin access point and change its configuration in place to the designated VPC origin later.",
-          "Create only an access point policy in the research account and assume this also provides write permissions on the cross-account bucket.",
-          "Grant all principals in the research account read permissions to all prefixes in the bucket policy and only distribute limited URLs.",
-          "Create a cross-account S3 access point in the research account with the designated VPC network origin. Authorize that access in the storage account's bucket policy and scope the access point and IAM permissions to read and the approved prefix."
+          "Create an internet-origin access point and switch it to VPC origin after approval.",
+          "Allow the prefix on a VPC-origin access point without changing the owner bucket policy.",
+          "Grant whole-bucket reads, but distribute only prefix-limited URLs to VPC clients.",
+          "Use a VPC access point scoped to the read prefix and authorize it at the bucket."
         ],
         "rationales": [
           "The network origin cannot be changed after creation; create the access point with the desired origin.",
@@ -1185,10 +1185,10 @@
       "task": "1.3",
       "stem": "小売企業が仕入先から注文ファイルを受け取る SFTP の自社サーバーを廃止する。仕入先にはインターネット接続しかなく、固定宛先 IP をファイアウォールに登録する契約になっている。受け付ける送信元も契約先 IP に絞り、受信ファイルは Amazon S3 に直接保管したい。AWS側の運用負荷が最小の構成はどれか。",
       "options": [
-        "AWS Transfer Family の内部向け VPC エンドポイントを作成し、仕入先のインターネットからプライベートIPを直接指定する。",
-        "AWS Transfer Family の VPC ホスト型でインターネット向けの SFTP を構成し、Elastic IP を割り当てる。セキュリティグループで仕入先を絞り、保存先を S3 にする。",
-        "AWS Transfer Family の SFTP パブリックエンドポイントを作成し、初回の DNS 応答で返ったアドレスを恒久的な固定IPとして仕入先に配る。",
-        "S3の署名付き HTTPS URL を提供し、既存クライアントが SFTP のままアクセスできると見なす。"
+        "Transfer Family の内部向け SFTP を使い、仕入先へプライベートIPを配る。",
+        "VPC ホスト型のインターネット向け SFTP に Elastic IP と送信元制限を設ける。",
+        "Transfer Family の標準公開 SFTP を使い、DNS から得た IP を配る。",
+        "S3 の署名付きアップロード URL を払い出し、SFTP から直接使用する。"
       ],
       "correct": [
         1
@@ -1202,10 +1202,10 @@
       "en": {
         "stem": "A retailer is retiring its on-premises SFTP server for receiving supplier order files. Suppliers have only internet connectivity, and contracts require them to allowlist fixed destination IP addresses. The retailer must also restrict source IPs to suppliers and store incoming files directly in Amazon S3. Which AWS design has the LEAST operational overhead?",
         "options": [
-          "Use an internal VPC endpoint for AWS Transfer Family and have suppliers reach its private IP addresses directly from the internet.",
-          "Use an internet-facing, VPC-hosted AWS Transfer Family SFTP endpoint with Elastic IP addresses. Restrict suppliers with security groups and configure S3 storage.",
-          "Use an AWS Transfer Family public SFTP endpoint and distribute the IPs from its first DNS lookup as permanent fixed addresses.",
-          "Provide S3 presigned HTTPS URLs and assume that the existing clients can continue connecting with SFTP."
+          "Use an internal Transfer Family SFTP endpoint and distribute private IPs.",
+          "Use internet-facing VPC-hosted SFTP with Elastic IPs and source restrictions.",
+          "Use the standard public Transfer Family SFTP endpoint and distribute resolved IPs.",
+          "Issue S3 presigned upload URLs and use them directly from SFTP clients."
         ],
         "rationales": [
           "Private endpoint addresses are not directly reachable from internet-only suppliers.",
@@ -1232,7 +1232,7 @@
       "task": "2.1",
       "stem": "中央監査チームはすべての利用リージョンで、AWS Organizations の組織外へ今も利用できる権限を公開している S3 バケット、IAM ロール、KMS キーを調べたい。過去に実際のアクセスがなかった場合も検出が必要で、組織内の別アカウントへの共有は対象外である。適切な設計はどれか。",
       "options": [
-        "IAM Access Analyzer の外部アクセス分析を組織を信頼境界として、対象リージョンごとに設定する。",
+        "各対象リージョンで組織を境界にした外部アクセス分析を構成する。",
         "未使用アクセス分析を1リージョンで設定し、リソースポリシーで組織外に共有された項目だけを集計する。",
         "CloudTrail の直近30日間のログで、組織外のアクセス成功だけを検索する。",
         "アカウントを信頼境界とした外部アクセス分析で、組織内の他アカウントをすべて組織外とみなす。"
@@ -1249,7 +1249,7 @@
       "en": {
         "stem": "A central audit team must find S3 buckets, IAM roles, and KMS keys that currently allow access from outside its AWS Organizations organization in every Region in use. Detect permissions even if no external caller has exercised them. Sharing with other member accounts is out of scope. Which design is appropriate?",
         "options": [
-          "Configure IAM Access Analyzer external access in each applicable Region, with the organization as the zone of trust.",
+          "Configure organization-scoped external access analysis in each applicable Region.",
           "Configure an unused access analyzer in one Region and use it to collect only resources shared outside the organization.",
           "Search the previous 30 days of CloudTrail logs only for successful external access.",
           "Use account-scoped external access analysis and count every other member account as external to the organization."
@@ -1279,10 +1279,10 @@
       "task": "1.2",
       "stem": "保守用エージェントが複数回の会話に対応する。一回の作業中の道具の応答はその会話だけで再利用し、担当者の回答形式の好みは次回の会話にも反映したい。担当者間の記憶混入を防ぎ、実行コンテナを毎回作り直せることも必要である。Amazon Bedrock AgentCore を使う構成はどれか。",
       "options": [
-        "会話ごとの sessionId を作り、好みの長期記憶も sessionId だけの名前空間に閉じる。",
-        "認証済み担当者に対応する actorId と会話ごとの sessionId で短期イベントを記録する。好みは長期記憶の戦略で抽出し、担当者別の名前空間から取り出す。",
-        "全担当者に同じ actorId と sessionId を割り当て、担当者名を会話の冒頭に書く。",
-        "会話と好みをコンテナのメモリに保存し、次回は同じコンテナを再利用することに依存する。"
+        "短期記憶も長期記憶も、会話ごとの sessionId で分ける。",
+        "短期記憶を担当者と会話で分け、好みは担当者単位の長期記憶にする。",
+        "共有の actorId と sessionId を使い、会話の冒頭に担当者名を付ける。",
+        "会話と好みをコンテナのメモリに保持し、同一コンテナへ戻す。"
       ],
       "correct": [
         1
@@ -1296,10 +1296,10 @@
       "en": {
         "stem": "A maintenance agent handles repeated conversations. Tool results from one job should be reused only within that conversation, but a technician's preferred response format should carry over to future conversations. State must not mix between technicians, and execution containers must be replaceable. Which Amazon Bedrock AgentCore design meets these requirements?",
         "options": [
-          "Create a per-conversation sessionId and also scope long-term preferences solely to that session ID's namespace.",
-          "Record short-term events using an authenticated technician's actorId and a per-conversation sessionId. Extract preferences with a long-term strategy and retrieve them from a technician-specific namespace.",
-          "Assign everyone the same actorId and sessionId and put the technician's name in the initial conversation text.",
-          "Store conversations and preferences in process memory and depend on reusing the same container next time."
+          "Scope short- and long-term memory by the conversation's session ID.",
+          "Scope short-term memory by actor and session, and preferences by actor.",
+          "Use a shared actor and session ID, identifying technicians in conversation text.",
+          "Keep conversations and preferences in process memory and reuse the same container."
         ],
         "rationales": [
           "A namespace limited to one session would not preserve preferences in a new session with a different identifier.",
@@ -1774,10 +1774,10 @@
       "task": "2.2",
       "stem": "決済サービスが、自社で暗号ユーザーを管理する専用ハードウェアで署名しなければならない。既製のアプリは PKCS #11 で暗号装置を利用し、AWS KMS の API へ作り替えられない。1つのアベイラビリティーゾーンの停止後も継続できることが必要で、通常の処理量は1台でまかなえる。最も適切なのはどれか。",
       "options": [
-        "CloudHSM を単一 AZ に2台置き、AWS が他 AZ の HSM を自動追加すると仮定する。",
-        "署名用の秘密鍵を S3 に入れてアプリ起動時に取得する。",
-        "AWS CloudHSM のクラスターに異なる AZ の HSM を用意し、暗号ユーザーを構成してアプリを CloudHSM PKCS #11 ライブラリに接続する。",
-        "標準の KMS キーだけを作り、既存の PKCS #11 呼び出しがそのまま KMS API へ接続されることを前提とする。"
+        "CloudHSM を同じ AZ に2台置き、PKCS #11 で接続する。",
+        "秘密鍵を S3 に暗号化して保管し、起動時にアプリへ読み込む。",
+        "CloudHSM を別々の AZ に置き、PKCS #11 で接続する。",
+        "標準の KMS キーを作り、既存の PKCS #11 で KMS に接続する。"
       ],
       "correct": [
         2
@@ -1791,10 +1791,10 @@
       "en": {
         "stem": "A payments service must sign on dedicated cryptographic hardware where it administers crypto users. The packaged app uses PKCS #11 and cannot be rewritten to call the AWS KMS API. It must continue after losing one Availability Zone; one device has enough capacity for the normal workload. Which design is MOST appropriate?",
         "options": [
-          "Put two CloudHSMs in one AZ and assume AWS will automatically add HSMs in a second AZ.",
-          "Store the private signing key in S3 and retrieve it on startup.",
-          "Create an AWS CloudHSM cluster spanning AZs, configure crypto users, and connect the app through the CloudHSM PKCS #11 library.",
-          "Create only a standard KMS key and assume that the existing PKCS #11 calls work unchanged with the KMS API."
+          "Place two CloudHSM devices in one AZ and connect via PKCS #11.",
+          "Store the key encrypted in S3 and load it into the application at startup.",
+          "Place CloudHSM devices in different AZs and connect via PKCS #11.",
+          "Create a standard KMS key and connect with the existing PKCS #11 interface."
         ],
         "rationales": [
           "Two devices in one AZ still share its failure boundary; another AZ must be included in the design.",
@@ -2014,10 +2014,10 @@
       "task": "1.4",
       "stem": "保守用の EC2 は新規 IPv6 専用サブネットから、インターネット上にある IPv6 対応の更新サーバーに接続する。戻り通信は通すが、インターネット側から新しい接続を開始させない。既存の IPv4 サブネットの既定経路は変更せず、新規サブネットの IPv6 を許可する。どの構成が適切か。",
       "options": [
-        "新規サブネットに IPv6 の ::/0 宛て経路を追加し、出口専用インターネットゲートウェイに向ける。セキュリティグループは必要な外向き通信を許可する。",
-        "IPv4 用の 0.0.0.0/0 経路が IPv6 の既定経路にもなるため、経路を追加しない。",
-        "外部サーバー向けに S3 のゲートウェイエンドポイントを使用する。",
-        "新規サブネットの ::/0 を NAT64 へ向け、元の IPv6 パケットを外部 IPv6 サーバーの IPv6 アドレスへそのまま転送する。"
+        "新規サブネットの ::/0 を出口専用インターネットゲートウェイへ向ける。",
+        "既存 IPv4 の 0.0.0.0/0 を共用し、IPv6 の既定経路は作成しない。",
+        "新規サブネットの ::/0 を S3 ゲートウェイエンドポイントへ向ける。",
+        "外部 IPv6 アドレスへの ::/0 を NAT64 の経路へ向ける。"
       ],
       "correct": [
         0
@@ -2031,10 +2031,10 @@
       "en": {
         "stem": "Maintenance EC2 instances in a new IPv6-only subnet must contact an IPv6-enabled update server on the internet. Allow response traffic but prevent internet hosts from initiating new connections. Keep the routes in the existing IPv4 subnets unchanged. Which design enables IPv6 for the new subnet?",
         "options": [
-          "Add a ::/0 route for the new subnet to an egress-only internet gateway. Allow the necessary outbound traffic in the security group.",
-          "Add no route because the IPv4 0.0.0.0/0 route is also the default route for IPv6.",
-          "Use an S3 gateway endpoint to reach the external server.",
-          "Send ::/0 to NAT64 and have it forward the original IPv6 packets unchanged to the public IPv6 server."
+          "Route ::/0 for the new subnet to an egress-only internet gateway.",
+          "Keep the existing IPv4 default route without adding an IPv6 route.",
+          "Route the new subnet's ::/0 to an S3 gateway endpoint.",
+          "Use the NAT64 path for ::/0 to reach the public IPv6 server."
         ],
         "rationales": [
           "An egress-only internet gateway permits IPv6 outbound connections and their replies while preventing connections initiated by the internet. No IPv4 route change is needed.",
@@ -2160,10 +2160,10 @@
       "task": "1.1",
       "stem": "学習管理SaaSが、800校の帳票生成を一つの Amazon SQS Standard キューに積んでいる。成績発表日に特定校のジョブが急増し、他校のジョブが長時間待たされる。学校によってジョブの処理時間も異なる。全ジョブを維持し、学校内の処理順序は不要である。学校ごとのキューや独自の割当処理を設けず、他校の待ち時間への影響を抑える変更はどれか。",
       "options": [
-        "全メッセージの可視性タイムアウトを長く設定し、キュー内の学校別の待ち時間を均等にする。",
-        "Standard キューを維持し、送信時の MessageGroupId（グループ識別子）を学校IDにする。完了結果の重複防止は処理側に残す。",
-        "Standard キューを FIFO に変更し、すべての学校で同じ MessageGroupId を使う。",
-        "発行前に学校IDで Amazon SNS の購読条件を設定し、負荷が高い学校からのジョブは破棄する。"
+        "学校別に処理時間を計測して、キュー全体の可視性タイムアウトを長くする。",
+        "Standard の MessageGroupId に学校IDを設定する。",
+        "FIFO に切り替え、全校で共通の MessageGroupId にする。",
+        "SNS の購読条件で負荷の高い学校のジョブを除外する。"
       ],
       "correct": [
         1
@@ -2177,10 +2177,10 @@
       "en": {
         "stem": "An education SaaS platform queues report-generation jobs for 800 schools in one Amazon SQS Standard queue. When grades are released, a surge from one school delays jobs for others. Processing duration also varies by school. Keep every job; in-school ordering is unnecessary. Which change reduces the effect on other schools' wait times without per-school queues or custom scheduling?",
         "options": [
-          "Increase the visibility timeout for every message to equalize queue wait times across schools.",
-          "Keep the Standard queue and set MessageGroupId (group identifier) to the school ID when sending. Retain duplicate-result prevention in the consumer.",
-          "Replace the Standard queue with a FIFO queue and use the same MessageGroupId for all schools.",
-          "Set an Amazon SNS subscription filter on the school ID before enqueueing and discard jobs from busy schools."
+          "Measure job durations by school and increase the queue visibility timeout.",
+          "Set MessageGroupId to the school ID on the Standard queue.",
+          "Switch to FIFO with one MessageGroupId shared by all schools.",
+          "Use an SNS subscription filter to exclude jobs from high-volume schools."
         ],
         "rationales": [
           "Changing how long received messages stay hidden does not control school-specific processing priority.",
@@ -2259,10 +2259,10 @@
       "task": "1.3",
       "stem": "地方の放送局は複数の AWS VPC を Transit Gateway に接続している。既存のインターネット経由 Site-to-Site VPN は拠点からリージョンまでの経路が変動し、NATトラバーサル対応の既存機器と事前共有鍵認証を維持しつつ、最寄りの AWS 接続地点から AWS のネットワークに入る経路にしたい。旧VPNを残したまま切替を試験する。どの方法が適切か。",
       "options": [
-        "現行のVPNをそのままにし、別途 Global Accelerator に放送局の顧客側 VPN 装置を標準アクセラレーターのエンドポイントとして追加する。",
-        "Virtual Private Gateway で新規 VPN を作り、加速を有効にする。",
-        "既存 Transit Gateway VPN の設定で加速をオンにする。設定変更中は旧VPNを並行使用する。",
-        "Transit Gateway に新しい加速 VPN 接続を作成する。顧客側装置に新しいトンネルを追加して動作を試験し、経路を切り替える。"
+        "既存 VPN を維持し、顧客側装置を標準 Global Accelerator に登録する。",
+        "Virtual Private Gateway に新しい接続を追加して加速を選ぶ。",
+        "既存 Transit Gateway VPN の加速をオンにし、同接続の旧経路を維持する。",
+        "Transit Gateway に新しい加速 VPN を作り、試験後に経路を切り替える。"
       ],
       "correct": [
         3
@@ -2276,10 +2276,10 @@
       "en": {
         "stem": "A regional broadcaster connects several AWS VPCs to a Transit Gateway. Its existing internet-based Site-to-Site VPN has a variable internet route to the Region. It wants traffic to enter the AWS network at a nearby edge point, using the same NAT-traversal-capable customer device and preshared-key authentication. It must test the change while keeping the old VPN. Which approach is appropriate?",
         "options": [
-          "Keep the current VPN and separately register the on-premises customer gateway as a standard Global Accelerator endpoint.",
-          "Create a new VPN on a virtual private gateway and enable acceleration.",
-          "Enable acceleration on the existing Transit Gateway VPN and use its old path in parallel during the change.",
-          "Create a new accelerated VPN connection on the Transit Gateway. Add and test its new tunnels on the customer device, then switch routing."
+          "Keep the existing VPN and register the customer device with standard Global Accelerator.",
+          "Add a new VPN to a virtual private gateway with acceleration enabled.",
+          "Enable acceleration on the existing Transit Gateway VPN and keep its original path.",
+          "Create an accelerated VPN on the Transit Gateway, then test and switch routes."
         ],
         "rationales": [
           "Registering an on-premises appliance as a standard accelerator endpoint is not a substitute for a managed accelerated VPN connection.",
@@ -2588,10 +2588,10 @@
       "task": "2.5",
       "stem": "公共文化施設の日本語対話アプリは、移行期間だけ Amazon Bedrock の外にあるモデルを使う。認可済みモデルへの呼び出しは今のままにし、モデルへ送る前の入力と利用者へ表示する前の出力を、同じ Bedrock Guardrails の設定で別々に評価したい。評価のために別の生成モデルを実行してはならない。適切なのはどれか。",
       "options": [
-        "Guardrails を作るだけで、組織の外部モデル通信をサービスが自動で検査すると見なす。",
-        "外部事業者のモデル名を Bedrock の InvokeModel にそのまま書けば、外部モデルを現在の経路のまま呼べる。",
-        "Amazon Bedrock の ApplyGuardrail をそれぞれ `source=INPUT` と `source=OUTPUT` で呼び、アプリが結果に従って外部モデルへの転送や利用者への表示を制御する。",
-        "外部モデルの応答を利用者に表示した後、出力だけを検査する。"
+        "Guardrails を作成して、外部モデルへの通信を自動で検査させる。",
+        "外部モデル名を InvokeModel に渡し、既存の外部経路へ転送する。",
+        "外部モデルの前後で ApplyGuardrail を使い、結果に基づいて遮断する。",
+        "外部モデルからの応答を表示してから、出力を Guardrails で確認する。"
       ],
       "correct": [
         2
@@ -2605,10 +2605,10 @@
       "en": {
         "stem": "A public cultural institution's Japanese-language chat app temporarily uses a model outside Amazon Bedrock. Keep the existing approved invocation path. Separately assess user input before sending it to the model and output before displaying it, using the same Bedrock Guardrails settings. Do not invoke another generative model for the assessments. Which design is appropriate?",
         "options": [
-          "Create the guardrail and assume the service automatically intercepts all organization traffic to external models.",
-          "Pass the external provider's model name to Bedrock InvokeModel and assume it follows the current external invocation path.",
-          "Call Amazon Bedrock ApplyGuardrail with source=INPUT and source=OUTPUT as appropriate. Make the application enforce whether to send to the external model or display results.",
-          "Display model output first, then check only the output."
+          "Create the guardrail and rely on automatic inspection of external model traffic.",
+          "Pass the external model name to InvokeModel to preserve the external route.",
+          "ApplyGuardrail before and after external inference and enforce its decision.",
+          "Show the response before checking the output with Guardrails."
         ],
         "rationales": [
           "The application must submit content for evaluation; the external invocation path is not automatically intercepted.",
@@ -2635,11 +2635,11 @@
       "task": "1.4",
       "stem": "自治体の読み取り専用の災害情報 API は二つのリージョンにあり、更新元は別システムである。通常は主系を使用するが、サービスを停止せずに計画的な保守で待機系へ切り替えたい。DNS の手動編集に頼らず、当番担当者が二系統を誤って同時にオフにする操作を防ぐ。HTTP 正常性による自動切替は不要で、クライアントは既存の Route 53 名と DNS の有効期間に従う。二つの対策はどれか。",
       "options": [
-        "Amazon Application Recovery Controller（ARC）のルーティング制御と、Route 53 の対応するヘルスチェックに結び付けたレコードを事前に作る。",
-        "主系と待機系を Route 53 の同一比重の加重レコードにし、通常も両方へ送る。",
-        "主系の HTTP ヘルスチェックだけで Route 53 の自動切替を行い、担当者による経路の操作は用意しない。",
-        "災害発生後に ARC クラスターから作り始め、DNS の有効期間を無視して全クライアントを即時切替する。",
-        "両系を同時にオフにしない安全ルールを設け、災害時は承認後に ARC クラスターのデータ処理用 API に切替を要求する。"
+        "Route 53 のレコードを ARC のルーティング制御用ヘルスチェックと結び付ける。",
+        "主系と待機系を Route 53 の同一比重の加重レコードにする。",
+        "主系のHTTPヘルスチェックで Route 53 を自動で切り替える。",
+        "切替の必要が出てから ARC クラスターとDNSの TTL を設定する。",
+        "ARC のデータプレーンで切り替え、両系オフを安全ルールで拒否する。"
       ],
       "correct": [
         0,
@@ -2655,11 +2655,11 @@
       "en": {
         "stem": "A municipality has a read-only disaster information API in two Regions, with updates originating from a different system. It normally serves traffic from the primary and needs a planned switch to standby for maintenance without a service outage. Avoid manual DNS record editing and prevent operators from inadvertently turning both paths off. Automatic HTTP health-based failover is not needed. Clients honor the existing Route 53 name and DNS TTL. Which TWO actions meet these requirements?",
         "options": [
-          "Preconfigure Amazon Application Recovery Controller (ARC) routing controls and DNS records linked to their corresponding Route 53 health checks.",
-          "Use equal-weight Route 53 records so both Regions receive traffic during normal operation.",
-          "Use only an HTTP health check to fail over automatically and provide no operator-controlled routing switch.",
-          "Create the ARC cluster during the incident and bypass DNS TTL to switch every client immediately.",
-          "Add a safety rule to prevent both sides from being off, and after approval, request failover via the ARC cluster data-plane API."
+          "Link Route 53 records to ARC routing-control health checks.",
+          "Configure primary and standby as equally weighted Route 53 records.",
+          "Fail over automatically in Route 53 using primary HTTP health checks.",
+          "Create the ARC cluster and set the DNS TTL only when a switch is needed.",
+          "Switch via the ARC data plane and use a safety rule to deny both routes being off."
         ],
         "rationales": [
           "Routing control states drive the dedicated health checks so DNS routing can follow the operator approval workflow.",
@@ -2880,10 +2880,10 @@
       "task": "1.5",
       "stem": "映像制作会社の Linux ワークステーションは Amazon FSx for OpenZFS の NFS（ネットワーク越しに共有ファイルを扱う方式）を使用する。同じファイルシステムで、数十TBの本番素材の固定時点を基にした書き込み可能なテスト作業領域をすぐ作りたい。テストによる変更は本番に影響させず、初期段階で数十TBの全コピーを行わない。最も適切な方法はどれか。",
       "options": [
-        "本番ボリュームを以前のスナップショットへ復元する。その本番ボリュームへテストを書き込む。",
-        "スナップショットの参照用ディレクトリをテスト端末に公開し、そこへ直接書き込む。",
-        "S3 に全ファイルをエクスポートしてから、テスト用 NFS サーバーへ全ファイルを戻す。",
-        "本番ボリュームのスナップショットを取得し、同じファイルシステムでそこからクローンボリュームを作り、テスト端末はクローン先をマウントする。"
+        "本番ボリュームをスナップショットへ復元し、その領域にテスト端末を書き込ませる。",
+        "スナップショットの参照用ディレクトリをテスト端末へ書き込み用に公開する。",
+        "S3 へ全ファイルをエクスポートし、テスト用 NFS サーバーへ全量を戻す。",
+        "既存のスナップショットからクローンを作り、テスト端末でマウントする。"
       ],
       "correct": [
         3
@@ -2897,10 +2897,10 @@
       "en": {
         "stem": "A production studio's Linux workstations use Amazon FSx for OpenZFS through NFS, a network file-sharing protocol. Inside the same file system it needs a writable test workspace quickly, based on a point-in-time view of tens of TB of production assets. Keep test edits separate from production and avoid copying tens of TB initially. Which approach is MOST appropriate?",
         "options": [
-          "Restore the production volume in place to an earlier snapshot, then have the test team write to that volume.",
-          "Expose the snapshot directory to test clients and write modifications directly into it.",
-          "Export all files to S3 and then import all of them to a test NFS server.",
-          "Snapshot the production volume, create a clone volume in the same file system from it, and mount the clone on the test workstations."
+          "Restore the production volume in place and direct test writes to it.",
+          "Expose the snapshot directory as the writable target for test clients.",
+          "Export files to S3 and restore the entire data set onto a separate NFS server.",
+          "Create a clone from the snapshot and mount it on the test clients."
         ],
         "rationales": [
           "In-place rollback and subsequent writes modify production instead of isolating tests.",
@@ -2927,11 +2927,11 @@
       "task": "1.1",
       "stem": "地域別の災害支援サイトでは、Application Load Balancer の背後のコンテナが利用者の仮申請をメモリに保存する。障害や増設で次のリクエストが別のコンテナへ行っても状態を引き継ぐ必要がある。15分後の再開は禁止するが、期限切れデータは後から削除できればよい。AWSで管理する保存先を使い、要求を満たす二つの対策はどれか。",
       "options": [
-        "ロードバランサーの固定割当てに依存し、元コンテナが停止してもメモリ上の状態が別コンテナに同期されると見なす。",
-        "仮申請を Amazon DynamoDB に保存し、サーバー側が発行したセッション識別子で取得できるようにする。",
-        "DynamoDB の TTL を設定し、まだ項目が取得できる場合は期限内であると判断する。",
-        "DynamoDB の TTL（有効期限による自動削除）を設定し、アプリも照会・更新の判断で有効期限と現在時刻を比較する。",
-        "コンテナイメージに申請情報を書き込み、新しく開始したコンテナが以前の実行状態を引き継ぐようにする。"
+        "ALB の固定割当てを使い、コンテナ内に仮申請を保持する。",
+        "DynamoDB に仮申請を保存し、発行したセッションIDで取得する。",
+        "TTL を設定し、項目が取得できる限り申請再開を許す。",
+        "申請の照会・更新で期限を検査し、TTLは失効項目の削除に使う。",
+        "新規起動のコンテナが読むイメージに仮申請を保持する。"
       ],
       "correct": [
         1,
@@ -2947,11 +2947,11 @@
       "en": {
         "stem": "A regional disaster-relief website uses containers behind an Application Load Balancer and stores application drafts in container memory. Users must retain state when failover or scaling sends the next request to another container. Resuming after 15 minutes must be rejected, but expired data can be cleaned up later. Which TWO changes meet these requirements using AWS-managed storage?",
         "options": [
-          "Use load balancer stickiness and assume memory state synchronizes to another container when the original one stops.",
-          "Store draft state in Amazon DynamoDB, retrievable using a server-issued session identifier.",
-          "Configure DynamoDB TTL and treat any item the application can still retrieve as unexpired.",
-          "Configure DynamoDB TTL (automatic cleanup of expired items) and also compare the expiration with the current time when the application reads or updates the draft.",
-          "Write application drafts into the container image so newly launched containers inherit the prior execution state."
+          "Use ALB stickiness and retain drafts in container memory.",
+          "Store drafts in DynamoDB and retrieve them by issued session ID.",
+          "Set TTL and allow resumption while the item is retrievable.",
+          "Check expiration on reads and updates; use TTL to clean up expired items.",
+          "Persist drafts inside the image read by newly launched containers."
         ],
         "rationales": [
           "Stickiness selects a destination; it does not recover the memory of a stopped container.",
@@ -3078,11 +3078,11 @@
       "task": "1.2",
       "stem": "航空機部品の整備担当者は Amazon Bedrock Knowledge Bases で手順書を検索する。部品番号の完全な文字列と、担当者が自然文で記した症状の両方を検索順位に反映したい。輸出許可で認められた文書区分だけを検索結果候補にし、アプリはサーバー側で担当者の区分を確認できる。検索基盤には絞り込み可能な本文フィールドを持つ Amazon OpenSearch Serverless がある。二つの変更はどれか。",
       "options": [
-        "検索方式を SEMANTIC のみにして、部品番号の文字列検索を追加したことにする。",
-        "文書区分は生成用の指示文だけに含め、検索の候補からは除外しない。",
-        "文書区分を検索対象のメタデータとして取り込み、認証した担当者の区分で検索時に絞る。",
-        "検索方式に HYBRID を指定して、文章を数値表現にしたベクトルと原文の両方を検索する。",
-        "検索結果を生成モデルに渡した後、画面で禁止文書の引用だけを隠す。"
+        "検索モードは SEMANTIC を使用し、検索時に質問をベクトルに変換する。",
+        "文書区分は生成用の指示文に渡し、検索時の候補は制限しない。",
+        "文書区分をメタデータに入れ、許可された区分で検索結果を絞る。",
+        "ベクトルと原文を照合できるよう HYBRID 検索を選ぶ。",
+        "該当文書をモデルに渡し、区分に合わない引用を表示から除外する。"
       ],
       "correct": [
         2,
@@ -3098,11 +3098,11 @@
       "en": {
         "stem": "Aircraft-parts technicians search manuals with Amazon Bedrock Knowledge Bases. Both literal part numbers and free-text symptom descriptions must influence ranking. Retrieval candidates must be limited to document classifications authorized for each technician, which the application can verify server-side. Amazon OpenSearch Serverless has a filterable text field. Which TWO changes meet these requirements?",
         "options": [
-          "Use only SEMANTIC search and treat it as having added literal part-number matching.",
-          "Put classifications only in the generation prompt, without excluding anything from retrieval candidates.",
-          "Ingest document classifications as metadata and filter retrieval using the authenticated technician's authorized classifications.",
-          "Set the search type to HYBRID so that retrieval uses vector representations and raw text.",
-          "After passing the results to the model, hide citations to unauthorized documents in the UI."
+          "Use SEMANTIC search mode and embed the question during retrieval.",
+          "Pass classifications to the generator prompt without constraining retrieval candidates.",
+          "Store classification as metadata and filter retrieval by authorized classes.",
+          "Select HYBRID search for both vector similarity and text matching.",
+          "Send documents to the model and hide disallowed citations in the UI."
         ],
         "rationales": [
           "SEMANTIC uses only the vector search, not an explicit lexical component.",
@@ -3281,10 +3281,10 @@
       "task": "2.5",
       "stem": "サポートセンターが、方言を含む少数の質問で回答の妥当性を検証したい。現行と候補のモデル応答は既に生成して業務上安全なデータセットに保存済みで、元モデルを再度呼び出しても当時の回答は保証されない。担当者が保存済みの回答を比較して採点し、その結果を確認する。適切な設定はどれか。",
       "options": [
-        "モデル呼び出しログの件数だけを比較し、回答が妥当か判定する。",
-        "推論を指定リージョンに限定すれば、保存済み応答が同じ評価結果になるとみなす。",
-        "生成のたびに新しい質問セットを抽出し、再実行した応答を過去のデータセットの代わりに人手で採点する。",
-        "保存済みの推論応答を含むカスタムプロンプトデータセットを用意し、対応する Bedrock の人手によるモデル評価ジョブへ渡す。"
+        "モデル呼び出しログの件数と待ち時間を比較して、回答品質を判定する。",
+        "単一リージョンでモデルに再回答させ、その出力を保存済み回答の代わりに使う。",
+        "新しい質問を抽出してモデルを呼び直し、チームが生成後の応答を採点する。",
+        "保存済み応答をカスタムデータセットに入れ、人手評価ジョブで採点する。"
       ],
       "correct": [
         3
@@ -3298,10 +3298,10 @@
       "en": {
         "stem": "A contact center wants humans to judge answer quality on a small set of questions that include regional dialects. The current and candidate model responses were already generated and saved in an approved dataset; invoking the original models again would not necessarily reproduce those answers. Reviewers must compare and score the stored answers. Which configuration is appropriate?",
         "options": [
-          "Compare only the number of calls in invocation logs and use it to decide answer quality.",
-          "Restrict inference to one Region and assume this makes the evaluation of stored responses equivalent.",
-          "Sample new questions whenever generating new answers and ask people to grade those answers instead of the stored dataset.",
-          "Prepare a custom prompt dataset containing the stored inference responses and submit it to a supported Bedrock human model evaluation job."
+          "Compare invocation count and latency to assess response quality.",
+          "Regenerate responses in one Region and substitute them for the stored responses.",
+          "Sample new prompts, invoke the models again, and ask the team to grade their outputs.",
+          "Supply saved responses in a custom dataset to a human evaluation job."
         ],
         "rationales": [
           "Request counts do not assess the content of answers or understanding of dialects.",
@@ -3328,10 +3328,10 @@
       "task": "2.4",
       "stem": "給付金申請サービスが、外部の本人確認業者を追加する。これまで申請データは社内システムだけを通っていた。稼働前に、暗号化やアクセス制御の製品名を並べるだけでなく、新しい境界でどのデータが漏えい・改変し得るかを評価し、修正の優先順位を付ける。最初に取るべき方法はどれか。",
       "options": [
-        "稼働後のエラー件数だけを集め、件数が少なければ機密性・完全性のリスクが低いと判断する。",
-        "外部業者の認証方式だけを文書化し、社内から業者へ渡るテキストと添付文書の経路は調べない。",
-        "通信が TLS になるので、業者が内部で複製した申請データの保存先と削除方法を監査対象から除外する。",
-        "関係者と申請データ・操作主体・保存先・信頼境界をデータフロー図に整理する。各境界の脅威と影響を記録し、軽減策と残余リスクの確認担当を決める。"
+        "本番の例外ログと応答エラーの基準を決め、稼働後にリスクを採点する。",
+        "外部業者の認証・権限をレビューし、通信する本文や添付データは調査から外す。",
+        "業者との TLS の設定を調査し、業者が保管・削除するデータは対象外とする。",
+        "データフローと信頼境界を図示し、境界ごとの脅威と対策の優先順位を決める。"
       ],
       "correct": [
         3
@@ -3345,10 +3345,10 @@
       "en": {
         "stem": "A public-benefits application is adding an external identity-verification provider. Application data previously remained within internal systems. Before launch, identify where data might be disclosed or modified at the new boundary and prioritize fixes rather than listing security products. What should the team do FIRST?",
         "options": [
-          "Collect only error counts after launch and judge confidentiality and integrity risks low if error counts stay low.",
-          "Document only the provider's authentication method and ignore which text and attachments move across the boundary.",
-          "Since transport uses TLS, exclude provider-side copies, storage destinations, and deletion practices from the review.",
-          "With stakeholders, diagram application data, actors, repositories, and trust boundaries. Record threats and impact at each boundary, then assign owners for mitigations and residual risks."
+          "Set baseline exception and error metrics and score risks after production deployment.",
+          "Review provider authentication and permissions but exclude transferred content and attachments.",
+          "Review TLS to the provider while excluding its retained data and deletion processes.",
+          "Map data flows and trust boundaries, then prioritize threats and mitigations at each boundary."
         ],
         "rationales": [
           "Error frequency alone does not identify exposure or modification paths.",
@@ -3375,10 +3375,10 @@
       "task": "2.4",
       "stem": "病院が委託先から受けたファイルを承認済み Amazon S3 バケットに保存している。監査部門は30日ごとに、指定バケットの特定接頭辞にある対応形式のファイルから、一般的な個人情報に加えて、既知の書式を持つ病院固有の患者番号を検出する必要がある。少数のランダム調査ではなく、この範囲の対象を全て調査する構成はどれか。",
       "options": [
-        "バケットに SSE-KMS を有効にし、暗号化済みなら機密データが含まれないと判定する。",
-        "Amazon Macie の定期的な機密データ検出ジョブを使い、指定接頭辞を対象にサンプリング率100%を設定する。管理された識別子に加えて患者番号のカスタム識別子を選択する。",
-        "S3 サーバーアクセスログをレビューし、ファイルの本文から患者番号を探す。",
-        "Macie の自動検出で選ばれたサンプルの結果だけを使い、指定接頭辞内の全件を確認したとみなす。"
+        "指定接頭辞のオブジェクトの SSE-KMS 状態を使って、機密性を分類する。",
+        "Macie の定期ジョブで全対象を調べ、管理済みと病院独自の識別子を指定する。",
+        "指定接頭辞への操作を S3 サーバーアクセスログで調べ、ログ本文を識別子で検索する。",
+        "Macie の自動検出に指定バケットを含め、サンプル調査の結果を使用する。"
       ],
       "correct": [
         1
@@ -3392,10 +3392,10 @@
       "en": {
         "stem": "A hospital stores files received from suppliers in approved Amazon S3 buckets. Every 30 days, auditors must check supported files in specified bucket prefixes for common personal information and a hospital-specific patient identifier with a known format. Inspect all eligible objects in scope, not a small random sample. Which design is appropriate?",
         "options": [
-          "Enable SSE-KMS on the bucket and assume encrypted objects contain no sensitive data.",
-          "Run recurring Amazon Macie sensitive data discovery jobs for the selected prefixes with a 100% sampling depth. Use managed identifiers and a custom identifier for the patient number.",
-          "Review S3 server access logs to find patient numbers in file contents.",
-          "Use only the objects sampled by automated Macie discovery and treat them as evidence of complete coverage of the prefixes."
+          "Classify sensitive objects in the target prefixes by their SSE-KMS state.",
+          "Scan all in-scope files with recurring Macie jobs using managed and custom identifiers.",
+          "Review S3 server access logs for the prefixes and search the log text for identifiers.",
+          "Include the buckets in automated Macie discovery and use its sampled results."
         ],
         "rationales": [
           "Encryption protects data but does not classify contents.",
@@ -3423,7 +3423,7 @@
       "stem": "研究組織は機密文書の推論を単一の指定 AWS リージョン内に限定し、一定期間の契約で推論の処理容量を予測可能にしたい。現在の Amazon Bedrock オンデマンド推論は負荷が続く時間帯に容量不足になる。使用モデルと指定リージョンは Provisioned Throughput 対応済み。リージョンを増やさず要件を満たすのはどれか。",
       "options": [
         "グローバルクロスリージョンの推論プロファイルを指定し、呼び出し元で一つのリージョンを設定する。",
-        "指定リージョンでモデルの Provisioned Throughput を購入し、推論時に該当するプロビジョンドモデルを指定する。",
+        "指定リージョンの Provisioned Throughput を購入し、割り当てたモデルを呼び出す。",
         "地域別クロスリージョンの推論プロファイルに Provisioned Throughput を関連付け、すべての転送先リージョンを許可する。",
         "既存モデルのオンデマンド呼び出しをプロファイル別にタグ付けし、要求数の計上だけで容量を予約する。"
       ],
@@ -3440,7 +3440,7 @@
         "stem": "A research organization must process confidential documents in a single designated AWS Region and wants predictable inference capacity with a capacity commitment. Its existing on-demand Amazon Bedrock workload encounters sustained capacity errors during busy periods. The model and designated Region support Provisioned Throughput. Which design meets the requirements without adding Regions?",
         "options": [
           "Specify a global cross-Region inference profile and configure a single origin Region at the caller.",
-          "Purchase Provisioned Throughput for the model in the designated Region and target that provisioned model when invoking inference.",
+          "Purchase Provisioned Throughput in the designated Region and invoke that model.",
           "Associate Provisioned Throughput with a geographic cross-Region inference profile and allow every destination Region.",
           "Tag on-demand calls by profile and rely on tracking request usage to reserve capacity."
         ],
@@ -3563,10 +3563,10 @@
       "task": "2.3",
       "stem": "AWS Organizations の組織で、各業務アカウントの承認済み EBS ボリュームを同じ基準で AWS Backup の日次バックアップ対象としたい。アカウントが業務 OU に追加されたときも、個別にバックアップ計画を作成する運用は避けたい。一方で、それぞれのアカウントに適用された設定を確認する必要がある。どの構成が適切か。",
       "options": [
-        "OU への SCP で `backup:StartBackupJob` を許可するだけで、ポリシーが各アカウントのジョブを毎日生成するとみなす。",
-        "業務 OU に組織のバックアップポリシーを適用し、必要な役割と保管庫を各対象アカウント・リージョンに事前配備する。代表アカウントの有効ポリシーを確認する。",
-        "業務 OU へタグポリシーを適用し、タグ名だけで保管庫とバックアップの実行時刻を定める。",
-        "管理アカウントのコンソールで一つだけ作ったローカルのバックアップ計画が、組織の全アカウントに自動で継承されるとみなす。"
+        "業務 OU の SCP で実行 API を許可し、毎日のジョブを自動生成する。",
+        "OUのバックアップポリシーに既存の役割と保管庫を指定し、有効ポリシーを確認する。",
+        "業務 OU にタグポリシーを付け、タグ名で保管庫と時刻を設定する。",
+        "管理アカウントでバックアップ計画を作り、業務 OU の子へ継承させる。"
       ],
       "correct": [
         1
@@ -3580,10 +3580,10 @@
       "en": {
         "stem": "An AWS Organizations organization wants the same AWS Backup daily backup standard for approved EBS volumes across workload accounts. Avoid creating separate plans manually when an account joins the workload OU. The team also needs to verify settings applied to each account. Which design is appropriate?",
         "options": [
-          "Permit backup:StartBackupJob in an SCP on the OU and assume it creates daily backup jobs in each account.",
-          "Attach an Organizations backup policy to the workload OU, pre-provision required roles and vaults in targeted accounts and Regions, and inspect effective policies in representative accounts.",
-          "Attach a tag policy to the workload OU and define vaults and backup schedules through tagging alone.",
-          "Create one local backup plan in the management account and assume every organization account automatically inherits it."
+          "Authorize the backup API in a workload OU SCP to generate daily jobs.",
+          "Use the OU backup policy with provisioned roles and vaults; verify the effective policy.",
+          "Attach an OU tag policy and encode backup vaults and schedules in tags.",
+          "Create a local plan in the management account for inheritance by the workload OU."
         ],
         "rationales": [
           "An SCP defines a permission boundary; it does not schedule jobs.",
