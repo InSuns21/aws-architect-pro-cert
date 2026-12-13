@@ -1,0 +1,359 @@
+{
+  "id": "36",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "36-F01",
+      "task": "1.1",
+      "serviceIds": [
+        "S69"
+      ],
+      "prompt": "Amazon AppFlowでSaaSのデータを社内へ転送する。出力側には元の値を残さず、機微な項目を `*` に置き換えたい。フローでどの項目処理を使うか。",
+      "answer": "マスク処理を使う。転送先のフィールドには元の値ではなく伏字が入る。",
+      "distinction": "マスクは出力値を変える処理。暗号化は復号権限を持つ主体が元の値を取り出せる点で異なる。",
+      "sources": [
+        {
+          "title": "Amazon AppFlowのフィールドのマスク処理",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flows.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F02",
+      "task": "1.1",
+      "serviceIds": [
+        "S69",
+        "S24"
+      ],
+      "prompt": "Amazon AppFlowのS3出力に、列ごとに圧縮・読み取りしやすいParquetを指定した。1回のフローで転送した全レコードを必ず1ファイルに集約するオプションを、この形式でも選べるか。",
+      "answer": "選べない。S3の出力形式がParquetの場合、実行ごとに全レコードを1ファイルへまとめる選択肢は使えない。",
+      "distinction": "出力形式とファイルのまとめ方は別の設定。1ファイルが必須なら別工程での整形や別の形式を検討する。",
+      "sources": [
+        {
+          "title": "Amazon AppFlowのS3出力形式と集約の制約",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F03",
+      "task": "1.1",
+      "serviceIds": [
+        "S69",
+        "S34",
+        "S24"
+      ],
+      "prompt": "Amazon AppFlowで対応するS3出力を作り、別のクローラーを毎回実行せず、出力の列やパーティションを分析サービスの表として見えるようにしたい。フローの何を設定するか。",
+      "answer": "Amazon AppFlowのAWS Glue Data Catalog設定を使う。フロー実行時に出力データの表定義などをカタログに記録できる。",
+      "distinction": "S3にデータファイルを書き出す処理と、分析サービスが使う表のメタデータを登録する処理は別。",
+      "sources": [
+        {
+          "title": "Amazon AppFlowの出力をGlue Data Catalogに登録",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flows-catalog.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F04",
+      "task": "1.5",
+      "serviceIds": [
+        "S71"
+      ],
+      "prompt": "AWS QuickのBI機能であるQuick Sightのデータセットで、各地区担当者に自地区の行だけを許す行レベル制御を設定した。地区担当者をデータセットの所有者にしても、この制限は変わらないか。",
+      "answer": "変わる。データセット所有者は、行レベル制御が設定されていても全データを見られる。",
+      "distinction": "閲覧範囲の制限を働かせたい相手へ、データセットの所有権を与える必要はない。ダッシュボードの閲覧権限とデータセットの所有権を分ける。",
+      "sources": [
+        {
+          "title": "Quick Sightの行レベル制御とデータセット所有者",
+          "url": "https://docs.aws.amazon.com/quick/latest/userguide/restrict-access-to-a-data-set-using-row-level-security.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F05",
+      "task": "1.5",
+      "serviceIds": [
+        "S71",
+        "S24"
+      ],
+      "prompt": "Quick Sightに手元のCSVを直接アップロードし、取り込み型の分析キャッシュSPICEで使った。元ファイルをS3へ置き直せば、既存の手動アップロードデータセットが次回の定期更新でそのファイルを読み直すか。",
+      "answer": "読み直さない。手動アップロードでは更新元の接続情報が保存されない。定期更新したい場合はS3データソースからデータセットを作る。",
+      "distinction": "SPICEに取り込んだことと、データを更新できる接続先を保持していることは別。",
+      "sources": [
+        {
+          "title": "Quick Sightで手動アップロードしたデータの更新制約",
+          "url": "https://docs.aws.amazon.com/quick/latest/userguide/refreshing-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F06",
+      "task": "1.5",
+      "serviceIds": [
+        "S71"
+      ],
+      "prompt": "Quick Sightに利用者を個別登録しない埋め込みダッシュボードを顧客企業へ提供する。共通のデータセットを使い、表示できる行をアプリで確定した顧客企業だけに絞るには、埋め込みURL発行時に何を渡すか。",
+      "answer": "行レベル制御の規則に対応するセッションタグを、アプリのバックエンドから渡す。",
+      "distinction": "埋め込みドメインを限定するだけでは表示データは絞れない。タグの値は閲覧者の自由入力ではなく、アプリで確認した所属から決める。",
+      "sources": [
+        {
+          "title": "Quick Sight匿名埋め込みでセッションタグを使う行レベル制御",
+          "url": "https://docs.aws.amazon.com/quick/latest/userguide/quicksight-dev-rls-tags.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F07",
+      "task": "1.5",
+      "serviceIds": [
+        "S72"
+      ],
+      "prompt": "AWS Clean Roomsで2社の設定済みテーブルを1つのSQLで結合する。一方は集計分析ルール、もう一方は一覧分析ルールを設定した。両社の許可した列だけを選べば、このSQLから両表を一緒に参照できるか。",
+      "answer": "参照できない。1つのクエリから参照する設定済みテーブルは同じ種類の分析ルールを使う必要がある。",
+      "distinction": "列を使う許可と、組み合わせられる分析ルールの種類は別。ひとつの分析に合わせて両社のルールを調整する。",
+      "sources": [
+        {
+          "title": "AWS Clean Roomsの分析ルールの組み合わせ",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F08",
+      "task": "1.5",
+      "serviceIds": [
+        "S72",
+        "S24"
+      ],
+      "prompt": "AWS Clean Roomsで、分析担当のA社にはクエリ実行だけを許し、集計結果は審査担当のB社にだけ保存したい。クエリを実行するメンバーと結果を受け取るメンバーを分けられるか。",
+      "answer": "分けられる。共同分析の設定で、クエリ実行者と結果受領者を別のメンバーに指定できる。",
+      "distinction": "実行者を決めることと、クエリ結果をどの組織へ届けるかは別。結果受領者が保存先を設定する。",
+      "sources": [
+        {
+          "title": "AWS Clean Roomsのコラボレーションで分離できる役割",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/working-with-collaborations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F09",
+      "task": "1.5",
+      "serviceIds": [
+        "S72"
+      ],
+      "prompt": "AWS Clean Roomsの暗号化計算で、顧客IDの元の値を互いに明かさず、同じIDかどうかで2社の表を結合したい。保護したIDを結合条件に使う列は何か。",
+      "answer": "フィンガープリント列を使う。暗号学的に保護した値を等しいかどうかで比較し、結合に使える。",
+      "distinction": "元の値を直接読む列とは別。結果へ取り出すための封印列（sealed column）と、結合に使うフィンガープリント列の役割を分ける。",
+      "sources": [
+        {
+          "title": "AWS Clean Rooms暗号化計算の保護列の種類",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/crypto-computing-column-types.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F10",
+      "task": "1.5",
+      "serviceIds": [
+        "S72",
+        "S35"
+      ],
+      "prompt": "既存のS3バケットの場所をLake Formationに登録して保護し、そのGlue Data CatalogテーブルをAWS Clean Roomsの設定済みテーブルに使いたい。そのS3の場所を登録したまま直接利用できるか。",
+      "answer": "直接は利用できない。AWS Clean RoomsはLake Formationに登録したS3バケットの場所をサポートしていない。",
+      "distinction": "既存の統制を外す前に、それとは別の、承認された共同分析用のデータ範囲とアクセス制御を設計する。",
+      "sources": [
+        {
+          "title": "AWS Clean Roomsの設定済みテーブルとS3登録場所の制約",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/glossary.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F11",
+      "task": "1.5",
+      "serviceIds": [
+        "S70"
+      ],
+      "prompt": "OpenSearch Serverlessの索引へデータを投入した。検索に見えるまでの待ち時間を調整するため、自分で索引のリフレッシュ間隔を変更できるか。",
+      "answer": "変更できない。OpenSearch Serverlessでは、索引のリフレッシュ間隔をサービスが管理する。",
+      "distinction": "索引への書き込み受付と、検索で新しい値が見える時点は別。即時に確認が必要なら原本や別の読み取り経路を設計する。",
+      "sources": [
+        {
+          "title": "OpenSearch Serverlessの索引設定の制約",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F12",
+      "task": "1.5",
+      "serviceIds": [
+        "S37",
+        "S24"
+      ],
+      "prompt": "Amazon Redshiftの既存の社内表とS3の過去ログをSQLで結合したい。S3側のファイルは現状の場所に残す。Redshift Spectrumなら、結合の前にログをRedshiftの内部表へロードする必要があるか。",
+      "answer": "必要ない。Redshift Spectrumの外部テーブルから、S3上のファイルをロードせずに読み取れる。",
+      "distinction": "毎回S3を参照する外部表と、事前にロードして繰り返し使う内部表は別。読み取り性能と利用費を要件に合わせて測る。",
+      "sources": [
+        {
+          "title": "Amazon Redshift SpectrumからS3を直接読み取る",
+          "url": "https://docs.aws.amazon.com/redshift/latest/dg/c-using-spectrum.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F13",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "prompt": "Athenaで `CREATE TABLE AS SELECT` を再実行し、前回のファイルが残るS3の `external_location` に新しい出力を上書きしたい。その場所を指定すれば既存ファイルを消して作り直すか。",
+      "answer": "作り直さない。`external_location` は空の場所でなければならず、Athenaは既存ファイルを自動で削除しない。",
+      "distinction": "同じSQLを再実行できることと、前回の出力を安全に入れ替えられることは別。別の空き出力先を使うなど、再実行時の扱いを決める。",
+      "sources": [
+        {
+          "title": "Athena CTASの出力場所の前提",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/ctas-considerations-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F14",
+      "task": "1.1",
+      "serviceIds": [
+        "S32"
+      ],
+      "prompt": "Kinesis Data Streamsの保持期間を48時間から24時間へ短くする。30時間前のレコードを数時間後に読み直す処理は、もとの48時間に達するまで実行できるか。",
+      "answer": "できない。保持期間を短くすると、新しい期間より古いレコードはほぼ直ちに読み出せなくなる。",
+      "distinction": "変更後に送るデータだけでなく、すでに保持しているデータにも短縮が効く。再処理が終わってから変更する。",
+      "sources": [
+        {
+          "title": "Kinesis Data Streamsの保持期間を短縮した場合",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F15",
+      "task": "1.1",
+      "serviceIds": [
+        "S34",
+        "S33"
+      ],
+      "prompt": "AWS Glue 4.0以降でKafkaのストリーミング読み込みを始める。最初に読む位置を指定する `startingOffsets` と、日時で指定する `startingTimestamp` を、同じ接続オプションで両方指定できるか。",
+      "answer": "指定できない。同じストリーミング接続オプションには、どちらか一方だけを指定する。",
+      "distinction": "開始位置の指定と、すでに動くジョブの処理済み位置を記録するチェックポイントは別。",
+      "sources": [
+        {
+          "title": "AWS GlueのKafka接続で指定する開始位置",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/glue-streaming-connections.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F16",
+      "task": "1.1",
+      "serviceIds": [
+        "S38"
+      ],
+      "prompt": "EMR Serverlessのアプリで開始待ちを減らすため、事前にワーカーを用意する設定を使った。アイドル時の自動停止でアプリが `STOPPED` になっても、事前確保したワーカーはそのまま待機し続けるか。",
+      "answer": "待機しない。アプリが停止すると、事前確保したワーカーは解放される。",
+      "distinction": "開始時間を短縮するための事前確保と、アイドル時に資源を手放す停止条件は別に設定する。",
+      "sources": [
+        {
+          "title": "EMR Serverlessの自動停止と事前初期化容量",
+          "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/app-behavior.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F17",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "prompt": "AthenaでIceberg表の以前の状態を監査する。時刻ではなく、保管されている特定のスナップショットIDを根拠に同じ表データを読みたい。どの句を使うか。",
+      "answer": "`FOR VERSION AS OF` にスナップショットIDを渡す。",
+      "distinction": "日時で選ぶ `FOR TIMESTAMP AS OF` とは指定対象が異なる。どちらも、参照したい履歴がまだ保持されている必要がある。",
+      "sources": [
+        {
+          "title": "AthenaでのIcebergのバージョン指定と時刻指定",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-time-travel-and-version-travel-queries.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F18",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S34"
+      ],
+      "prompt": "Glue Data Catalogを使うIceberg表をAthenaから更新したい。同じ表へ書く別のエンジンが、AWS Glueの楽観的ロックと異なる独自ロックで更新を保護している。Athenaからもその独自ロックを使って書けるか。",
+      "answer": "書けない。Athenaが対応するIcebergの更新用ロックは、AWS Glueの楽観的ロックだけ。",
+      "distinction": "複数のツールが同じ表を読めることと、異なる更新ロックを混在させて安全に書けることは別。",
+      "sources": [
+        {
+          "title": "AthenaでIcebergテーブルを更新する際のロック制約",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F19",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S34",
+        "S24"
+      ],
+      "prompt": "Lake Formationに登録されたS3の場所を指すGlue Data Catalogの表を作りたい。表の作成権限があり、S3の場所を指定する暗黙の権限は持たない担当者に、そのS3の場所を表の保存先として指定させるには、どの場所の権限を付けるか。",
+      "answer": "そのS3の場所に対する `DATA_LOCATION_ACCESS` を付ける。",
+      "distinction": "この権限は登録済みの場所を指す表などを作れることに関係する。既存の表を `SELECT` できることは別の権限。",
+      "sources": [
+        {
+          "title": "Lake Formationの登録S3場所を指す作成権限",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/access-control-underlying-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-F20",
+      "task": "1.5",
+      "serviceIds": [
+        "S35"
+      ],
+      "prompt": "別のAWSアカウントに対し、Lake Formationで特定のIAMロール1つへ表の読み取りを直接許可した。受け取ったロールへ再付与権限も渡し、そのロールから別の担当者へ同じ許可を配布できるか。",
+      "answer": "配布できない。外部アカウントのIAM主体への直接付与は、再付与可能な権限にできない。",
+      "distinction": "外部アカウント全体に再付与権限付きで共有する場合と、外部アカウント内の特定のIAM主体へ直接付与する場合を分ける。",
+      "sources": [
+        {
+          "title": "Lake Formationの名前指定クロスアカウント共有と再付与制限",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-named-resource.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
