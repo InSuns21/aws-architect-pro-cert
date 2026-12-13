@@ -1,0 +1,354 @@
+{
+  "id": "04",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "04-F01",
+      "prompt": "Step Functionsで、人の承認を待つ工程を含む処理が数時間続く。StandardとExpressのどちらを選ぶか。",
+      "answer": "Standard。実行は最長1年で、承認処理から結果を受け取るまで待つ方式にも対応する。",
+      "distinction": "Expressは最長5分で、結果の通知を待つ .waitForTaskToken 方式には対応しない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S23"
+      ],
+      "sources": [
+        {
+          "title": "Step Functions ワークフロータイプ",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F02",
+      "prompt": "注文通知をStep Functionsの非同期Express（呼び出し元が完了を待たない実行）で処理する。同じ実行が複数回走る可能性はあるか。",
+      "answer": "ある。非同期Expressは少なくとも1回（at least once）の実行モデルなので、重複を前提にする。",
+      "distinction": "同期Express（呼び出し元が完了を待つ実行）は最大1回。通知や決済の二重処理は別途防ぐ。",
+      "task": "1.1",
+      "serviceIds": [
+        "S23"
+      ],
+      "sources": [
+        {
+          "title": "Step Functions ワークフロータイプ",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F03",
+      "prompt": "大量の行をStep FunctionsのDistributed Map（内訳ごとに子ワークフローを並列起動する機能）で処理したい。親はどのワークフロータイプにするか。",
+      "answer": "親はStandard。Expressを親にしたDistributed Mapは使えない。",
+      "distinction": "親のタイプと子のタイプは別。子にはStandardまたはExpressを選べる。",
+      "task": "1.1",
+      "serviceIds": [
+        "S23"
+      ],
+      "sources": [
+        {
+          "title": "Step Functions ワークフロータイプ",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F04",
+      "prompt": "Lambdaの呼び出しが急増しても、接続先DBを守るため、その関数の同時実行数に上限を設けたい。何を設定するか。",
+      "answer": "予約済み同時実行（reserved concurrency）。関数用の同時実行枠を確保し、その値を上限にする。",
+      "distinction": "プロビジョンド同時実行は、初期化済みの実行環境を用意する機能で、上限を設ける目的とは異なる。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda 予約済み同時実行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F05",
+      "prompt": "APIへの最初のリクエストでも、Lambdaの実行環境を初期化する待ち時間を抑えたい。何を設定するか。",
+      "answer": "プロビジョンド同時実行（provisioned concurrency）。対象の発行済みバージョンやエイリアス（バージョンへの名前付き参照）に初期化済みの実行環境を用意する。",
+      "distinction": "予約済み同時実行は枠を確保するだけで、初期化済み環境を準備しない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda プロビジョンド同時実行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F06",
+      "prompt": "通常のLambdaイベント関数を非同期で直接呼び出した。最初の実行がアプリのエラーで失敗した場合、既定で何回再試行されるか。",
+      "answer": "さらに2回。関数エラーに対するこの再試行は、初回を含めて計3回。",
+      "distinction": "同時実行枠不足で受付を制限された場合や、Lambda側のシステムエラーには、別の再試行規則がある。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda 非同期呼び出しのエラーと再試行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F07",
+      "prompt": "API Gateway HTTP APIで、JWT（署名された認証情報）が有効でも、書き込み権限を示す scope がなければ更新操作を拒否したい。どこで要求するか。",
+      "answer": "HTTP APIの該当ルートに認可スコープ（操作の権限名）を設定する。",
+      "distinction": "署名や有効期限に通ることと、注文を更新してよいことは別。ルートが要求するスコープのうち少なくとも1つがトークンに必要。",
+      "task": "1.1",
+      "serviceIds": [
+        "S12"
+      ],
+      "sources": [
+        {
+          "title": "API Gateway HTTP API の JWT オーソライザー",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F08",
+      "prompt": "API Gateway REST APIで、契約先ごとの利用量を測るため、使用量プランとAPIキーを設定した。APIキーだけで利用権限を判定してよいか。",
+      "answer": "いいえ。APIキーは利用者を区別して使用量を測るために使い、操作を許すかは別途判定する。",
+      "distinction": "アクセス制御には、たとえばLambdaオーソライザー（許可を判定する関数）やIAMを使う。",
+      "task": "1.1",
+      "serviceIds": [
+        "S12",
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "API Gateway REST API の使用量プランと API キー",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F09",
+      "prompt": "API GatewayのWebSocket APIで、接続時と各メッセージ受信時に同じLambdaオーソライザー（接続許可を判定する関数）を使えるか。",
+      "answer": "API GatewayがLambdaオーソライザーを実行できるのは、接続を開始する $connect ルートだけ。",
+      "distinction": "各メッセージに個別の権限確認が必要なら、メッセージ処理側で判定する。",
+      "task": "1.1",
+      "serviceIds": [
+        "S12",
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "API Gateway WebSocket API の Lambda オーソライザー",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-lambda-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F10",
+      "prompt": "通知が発生したので、API GatewayのWebSocket APIにつながっている特定の利用者へ、サーバー側から先にメッセージを送りたい。どのAPIを使うか。",
+      "answer": "接続IDを指定して、管理用の @connections API に POST する（SDKでは PostToConnection）。",
+      "distinction": "クライアントからの次のリクエストを待つ必要はない。送信側は既存の接続IDを使う。",
+      "task": "1.1",
+      "serviceIds": [
+        "S12"
+      ],
+      "sources": [
+        {
+          "title": "API Gateway WebSocket API の @connections",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F11",
+      "prompt": "非公開のS3にあるファイルをCloudFront経由だけで配信する。OAC（CloudFrontが配信元へ署名付きでアクセスする設定）で保護するには、S3のどの入口を使うか。",
+      "answer": "S3バケットの通常のREST APIエンドポイント（ファイル取得用の接続先）を配信元に指定する。",
+      "distinction": "静的ウェブサイト用エンドポイントはCloudFrontのカスタム配信元扱いで、OACを使えない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S09",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudFront から S3 オリジンへのアクセス制限",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F12",
+      "prompt": "CloudFrontの配信元に、分析用のヘッダー（HTTP要求の付加情報）を渡したい。ヘッダー値が違っても利用者への応答は同じ。キャッシュを分けずに渡すには何を設定するか。",
+      "answer": "オリジンリクエストポリシー（配信元へ転送する項目の設定）に追加し、キャッシュキーには含めない。",
+      "distinction": "キャッシュポリシーに追加すると、値が異なるたびに保存済み応答を別扱いにする。配信元への転送は、CloudFrontが配信元に問い合わせるときに行われる。",
+      "task": "1.1",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "CloudFront キャッシュポリシーとオリジンリクエストポリシーの関係",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-how-origin-request-policies-and-cache-policies-work-together.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F13",
+      "prompt": "CloudFrontのキャッシュポリシーで最小TTL（応答を保存する最短時間）を0秒より大きくした。配信元が Cache-Control: private を返せば、共有キャッシュへの保存を防げるか。",
+      "answer": "防げない。最小TTLが正なら、CloudFrontは private があっても最小TTLの間は保存する。",
+      "distinction": "利用者別応答を保存しない要件では、配信元のヘッダーだけに頼らず、CloudFront側でもキャッシュ無効化などを設定する。",
+      "task": "1.1",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "CloudFront キャッシュポリシー",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F14",
+      "prompt": "SaaSで契約企業（テナント）ごとにDBスキーマ（表のまとまり）を分けるが、DBインスタンスは共用する。サイロ、プール、ブリッジのどの分離モデルか。",
+      "answer": "ブリッジ（bridge）。この方式では、DB本体は共用し、データの置き場は組織ごとに分ける。",
+      "distinction": "DBを組織ごとに専用化する例はサイロ、共通の表で行ごとに所属を分ける例はプール。",
+      "task": "1.1",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "AWS マルチテナント構成ガイダンス",
+          "url": "https://aws.amazon.com/solutions/multi-tenant-architectures-on-aws/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F15",
+      "prompt": "同じSaaS APIを使う2社の利用者を分離したい。データの読み取りに使うテナントID（契約企業を識別する値）は何を根拠に決めるか。",
+      "answer": "検証済みの認証情報から得た利用者と契約企業のひも付けを根拠にする。",
+      "distinction": "依頼者がURLや本文に入力した企業IDだけを根拠にすると、別企業のデータを指定できてしまう。",
+      "task": "1.1",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "SaaS の利用者と契約組織のひも付け",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/saas-identity.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SaaS テナントの分離",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F16",
+      "prompt": "SaaSで全社共用のDBを使う。営業担当者のログインと「請求書を読める」役割を確認しただけで、契約企業間のデータ分離も成立するか。",
+      "answer": "成立しない。請求書の取得範囲を、利用者が属する契約企業のデータに制限する必要がある。",
+      "distinction": "役割は「何ができるか」、テナント分離は「どの組織の資源に対してできるか」を制限する。",
+      "task": "1.1",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "SaaS テナントの分離",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F17",
+      "prompt": "通常のLambdaで申請処理を2回の呼び出しに分ける。1回目の進捗を保持する唯一の場所として、実行環境の一時ディレクトリ /tmp を使ってよいか。",
+      "answer": "使わない。次の呼び出しが同じ実行環境とは限らないため、永続ストア（例: DynamoDB）に進捗を保存する。",
+      "distinction": "/tmp は同じ環境で再利用する静的ファイルの一時保存用。失うと困る業務の進捗は置かない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15",
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "Lambda ベストプラクティス",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda のアプリケーション設計：状態を関数外に保存",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/concepts-application-design.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F18",
+      "prompt": "Lambda耐久関数が一時停止から再開する。結果をチェックポイント（途中経過の保存記録）に確定済みの step は、もう一度その中の処理を行うか。",
+      "answer": "行わない。再開時にコードを先頭からたどり直すが、完了済みの step は保存した結果を返して中の処理を飛ばす。",
+      "distinction": "停止時点のメモリ内容や実行中の行そのものを復元する仕組みではない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda 耐久実行の基本概念",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F19",
+      "prompt": "Lambda耐久関数で外部システムの承認結果を待つ間、Lambdaの計算時間の料金が発生し続けないようにするには、どの種類の待機を使うか。",
+      "answer": "承認後に通知を受けて再開する耐久待機（waitForCallback）を使う。停止している間の計算時間は課金されない。",
+      "distinction": "繰り返し問い合わせるために関数を実行し続ける設計とは異なる。耐久実行の料金には計算時間以外の項目もある。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda 耐久関数の呼び出し",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-F20",
+      "prompt": "Lambda耐久関数の step で外部の決済が成功した直後、完了記録を保存する前に処理が止まった。同じ注文が再度請求されないよう、決済処理に何を渡すか。",
+      "answer": "同じ注文の再試行では同じ冪等キー（重複した依頼を1件にまとめる識別子）を渡し、決済側で重複を拒む。",
+      "distinction": "既定では完了記録がない step が再実行され得る。耐久実行機能だけでは、外部決済の二重実行を防げるとは限らない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda 耐久実行の冪等性",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-idempotency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
