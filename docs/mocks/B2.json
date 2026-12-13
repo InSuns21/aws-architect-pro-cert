@@ -7,38 +7,38 @@
       "task": "5.2",
       "stem": "動画サービスはコードをビルドし直さずに再生設定だけを段階配布したい。展開中か、全対象に展開した後の定められた期間にエラーが増えたら、自動で前の設定に戻す。どの二つの策を採るか。",
       "options": [
-        "全リクエストを新コードへ同時に移す。",
+        "AppConfig の設定を一括配布し、異常は定期ダッシュボードで調べて担当者が手動で戻す。",
         "AppConfig で設定を段階配布し、アプリから動的に取得する。",
         "監視する CloudWatch アラームと展開後の観測時間を設定する。",
         "AppConfig へ設定を保存するが、アプリは旧ファイルを読み続ける。",
-        "環境変数を設定し直せば、起動済みプロセスが監視機能なしに段階的に値を変えると見なす。"
+        "AppConfig を段階配布にするが、監視は配布中にだけ行い、全体配布後は直ちに完了とみなす。"
       ],
       "correct": [
         1,
         2
       ],
       "rationales": [
-        "段階的な設定変更の要件に反する。",
+        "再ビルドを避けられるが、段階配布と異常時の自動切り戻しを提供しない。",
         "コードと設定を独立に配布でき、アプリが設定の更新を受け取る。",
         "展開と観測期間のアラームを根拠に、自動で前の設定へ戻せる。",
         "アプリに更新が届かない。",
-        "起動時設定の変更を既存プロセスに配布したり自動で取り消したりしない。"
+        "配布完了後の指定期間も異常で切り戻す要件がある。ベイク時間を設けて監視を継続する。"
       ],
       "en": {
         "stem": "A video service needs to roll out playback configuration gradually without rebuilding the application. Automatically revert the setting on errors during rollout or within a defined period after full deployment. Which TWO steps meet the requirements?",
         "options": [
-          "Switch all requests to rebuilt code simultaneously.",
+          "Roll out configuration through AppConfig all at once, review errors on a dashboard, and have an operator roll back manually.",
           "Roll out settings gradually with AppConfig and retrieve them dynamically in the app.",
           "Configure the CloudWatch alarm and post-deployment bake time for rollback.",
           "Store the configuration in AppConfig but keep the application reading the old file.",
-          "Assume changing startup environment variables gradually updates running processes without monitoring."
+          "Roll out gradually through AppConfig but monitor only during rollout, declaring success immediately at full deployment."
         ],
         "rationales": [
-          "This contradicts the configuration-only and gradual rollout requirements.",
+          "This skips the rebuild but does not provide a gradual rollout and automatic rollback.",
           "Code and configuration can be deployed independently, and the application can retrieve updates.",
           "An alarm during deployment or bake time can trigger automatic configuration rollback.",
           "The application does not retrieve the update.",
-          "This does not deliver changes to existing processes or automatically revert them."
+          "The requirement includes rollback after full deployment, so continue monitoring during a bake period."
         ]
       },
       "sources": [
@@ -805,7 +805,7 @@
         "EFS アクセスポイントで移行専用の UID/GID を強制し、全ファイルをその所有者にそろえる。",
         "検証モードを ONLY_FILES_TRANSFERRED にして最終転送分を照合する。",
         "基本モードの VerifyMode を POINT_IN_TIME_CONSISTENT にする。",
-        "転送中のチェックサムを使い、最終確認は `ONLY_FILES_TRANSFERRED` でこの回に転送した項目に絞る。",
+        "転送後に双方のファイル総数と総容量を比較し、一致した場合は全ファイルの内容も同じとみなす。",
         "POSIX 所有権と権限を保持し、ID を強制しない EFS 接続で転送する。"
       ],
       "correct": [
@@ -816,7 +816,7 @@
         "アクセスポイントが固有IDを強制すると、異なる元の所有者を忠実に保持できない。",
         "転送されたファイルだけが対象で、変更がなく今回は転送しないものを検証できない。",
         "転送後に転送元と転送先の全範囲を確認する。最終時点の比較が必要なので、書き込みの影響も管理する。",
-        "今回転送した項目に対しては有効だが、前回までに送った未変更項目を含む全体確認にはならない。",
+        "総数や容量の一致だけでは内容や属性の一致を証明できない。指定の全体検証にはならない。",
         "ID 強制のアクセスポイントは所有者を置換し得るので、保持するなら適切な権限を持つ接続を用意する。"
       ],
       "en": {
@@ -825,14 +825,14 @@
           "Enforce a migration UID and GID through the EFS access point so all files share one owner.",
           "Use ONLY_FILES_TRANSFERRED verification for items copied in the final transfer.",
           "Set the Basic-mode VerifyMode to POINT_IN_TIME_CONSISTENT.",
-          "Use in-transfer checksums and final `ONLY_FILES_TRANSFERRED` verification for objects sent during the last run.",
+          "Compare total file count and size after the transfer and treat agreement as proof that all file contents match.",
           "Preserve POSIX ownership and permissions over an EFS connection that does not enforce a fixed ID."
         ],
         "rationales": [
           "Forcing one identity cannot faithfully retain multiple original owners.",
           "This verifies copied items, not unchanged files that were not transferred in the final run.",
           "DataSync verifies the whole source and destination after transfer. Manage concurrent writes so the final comparison is meaningful.",
-          "This checks the last transfer's items, not the full dataset including previously copied unchanged data.",
+          "Equal counts and sizes do not prove equal contents or attributes, so they do not meet full verification.",
           "An identity-enforcing access point can replace ownership. Use an appropriately authorized path that permits preserving original IDs."
         ]
       },
@@ -973,7 +973,7 @@
       "task": "5.1",
       "stem": "決済基盤の CloudFormation スタックで更新を自動化している。別のサービス設定を更新する間も、同じスタックの状態保存用資源だけは、デプロイ実行ロールの誤ったテンプレートが削除や置き換えを要求しても通常は実行させない。計画された例外は別権限で扱う。どの構成を使うか。",
       "options": [
-        "変更セットを出力するが、保護ポリシーを設定せずに常に自動実行する。",
+        "変更セットを作り、置き換え項目があれば SNS 通知する。通常のデプロイロールは通知後もそのまま実行できる。",
         "該当IDの置換・削除をスタックポリシーで拒否し、通常ロールの上書きを禁じる。",
         "スタックの終了保護だけを有効にし、更新中の個別資源置換も必ず止まるとみなす。",
         "UpdateReplacePolicy の Retain だけで、置換操作自体を失敗させる。"
@@ -982,7 +982,7 @@
         1
       ],
       "rationales": [
-        "変更内容の提示だけでは、誤った置換や削除を強制的に阻止しない。",
+        "検知はできても、誤って適用された場合に状態を持つリソースの置き換えや削除を防がない。",
         "スタックポリシーは更新操作中のリソース保護を行う。他の更新の許可と、例外時の権限は別に設計する。",
         "終了保護はスタック全体の削除を保護するが、更新によるリソース置換の代わりではない。",
         "Retain は置換された旧リソースの処理を制御する。置換の発生を禁止するものではない。"
@@ -990,13 +990,13 @@
       "en": {
         "stem": "A payments platform automates updates to a CloudFormation stack. During unrelated service updates, the stateful resource must not normally be deleted or replaced even if the deployment role submits an erroneous template. Planned exceptions require separate authority. Which configuration should be used?",
         "options": [
-          "Generate a change set but execute it automatically every time without resource protections.",
+          "Generate a change set and send SNS notices for replacements, while leaving the ordinary deploy role free to execute it.",
           "Deny replacement and deletion in the stack policy; deny overrides for the normal role.",
           "Only enable termination protection and assume it always blocks replacement of an individual resource during an update.",
           "Use only Retain in UpdateReplacePolicy to make a replacement operation fail."
         ],
         "rationales": [
-          "Displaying the planned changes does not enforce a denial of accidental replacement or deletion.",
+          "Notification can detect risk but does not prevent an ordinary deployment from applying the destructive update.",
           "A stack policy protects a resource during stack updates. Allow ordinary changes and manage exception privileges separately.",
           "Termination protection protects against deletion of the whole stack, not resource replacement during an update.",
           "Retain controls disposition of the old resource after replacement; it does not prevent replacement itself."
@@ -1409,7 +1409,7 @@
     {
       "id": "B2-58",
       "task": "4.3",
-      "stem": "出版社の管理APIは複数AZの Application Load Balancer 上で稼働している。一つの AZ でだけ依存サービスへの通信が不安定だが、ターゲットの簡易チェックは成功する。残りの AZ で負荷を処理できることは検証済みで、既存の URL を変えず一時的に障害 AZ から新しいトラフィックを遠ざけたい。どの方法が適切か。 当該 AZ のロードバランサーのノードにも新たな通信を通さない。",
+      "stem": "出版社の管理APIは複数AZの Application Load Balancer 上で稼働している。一つの AZ でだけ依存サービスへの通信が不安定だが、ターゲットの簡易チェックは成功する。残りの AZ で負荷を処理できることは検証済みで、既存の URL を変えず一時的に障害 AZ から新しいトラフィックを遠ざけたい。どの方法が適切か。 切り替えの反映後は、当該 AZ のロードバランサーノードも新規通信の経路から外したい。",
       "options": [
         "不調な AZ のターゲットを手動解除するが、ALB のサブネットや当該 AZ のノードへのルーティングはそのままにする。",
         "AWS FIS の実験で障害AZの全依存サービスを一斉に停止し、それを緊急の経路変更に利用する。",
@@ -1426,7 +1426,7 @@
         "同一リージョン内の一時的なゾーン切替に使える。残りのAZの容量を事前確認し、既存接続が即時に全て終わるとは見なさない。"
       ],
       "en": {
-        "stem": "A publisher runs an administrative API behind an Application Load Balancer across AZs. A dependency is unreliable only in one AZ, but elementary target checks still pass. The remaining AZs have tested capacity. Keep the URL and temporarily steer new traffic away from the impaired AZ, including the load-balancer nodes there. Which approach is appropriate?",
+        "stem": "A publisher runs an administrative API behind an Application Load Balancer across AZs. A dependency is unreliable only in one AZ, but elementary target checks still pass. The remaining AZs have tested capacity. Keep the URL and temporarily steer new traffic away from the impaired AZ, including its load balancer nodes once routing changes have converged. Which approach is appropriate?",
         "options": [
           "Deregister the impaired AZ's targets but leave routing to ALB nodes in that AZ unchanged.",
           "Use AWS FIS to stop every dependency in the impaired AZ and treat this as emergency routing control.",
@@ -2599,47 +2599,52 @@
     },
     {
       "id": "B2-73",
-      "task": "5.4",
-      "stem": "EC2 Auto Scaling グループのワーカーが Amazon SQS のキューを処理する。ワーカーは外部サービスを待つ時間が多く、CPU は一貫して低い。しかし受付の急増で待ち時間が伸びるので、処理可能な台数に対する滞留量で動的に台数を変えたい。最低1台あり、処理時間は測定済み。どの指標が適切か。",
+      "stem": "小売会社の EC2 Auto Scaling ワーカーは、初回に拠点別の計算データを暗号化された EBS へ取り込み、準備に8分かかる。準備済みで停止したワーカーを起動する試験では50秒で処理を始められた。急増時に90秒以内にワーカーを増やしたいが、普段は予備の EC2 コンピュート料金を払わず、拠点固有のデータは共通 AMI に含めない。必要な台数とクォータは確認済みである。どれが適切か。",
       "options": [
-        "SQS の取得可能件数を InService 台数で割り、ターゲット追跡に使う。",
-        "キュー全体の滞留を各ワーカー数と無関係の固定目標として使う。",
-        "年間を通じた最大台数へ固定し、増減処理を廃止する。",
-        "平均 CPU のみを目標にし、外部待ちで CPU が低くても滞留を追跡できると見なす。"
+        "拠点固有のデータを焼き込んだ共通 AMI を用意し、新規のワーカーをその AMI から起動する。",
+        "停止状態のウォームプールを用意し、準備が完了するまでフックで待ってから EBS データを保持したまま停止する。",
+        "通常の Auto Scaling の希望台数を増やす速度だけを上げ、元の共通 AMI から急増時にすべて起動する。",
+        "起動状態のウォームプールを使い、準備後も予備ワーカーを動かして EBS の温め直しを避ける。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "ワーカー一台当たりの仕事の量であり、台数の増減と関係する制御指標になる。",
-        "同じ滞留量でも処理能力の違いを表さない。",
-        "動的に台数を変える目的に反する。",
-        "今回のボトルネックを CPU 指標だけでは把握できない。"
+        "準備時間を短縮する可能性はあるが、拠点固有データを共通 AMI に含めない制約に違反する。",
+        "停止中にコンピュート料金をかけず、EBS の準備済みデータから迅速に起動できる。ストレージなどの料金は残る。",
+        "台数の目標を早く上げても、初回準備の8分は90秒以内にならない。",
+        "準備済みの容量は使えるが、`Running` の予備はまだコンピュート料金がかかる。"
       ],
       "en": {
-        "stem": "EC2 Auto Scaling workers consume messages from Amazon SQS. CPU stays low because workers often wait on dependencies, but intake surges increase queue delay. Dynamically scale based on backlog relative to available worker capacity. At least one worker stays in service, and processing time has been measured. Which metric is appropriate?",
+        "stem": "A retailer's EC2 Auto Scaling workers need eight minutes on first boot to populate encrypted EBS with site-specific data. Tests show a stopped, pre-initialized worker starts processing in 50 seconds. Bursts require workers within 90 seconds, but idle reserve instances must not incur EC2 compute charges and site data cannot be baked into a shared AMI. Sufficient pool sizes and quotas have been verified. Which configuration meets these constraints?",
         "options": [
-          "Target-track the SQS visible backlog divided by the InService instance count.",
-          "Use total queue backlog as a fixed target unrelated to worker count.",
-          "Fix the group at annual peak size and remove scaling.",
-          "Target only average CPU and assume it tracks backlog despite low CPU during external waits."
+          "Bake all site-specific data into a shared AMI and launch new workers from that image.",
+          "Use a stopped warm pool, holding initialization with a lifecycle hook before stopping prepared instances with their EBS data retained.",
+          "Raise desired capacity more aggressively and launch all burst instances from the existing shared AMI on demand.",
+          "Use a running warm pool and keep reserve instances running after initialization to avoid warming EBS again."
         ],
         "rationales": [
-          "Backlog per worker relates the work to the capacity available to process it.",
-          "The same queue total can correspond to very different available capacities.",
-          "This does not provide dynamic scaling.",
-          "CPU does not track the bottleneck in this scenario."
+          "This could shorten initialization but violates the prohibition on placing site data in a shared AMI.",
+          "Stopped instances avoid compute charges and can resume from prepared EBS data. Storage and other applicable charges remain.",
+          "Raising desired capacity faster does not shorten eight-minute initialization to the ninety-second target.",
+          "Pre-initialized capacity is available, but running reserve instances incur compute charges."
         ]
       },
+      "task": "5.4",
       "sources": [
         {
-          "title": "SQS に基づく Auto Scaling",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "メトリクス数式のターゲット追跡",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-target-tracking-metric-math.html",
+          "title": "EC2 Auto Scaling warm pools",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lifecycle hooks for warm pools",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/warm-pool-instance-lifecycle.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3398,7 +3403,7 @@
       "stem": "CloudWatch Logs のエラー行を条件にメトリクスフィルターを作る。対象ログが到着しエラー行がない分はゼロ、収集エージェントが停止してログが一行も届かない分は測定値がないこととして扱いたい。テナント別のディメンションは不要。どの設定・理解が適切か。",
       "options": [
         "既定値0なら、ログが一行もない時間にもフィルターが毎分0を発行する。",
-        "エラーメトリクスのデータ欠損を全て正常にして収集障害を無視する。",
+        "メトリクス計算で欠損値もすべて0に置き換え、エラーが無い分とログが来ない分を区別しない。",
         "一致は1、既定値は0、ディメンションは無しとし、アラームで欠損を識別する。",
         "テナントをディメンションに使いながら既定値も0にする。"
       ],
@@ -3407,7 +3412,7 @@
       ],
       "rationales": [
         "ログイベントの取り込み自体がなければ、その期間の値は発行されない。",
-        "収集停止をゼロエラーと区別する要件に反する。",
+        "収集が止まった状態を正常とみなす。ログが届いてエラーが無い場合と、記録そのものが無い場合は別に扱う。",
         "既定値はログが来たが一致しなかった場合に働く。ログ欠損自体の判定は別に行う。",
         "メトリクスフィルターでディメンションを使うと既定値を付けられない。"
       ],
@@ -3415,13 +3420,13 @@
         "stem": "A CloudWatch Logs metric filter counts error records. Treat a minute with arriving non-error logs as zero, but a minute when the agent stops and no logs arrive as missing telemetry. Tenant dimensions are unnecessary. Which configuration and interpretation is appropriate?",
         "options": [
           "A default value of zero makes the filter emit zero every minute even when no logs arrive.",
-          "Treat all missing error metrics as healthy and ignore collection failures.",
+          "Fill every missing metric point with zero and do not distinguish no-error minutes from absent telemetry.",
           "Emit 1 for matches, default to 0 without dimensions, and distinguish missing data in the alarm.",
           "Set a tenant dimension and a default value of 0."
         ],
         "rationales": [
           "A period without ingested log events receives no metric value.",
-          "This conflates missing telemetry with zero errors.",
+          "This masks a collection failure as healthy. No errors in delivered logs and no logs at all are different signals.",
           "The default applies when events arrive but nothing matches. Missing telemetry is a separate state.",
           "Metric-filter dimensions cannot be combined with a default value."
         ]
@@ -3744,7 +3749,7 @@
         "Hook を WARN のまま維持し、違反の警告だけで実際の作成が必ず中止されると見なす。",
         "CloudTrail で不適合な操作後に通知が来るようにし、それを作成前に拒否したものと扱う。",
         "CloudFormation Hook で暗号化を検査し、試験は WARN、本番は FAIL にする。",
-        "AWS Config の定期ルールだけを入れ、不適合な本番バケットが実際に作成される前に CloudFormation 要求を必ず拒否すると見なす。"
+        "Config の事前評価で予定リソースの非準拠を検知するが、評価結果を CloudFormation の実行制御には接続しない。"
       ],
       "correct": [
         2
@@ -3753,7 +3758,7 @@
         "WARN は警告表示で、プロビジョニングを続行できる。",
         "事後検出では拒否の条件を満たさない。",
         "Hook は作成・更新前の対象設定を検査でき、FAIL は不適合な CloudFormation 操作を阻止する。別経路の操作は別の制御が必要。",
-        "Config で状態を評価することと、CloudFormation が資源を作る前に操作を拒否することは別。"
+        "事前検知だけでは作成リクエストを止めない。CloudFormation Hook の FAIL が必要な強制点になる。"
       ],
       "en": {
         "stem": "A research unit provisions all production S3 buckets through CloudFormation. During creation or update, it must reject requests that violate the required encryption configuration before the resource is provisioned. Test the impact in a sandbox before enforcement. Which method is appropriate?",
@@ -3761,13 +3766,13 @@
           "Leave the hook in WARN mode and assume every warning halts provisioning.",
           "Notify on a CloudTrail event after creation and treat the notification as pre-provisioning denial.",
           "Check encryption with a CloudFormation Hook: WARN in the test account, FAIL in production.",
-          "Use only a scheduled AWS Config rule and assume it denies every noncompliant CloudFormation request before the resource is created."
+          "Use AWS Config proactive evaluation to flag planned noncompliance without connecting its results to CloudFormation enforcement."
         ],
         "rationales": [
           "WARN reports noncompliance but allows provisioning to continue.",
           "After-the-fact detection does not meet the denial requirement.",
           "Hooks can inspect resource settings before creation or update. FAIL blocks noncompliant CloudFormation operations; alternative provisioning paths need separate controls.",
-          "Evaluating deployed configurations differs from rejecting an operation before CloudFormation provisioning."
+          "Proactive detection alone does not block provisioning. A CloudFormation Hook in FAIL mode provides enforcement."
         ]
       },
       "sources": [
