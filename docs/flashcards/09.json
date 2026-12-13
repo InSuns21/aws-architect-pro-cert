@@ -1,0 +1,376 @@
+{
+  "id": "09",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "09-F01",
+      "prompt": "S3に置いたファイルの列の名前、型、置き場所を、Athenaから参照できる表として登録したい。ファイルを書き換えずに登録するGlueの機能は何か。",
+      "answer": "Glue クローラー。データを調べ、列や置き場所などの定義をGlue Data Catalog（データの目録）へ登録する。",
+      "distinction": "クローラーは表の定義を作る。行を書き換えて別の保存先へ出す処理は、Glueの変換ジョブなどで実行する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S34",
+        "S24",
+        "S36"
+      ],
+      "sources": [
+        {
+          "title": "Glue のクローラーと Data Catalog",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F02",
+      "prompt": "S3からデータを読み、変換して出力するGlueジョブで、ジョブブックマーク（読み取りの進み具合の記録）を有効にした。同じファイル名の入力を上書きすると、次回の増分処理で何を基準に再処理を判定するか。",
+      "answer": "S3オブジェクトの最終更新時刻。ファイル名が同じでも、前回の実行後に更新されたものは再処理の対象になる。",
+      "distinction": "ファイル名を一度でも見たかで判断するのではない。上書きした入力を二重出力しない設計は別に必要。",
+      "task": "1.5",
+      "serviceIds": [
+        "S34",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Glue のジョブブックマーク",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F03",
+      "prompt": "集計の不具合を直し、Glueジョブのブックマーク（入力処理の進捗記録）をリセットして過去分を再処理する。前回の出力も自動で消えるか。",
+      "answer": "消えない。ブックマークは入力側の進捗を扱う。出力先の削除・切替・重複防止は別途行う。",
+      "distinction": "過去入力をもう一度処理できることと、安全に同じ出力先へ書き直せることは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S34"
+      ],
+      "sources": [
+        {
+          "title": "Glue のジョブブックマーク",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F04",
+      "prompt": "Lake Formationで、組織外にある別のAWSアカウントにデータ目録の表を個別指定して共有した。受信側はどのAWSサービスで共有の招待を承認するか。",
+      "answer": "AWS Resource Access Manager（RAM）。受信アカウントでリソース共有の招待を承認する。",
+      "distinction": "AWS Organizations内で組織共有を有効にしていると、同じ組織の共有では個別の招待承認が不要になる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S54"
+      ],
+      "sources": [
+        {
+          "title": "Lake Formation のアカウント間データ共有",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F05",
+      "prompt": "Lake Formationで共有された別アカウントの表を、受信アカウントのAthenaからSQLで参照したい。受信側のデータ目録に何を作るか。",
+      "answer": "リソースリンク。共有元の表を指す名前を、受信側の目録に作る。",
+      "distinction": "元データや表の定義を複製するものではない。このリンク自体は読み取り権限を付与しない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S34",
+        "S36"
+      ],
+      "sources": [
+        {
+          "title": "Lake Formation のアカウント間データ共有",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation のリソースリンク",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F06",
+      "prompt": "別アカウントのLake Formationの表を参照するリソースリンクを作り、分析担当者にリンクの DESCRIBE（存在や定義を参照する権限）を与えた。これだけで表の行まで読めるか。",
+      "answer": "読めない。リンクの権限とは別に、リンク先の表に対する SELECT などの読み取り権限が必要。",
+      "distinction": "表の名前を見られることと、元のデータを読む権限は別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S35",
+        "S36"
+      ],
+      "sources": [
+        {
+          "title": "リソースリンクと参照先の許可",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/granting-link-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F07",
+      "prompt": "AthenaでIceberg（S3上の多数のファイルを表として管理する形式）を使う。時刻列 ts の値から日ごとに保存を分けたいが、日付専用の列は追加しない。どの分割指定を使うか。",
+      "answer": "day(ts)。時刻列から表の分割値を作る隠しパーティションを利用する。",
+      "distinction": "利用者が個別の日付列を管理しなくても、もとの時刻列を使って問い合わせられる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Athena での Iceberg テーブル作成",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-creating-tables.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F08",
+      "prompt": "AthenaでIcebergテーブルに新しい日付のデータを書き込んだ。通常のHiveテーブルのように MSCK REPAIR TABLE で分割を発見させる必要はあるか。",
+      "answer": "ない。Iceberg自身の目録に分割の情報を持ち、AthenaのIcebergでは MSCK REPAIR TABLE はサポートされない。",
+      "distinction": "S3にファイルを直接置いても、Icebergの目録へ追加する処理の代わりにはならない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Athena の Iceberg テーブル操作",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-additional-operations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F09",
+      "prompt": "AthenaのIcebergテーブルに細かなファイルが大量にでき、SQLの読み取り効率が下がった。小さなファイルを読みやすい大きさにまとめる命令は何か。",
+      "answer": "OPTIMIZE（BIN_PACK）。対象データのファイルをまとめて書き直す。",
+      "distinction": "VACUUM は古いスナップショットなどの整理に使う。小さなデータファイルをまとめる役割とは異なる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Athena OPTIMIZE の用途",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/optimize-statement.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F10",
+      "prompt": "Athenaエンジン3でIcebergの古いスナップショット（表の過去時点の記録）を保持期間に従って期限切れにし、不要ファイルも掃除したい。どの操作か。",
+      "answer": "VACUUM。保持設定に従ってスナップショットを期限切れにし、参照されなくなったファイルなどを削除する。",
+      "distinction": "期限切れにした過去時点は、時点を指定した問い合わせ（Time Travel）で使えなくなる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S36",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Athena VACUUM の用途",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/vacuum-statement.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F11",
+      "prompt": "販売部門のRedshift表を、別の対応Redshiftクラスターで毎日ではなく最新の状態で読みたい。部門間でファイルや表を定期コピーしない方式は何か。",
+      "answer": "Redshiftのデータ共有（datashare）。利用側は共有元の最新の確定データを、別の計算環境から参照する。",
+      "distinction": "UNLOAD でファイルを用意し、別の環境へ読み込む方式とは異なり、定期コピーを用意しなくてよい。",
+      "task": "1.5",
+      "serviceIds": [
+        "S37"
+      ],
+      "sources": [
+        {
+          "title": "Redshift データ共有の考慮事項",
+          "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F12",
+      "prompt": "Redshiftのデータ共有を別アカウントに読み取り用で設定した。相手が自分の環境で INSERT を許可しただけで、共有元の表へ書き込めるか。",
+      "answer": "書き込めない。共有元から書き込み権限とアカウント間の書き込み承認を与え、利用側でも書き込み先とする計算環境を関連付ける。",
+      "distinction": "データ共有は常に読み取り専用ではないが、利用側だけの変更で共有元への書き込みを開放することはできない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S37"
+      ],
+      "sources": [
+        {
+          "title": "Redshift データ共有の考慮事項",
+          "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F13",
+      "prompt": "Redshiftの利用側で、データ共有から WITH PERMISSIONS を指定してDBを作った。分析担当にDBの USAGE（DBを利用する権限）だけを与えると、表に SELECT できるか。",
+      "answer": "できない。この指定では、担当者に必要な表などの個別のアクセス権限も付与する。",
+      "distinction": "共有DBを使えることと、そこにあるすべての表を読めることは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S37"
+      ],
+      "sources": [
+        {
+          "title": "Redshift データ共有の権限管理",
+          "url": "https://docs.aws.amazon.com/redshift/latest/dg/writes-managing-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F14",
+      "prompt": "機器のイベントをAWSの API で連続送信する。Kafka互換は不要で、Kinesis Data Streamsの読み書きを分担する区画（シャード）の数を手動で管理したくない。どの容量方式を選ぶか。",
+      "answer": "オンデマンド容量方式。Kinesisがシャード数を管理して処理容量を調整する。",
+      "distinction": "プロビジョンド方式では利用者が容量を計画する。オンデマンドでも無制限に処理できるわけではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S32"
+      ],
+      "sources": [
+        {
+          "title": "Kinesis Data Streams の容量方式",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F15",
+      "prompt": "既存の配信アプリがKafkaの送信・受信ライブラリを利用している。コードをKinesis API向けに書き換えず、Kafka基盤の運用をAWSに任せるには何を選ぶか。",
+      "answer": "Amazon MSK（Apache Kafkaのマネージドサービス）。Kafka互換のクライアントを使い続けられる。",
+      "distinction": "Kinesis Data Streamsは別のAPIを使う。接続先や認証設定の移行はMSKでも必要。",
+      "task": "1.5",
+      "serviceIds": [
+        "S33",
+        "S32"
+      ],
+      "sources": [
+        {
+          "title": "Amazon MSK の概要",
+          "url": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F16",
+      "prompt": "既存のApache Sparkで書いた集計ジョブをAWSで実行する。Kafkaへの取り込みではなく、管理する固定クラスターなしで分析コードを動かしたい。どのEMR方式か。",
+      "answer": "Amazon EMR Serverless。Sparkなどの処理環境を必要時に用意する。",
+      "distinction": "Amazon MSKやKinesis Data Streamsは流れ続けるデータの受け渡しを担う。Spark集計コードを実行する環境ではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S38",
+        "S32",
+        "S33"
+      ],
+      "sources": [
+        {
+          "title": "Amazon EMR Serverless の概要",
+          "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F17",
+      "prompt": "Amazon AppFlowで対応する業務SaaSからS3へ毎晩転送する。全件を再取得せず、前回の成功後に追加・更新された行を選ぶため、何を指定するか。",
+      "answer": "スケジュール起動の差分転送を選び、ソース側の判定に使う時刻フィールドを指定する。",
+      "distinction": "実際の更新時刻ではなく作成時刻だけを使うと、既存行の変更を拾えない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S69",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "AppFlow の起動方法と差分転送",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F18",
+      "prompt": "Amazon AppFlowで、Salesforce上のレコードが変更されたときに転送を始めたい。AppFlowのイベント起動に加え、Salesforce側で何を有効にするか。",
+      "answer": "Change Data Capture（変更データの通知）。Salesforceが対象の変更をイベントとして通知できるようにする。",
+      "distinction": "毎時などに定期起動する方式では、変更の都度の通知を起点にするわけではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S69"
+      ],
+      "sources": [
+        {
+          "title": "AppFlow の Salesforce 接続",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/salesforce.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AppFlow の起動方法と差分転送",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F19",
+      "prompt": "2社がAWS Clean Roomsで顧客層の重なりを調べる。出力は世代などの区分ごとの件数に限定し、個別行の一覧を返さない。集計と一覧のどちらの分析ルールか。",
+      "answer": "集計分析ルール（aggregation）。件数などの統計を返す問い合わせに限定する。",
+      "distinction": "一覧分析ルール（list）は、両社のデータで一致する個別行の一覧を出す用途に使う。",
+      "task": "1.5",
+      "serviceIds": [
+        "S72"
+      ],
+      "sources": [
+        {
+          "title": "Clean Rooms の分析ルール",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Clean Rooms の集計ルールと出力制約",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-F20",
+      "prompt": "AWS Clean Roomsの集計分析で、該当する利用者が少なすぎる結果は返したくない。同じ利用者の利用記録が複数行あるとき、最小出力制約で何を数えるか。",
+      "answer": "出力行ごとに、指定列の異なる利用者IDの個数（COUNT DISTINCT）を数える。基準に満たない行は返さない。",
+      "distinction": "元データの総行数ではない。同じ利用者の記録が複数あっても、一人分として数える。",
+      "task": "1.5",
+      "serviceIds": [
+        "S72"
+      ],
+      "sources": [
+        {
+          "title": "Clean Rooms の集計ルールと出力制約",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
