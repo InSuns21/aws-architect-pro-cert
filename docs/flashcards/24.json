@@ -1,0 +1,366 @@
+{
+  "id": "24",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "24-F01",
+      "prompt": "CodePipelineをアカウントAに置いた。アカウントBのアクションが作った成果物を、アカウントCの後続アクションへ直接受け渡せるか。",
+      "answer": "直接は受け渡せない。パイプラインのアカウントと異なる2つのアクションアカウントの間では、その成果物を直接渡せない。",
+      "distinction": "パイプライン所有者のアカウントが作った成果物を、別アカウントの配備アクションで使う構成とは異なる。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "CodePipeline のアカウントをまたぐ成果物の制約",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F02",
+      "prompt": "CodePipelineのクロスアカウントアクションが、パイプライン所有側のカスタマー管理KMSキーで成果物を復号する。キーIDやエイリアスではなく、所有側のキーを明示する識別子は何か。",
+      "answer": "KMSキーの完全なARN。パイプライン側アカウントのキーを明示する。",
+      "distinction": "別アカウントのロールからキーIDを指定するとそのロール側のキーを指す。KMSキーのARNには、どのアカウントのキーかが含まれる。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "クロスアカウント CodePipeline の暗号化キーの指定",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F03",
+      "prompt": "東京にあるCodePipelineに、大阪で実行する対応デプロイアクションを追加する。大阪用成果物バケットと暗号化キーは、どのアカウントのどのリージョンに作るか。",
+      "answer": "パイプラインと同じAWSアカウントの大阪リージョンに用意する。",
+      "distinction": "配備先のリージョンを使うが、成果物置き場まで配備アクションのアカウントに作るわけではない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S24",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "CodePipeline のリージョンをまたぐアクション",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F04",
+      "prompt": "CodeBuildのbuildspec（ビルドの手順ファイル）で、Systems Manager Parameter Storeの値を `env/parameter-store` から読み込む。パラメータ取得の許可は、どのIAM主体に必要か。",
+      "answer": "CodeBuildサービスロール。少なくとも対象のパラメータの取得に必要な ssm:GetParameters を許可する。",
+      "distinction": "パイプラインを起動した人の権限だけでは、ビルド実行環境がパラメータを取得できない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S114",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "CodeBuild buildspec の Parameter Store 連携",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F05",
+      "prompt": "CodeBuildの `BUILD` フェーズでテストが失敗した。ログに `UPLOAD_ARTIFACTS` の試行が残っている。この段階に達していれば、通常の配備へ進める成功ビルドと見なしてよいか。",
+      "answer": "見なさない。CodeBuildは `BUILD` が失敗しても `UPLOAD_ARTIFACTS` を試行する。",
+      "distinction": "成果物のアップロードの試行と、ビルドやテストの成功は別。配備の可否はビルドの成功状態で判断する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60"
+      ],
+      "sources": [
+        {
+          "title": "CodeBuild のフェーズと成果物アップロード",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/view-build-details-phases.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F06",
+      "prompt": "CodeBuildプロジェクトが環境変数として読み込んだSecrets ManagerやParameter Storeの値を、`exported-variables` に書いて後続のCodePipelineへ渡せるか。",
+      "answer": "渡せない。ビルドプロジェクトで指定したこの種のシークレットは、CodePipeline向け環境変数としてエクスポートできない。",
+      "distinction": "後続アクションが秘密値を必要とするときは、必要な権限でそのアクション自身が取得する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S47",
+        "S114"
+      ],
+      "sources": [
+        {
+          "title": "CodeBuild のエクスポート変数の制約",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F07",
+      "prompt": "CodeDeployのEC2 blue/green（旧版と新版を並べる方式）で、新しいサーバー群へ本番通信を移す前に、ロードバランサーに登録され始める直前の準備を実行したい。AppSpecのどのフックか。",
+      "answer": "BeforeAllowTraffic。新版のインスタンスをロードバランサーへ登録する前の準備に使う。",
+      "distinction": "AfterAllowTrafficは通信を許可した後に使う。インスタンスへの導入と、接続先への登録は別段階。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy の EC2/オンプレミス用 AppSpec フック",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F08",
+      "prompt": "CodeDeployでECSの新版へ、テスト用リスナー（試験だけを受ける入口）の通信を切り替えた。その後、テスト用通信で新版を検証するAppSpecフックは何か。",
+      "answer": "AfterAllowTestTraffic。テスト用リスナーで新版への疎通や機能を検証できる。",
+      "distinction": "テスト用リスナーがない構成ではこのフックはスキップされる。AfterAllowTrafficは本番用のトラフィック切替後。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S16",
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy の ECS テストトラフィック用フック",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-ecs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F09",
+      "prompt": "CodeDeployでECSのblue/greenを構成し、既存のNetwork Load Balancerを使う。CodeDeployの既定デプロイ構成でカナリア配布も選べるか。",
+      "answer": "選べない。この組み合わせで使える既定構成は `CodeDeployDefault.ECSAllAtOnce`。",
+      "distinction": "この制約はCodeDeployが制御するECSの構成。ECSが直接制御する段階的な配布の対応を同じものとみなさない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S16",
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy による ECS 配備での NLB の制約",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F10",
+      "prompt": "CodeDeployでECSの新版へ試験用通信を送り、レビュー後に本番へ送る構成にした。`deploymentReadyOption` で `STOP_DEPLOYMENT` を選び、承認用の操作をしないまま待ち時間が切れた。自動で本番切替が実行されるか。",
+      "answer": "実行されない。設定した待ち時間でデプロイを停止する。",
+      "distinction": "待たずに切り替える設定は CONTINUE_DEPLOYMENT。待ち時間の経過だけで承認とみなす運用ではない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S16"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy の本番トラフィック移行前の待機動作",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/APIReference/API_DeploymentReadyOption.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F11",
+      "prompt": "CodeDeployでLambdaの新版へ `LambdaLinear10PercentEvery3Minutes` を使って配布する。最初に10%が新版へ向かった後、次の3分の区切りで新版へ向かう設定は20%と100%のどちらか。",
+      "answer": "20%。リニア配布は3分ごとに10ポイントずつ加え、全部が新版に向くまで続ける。",
+      "distinction": "カナリア配布は少量で一定時間を観測してから残りを一度に移す。少量のテストの後に数回に分ける設定ではない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy の Lambda 向けリニアとカナリア配布",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F12",
+      "prompt": "Lambdaの重み付きエイリアスで、旧版と新版へ同時に振り分ける。新版だけ実行ロールを別のIAMロールに変更した場合、この2つの公開バージョンを同じ重み付きエイリアスに設定できるか。",
+      "answer": "できない。エイリアスで重みを付ける2つのバージョンには、同じ実行ロールが必要。",
+      "distinction": "コードを段階配布できることは、実行ロールなどの設定差をすべて混在させられることを意味しない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S15",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Lambda の重み付きエイリアスのバージョン要件",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F13",
+      "prompt": "Lambdaの重み付きエイリアスへ同期の `Invoke` APIを呼んだ。テストの1要求を実際に処理した公開バージョンを、応答のどのヘッダーで確認できるか。",
+      "answer": "`x-amz-executed-version`。エイリアス名ではなく、実行された関数バージョンが入る。",
+      "distinction": "エイリアスに設定した重みだけでは、個々の要求がどちらのバージョンで処理されたかは分からない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S15",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Lambda の実行バージョン確認",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F14",
+      "prompt": "ECSサービスをCodeDeployのblue/greenにしている。安定しないタスクを検知して自動で戻したい。ECSのローリング更新用デプロイサーキットブレーカーをそのまま有効にできるか。",
+      "answer": "できない。このサーキットブレーカーはECSが制御するローリング更新用。",
+      "distinction": "CodeDeployのblue/greenなら、そのデプロイコントローラー側の失敗検知やロールバックを設定する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S16",
+        "S60"
+      ],
+      "sources": [
+        {
+          "title": "ECS デプロイサーキットブレーカーの対象",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F15",
+      "prompt": "Amazon EKSのPodで、初期化が数分かかる。生存確認が先に動いて起動中のコンテナを再起動させないために、readinessとは別にどのプローブ（状態確認）を使うか。",
+      "answer": "startupProbe。これが成功するまで、生存確認や準備完了確認のプローブは実行されない。",
+      "distinction": "readinessProbeはトラフィックを送れる状態かを判断する。遅い起動の間だけ生存確認を待たせる機能とは別。",
+      "task": "5.2",
+      "serviceIds": [
+        "S17"
+      ],
+      "sources": [
+        {
+          "title": "Amazon EKS での起動・生存・準備完了プローブ",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/application.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F16",
+      "prompt": "ECSのローリング更新で、タスク定義がECRのタグを参照する。初めのタスクでソフトウェアバージョン整合性用のダイジェストが確定した後、同じデプロイの途中でタグの指す先を更新したら、後から起動するタスクは別の内容へ置き換わるか。",
+      "answer": "置き換わらない。ECSはそのデプロイ用にタグをダイジェストへ解決し、以後のタスクにも同じダイジェストを使う。",
+      "distinction": "新規デプロイで最新のタグへ解決し直す場合と、同じデプロイ内で同じ成果物を再利用する場合は別。",
+      "task": "5.2",
+      "serviceIds": [
+        "S16",
+        "S19"
+      ],
+      "sources": [
+        {
+          "title": "ECS ローリング更新のイメージ整合性",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F17",
+      "prompt": "CodeDeployが失敗した配備をロールバックした。履歴に前のリビジョンを使った新しいデプロイIDが作られたのは、異常な二重処理か。",
+      "answer": "異常ではない。CodeDeployは以前に配備したリビジョンを、新しいデプロイとして配備することで戻す。",
+      "distinction": "リビジョンの再配備は、アプリが外部DBへ書き込んだデータや運用で変更した資源まで自動で元へ戻すことではない。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy の再デプロイとロールバック",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F18",
+      "prompt": "CodeDeployの配備グループでCloudWatchアラームを使う。問い合わせに失敗して状態を取得できないとき、状態不明を無視して配備を続けないようにするには、`ignorePollAlarmFailure` をどうするか。",
+      "answer": "false。アラーム状態の取得に失敗したとき、配備を続ける設定にしない。",
+      "distinction": "アラームが発報したときの停止と、アラーム状態そのものを確認できないときの扱いは別の判断。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CodeDeploy のアラーム監視に失敗したときの扱い",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/APIReference/API_AlarmConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F19",
+      "prompt": "ZIP形式のLambda Event Functionでは、Signerによるコード署名設定を使っている。別に作るコンテナイメージ形式のEvent Functionにも、その設定で署名検証を適用できるか。",
+      "answer": "できない。Lambdaのコード署名設定はZIP形式のデプロイパッケージが対象。",
+      "distinction": "コンテナの署名と検証は、イメージ向けの別の仕組みを設計する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda コード署名のパッケージ制約",
+          "url": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateFunction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-F20",
+      "prompt": "Amazon ECRのマネージド署名をリポジトリに設定した。設定前から保管されているイメージも、設定変更だけで自動的に署名されるか。",
+      "answer": "署名されない。マネージド署名は設定後にpushされたイメージを対象にする。",
+      "distinction": "既存の成果物が削除・差し替えされるわけではない。既存のイメージを使う場合は必要な署名があるか個別に確認する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S19"
+      ],
+      "sources": [
+        {
+          "title": "Amazon ECR の管理型署名の適用時点",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/managed-signing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
