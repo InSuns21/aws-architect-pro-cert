@@ -3476,6 +3476,281 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-64",
+      "task": "5.1",
+      "stem": "基盤チームは、CloudFormation で管理する本番スタックの更新を運用者が審査する。特に DB が置き換えられる変更を実行前に見つけたい。更新の操作自体は審査が終わるまで開始しない。どの方式が適切か。",
+      "options": [
+        "テンプレートを構文検証し、検証結果から置き換えの有無を判定してから更新する。",
+        "更新の変更セットで削除・置き換え予定を確認し、審査が済んだ変更セットだけを実行する。",
+        "既存スタックのドリフトを検出し、新テンプレートで起こる置き換えもその結果で判断する。",
+        "本番スタックを更新してイベントを保存し、更新完了後に置き換えの有無を審査する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "構文が正しくても、プロパティの変更によって置き換えが発生し得る。",
+        "作成と実行を分けられる。表示される影響を確認しても、実行時の成否を保証するものではない。",
+        "ドリフト検出は既存定義と実構成の差を確認する。提案更新による変化は変更セットで調べる。",
+        "更新後のイベントでは、事前の判断ができない。"
+      ],
+      "en": {
+        "stem": "A platform team requires operators to review updates to a production CloudFormation stack. They need to detect potential database replacement before any changes begin. Which approach fits?",
+        "options": [
+          "Validate the template syntax and use its validation result to identify replacement before updating.",
+          "Inspect planned deletions and replacements in an update change set and execute only the reviewed change set.",
+          "Detect drift on the existing stack and rely on those results to determine which resources the new template replaces.",
+          "Update the production stack, retain the events, and review replacements after the update completes."
+        ],
+        "rationales": [
+          "Valid syntax does not rule out replacements caused by changing properties.",
+          "Change-set creation is separate from execution. The preview describes impact but does not guarantee runtime success.",
+          "Drift detection compares current declared and actual state; a change set previews a proposed update.",
+          "Post-update events cannot inform approval before changes occur."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — Drift detection",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-12",
+      "task": "1.3",
+      "stem": "製紙工場は構内の機械に接続する既存 EC2 アプリを置きたい。工場外への回線が切れても、起動済みのアプリのデータ処理は構内だけで継続する。通常時の EC2 管理には AWS の API を使い、障害時は新規起動やリージョンサービスの利用まで求めない。機械と計算機が構内にあることが必須の場合、どの構成が適切か。",
+      "options": [
+        "構内Outpostsでアプリを動かし、処理が必要とするデータベースはリージョンに配置する。",
+        "リージョンのEC2でアプリを動かし、工場とのVPNを二本に増やして通信を維持する。",
+        "Outpostsで既存アプリと必要データを構内に置き、機械への経路はローカルゲートウェイを使う。",
+        "近隣Local Zoneにアプリを置き、外部の専用線を経由して工場機械に接続する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "計算機が構内でも、処理が必須のリージョン上の DB に到達できなくなる。",
+        "トンネル数を増やしても共通の外部経路が失われれば届かず、計算機も構内に置かれない。",
+        "ローカル経路によるデータ処理と、サービスリンクに依存する管理操作を分ける。起動済み処理を構内だけで継続する条件に合う。",
+        "距離が短くても計算機は工場外にあり、外部回線が切れると接続できない。"
+      ],
+      "en": {
+        "stem": "A paper mill needs to place an existing EC2 application that connects to factory machinery. Already-running application data processing must continue within the site if the outside link fails. Normal EC2 administration should use AWS APIs; launches and Regional services are not required during the outage. Both machinery and compute must be on the premises. Which architecture fits?",
+        "options": [
+          "Run the application on on-premises Outposts but place the database required for processing in the Region.",
+          "Run the application on Region-based EC2 and maintain connectivity using two VPNs from the factory.",
+          "Keep the application and required data on Outposts at the site and route access to equipment through the local gateway.",
+          "Run the application in a nearby Local Zone and connect equipment over an external dedicated link."
+        ],
+        "rationales": [
+          "Local compute does not preserve processing when a mandatory Regional database is unreachable.",
+          "Extra tunnels cannot survive loss of their shared outside path, and compute is not on site.",
+          "This separates local data-plane processing from administration that depends on the service link, fitting continuity of already-running local work.",
+          "Proximity does not put compute on the site or make the external connection unnecessary."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — How it works",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — Local gateway",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/outposts-local-gateways.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Outposts — Workload continuity",
+          "url": "https://docs.aws.amazon.com/outposts/latest/network-userguide/workload-continuity.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-68",
+      "task": "5.2",
+      "stem": "会計の生成 AI アプリはモデル変更を自動リリースする前に、業務質問への正確さと書式の退行を検出したい。承認済みの質問と参照回答を利用でき、各リリース候補を同じ基準で比較する。どの工程が最も適切か。",
+      "options": [
+        "共通の承認済みデータでBedrock評価と形式検査を実施し、事前に定めた基準を下回れば展開を止める。",
+        "候補ごとに生成した回答をその候補の参照回答とし、一致率でリリース間を比較する。",
+        "本番へ全量を展開し、利用者から届いた問い合わせ件数で正確さと書式を判定する。",
+        "モデル候補の処理時間と計算使用率を測り、低遅延なら回答形式と正確さも合格にする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "同一の入力と基準で評価し、比較結果をリリース条件に利用できる。個別の書式要件は別の決定的な検査でも確認する。",
+        "評価対象に合わせて答えを変えると独立した正しさの尺度にならない。",
+        "展開前に退行を検出するという要件に反する。",
+        "速度の指標は回答の正確性・書式の判定を代替しない。"
+      ],
+      "en": {
+        "stem": "An accounting generative AI application must detect regressions in factual accuracy and formatting before automatically releasing model changes. The team has approved prompts and reference answers and must compare each candidate against the same criteria. Which stage should it add?",
+        "options": [
+          "Run Bedrock evaluations and format checks on a shared approved dataset and block deployments that miss predefined criteria.",
+          "Treat each candidate's generated answers as its own reference answers and compare match rates across releases.",
+          "Deploy a candidate to all production traffic and judge accuracy and format from the number of support requests.",
+          "Measure candidates' latency and resource usage and pass their format and accuracy if latency is low."
+        ],
+        "rationales": [
+          "A consistent dataset and criteria support regression comparisons and a release gate. Deterministic checks can enforce exact formatting requirements.",
+          "Changing reference answers to match candidates removes independent measurement.",
+          "This checks only after rollout and violates the pre-release requirement.",
+          "Performance metrics do not establish answer accuracy or format correctness."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Evaluations",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Prompt datasets",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-58",
+      "task": "4.3",
+      "stem": "設計会社は、業務アカウントの侵害や誤操作後にも EBS のバックアップを復元できるようにしたい。両アカウントは同一のAWS組織にあり、EBSバックアップを別アカウントへコピーできる条件を満たしている、業務管理者に復旧側のコピーを削除させない。さらに、保存の成功だけでなく復元にかかる時間も定期的に記録したい。適切な対応を二つ選べ。",
+      "options": [
+        "バックアップ作成ジョブの成功と完了時間を記録し、復元した場合の所要時間として扱う。",
+        "独立した復旧アカウントへコピーし、業務側がそのコピーを削除できないよう権限を分ける。",
+        "本番EBSに保護用のタグを付け、同じ権限を持つ管理者によるコピーの削除もタグだけで防ぐ。",
+        "AWS Backupの復元テストを定期実行し、実際の復元時間と必要な検証結果を記録する。",
+        "業務ロールが管理する同一アカウントの別保管庫へコピーし、業務ロールの権限を引き継ぐ。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "作成に成功したことと、必要時間内に復元できることは別である。",
+        "業務側の管理権限と復旧コピーの管理を分けるため、一つのアカウントの侵害に依存しない。",
+        "タグの変更だけではバックアップコピーの権限分離や復元の試験は行われない。",
+        "定期的な復元テストで、復旧ポイントが使えるかと処理時間の実測を確認できる。",
+        "保管先の名前が違っても、業務管理者の削除権限が共通なら要求された権限分離にはならない。"
+      ],
+      "en": {
+        "stem": "A design company must be able to restore EBS backups after a compromised workload account or operator error. Both accounts are in the same AWS organization and meet the requirements for cross-account copying of these backups. Workload administrators must not be able to delete recovery copies. The company wants regular evidence of actual restore duration. Which TWO actions meet these requirements?",
+        "options": [
+          "Log successful backup jobs and use their completion times as estimates of time required to restore.",
+          "Copy backups to a separate recovery account and separate permissions so workload administrators cannot delete its copies.",
+          "Tag production EBS volumes as protected and rely on tags alone to stop administrators with unchanged permissions from deleting copies.",
+          "Run AWS Backup restore tests on a schedule and record actual restore time and verification results.",
+          "Copy to another vault in the same account, still managed with permissions controlled by the workload role."
+        ],
+        "rationales": [
+          "Backup success does not measure the time required to restore.",
+          "Separating backup administration from the workload account prevents workload permissions from controlling recovery copies.",
+          "Tags alone neither isolate copy permissions nor exercise restore.",
+          "Periodic restore tests measure duration and check whether recovery points can be used.",
+          "A separate vault name does not isolate privileges when the same workload administrator controls deletion."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup — Cross-account copies",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup — Restore testing",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-47",
+      "task": "3.3",
+      "stem": "共通 EKS クラスターの EC2 ノードを複数チームの Pod（アプリ配置単位）が共有する。財務部はノード費用を一律で割らず、コンテナの CPU やメモリーの使い方に応じて按分したい。既存の費用明細を CUR 2.0 として取得しており、対象クラスタには対応する CloudWatch Container Insights が有効で、独自の利用量収集コードは追加しない。どの方式が適切か。",
+      "options": [
+        "Cost Categoriesでチームを分類し、カテゴリのルールだけで共有ノードのCPU・メモリーを測る。",
+        "各EC2ノードに単一のチームタグを付け、そのノードの費用をタグのチームだけに配賦する。",
+        "EKSの分割費用配賦に既存のContainer Insightsを使い、CUR 2.0でPodの分割明細を出す。",
+        "チームごとにAWS Budgets通知を設定し、ノードの利用が分割された明細として使う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "費用明細の分類と利用量の計測は異なる。共有 CPU などに応じた明細を得るには分割配賦機能を使う。",
+        "一つのノードに複数チームが混在すると、ノードのタグだけでは Pod の消費に応じた配賦ができない。",
+        "分割明細は共有ノードの消費情報をコンテナ側に配分する。親の総額と分割した明細を重複して合計しないようにする。",
+        "予算の監視は共有リソースの費用明細を分割しない。"
+      ],
+      "en": {
+        "stem": "EC2 nodes in a shared EKS cluster run Pods for multiple teams. Finance wants to apportion node costs using container CPU and memory utilization rather than a flat split. The organization already exports CUR 2.0, supported CloudWatch Container Insights is enabled on the cluster, and no custom usage collector may be added. Which design meets the requirements?",
+        "options": [
+          "Classify teams with Cost Categories and use its rules alone to measure CPU and memory on shared nodes.",
+          "Put one team tag on each EC2 node and allocate all its costs to the one tagged team.",
+          "Use the existing Container Insights feed for EKS split cost allocation and export Pod-level split line items in CUR 2.0.",
+          "Set up team-specific AWS Budgets alerts and use them as line items allocating shared node usage."
+        ],
+        "rationales": [
+          "Cost categorization does not measure usage or generate container-level metering.",
+          "A node tag cannot allocate by pod consumption when multiple teams share the node.",
+          "Split records allocate shared compute costs to container resources. Do not double-count both the parent total and its allocated children.",
+          "Budget monitoring does not create split resource costs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS CUR — Split cost allocation data",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Billing — Cost Categories",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "分割費用配賦にCloudWatch Container Insightsを使う",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data-cloudwatch.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
