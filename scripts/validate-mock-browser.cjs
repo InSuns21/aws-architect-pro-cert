@@ -34,6 +34,7 @@ const makeFixture = () => ({
     const waitText = async (t) => panel.getByText(t,{exact:true}).first().waitFor();
     await page.route('**/mocks/A.json',r=>r.fulfill({json:makeFixture()}));
     await page.route('**/mocks/B.json',r=>r.fulfill({status:404,body:''}));
+    await page.route('**/mocks/A2.json',r=>r.fulfill({status:404,body:''}));
     await page.clock.install({time:now});
     await page.goto(base+'#mock-A',{waitUntil:'domcontentloaded'});
     await click('開始');
@@ -85,6 +86,8 @@ const makeFixture = () => ({
     await waitText('時間切れで提出しました。');
     await waitText('正答 1 / 75（1%）');
     await page.locator('a[href="#mock"]').first().click();
+    await panel.getByRole('link',{name:'模試 B',exact:true}).waitFor();
+    assert.equal(await panel.getByRole('link',{name:'模試 A（改訂版）',exact:true}).count(),0);
     await panel.getByRole('link',{name:'模試 B',exact:true}).click();
     await waitText('準備中');
     assert.equal(await panel.getByRole('button',{name:'開始',exact:true}).count(),0);
@@ -110,5 +113,50 @@ const makeFixture = () => ({
     await desktop.locator('#mock input').first().check();
     assert(await desktop.locator('#mock input').first().isChecked());
     console.log('desktop: direct entry from Day 27 and usable in-memory operation with storage failure passed');
+    for (const width of [360,1280]) {
+      const versionPage = await browser.newPage({viewport:{width,height:850}});
+      const before = makeFixture();
+      const edited = structuredClone(before);
+      edited.id = 'A2';
+      for (const q of edited.questions) q.id = q.id.replace(/^A-/, 'A2-');
+      edited.questions[0].stem += ' 改訂版';
+      const oldKey = 'sap03-mock-v1-A', newKey = 'sap03-mock-v1-A2';
+      const errors=[];
+      versionPage.on('pageerror',e=>errors.push(e.message));
+      await versionPage.route('**/mocks/A.json',r=>r.fulfill({json:before}));
+      await versionPage.route('**/mocks/A2.json',r=>r.fulfill({json:edited}));
+      await versionPage.goto(base+'#mock-A');
+      const mock=versionPage.locator('#mock');
+      const clickVersion=name=>mock.getByRole('button',{name,exact:true}).click();
+      await clickVersion('開始');
+      await mock.locator('input').nth(1).check();
+      const saved = await versionPage.evaluate(k=>localStorage.getItem(k),oldKey);
+      await mock.getByRole('link',{name:'模試 A（改訂版）',exact:true}).click();
+      await clickVersion('開始');
+      assert.equal(await mock.locator('input:checked').count(),0);
+      await mock.locator('input').nth(2).check();
+      const newSaved = await versionPage.evaluate(k=>localStorage.getItem(k),newKey);
+      assert(newSaved && newSaved !== saved);
+      await versionPage.reload();
+      assert(await mock.locator('input').nth(2).isChecked());
+      assert.equal(await versionPage.evaluate(k=>localStorage.getItem(k),oldKey),saved);
+      await mock.getByRole('link',{name:'← 総合模試',exact:true}).click();
+      await mock.getByRole('link',{name:'模試 A（初版）',exact:true}).click();
+      await mock.getByRole('heading',{name:'模試 A（初版）',exact:true}).waitFor();
+      assert(await mock.locator('input').nth(1).isChecked());
+      await clickVersion('提出'); await clickVersion('提出を確定');
+      await mock.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      await versionPage.goto(base+'#mock-A2');
+      await mock.getByRole('heading',{name:'模試 A（改訂版）',exact:true}).waitFor();
+      await mock.locator('input').nth(2).waitFor();
+      assert(await mock.locator('input').nth(2).isChecked());
+      await versionPage.goto(base+'#mock-A');
+      await mock.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      assert.equal(await versionPage.evaluate(k=>localStorage.getItem(k),newKey),newSaved);
+      assert(await versionPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);
+      await versionPage.close();
+      console.log(width,'mock A and A2: old resume and score preserved, new attempt isolated');
+    }
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
