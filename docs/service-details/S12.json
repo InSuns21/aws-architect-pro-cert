@@ -1,0 +1,473 @@
+{
+  "id": "S12",
+  "status": "complete",
+  "overview": "Amazon API GatewayはアプリのAPIを公開・保護し、必要な処理先へ要求を渡すサービスです。REST・HTTP・WebSocketの違いを、利用者側の入口、認証、処理先への経路、応答の維持で見分けます。",
+  "understanding": [
+    "クライアントからの要求をルートまたはメソッドで選び、統合先へ渡す。ステージは公開環境、業務認可は処理先でも確認する。",
+    "Private REST APIは利用側の入口を制御し、VPC Linkは処理先への非公開接続を担う。両者は同じ設定ではない。"
+  ],
+  "memorization": [
+    "REST APIのキャッシュ：ステージで有効化し、既定でGETを対象。応答の再利用時間（TTL）は既定300秒、最大3,600秒。キャッシュ容量に課金され、命中は保証されない。",
+    "キャッシュキー：応答を区別する値。商品IDなど応答を変える項目を含める。個人や組織ごとに異なる応答は、共用キャッシュを無効にするのが安全。",
+    "利用プランとAPIキー：キーは利用者を区別し、利用量の集計・制限を適用するための識別子。認証の代わりにはしない。利用プランによる消費上限の適用は保証されない。",
+    "Private REST API：呼び出し側はexecute-apiのインターフェイスVPCエンドポイント（公開インターネットを通らないAWSサービスの接続口）を使う。APIのリソースポリシー（API側の許可設定）で対象VPCや接続口を絞る。",
+    "VPC Link V2：処理先へ向かうための専用接続。RESTはALB・NLB、HTTPはALB・NLBのほかAWS Cloud Map（処理先の発見サービス）に統合できる。",
+    "待ち時間：HTTP API統合の上限は30秒。通常のREST統合は29秒が既定の上限で、Regional/Privateでは引き上げを申請できる。RESTの対応プロキシ統合で応答を順次返すStreamingは別枠で最大15分。",
+    "WebSocketの接続：接続は最大2時間、通信のない状態では10分で切断。接続時の $connect で独自認証を行い、その後のメッセージ処理でも業務認可を行う。"
+  ],
+  "comparisons": [
+    "Application Load Balancer：既存のコンテナやサーバーに複数のWeb経路を割り振り、正常性を監視。Lambdaを対象にすることも可能。 稼働時間と処理負荷に応じた料金。APIキー別の利用プランやAPIの段階公開などは別で実装。",
+    "CloudFront：利用者に近い場所で共通応答を再利用・配信。S3、ALB、地域別REST APIを配信元にできる。 API Gatewayの業務認可を置き換えない。個人データのキャッシュ条件や配信元への直アクセスも設計。",
+    "Lambda関数URL：単一のLambdaをHTTPSで直接呼ぶ簡潔な入口。別のサービスで経路・認可を管理する場合など。 関数URLの認証方式はAWS_IAMまたはNONE。複数APIのルートや利用プランが要る場合はAPI Gatewayを比較。"
+  ],
+  "cases": [
+    "社内在庫APIはPrivate REST APIへの接続口とAPIポリシーを絞り、VPC Link V2で内部ALBへ処理を渡す。認証と到達性、統合先のエラーを分けて監視。",
+    "注文通知はWebSocket接続IDを保存し、所有権を検証してManagement APIで通知。切断しても正本状態から最新情報を取得できるようにする。"
+  ],
+  "pitfalls": [
+    "VPC Linkを設定するとAPIも非公開になる。 → VPC Linkは処理先への接続。クライアント側の非公開入口にはPrivate REST APIとインターフェイスVPCエンドポイントを使う。",
+    "JWTが必要ならHTTP API一択。 → 現行のREST APIもJWT対応。WAF・利用プラン・非公開入口の必要性で選ぶ。",
+    "APIキーを使えば本人確認でき、利用料金にも厳密な上限を付けられる。 → キーは利用量の識別。認証はJWT・IAM等。利用プランは厳密な上限ではない。",
+    "Lambdaが30分動くので同期HTTP APIも30分待てる。 → HTTP APIは統合先を最大30秒まで待つ。業務処理を受付後に分けるか、REST Streaming等の要件を再検討する。",
+    "WebSocketで一度認証すれば、以後すべての注文を自由に取得できる。 → 接続の認証と注文ごとの認可は別。切断・再接続とトークンの期限も業務側で扱う。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "入口・公開版・処理先を区別する",
+      "body": "API Gatewayは、クライアントからの要求を受け、認証や経路選択をしたうえでLambdaや既存のHTTPサーバーへ渡す管理型の入口です。業務の処理やデータ保存そのものは統合先が担います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に覚える用語",
+          "rows": [
+            [
+              "用語",
+              "意味と例"
+            ],
+            [
+              "APIとHTTP",
+              "APIはシステムの呼び出し口。HTTPはWebで要求と応答を交換する方式。例：GET /orders は注文一覧を取得する要求。"
+            ],
+            [
+              "ルート・メソッド",
+              "どの要求をどこに渡すかの設定。HTTP APIでは通常「動作名のGETなど＋パス」がルート。REST APIではパスをリソース、その上の動作をメソッドと呼ぶ。"
+            ],
+            [
+              "統合（Integration）",
+              "選んだ要求を処理先（バックエンド）へ渡す設定。例：Lambdaを呼び、その結果を返す。"
+            ],
+            [
+              "デプロイとステージ（Stage）",
+              "デプロイはAPI設定を使える版にすること。ステージは、その版を公開する名前付き環境（例：prod）。HTTP APIは自動デプロイを設定できる。"
+            ],
+            [
+              "認証と認可（Authorizer）",
+              "認証は呼び出し元を確かめ、認可はその操作を許可するかを決める。オーソライザーは入口で判定する機能。注文が本人の所有物かは業務処理でも確認する。"
+            ],
+            [
+              "双方向通信（WebSocket）",
+              "一度つないだまま、利用者とサーバーの双方からメッセージを送れる。例：進捗が変わったらサーバーから通知。"
+            ],
+            [
+              "VPC・ALB・NLB",
+              "VPCはAWS内の専用ネットワーク。ALBはHTTPの内容に応じて振り分ける負荷分散装置、NLBは主に接続単位で振り分ける負荷分散装置。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "誰が何を運用するか",
+          "rows": [
+            [
+              "担当",
+              "内容"
+            ],
+            [
+              "AWS",
+              "入口の基盤と処理能力の拡張、設定された経路・認証などの実行。"
+            ],
+            [
+              "利用者",
+              "公開範囲・認証・権限、ルートと処理先、スロットリング（要求数の抑制）、ログ、再試行、料金や下流の能力。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "単にHTTP通信なら必ず必要ではない",
+          "text": "既存Webアプリに経路分岐や負荷分散だけを追加するなら、Application Load Balancer（ALB）も比較。静的ファイルを世界に配るならCloudFrontとS3が適します。"
+        }
+      ]
+    },
+    {
+      "key": "types",
+      "title": "REST・HTTP・WebSocket APIを選ぶ",
+      "body": "まず要求・応答型か継続接続型かを判断します。要求・応答型なら、非公開の入口や利用者別の制御が必要かを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "3種類の選択",
+          "rows": [
+            [
+              "種類",
+              "採用する条件",
+              "判断上の制約"
+            ],
+            [
+              "REST API",
+              "非公開APIの入口、AWS WAF（Web攻撃を判定・遮断するサービス）、リクエスト検証、APIキー別の利用プラン、ステージキャッシュが必要。",
+              "Regional・エッジ最適化・Privateの入口。2026年11月から署名付きトークンJWTを直接検証できる。"
+            ],
+            [
+              "HTTP API",
+              "JWTやAWSの権限管理（IAM）で認可し、LambdaやHTTPサーバーへ簡潔に接続する。比較的低いリクエスト単価を重視。",
+              "入口をPrivateにはできない。VPC内の処理先へつなぐことは可能。REST APIの利用プラン・標準キャッシュ・直接のWAF連携はない。"
+            ],
+            [
+              "WebSocket API",
+              "チャット・進捗・注文状態を、既存の接続を使いサーバー側からも送る。",
+              "接続IDと認可状態を別に管理。短時間の単方向通知ならHTTPでの状態取得や別の通知方式も比較。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "JWTはHTTP APIだけの機能ではない",
+          "text": "JWT（JSON Web Token）は発行元が署名した情報の入れ物です。現在はRESTでもHTTPでも、発行元・宛先・期限・必要な許可範囲（scope）を検証できます。従来のREST構成にあるCognito専用認証やLambda独自認証と区別します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "設計で効く仕様を覚える",
+      "body": "試験ではAPI Gateway自体の上限と、接続先や呼び出し元の上限を混同しないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "公開・認証・キャッシュの仕様",
+          "rows": [
+            [
+              "項目",
+              "覚えること"
+            ],
+            [
+              "REST APIのキャッシュ",
+              "ステージで有効化し、既定でGETを対象。応答の再利用時間（TTL）は既定300秒、最大3,600秒。キャッシュ容量に課金され、命中は保証されない。"
+            ],
+            [
+              "キャッシュキー",
+              "応答を区別する値。商品IDなど応答を変える項目を含める。個人や組織ごとに異なる応答は、共用キャッシュを無効にするのが安全。"
+            ],
+            [
+              "利用プランとAPIキー",
+              "キーは利用者を区別し、利用量の集計・制限を適用するための識別子。認証の代わりにはしない。利用プランによる消費上限の適用は保証されない。"
+            ],
+            [
+              "Private REST API",
+              "呼び出し側はexecute-apiのインターフェイスVPCエンドポイント（公開インターネットを通らないAWSサービスの接続口）を使う。APIのリソースポリシー（API側の許可設定）で対象VPCや接続口を絞る。"
+            ],
+            [
+              "VPC Link V2",
+              "処理先へ向かうための専用接続。RESTはALB・NLB、HTTPはALB・NLBのほかAWS Cloud Map（処理先の発見サービス）に統合できる。"
+            ],
+            [
+              "待ち時間",
+              "HTTP API統合の上限は30秒。通常のREST統合は29秒が既定の上限で、Regional/Privateでは引き上げを申請できる。RESTの対応プロキシ統合で応答を順次返すStreamingは別枠で最大15分。"
+            ],
+            [
+              "WebSocketの接続",
+              "接続は最大2時間、通信のない状態では10分で切断。接続時の $connect で独自認証を行い、その後のメッセージ処理でも業務認可を行う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Streamingとジョブ受付は別",
+          "text": "Streamingは分割した応答を同じ接続に順次返します。長時間ジョブの耐障害性には、受付後に接続を切り、結果取得手段を別途設ける方が適する場合があります。"
+        },
+        {
+          "type": "note",
+          "title": "利用者と処理先の証明書も別",
+          "text": "相互TLS（mTLS）は接続する双方が証明書を提示する方式です。クライアントからAPIへの認証設定と、REST APIが処理先にACM（AWS Certificate Manager）の証明書を提示する設定は別。後者は2026年9月に対応しました。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "API管理・負荷分散・配信の使い分け",
+      "body": "経路を選ぶだけなら軽い構成で足ります。複数の機能が必要なときは、重複する機能のためにサービスを増やさないよう比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補と維持コスト",
+          "rows": [
+            [
+              "候補",
+              "適する要件",
+              "制約・費用・運用"
+            ],
+            [
+              "API Gateway",
+              "クライアント向けAPIのアクセス判定、公開ステージ、サービス統合など。",
+              "APIの種類により呼び出し数、通信量、設定したキャッシュ等に課金。公開範囲と処理先の制限を設計。"
+            ],
+            [
+              "Application Load Balancer",
+              "既存のコンテナやサーバーに複数のWeb経路を割り振り、正常性を監視。Lambdaを対象にすることも可能。",
+              "稼働時間と処理負荷に応じた料金。APIキー別の利用プランやAPIの段階公開などは別で実装。"
+            ],
+            [
+              "CloudFront",
+              "利用者に近い場所で共通応答を再利用・配信。S3、ALB、地域別REST APIを配信元にできる。",
+              "API Gatewayの業務認可を置き換えない。個人データのキャッシュ条件や配信元への直アクセスも設計。"
+            ],
+            [
+              "Lambda関数URL",
+              "単一のLambdaをHTTPSで直接呼ぶ簡潔な入口。別のサービスで経路・認可を管理する場合など。",
+              "関数URLの認証方式はAWS_IAMまたはNONE。複数APIのルートや利用プランが要る場合はAPI Gatewayを比較。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：社内からのみ在庫APIを呼ぶ",
+      "body": "「誰が入口を呼べるか」と「入口が非公開の処理先へどう届くか」は別々の要件です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "通信と権限を順に確認する",
+          "ordered": true,
+          "items": [
+            "接続経路が確保された利用側VPCから、インターフェイスVPCエンドポイント（閉じたネットワークからAWSサービスへ入る接続口）経由でPrivate REST APIを呼ぶ。",
+            "APIのリソースポリシーで指定のVPCエンドポイントだけを許可する。必要なら接続口自体のポリシーも絞り、メソッドではIAM署名などで利用者を認証する。",
+            "API Gatewayから処理側VPCの内部ALBへVPC Link V2で接続。ALBの正常性確認、処理先への通信許可、API・下流の待ち時間を確認する。",
+            "APIのアクセスログと統合先応答時間を観測する。入口で拒否された要求と処理先での障害を分ける。社外にも公開するなら外向け入口を別に設計する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-websocket",
+      "title": "設計例2：注文の進捗をブラウザへ通知する",
+      "body": "ブラウザから確認を繰り返す代わりに、WebSocketで注文の進捗を知らせます。ただし、接続が切れても業務状態は失わない設計にします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "接続と業務状態を別々に扱う",
+          "ordered": true,
+          "items": [
+            "$connect で接続を検証し、接続IDと利用者の対応をDynamoDBに保存する。進捗や閲覧権限の正本は別に保持する。",
+            "通知処理は注文の閲覧権限を確認して、API Gateway Management APIの @connections で対象の接続に送る。通知ロールには必要な execute-api:ManageConnections のみ与える。",
+            "接続を失った場合に返る410（存在していた接続がもうない）を扱い、古い接続情報を除く。$disconnect の通知を必ず受け取る前提にしない。",
+            "利用者は再接続後に最新状態を取得する。費用を比較する場合はメッセージ数・接続時間と、HTTPで確認を繰り返す回数を見積もる。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で切り分ける落とし穴",
+      "body": "入口の種類、処理先への経路、データを守る権限を一つの機能だと思わないことが重要です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤った選択と判断の軸",
+          "rows": [
+            [
+              "よくある誤り",
+              "正しい判断"
+            ],
+            [
+              "VPC Linkを設定するとAPIも非公開になる。",
+              "VPC Linkは処理先への接続。クライアント側の非公開入口にはPrivate REST APIとインターフェイスVPCエンドポイントを使う。"
+            ],
+            [
+              "JWTが必要ならHTTP API一択。",
+              "現行のREST APIもJWT対応。WAF・利用プラン・非公開入口の必要性で選ぶ。"
+            ],
+            [
+              "APIキーを使えば本人確認でき、利用料金にも厳密な上限を付けられる。",
+              "キーは利用量の識別。認証はJWT・IAM等。利用プランは厳密な上限ではない。"
+            ],
+            [
+              "Lambdaが30分動くので同期HTTP APIも30分待てる。",
+              "HTTP APIは統合先を最大30秒まで待つ。業務処理を受付後に分けるか、REST Streaming等の要件を再検討する。"
+            ],
+            [
+              "WebSocketで一度認証すれば、以後すべての注文を自由に取得できる。",
+              "接続の認証と注文ごとの認可は別。切断・再接続とトークンの期限も業務側で扱う。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S12/private-entry-and-integration.svg",
+      "alt": "同じリージョンで利用側VPCのクライアントがexecute-apiのインターフェイスVPCエンドポイントを通り、Private REST APIに要求を送る。API Gatewayは処理側VPCへのVPC Link V2から内部ALBへ接続する。",
+      "caption": "入口を閉じる設定は利用側。処理先へ閉じた経路を設ける設定は処理側。両方が必要な社内APIの例です。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "API Gatewayの仕組み",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RESTとHTTPの比較",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのJWT対応（2026-11-17）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-api-gateway-rest-jwt-authorizers/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのJWTオーソライザー",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-jwt-authorizer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HTTP APIのJWTオーソライザー",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのステージ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-stages.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HTTP APIのステージ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-stages.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのキャッシュ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "利用プランとAPIキー",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Private REST API",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "APIのリソースポリシー",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCエンドポイントポリシー",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-vpc-endpoint-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのVPC Linkによる非公開統合",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/private-integration.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HTTP APIの非公開統合",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST APIのクォータ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HTTP APIのクォータ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "REST応答のストリーミング",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RESTのHTTPプロキシでStreaming",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-streaming-http.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RESTバックエンド側のmTLS対応（2026-09）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/09/amazon-api-gateway-mutual-tls-backend/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WebSocket APIの動作",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WebSocketの接続／切断",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WebSocketの接続IDへの送信",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WebSocket APIのIAM権限",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-control-access-iam.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WebSocket APIのクォータ",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "API Gatewayの料金",
+      "url": "https://aws.amazon.com/api-gateway/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Elastic Load Balancingの料金",
+      "url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Application Load BalancerのLambda統合",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/lambda-functions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda関数URLの認証",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudFrontの配信元",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistS3AndCustomOrigins.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
