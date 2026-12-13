@@ -10,16 +10,16 @@
 
 ## Content
 
-- SAP-C03 (since 2026-11-17), not C02. Audience: renewal candidates with baseline AWS knowledge. Explain trade-offs and constraints rather than elementary definitions.
+- SAP-C03 (since 2026-11-17), not C02. Audience: renewal candidates who may have forgotten foundational AWS knowledge; do not assume recall. Explain basic components, terminology and responsibility boundaries before Professional-level design trade-offs. Full official scope coverage takes precedence over a fixed day count.
 - Verify every technical claim against current AWS primary documentation; record URL, access date and relevant official task/skill. Avoid volatile quota/pricing numbers unless necessary and verified. No real exam dumps; original questions only.
 - Include decision tables, representative architecture, service selection, failure modes, one/multiple-answer questions, every option's rationale, official citations. Separate scored practice percentages from AWS scaled scores.
-- Each day is independently understandable; glossary where necessary. Avoid unnecessary service trivia; emphasize C03 changes.
+- Each day is independently understandable; glossary where necessary. Avoid irrelevant trivia; cover both established AWS fundamentals and C03 changes. See plan/coverage.json; verify every mapped official skill and in-scope service in the actual corpus before claiming comprehensive coverage. Recheck the official guide before the April 2027 exam.
 
 ## Parallel work protocol (v2)
 
 - Read plan/README.md, plan/tasks.json and the target task. Claim one ID by moving its plan to plan_progress in a PR; merge claim before implementation. Branch from latest main. DAY, QUIZ, FLASH, SERVICE, MOCK own separate assets and can execute concurrently. No shared file edits by content workers. See task manifest. Never duplicate claims.
 - DAY only writes lecture JSON and diagrams. QUIZ writes six original Professional-style questions per day, four single-answer with four options and two multiple-response (at least five options). Japanese and English identical in meaning/option order/answer indices, full explanations, sources. MOCK A/B separate 75 questions each. No dumps or copying; refer to official practice question style and REFERENCES.md.
-- FLASH writes actual card arrays in docs/flashcards/XX.json, 20 per normal day and 12 per review day, with specific assigned subtopics, official sources, service IDs when applicable, one fact per card. SERVICE writes docs/service-details/SXX.json, structured understanding/memorization/comparisons/cases/pitfalls with verified citations. AUDIT-SCOPE owns additions to service index and task manifest.
+- FLASH writes actual card arrays in docs/flashcards/XX.json, 20 per normal/supplemental day and 12 per original review day, with specific assigned subtopics, official sources, service IDs when applicable, one fact per card. SERVICE writes docs/service-details/SXX.json, structured understanding/memorization/comparisons/cases/pitfalls with verified citations. AUDIT-SCOPE owns additions to service index and task manifest.
 - Run python3 scripts/validate.py, node --check docs/app.js; perform technical and translation review and browser checks as applicable. Report skipped checks; do not move to plan_done unless completion criteria pass. Plan_done and asset status complete must agree. Record PR, audit and checks. No invented verification.
 
 ## Official diagram assets (required)
