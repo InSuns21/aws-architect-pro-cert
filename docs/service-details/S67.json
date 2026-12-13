@@ -1,0 +1,421 @@
+{
+  "id": "S67",
+  "status": "complete",
+  "overview": "AWS Cost Explorerは費用がなぜ増えたかを探し、AWS Budgetsは決めた水準に近づいたことを知らせます。AWS Data ExportsのCost and Usage Report（CUR）2.0は、配分や月次照合を後日やり直せるように、費用と使用量の明細をAmazon S3へ出力します。速報・原因調査・監査用の計算を、一つの集計画面で済ませないことが設計の出発点です。",
+  "understanding": [
+    "Cost Explorerは請求データを期間、サービス、アカウント、利用タイプなどで絞り、先月との差の原因を絞る。実行中の異常を秒・分で止める道具ではない。",
+    "AWS Budgetsは予算額、使用量、RIやSavings Plansの適用や利用状況を追い、条件に達するとメールやAmazon SNSへ通知できる。通常の費用予算に通知だけを設定しても資源は停止しない。",
+    "AWS Data ExportsのCUR 2.0は時間粒度、列、行条件などを選んだ詳細出力。請求管理アカウントから組織全体を出力し、管理されたS3上で元の明細と計算結果を分ける。"
+  ],
+  "memorization": [
+    "Cost Explorerのデータは通常少なくとも毎日更新。元の請求反映が遅れる行がある。標準の画面は無料、Cost Explorer APIは返るページごとに0.01米ドル。",
+    "Budgetsの通常の情報更新は1日最大3回。予測通知には一般に約5週間の使用履歴が必要。料金発生と通知には時間差がある。",
+    "1つの予算アラートの宛先は最大10メールアドレスと1つのSNSトピック。アクションは自動または手動承認とし、対象サービス・アカウントを確かめる。",
+    "AI費用予算のBedrock停止は、組織管理アカウントで作る条件適合のアカウント単位予算で、SCPにより新しい推論要求を制限。管理アカウント自身や既に動いている処理は止まらない。",
+    "CUR 2.0は組織の管理アカウントから組織全体、メンバーからは自分のアカウント分を出力できる範囲が基本。利用した請求ビューとアクセス条件を固定する。",
+    "CUR 2.0は日次以上で更新。Manifest.jsonは全データファイル配送後に届き、再配送は更新版であって追加取引とは限らない。",
+    "配分タグは資源に付けるだけでは請求集計に使えず、有効化が必要。Cost CategoriesのSplit chargeは同カテゴリ詳細やCSVの配分であり、Cost ExplorerやCURの元明細を書き換えない。"
+  ],
+  "comparisons": [
+    "Cost Explorer 対 CUR 2.0：画面で月次差分を簡単に探すなら前者。部門別の配分根拠の行を保存し、後日同じ表を作るなら後者。後者ではS3の保管料・検索費・権限・更新版の管理が必要。",
+    "Budgets 対 Cost Anomaly Detection：決めた額や利用率で知らせるなら前者、既知でない支出変化なら過去の傾向と比べる後者。どちらも通常の請求データを待つので、分単位で危険な再試行を止めるならCloudWatch等の運用指標と処理側の上限を使う。",
+    "費用配分タグ 対 Cost Categories 対集計後の配分表：ラベル、ビジネス分類、合意された共有費の計算を別レイヤーとする。"
+  ],
+  "cases": [
+    "設計例1：検証環境のEC2月額を担当者の予算で追う。80%予測でSNS通知、異常な再試行の制御はCloudWatchと実行側の上限。実績の追加起動を抑えたい場合のみ対象を絞ったBudget Actionを検証し、権限、通知遅れ、復帰手順を確認する。",
+    "設計例2：管理アカウントがCUR 2.0を中央S3にParquetで配送。Manifestで1回分の配送完了を待ち、当時の明細と配分規則を版として保存。Athenaの読み取りを中央の処理ロールに絞り、部門には必要な集計だけを見せる。再配送は同じ請求月の更新として選び直し、経理の期待総額に照合する。"
+  ],
+  "pitfalls": [
+    "通常のAWS Budgetsの閾値は全AWSサービスを即時に止める契約上の支払上限ではない。Bedrock専用のAI予算停止も対象条件と新規要求に限る。",
+    "Cost Explorerの額と請求書の額に差が出たら、期間、請求ビュー、料金指標、割引・返金・税、更新時刻の違いを先にそろえる。",
+    "Split chargeがCURの行を書き換えるとみなさない。非配賦行を削除せず、根拠を追える別表にする。",
+    "日次配送を新しい明細の追加だと考えて毎回合算しない。Manifestの版を選び、同一請求月は確認した版だけを集計する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "何を知り、いつ判断するか",
+      "body": "例えばEC2の請求が増えたとします。今月どの利用が増えたのか、予算を超えそうか、月末に部門別費用を証明できるかでは、必要なデータと動く人が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの役割",
+          "rows": [
+            [
+              "目的",
+              "第一候補",
+              "受け取るもの"
+            ],
+            [
+              "費用が増えた理由を見つける",
+              "Cost Explorer",
+              "条件で切り分けたグラフ・集計"
+            ],
+            [
+              "承認した範囲を外れる前後で知らせる",
+              "AWS Budgets",
+              "実績または予測の通知。制御は別の設定"
+            ],
+            [
+              "請求明細から社内配分を再計算する",
+              "Data Exports CUR 2.0",
+              "S3の明細ファイルと配送記録"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "請求データと処理中の信号",
+          "text": "費用が請求データに載るまでの遅れがあるため、料金の画面で実行中の異常停止を代替しません。"
+        }
+      ]
+    },
+    {
+      "key": "cost-explorer",
+      "title": "Cost Explorer：増額の要因を切り分ける",
+      "body": "費用担当は前月より高くなった金額を、グラフで分けて調べます。フィルターは見る対象を絞る指定、グループ化は残った行をサービス別などにまとめる指定です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "月次差分を追う手順",
+          "items": [
+            "同じ請求ビュー・期間の長さ・通貨・費用指標にそろえ、サービス別にどこで増えたかを見る。",
+            "増えたサービスに絞り、メンバーアカウントや利用タイプでまとめる。例えばEC2の名称だけで判断せず、計算時間と転送などの料金行を区別する。",
+            "税・返金・割引や契約の前払いが原因なら、実際の請求額を再現する比較と、前払いを利用期間に割り振る比較を分ける。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "費用指標の問いの違い",
+          "rows": [
+            [
+              "見たいこと",
+              "使い方"
+            ],
+            [
+              "支出がどの利用で起きたか",
+              "集計時の費用指標、期間、料金種別を固定し、支払時期・前払いの変化を混ぜない。"
+            ],
+            [
+              "部門ごとの普段の負担",
+              "予約契約の前払いを利用期間へ割り振る償却費用を候補にする。元の請求照合とは結果を分ける。"
+            ],
+            [
+              "複数の組織メンバーを比較",
+              "管理側の分析権限とメンバー自身の閲覧範囲を分け、Cost Explorerを見せるだけでS3の原本アクセスを与えない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "更新と料金",
+          "text": "標準画面の閲覧は無料で、APIは返るページごとに0.01米ドル。通常は少なくとも24時間ごとに更新されますが、上流のデータが遅れることがあります。"
+        }
+      ]
+    },
+    {
+      "key": "budgets",
+      "title": "AWS Budgets：通知と停止を分ける",
+      "body": "AWS Budgetsは費用、使用量、予約割引の利用などが指定した水準を外れるか見ます。SNS（Simple Notification Service）は通知を担当者や連携処理に配送する仕組みです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "通知・制御の選び方",
+          "rows": [
+            [
+              "方式",
+              "使う状況",
+              "注意"
+            ],
+            [
+              "実績アラート",
+              "請求データに載った費用が基準を超えたら連絡",
+              "通常の予算情報は1日最大3回更新。連絡前にも費用が発生する。"
+            ],
+            [
+              "予測アラート",
+              "月内に超えそうな段階で連絡",
+              "予測生成にはおおむね5週間の利用履歴。新しい利用では実績通知も置く。"
+            ],
+            [
+              "Budget Action",
+              "承認後または自動で、ポリシーを適用するなど決めた処置を取る",
+              "IAM（権限管理）やSCP（組織の権限上限）、同じアカウントの対象EC2/RDSなどを条件付きで扱う。再作成や復旧の権限を確認。"
+            ],
+            [
+              "CloudWatch＋実行時の制御",
+              "異常再試行で処理量が跳ねたら数分で止めたい",
+              "請求通知を待たず、回数の指標と同時実行・再試行の上限を使う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "BedrockのAI費用予算は例外条件を持つ",
+          "text": "組織の管理アカウントで、全機能とSCPを有効にし、Bedrockだけ・全モデルを対象としたアカウント単位の予算で停止を有効化できます。上限時はSCPで対象メンバーの新しいモデル推論要求を止めますが、管理アカウントや既に動いている処理は止まりません。個人・グループ単位の予算は通知のみです。 AI予算の情報は利用後数分単位で更新されますが、全リクエストを正確な時刻に止める保証ではありません。"
+        }
+      ]
+    },
+    {
+      "key": "cur",
+      "title": "CUR 2.0：再集計できる明細を保存する",
+      "body": "経理は部門別にどの費用を足したか翌月も説明できる必要があります。CUR（Cost and Usage Report）は料金と使用量の明細で、2.0はAWS Data Exportsから配送します。Parquetは列単位で読みやすいファイル形式で、AthenaはS3上のファイルをSQLで調べるサービスです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配送から監査まで",
+          "rows": [
+            [
+              "段階",
+              "決めること"
+            ],
+            [
+              "抽出",
+              "管理アカウントで組織全体、メンバーは原則自分の分。利用粒度（日・時間など）、必要列、使える場合の資源ID、過剰なスコープを確認。"
+            ],
+            [
+              "配送",
+              "S3の出力先への権限を確認する。データ一式に続くManifest.json（配送ファイルの一覧・条件を記したファイル）で読み取る版を選ぶ。"
+            ],
+            [
+              "更新",
+              "日次以上で更新される。上書きか別ファイルの版保存を選び、同じ請求月の更新前後の行を二重に足さない。"
+            ],
+            [
+              "分析",
+              "元の明細、会計が承認した分類と配分規則、配分結果を保存する。権限を分け、部門へは原本ではなく必要な集計を見せる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "出力日と請求月は別",
+          "text": "今月の出力が新しく届いても、前月の明細が絶対に変わらないとは限りません。締めに使った一覧と版、その後の修正を区別します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "比較：見えるようにする、配分する、知らせる",
+      "body": "費用配分タグは資源に付けた目印を請求集計に使う設定です。Cost Categoriesはアカウントやタグなどを、事業部などの費用区分へ割り当てる規則です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件で決める組合せ",
+          "rows": [
+            [
+              "要件",
+              "採るもの",
+              "採らない・費用や運用"
+            ],
+            [
+              "誰の費用か画面で分ける",
+              "有効化した費用配分タグ＋Cost Explorer。区分を統一するならCost Categoriesも使う。",
+              "タグなしを消さない。分析だけならデータの配送・保管作業は不要。"
+            ],
+            [
+              "共有費を承認済みの規則で分けて再計算",
+              "CUR 2.0を保存し、SQL等で計算。Cost CategoriesのSplit chargeを画面上の比較に使うことは可能。",
+              "Split chargeはCost ExplorerやCURを変更しない。S3保管、SQL検索、再実行の費用と管理が必要。"
+            ],
+            [
+              "普段と異なる増額を探す",
+              "Cost Anomaly Detectionで履歴からずれを見つけ、Cost Explorerで内訳を絞る。",
+              "決められた額だけを常に通知する要件はAWS Budgets。どちらも汎用の即時停止ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "RI・Savings Plansの通知",
+          "text": "利用率は約束した分をどれだけ使ったか、適用範囲は対象となり得る使用のうちどれだけ割引を受けたかです。範囲が低いだけで契約を増やさず、使い残しも見ます。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：遅れに備える運用と、請求照合",
+      "body": "判断する人と処置を決めてから、通知や集計の設定に進みます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "検証環境の月額と誤処理を守る",
+          "items": [
+            "経理には月額の予測80%で通知し、予測履歴不足に備え実績の通知も付ける。SNSと通知先の権限・試験通知を確認する。",
+            "運用当番はCloudWatchの処理量を見て再試行の上限で誤処理を抑える。予算アクションで追加起動を拒否するなら検証環境の対象に絞り、承認と解除を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "共同基盤の費用を部門に配分する",
+          "items": [
+            "管理アカウントでCUR 2.0を中央のS3に出力し、経理用の読み取りロールだけがAthenaで原本を集計する。再実行用に行、配送版、費用指標・配分規則の版を固定する。",
+            "営業・サポートへ別の配分表を渡して合計を元明細に照合する。配送が失敗・遅延したら、前版を新しい確定結果と表示せず、配送状態を調べて更新版から再計算する。月次比較だけ必要になれば、Cost Explorerに簡素化する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "試験直前：数字・条件・確認先",
+      "body": "設定の境界を条件ごとに思い出します。数字は通常の方式と例外を区別し、実機で変わり得る数値は公式資料で確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "覚えておく仕様",
+          "rows": [
+            [
+              "設定",
+              "判断を変える境界"
+            ],
+            [
+              "Cost Explorerの取得",
+              "標準画面の閲覧は無料、APIは1返却ページごとに料金。日次更新が基本で、上流が遅れる行もある。"
+            ],
+            [
+              "通常のBudgetsの予測",
+              "請求データから予測し、約5週間の使用履歴が必要。開始直後は実績も通知に使う。"
+            ],
+            [
+              "予算通知の宛先",
+              "一つのアラートで最大10メールアドレスとSNSトピック1件。通知設定と処置の動作設定は別。"
+            ],
+            [
+              "BedrockのAI費用予算",
+              "対象条件を満たした組織の管理側からSCPで対象メンバーの新しい推論を制限。管理アカウント・実行中の処理は対象外。"
+            ],
+            [
+              "CUR 2.0の配送完了",
+              "Manifestは全ファイルの配送後。版保存の場合も同一請求月の複数版を合算しない。"
+            ],
+            [
+              "請求タグと共有費の配分",
+              "タグは請求側で有効化。Split chargeの配分結果は元のCURの行を変えない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で迷いやすい条件",
+      "body": "名前の似た道具でも、出力と保証は違います。何を最新と呼ぶか、誰に見せるか、いつ止めるかを先に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "言い換えると正しくなる",
+          "rows": [
+            [
+              "誤り",
+              "正しい判断"
+            ],
+            [
+              "予算アラートで請求が上限を超えない",
+              "一般の通知は止めない。アクションがあっても更新遅延・適用外がある。"
+            ],
+            [
+              "費用タグを作れば即日の請求に出る",
+              "有効化し、請求側への反映・未分類を確認する。"
+            ],
+            [
+              "CUR 2.0の日次ファイルを全部足せば正しい",
+              "同じ請求月の更新版が重複し得るためManifestで1版を決める。"
+            ],
+            [
+              "Cost Explorerの値が請求額とずれたら設定ミス",
+              "期間・請求範囲・税・返金・費用指標・更新時刻を先に比較する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 対象範囲",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Explorer の分析・更新・API料金",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Explorer の権限",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Budgets の予算種別・更新",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Budgets の通知と予測履歴",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Budget Actions の設定範囲",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AI予算によるBedrock推論の停止",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-block-bedrock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CUR 2.0の列と時間粒度",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Exportsの組織アカウント範囲",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-organizations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data ExportsのS3宛先と権限",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-s3-bucket.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Exportsの配送更新とManifest",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-export-delivery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "費用配分タグの有効化",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost CategoriesのSplit charge",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Cost Anomaly Detection",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S67/cur-versioning.svg",
+      "alt": "CUR 2.0はデータとManifestをS3へ配送する。Athenaで同じ請求月のうち必要な1版を選び、元明細を残したまま配分と照合を行う。",
+      "caption": "同じ請求月に版Aと版Bが届いても合算しません。Manifestのファイル一覧に基づき、精算で使う1版と規則を記録します。",
+      "section": 4
+    }
+  ]
+}
