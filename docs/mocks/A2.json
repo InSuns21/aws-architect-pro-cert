@@ -1,0 +1,162 @@
+{
+  "id": "A2",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "A2-71",
+      "task": "5.3",
+      "stem": "同一リージョンにある複数部門の CloudWatch Logs を監査アカウントに連続転送する。組織の中央化ルールは利用できないが、各部門が設定を管理できる。監査基盤ではイベントを受けて絞り込むとともに S3 に保管し、同じ転送処理が自分のログを繰り返し送らないようにしたい。どの構成が適切か。",
+      "options": [
+        "監査側の論理宛先を使い、転送コンポーネント自身のログも監査用の同じ購読に含める。",
+        "部門側でS3への時間単位エクスポートを行い、オブジェクト通知で監査処理を起動する。",
+        "部門側の購読から、専用の宛先を作らず監査アカウントのKinesisストリームARNを直接指定する。",
+        "監査側にストリームを指す論理宛先を置き、部門に利用を許可する。購読では転送基盤のログを外す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "転送の実行で生成したログが同じ経路に再び入るため、継続転送を得られても繰り返しを防げない。",
+        "S3への時間帯ごとのエクスポートは取得時刻にまとまりがあり、継続したログの購読ではない。",
+        "アカウントをまたぐKinesisへの購読には受信側で論理宛先を作り、送信元に利用を許可する。",
+        "宛先への利用を限定すれば別アカウントでも継続転送でき、転送基盤自身のログを除外すれば自己再帰を防げる。"
+      ],
+      "en": {
+        "stem": "An audit account needs a continuous feed from CloudWatch Logs in several departmental accounts in the same Region. Organization centralization is not available, but each department can configure its sources. Audit must process the event stream and archive data in S3 without the forwarding workflow recursively shipping its own logs. Which design fits?",
+        "options": [
+          "Use an audit-owned logical destination and put the forwarding components' own logs into the same subscription.",
+          "Export each department's logs to S3 hourly and start the audit processing from object notifications.",
+          "Subscribe departmental groups directly to the audit account's Kinesis stream ARN without creating a logical destination.",
+          "Create an audit-owned logical destination backed by a stream, authorize the departments, and exclude the forwarder's logs."
+        ],
+        "rationales": [
+          "The forwarding components would put their own output back into the same feed, so continuous delivery could recurse.",
+          "Time-bounded S3 exports run in batches and do not provide a continuous log subscription.",
+          "Cross-account subscriptions to Kinesis require an authorized logical destination owned by the recipient.",
+          "The logical destination controls cross-account use and the exclusion prevents the delivery workflow from re-ingesting its own logs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs — Cross-account subscriptions",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs — Recursion prevention",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions-recursion-prevention.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-26",
+      "task": "2.2",
+      "stem": "企業は公開サイトで使っている外部認証局の証明書を Application Load Balancer にインポートしている。外部認証局との契約終了後、公開サーバー証明書を AWS で管理し、自動更新したい。独自ドメインは維持し、会社が公開 DNS を管理できる。最も運用負荷が低い方法はどれか。",
+      "options": [
+        "公開DNSにACM用の検証レコードを作り、既存の外部証明書をALBに付けたままACMの更新対象にする。",
+        "AWS Private CAの新しい公開名向け証明書をALBに関連付け、利用者の端末には認証局を配布しない。",
+        "ALBのリージョンでACM公開証明書を申請する。DNSの検証レコードとALBへの関連付けを維持する。",
+        "ALBのリージョンでACM公開証明書を申請し、初回のDNS検証に成功した時点で検証レコードを削除する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "インポート済み証明書は ACM のマネージド更新対象外。関連付けだけでは更新されない。",
+        "私設認証局の信頼は、公開ブラウザーが既定で信頼する公開認証局とは異なる。",
+        "発行後も DNS 検証と利用中の関連付けを維持すれば、ACM が更新を管理できる。",
+        "検証用レコードは更新時にも使う。発行後に消すと DNS による自動更新を維持できない。"
+      ],
+      "en": {
+        "stem": "A company imports a public website certificate from an external CA into AWS Certificate Manager for an Application Load Balancer. When the external CA contract ends, the company wants AWS-managed public certificates with automatic renewal. It retains its domain and controls public DNS. Which option minimizes operational effort?",
+        "options": [
+          "Add an ACM validation record to public DNS and leave the imported external certificate on the ALB for managed renewal.",
+          "Attach a new AWS Private CA certificate for the public hostname and do not distribute the CA to user devices.",
+          "Request a public ACM certificate in the ALB's Region; retain the DNS validation record and keep the certificate attached.",
+          "Request a public ACM certificate in the ALB's Region and remove its DNS validation record after initial validation."
+        ],
+        "rationales": [
+          "Imported certificates are not eligible for ACM managed renewal merely because they are attached to an ALB.",
+          "A private CA is not a publicly trusted CA in ordinary browser trust stores.",
+          "Continued DNS validation and association with the integrated service allow ACM to manage renewal.",
+          "ACM also uses the validation record for renewal. Removing it can prevent DNS-validated automatic renewal."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM — Managed certificate renewal",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM — DNS validation",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-56",
+      "task": "4.2",
+      "stem": "電力サービスは決済アプリの RTO（復旧までに許される時間）と RPO（失ってよい直近データの時間幅）を定めた。チームは構成を変更するたび、定義済み目標に照らした設計上の弱点を確認し、定期的に実際の復旧を訓練したい。どの運用が適切か。",
+      "options": [
+        "定期訓練でバックアップから実際に復元して所要時間を測る。設計評価は初回の結果を構成変更後も使用する。",
+        "構成変更ごとにCloudTrailで管理操作を棚卸しし、訓練では監査ログが途切れた時間だけで復旧を判定する。",
+        "Resilience Hubで変更後も目標に照らして設計を評価する。定期訓練では実際の復旧時間と復元できたデータの時点を記録する。",
+        "構成変更時にResilience Hubで評価し、定期演習では評価の推定値を集めて実際の復元と切替を省略する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "復元時間を測っても、構成変更による設計上の弱点を再評価していない。",
+        "操作ログの到着の遅れは、アプリの復旧までの時間や失われた業務データの時間幅とは異なる。",
+        "設計の評価と実測は別の証拠。両方を行うことで、構成が目標を満たす見込みと復旧手順の実効性を確認できる。",
+        "推定値では、実際に復元できる時点や権限、依存先を含む切替に要した時間を検証できない。"
+      ],
+      "en": {
+        "stem": "A utility has defined the recovery time objective (RTO) and the tolerable data-loss window (RPO) for its payment application. The team wants to assess design weaknesses against those objectives as architecture changes and periodically rehearse recovery. Which approach fits?",
+        "options": [
+          "Restore from backup in regular drills and measure elapsed time. Keep using the first design assessment after later changes.",
+          "Audit CloudTrail management activity after changes; judge recovery in drills solely by the gap in audit log delivery.",
+          "Reassess changes against the application's goals in Resilience Hub. In regular drills measure recovery duration and the usable recovery point.",
+          "Reassess each change in Resilience Hub. In regular exercises record its estimates without performing a restore or failover."
+        ],
+        "rationales": [
+          "A measured restore does not replace reassessing design weaknesses introduced by architectural changes.",
+          "A gap in audit logs does not measure when application service was restored or what business data was lost.",
+          "Design assessment and measured recovery are distinct forms of evidence. Together they test design fitness and operational execution.",
+          "Estimates alone do not verify the actual usable recovery point, permissions, dependencies, or failover duration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Resilience Hub — Overview",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/what-is.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery objectives and strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
