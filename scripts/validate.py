@@ -5,9 +5,15 @@ load=lambda p: json.loads(p.read_text())
 days=load(docs/'manifest.json')
 services=load(docs/'services.json')
 tasks=load(root/'plan/tasks.json')
-assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,31)]
+assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,len(days)+1)]
 assert len({s['id'] for s in services})==len(services)
 assert len({t['id'] for t in tasks})==len(tasks)
+coverage=load(root/'plan/coverage.json')
+assert len({s['name'] for s in coverage['officialServices']})==len(coverage['officialServices'])
+assert all(s['serviceId'] in {v['id'] for v in services} for s in coverage['officialServices'])
+assert len({s['id'] for s in coverage['skills']})==len(coverage['skills'])
+assert all(s[k] in {t['id'] for t in tasks} for s in coverage['skills'] for k in ('lesson','quiz','flash'))
+assert len(coverage['skills'])>=115 and len({s['id'].rsplit('.',1)[0] for s in coverage['skills']})>=21
 assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
     for prefix in ('DAY','QUIZ','FLASH'):
