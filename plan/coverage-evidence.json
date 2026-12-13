@@ -174,8 +174,8 @@
     "2.3.4": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "d894e05bd8c4677f17bf33a6e12b572b640f8b12",
-      "summary": "公式SAP-C03 2.3.4とOrganizationsのSCP/RCP本体・評価資料を照合。操作するメンバーの上限と対応資源に対する内外のアクセスを分け、管理アカウント・サービスリンクロール・非対応資源の境界、SCP Allowの継承、RCP明示拒否、通常のIAM許可が別に必要であることを、公開講義・日英全肢・技術カードで確認。AWS実環境は未構築。 単独査読の新しい具体例と対応図・制約を改めて照合。",
+      "commit": "84bb18934cc8a384f9be98924f0cf197bb6c9e2a",
+      "summary": "公式SAP-C03 2.3.4とOrganizationsのSCP/RCP本体・評価資料を照合。操作するメンバーの上限と対応資源に対する内外のアクセスを分け、管理アカウント・サービスリンクロール・非対応資源の境界、SCP Allowの継承、RCP明示拒否、通常のIAM許可が別に必要であることを、公開講義・日英全肢・技術カードで確認。AWS実環境は未構築。 単独査読の新しい具体例と対応図・制約を改めて照合。 Day33の開発委任と書類の組織外共有を別に抑える追加事例を再照合。",
       "references": [
         {
           "role": "lesson",
@@ -202,8 +202,8 @@
           "role": "lesson",
           "path": "docs/content/33.json",
           "anchor": "6. SCP・RCP・権限境界・セッション：どこに上限を置くか",
-          "explains": "同じ設計でSCPとRCPを使い、IAMロール単位・セッション単位の別の上限と混同しない。",
-          "sha256": "9a90b08e41c94cd1b3da77c7445d54cb7e0de663b3d45242c85f8107f0456676"
+          "explains": "開発の権限上限は主体、本番書類の組織外アクセスは資源、委任と個々の作業の上限はIAMの境界・セッションとして区別。どれも許可自体を付与しない。",
+          "sha256": "54bc5ff363e86beb1faa82a6c26ddd026889cd0c42820dfacb5e062ae984d498"
         },
         {
           "role": "quiz",
@@ -1104,10 +1104,10 @@
       ]
     },
     "1.1.11": {
-      "status": "partial",
+      "status": "verified",
       "checked": "2026-12-13",
-      "commit": "d894e05bd8c4677f17bf33a6e12b572b640f8b12",
-      "summary": "SAP-C03 1.1.11。Day04のCloudFront FunctionsとLambda@Edgeの実行位置・同一配信オリジンへのネットワーク制限、公開日英のキャッシュ設計、技術カードをAWS公式資料で照合。実AWSは未構築。",
+      "commit": "84bb18934cc8a384f9be98924f0cf197bb6c9e2a",
+      "summary": "SAP-C03 1.1.11。Day04にある公開/利用者固有の性能と配信元保護、CloudFront Functions/Lambda@Edgeの比較に、新規日英の実行位置・本文・外部照会の判断および技術カードを追加して一次資料と照合。AWS実環境なし。",
       "references": [
         {
           "role": "lesson",
@@ -1143,9 +1143,29 @@
           "anchor": "04-F13",
           "explains": "最小TTLが正の場合privateヘッダーだけでは共有保存を防げない。",
           "sha256": "6c31fc748abf0aafb228235456b1dbd5e0fceda5176e8e0393d37d7001f92e5a"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/04.json",
+          "anchor": "04-07",
+          "explains": "同じ動作設定の公開URLは検索前、別経路のPOST本文と公開HTTPSへの2回照会はオリジン転送前。日英全肢で唯一の組み合わせ。",
+          "sha256": "3d995ff697e59ccfa93889a546f663d68e5dd4cee02b203b3aeaf1aa7d44c543"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/04.json",
+          "anchor": "04-F21",
+          "explains": "検索後のオリジンリクエストでは先に使われたキャッシュキーを書き換えられない。",
+          "sha256": "db5884d1846b34ee7623347bb8850610b30700290e58afdb6dc011c902e18cd5"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/04.json",
+          "anchor": "04-F22",
+          "explains": "Functionsで本文読取不可、JSランタイム2.0のネットワーク呼び出しには1回かつ同一配信の登録先という制約。Lambda@Edgeと区別。",
+          "sha256": "72a8bf18eb2e76bab566308b1f9e33fcf5800ed45083573e053b0d520f989439"
         }
-      ],
-      "gap": "REV-DAY04-EDGE-DECISIONSの公開後、閲覧者側・オリジン側、処理条件によってエッジ実行方式を選ぶ日英設問と技術カードを照合する。"
+      ]
     },
     "1.1.12": {
       "status": "verified",
@@ -1180,6 +1200,49 @@
           "anchor": "04-F10",
           "explains": "サーバー起点で既存の接続IDへ送るPostToConnection。",
           "sha256": "e7a6a0f2b4f9fbbffd60bd49bdaf5f2335d987a18c91837370718087e226bf29"
+        }
+      ]
+    },
+    "1.1.13": {
+      "status": "verified",
+      "checked": "2026-12-13",
+      "commit": "84bb18934cc8a384f9be98924f0cf197bb6c9e2a",
+      "summary": "SAP-C03 1.1.13。実際のDay04講義、日英 04-05 全肢、技術カード、AWS公式のCognitoテナント属性・RLS設計・DynamoDBのLeadingKeysとSTSセッションタグを照合。アプリ認証・データ制約・鍵を分離。実AWSなし。",
+      "references": [
+        {
+          "role": "lesson",
+          "path": "docs/content/04.json",
+          "anchor": "5. SaaS：テナントの境界を入口からデータまで保つ",
+          "explains": "Cognitoの検証済み所属、小口の共有RLSと接続の残留、大口のDB/鍵の専用化、誤配送と暗号化の違いを業務ケースで再現。",
+          "sha256": "c63f965b68533bbedadbb59c41c3d7ab619a6f04b8ad2d78e3af46667ec3eb71"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/04.json",
+          "anchor": "04-05",
+          "explains": "キー指定のDynamoDB共有表で信頼されたサーバーが付けたセッションタグとLeadingKeysでDB側に越境拒否を残す。共有条件・暗号化・API後絞り込みの不適合を日英で確認。",
+          "sha256": "0ddba64138284118af37a6ebb631abd281399d1277e158c30d1b03eb1314d874"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/04.json",
+          "anchor": "04-F14",
+          "explains": "スキーマだけを専用化しDBは共有するブリッジ方式。",
+          "sha256": "7c4ac040b08155d55d7546ed32b4f4f90ff58cee2d6665b8ec1074c76d13c22b"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/04.json",
+          "anchor": "04-F15",
+          "explains": "要求本文ではなく、検証済みの本人と契約企業のひも付け。",
+          "sha256": "f5a382c677680cb8136921151706ce4954ffb3c813f9c4a077f7cb0b157e94c2"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/04.json",
+          "anchor": "04-F16",
+          "explains": "許可された操作と、その企業の資源に実行できるかを区別。",
+          "sha256": "24b8fae64b8e01bc8fa827547c4e185e46f4b014ffcda1ac4e550640c68f5d31"
         }
       ]
     }
