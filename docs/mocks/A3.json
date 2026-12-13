@@ -763,35 +763,35 @@
     {
       "id": "A3-15",
       "task": "1.4",
-      "stem": "設計受託会社が複数の顧客へ独自のTCPサービスを公開する。経路にはすでに PrivateLink と Network Load Balancer（NLB）を使い、顧客のVPCには重複するアドレス帯がある。障害調査では接続ごとに顧客が使ったVPCエンドポイントと送信元IPの両方を記録する。接続元の申告値を信頼できず、既存のTCPプロトコルをHTTPへ変更しない。対象システムはNLBだけを受け付けるように隔離し、TCP受信側は必要なら接続の先頭に付くメタデータを読める。どの構成が要件を満たすか。",
+      "stem": "複数の取引先がAWS PrivateLinkで決済サービスへ接続している。各取引先は同じAWSアカウント内に本番用と検証用のVPCを持つが、運営側は申請書に記載されたVPCエンドポイントIDだけを承認する。来月契約が終了する取引先については、今後の申請とすでに承認済みの経路を両方無効にする。ほかの取引先の経路は変更しない。エンドポイントサービスをどう管理するか。",
       "options": [
-        "NLBで送信元IPの保持を有効にし、TCP受信側で到着したIPだけからVPCエンドポイントを推定する。",
-        "NLBターゲットグループでProxy Protocol v2を有効にし、TCP受信側で接続元の情報とエンドポイントIDを読み取る。",
-        "NLBでProxy Protocol v2を有効にし、TCP受信側では送信元IPだけを記録して、エンドポイントIDはIPの対応表から特定する。",
-        "NLBの設定は維持し、PrivateLinkの利用者にTCPのペイロードでIPとエンドポイントIDを申告してもらう。"
+        "契約先に申請を許可し、自動承認する。契約終了時は対象取引先の申請許可と承認済み経路を取り消す。",
+        "契約先に申請を許可し、申請書のIDごとに承認する。契約終了時は対象取引先の申請許可と承認済み経路を取り消す。",
+        "契約先に申請を許可し、申請書のIDごとに承認する。契約終了時は対象取引先の申請許可だけを取り消す。",
+        "契約先に申請を許可し、申請書のIDごとに承認する。契約終了時は対象取引先の承認済み経路だけを取り消す。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "PrivateLink接続ではバックエンドに見えるアドレスはNLBノードのもの。アドレス範囲も重複するため、IPだけでは接続元エンドポイントを特定できない。",
-        "NLBが付けるv2ヘッダーには接続元情報に加えて、PrivateLinkのエンドポイントIDが拡張情報として含まれる。受信側でNLB経路のヘッダーを解釈する。",
-        "異なる顧客が同じ送信元IPを使えるため、対応表ではエンドポイントを識別できない。ヘッダーにあるエンドポイントIDも使う。",
-        "利用者が書いた情報は信頼できるネットワーク経路の情報ではなく、既存ペイロードの仕様変更にもつながる。"
+        "自動承認では、許可された取引先のアカウントから申請された未登録のエンドポイントも接続できる。",
+        "サービス提供側で申請可能な主体の一覧と個々のエンドポイント承認を別々に管理する。契約終了時は主体を一覧から外し、既存の承認済み接続も拒否する。",
+        "申請許可を外しても、すでに承認済みの接続には影響しない。",
+        "既存の接続は無効になるが、許可一覧に残っている取引先からの新規申請は止められない。"
       ],
       "en": {
-        "stem": "An engineering provider exposes a proprietary TCP service to customer VPCs through PrivateLink and a Network Load Balancer (NLB). Some customers use overlapping addresses. Troubleshooting requires recording both the consumer VPC endpoint and the originating IP for each connection. Do not trust client-supplied identifiers or replace the existing protocol with HTTP. Backends accept connections only from the NLB path and can parse additional metadata at the beginning of each TCP connection if needed. Which design meets these requirements?",
+        "stem": "Several partners connect to a payment service through AWS PrivateLink. Each partner has production and test VPCs in the same AWS account, but the service operator must approve only VPC endpoint IDs listed on a request form. One partner's contract expires next month. Block both new requests and previously approved paths from that partner without changing other partners' paths. How should the operator manage the endpoint service?",
         "options": [
-          "Enable client IP preservation and infer the VPC endpoint from only the IP observed by the TCP backend.",
-          "Enable Proxy Protocol v2 on the NLB target group and parse both the source information and endpoint ID at the TCP backend.",
-          "Enable Proxy Protocol v2 but log only its source IP, deriving the endpoint ID from an IP lookup table.",
-          "Keep the NLB settings and have PrivateLink clients declare their IP address and endpoint ID in their TCP payloads."
+          "Allow partner requests and accept them automatically. At expiry, remove the partner's permission to request a connection and reject its accepted connections.",
+          "Allow partner requests and accept only endpoint IDs listed on a request form. At expiry, remove the partner's permission to request a connection and reject its accepted connections.",
+          "Allow partner requests and accept only endpoint IDs listed on a request form. At expiry, remove only the partner's permission to request a connection.",
+          "Allow partner requests and accept only endpoint IDs listed on a request form. At expiry, reject only the partner's accepted connections."
         ],
         "rationales": [
-          "Targets see the NLB node's address on PrivateLink connections, and overlapping networks also prevent identifying the endpoint from an IP alone.",
-          "The NLB's v2 header contains source information and carries the PrivateLink endpoint ID as additional metadata. Parse it on the trusted NLB path.",
-          "Customers can reuse the same source address. An IP lookup cannot replace the endpoint ID included in the header.",
-          "Client declarations are not trusted connection metadata and would also change the existing protocol payload."
+          "Automatic acceptance would also admit an unlisted endpoint requested from an allowed partner account.",
+          "Manage the provider-side principal allowlist and approvals for individual endpoints separately. Remove the principal from the allowlist and reject its existing accepted connections.",
+          "Removing permission to request a connection does not affect previously accepted connections.",
+          "Rejecting accepted connections disables those paths but does not stop new requests from a partner that remains on the allowlist."
         ]
       },
       "sources": [
@@ -801,8 +801,8 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "NLBのターゲットグループ属性とProxy Protocol",
-          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+          "title": "PrivateLinkエンドポイントサービスの設定と承認済み接続",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/configure-endpoint-service.html",
           "checked": "2026-12-13"
         }
       ]
