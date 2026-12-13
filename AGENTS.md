@@ -27,3 +27,11 @@
 - Standard topic days 02–14 and 16–26: at least 20 original cards each, 480 total. Cards live inside that day's JSON as flashcards array; all cards have unique IDs, concise prompt, answer, distinction, task and primary sources with checked dates. Other days may add distinct cards without duplicating the core set.
 - Focus on discriminating facts: ordering scope, policy evaluation, endpoint/replication limitations, pricing dimensions, service capability/constraints, RTO/RPO and typical confusion. Avoid arbitrary volatile numbers; if essential, verify against AWS. One fact per card.
 - Use REFERENCES.md for third-party learning design and coverage, not copied content or authority over AWS docs. Record research in each plan completion note.
+
+## Service reference
+
+- docs/services.json is a fixed initial index (draft study notes), not a shared editing target for lesson workers. Each owning day expands its entries in its own lesson JSON `services` array: {id,detail,sources}. Detail must distinguish conceptual understanding, memorization, common distractors, limitations, availability, cost dimensions and trade-offs. Verify with AWS docs, add the associated flashcards. Audit omitted in-scope services against official list and propose additions separately.
+
+## Official diagram assets (required)
+
+- Use official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) for all AWS service symbols, preferably the current 2026-07-31 official package. Do not redraw, recolor, or use emojis instead of available AWS icons. The initial sample uses unmodified AWS-generated PNGs from [AWS Icons for PlantUML v23.1](https://github.com/awslabs/aws-icons-for-plantuml/tree/v23.1), with attribution; migrate to the latest package when available. External SVG image references may fail in img context, so embed unchanged icon bytes in SVG as data URIs. Document package version, source, copyright/license and icon IDs in the diagram audit. Use labeled arrows and appropriate AWS account/Region/AZ/VPC boundaries; non-AWS conceptual components may use neutral shapes. See docs/diagrams/README.md.

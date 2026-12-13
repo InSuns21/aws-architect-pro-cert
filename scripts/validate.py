@@ -3,6 +3,9 @@ root=pathlib.Path(__file__).resolve().parents[1]
 docs=root/'docs'
 days=json.loads((docs/'manifest.json').read_text())
 assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,31)]
+services=json.loads((docs/'services.json').read_text())
+assert len({s['id'] for s in services})==len(services)
+assert all(s['day'] in {d['id'] for d in days} for s in services)
 all_ids=set()
 flash_ids=set()
 for d in days:
@@ -20,6 +23,11 @@ for d in days:
     if x['status']=='complete':
         target=int(re.search(r'\d+',d['target']).group())
         assert len(x['questions'])>=target and x['sections'] and x['sources'], i
+    if x['status']=='complete':
+        required={s['id'] for s in services if s['day']==i}
+        notes=x.get('services',[])
+        assert required <= {s['id'] for s in notes}, i
+        for s in notes: assert s['detail'] and s['sources']
     cards=x.get('flashcards',[])
     if x['status']=='complete' and (2<=int(i)<=14 or 16<=int(i)<=26): assert len(cards)>=20, i
     for c in cards:

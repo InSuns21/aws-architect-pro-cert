@@ -21,3 +21,5 @@ Settings → Pages → Build and deployment → Deploy from a branch → main /d
 ## 参考教材
 
 [参考サイトと利用方針](REFERENCES.md)。フラッシュカードは端末内に習熟度と次回復習日を保存する。
+
+サービス別逆引き：初期要点一覧と各日で監査した詳細、関連一問一答。AWS構成図は公式アイコンを使用する。
