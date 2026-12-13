@@ -116,9 +116,8 @@ for t in tasks:
             sources(c['sources'])
     elif kind=='service':
         assert x['overview'];sources(x['sources'])
-        # S20 and S21 were already published before the structured service schema.
-        # No new completed service may use the old long-list-only format.
-        if complete and expected not in {'S20','S21'}:
+        # Every completed service uses the structured reading format.
+        if complete:
             assert x.get('sections'), (id,'structured service sections required')
         if 'sections' in x:
             keys=[s['key'] for s in x['sections']]
