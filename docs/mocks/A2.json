@@ -1221,40 +1221,40 @@
     {
       "id": "A2-20",
       "task": "2.1",
-      "stem": "製造グループは外部の従業員 ID 基盤を維持したまま、複数 AWS アカウントへのログインを一元化したい。アカウント割り当てに使う従業員グループは復職・異動に合わせて自動同期し、CLI では短期の認証情報を使う。必要な対応を二つ選べ。",
+      "stem": "多数の部門に同じIAM Identity Centerの許可セットを割り当て、従業員が自部署に割り当てられたEC2インスタンスだけを起動・停止できるようにする。従業員の部署は中央ID基盤で管理し、EC2の部署タグは中央チームだけが変えられる。部門ごとに許可セットを増やさずに制御する対策を二つ選べ。",
       "options": [
-        "外部ID基盤をSAML 2.0でIAM Identity Centerに接続し、既存の従業員認証を使う。",
-        "従業員認証をCognitoのユーザープールに移し、各アカウントの権限もそこで管理する。",
-        "SCIMで利用者とグループを同期し、IAM Identity Centerの許可セットを割り当てる。",
-        "SAMLで認証し、グループの作成と更新は各アカウントの管理者が手動で行う。",
-        "各AWSアカウントで従業員のIAMユーザーとアクセスキーを用意し、CLIに設定する。"
+        "部署をアクセス制御属性に設定し、ログイン時のセッションに部署を引き継ぐ。",
+        "すべての起動・停止を許可し、従業員の画面では他部署のインスタンスを表示しない。",
+        "許可セットで、EC2の部署タグとセッションの部署属性が一致する場合にだけ操作を許可する。",
+        "組織単位ごとに共通タグを付け、リソースと従業員のIAM評価にそのタグが自動で継承されるようにする。",
+        "全従業員に同じ固定タグを割り当て、EC2の部署タグは認可に使用しない。"
       ],
       "correct": [
         0,
         2
       ],
       "rationales": [
-        "外部基盤で本人を認証し、AWS アクセスポータルを使う。認証情報は長期 IAM キーに切り替える必要がない。",
-        "外部基盤を維持する要件に反し、Cognito ユーザープールはアプリの利用者認証に使う。",
-        "SCIM が ID 情報を同期し、許可セットが AWS アカウントで利用できる操作を決める。CLI は割り当てを使った短期セッションを取得できる。",
-        "SAMLは認証連携で、選択肢の手動運用では利用者・グループの変更が自動同期されない。",
-        "人の登録と権限を一元管理できず、短期認証の要件にも反する。"
+        "IAM Identity Centerのアクセス制御属性はセッションタグとしてIAMの権限評価に利用できる。",
+        "画面から隠すだけではCLIやAPIでの起動・停止を拒否しない。",
+        "対象アクションが対応するリソースタグを`aws:PrincipalTag`の部署値と比較すれば、部署が違うリソースの許可を出さない。",
+        "OUへのタグ付けだけでは従業員セッションやEC2インスタンスへタグが自動継承されない。",
+        "固定属性では部署を区別できず、自部署に限定する許可にならない。"
       ],
       "en": {
-        "stem": "A manufacturer wants centralized sign-in to multiple AWS accounts while retaining its external workforce identity provider. Employee groups used for account assignments must sync automatically as people return or change teams. CLI users must use short-lived credentials. Which TWO actions meet the requirements?",
+        "stem": "Many departments share one IAM Identity Center permission set. Employees must be able to start and stop only EC2 instances assigned to their own department. A central identity provider owns employee department data, and only a central team may edit the EC2 department tag. Which TWO actions enforce this without separate permission sets for each department?",
         "options": [
-          "Connect the external identity provider to IAM Identity Center with SAML 2.0 and use the existing workforce sign-in.",
-          "Move workforce authentication to a Cognito user pool and administer permissions for each AWS account there.",
-          "Synchronize users and groups by SCIM and assign IAM Identity Center permission sets.",
-          "Use SAML for sign-in and have each account administrator create and update groups manually.",
-          "Create IAM users with access keys in each AWS account and configure the CLI to use those keys."
+          "Configure department as an access control attribute and pass it into the sign-in session.",
+          "Allow all start and stop actions but hide other departments' instances in the employee interface.",
+          "In the permission set, authorize actions only if the EC2 department tag matches the session's department attribute.",
+          "Tag each organizational unit and rely on that tag being inherited by resources and employee sessions during IAM evaluation.",
+          "Assign all employees the same fixed tag and do not use the EC2 department tags for authorization."
         ],
         "rationales": [
-          "The external provider authenticates employees for the AWS access portal without requiring long-lived IAM keys.",
-          "This replaces the required provider. A Cognito user pool is for application user authentication.",
-          "SCIM synchronizes identity data; permission sets define authorized AWS account access, including temporary CLI sessions.",
-          "SAML federates sign-in, but the proposed manual process does not automatically synchronize user and group changes.",
-          "This does not centralize workforce management and violates the temporary-credential requirement."
+          "IAM Identity Center uses access control attributes as session tags that can participate in IAM policy evaluation.",
+          "Hiding resources in a UI does not deny start or stop through the CLI or API.",
+          "Compare the supported resource tag for the EC2 actions with the department value in `aws:PrincipalTag` to avoid authorizing other departments' resources.",
+          "Tagging an OU alone does not propagate tags to employee sessions or EC2 instances.",
+          "A single fixed attribute cannot distinguish departments or enforce department-only authorization."
         ]
       },
       "sources": [
@@ -1264,13 +1264,18 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "IAM Identity Center — External identity providers",
-          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+          "title": "IAM Identity Center のアクセス制御属性",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/attributesforaccesscontrol.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "IAM Identity Center — Permission sets",
-          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+          "title": "ABAC 用の権限ポリシー",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/configure-abac-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2のアクションとリソース条件キー",
+          "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonec2.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1907,35 +1912,35 @@
     {
       "id": "A2-66",
       "task": "5.2",
-      "stem": "請求 API の Lambda は本番のエイリアス（バージョンを指す名前）から呼ばれる。新バージョンには最初の少量の通信だけを送り、エラー率が許容値を超えたら例外時の手作業なしで旧版へ戻す。問題がなければ全量に広げたい。どの方式が適切か。",
+      "stem": "請求APIのLambdaをCodeDeployで更新する。新バージョンは発行済みだが、入力に対する請求額と応答形式を機械的に検査するまでは本番エイリアスの通信を1件も送ってはいけない。検査が失敗した場合はデプロイを不合格にする。最も適切な構成はどれか。",
       "options": [
-        "本番エイリアスをすべて新版に向け、エラー率のアラームが上がったら旧版へ戻す。",
-        "少量の重みを新版へ向けたエイリアスを手動更新し、エラー時の切り戻しも担当者が行う。",
-        "開発者にテスト用のエイリアスを提供し、本番のエイリアスは全量一度に切り替える。",
-        "CodeDeployでカナリア切替し、CloudWatchアラームで自動復帰する。"
+        "本番エイリアスに少量を流し、新版のエラー率が上がった場合はCloudWatchアラームで戻す。",
+        "`AfterAllowTraffic`で新版の出力を検証し、不合格の場合にCodeDeployへ結果を返す。",
+        "`BeforeAllowTraffic`で本番エイリアスを呼び、従来バージョンの出力を検証結果とする。",
+        "`BeforeAllowTraffic`で発行済みの新版を直接試験し、合否をCodeDeployへ返す。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "切り戻しができても、最初に送る本番通信を少量に絞れない。",
-        "重み付きエイリアスで少量配信はできるが、アラーム時の復帰を手作業にしている。",
-        "テスト用エイリアスでは本番の少量配信を試せず、本番一斉切替となる。",
-        "カナリアは小さな対象から切り替える。警報やデプロイ失敗を戻す条件に設定できる。"
+        "ロールバックはできても、新版の事前検証がない状態で少量の本番通信が届く。",
+        "このフックが実行される時点では、新版へのトラフィック切替が行われた後である。",
+        "切替前の本番エイリアスは検証したい新版を指さない。新版のバージョンを指定して試験する必要がある。",
+        "切替前の検証フックから新版を直接呼び、合否を`PutLifecycleEventHookExecutionStatus`で返す。不合格なら切替を開始しない。"
       ],
       "en": {
-        "stem": "A billing Lambda API is invoked through a production alias, a name that points to a deployed version. It must initially shift only a small fraction of traffic to the new version, revert automatically if the error rate exceeds a limit, and shift all traffic if healthy. Which design fits?",
+        "stem": "CodeDeploy deploys a new published Lambda version for a billing API. Before even one request from the production alias can reach it, an automated test must verify the charge calculation and response format. A failing test must fail the deployment. Which design is most appropriate?",
         "options": [
-          "Send all traffic on the production alias to the new version and revert if an error-rate alarm fires.",
-          "Manually point a small alias weight to the new version and have an operator revert it on errors.",
-          "Give developers a test alias, then switch the full production alias to the new version in one step.",
-          "Use a CodeDeploy canary deployment with automatic rollback on a CloudWatch alarm."
+          "Send a small portion of production alias traffic to the new version and roll back on an error-rate alarm.",
+          "Verify new-version output in `AfterAllowTraffic` and report any failure to CodeDeploy.",
+          "In `BeforeAllowTraffic`, invoke the production alias and use the old version's output as the test result.",
+          "Directly test the newly published version in `BeforeAllowTraffic` and report the result to CodeDeploy."
         ],
         "rationales": [
-          "Even if rollback is available, the initial rollout exposes all production traffic.",
-          "A weighted alias can send partial traffic, but this design makes recovery on an alarm manual.",
-          "A test alias is not a limited production rollout. The proposed production change is all at once.",
-          "Canary deployments expose an initial fraction and can use alarms or failed deployments to trigger rollback."
+          "Rollback is possible, but some production requests would reach the new version before the required test passes.",
+          "This hook runs after traffic has shifted to the new version.",
+          "The production alias still points at the old version before shifting. Test the specific new version.",
+          "Call the new version from the pre-traffic validation hook and report success or failure with `PutLifecycleEventHookExecutionStatus`. Do not start shifting on failure."
         ]
       },
       "sources": [
@@ -1945,18 +1950,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "CodeDeploy — Lambda deployments",
+          "title": "CodeDeploy のAppSpecフック",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "LambdaでのCodeDeploy操作順序",
           "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-lambda.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "CodeDeploy — Deployment configurations",
-          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "CodeDeployのロールバックと再配備",
-          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2670,35 +2670,35 @@
     {
       "id": "A2-15",
       "task": "1.4",
-      "stem": "研究所の複数 VPC は Transit Gateway で接続し、専用の検査 VPC にある AWS Network Firewall で通信を検査する。行きと帰りが異なるアベイラビリティーゾーン（AZ）の検査先に進むことがあり、接続の状態を記憶するルールが片側の通信を落とす。両方向を同じ検査先に通すための変更はどれか。",
+      "stem": "検査VPCのAWS Network Firewallは、TLS通信の行き帰りを同じ検査先に通している。ところがTCP 443を許可する状態を記録しないルールが追加された後、後段に設定した、接続全体を確認する拒否ルールが443番通信に適用されなくなった。経路は正しい。443番を後段で検査する変更はどれか。",
       "options": [
-        "検査VPCでパケットと拒否のログを記録し、行き帰りのTransit Gateway経路は維持する。",
-        "検査VPCのTransit Gateway接続でアプライアンスモードを有効にし、両方向を検査へ経路制御する。",
-        "検査VPCと送信側をピアリングし、帰りのトラフィックをピアリングで直接転送する。",
-        "送信側VPCのTransit Gateway接続だけでアプライアンスモードを有効にし、検査側は変更しない。"
+        "状態を記録する拒否ルールの優先度を上げる。前段の443番ルールの`aws:pass`は維持する。",
+        "前段で443番に一致するパケットを`aws:forward_to_sfe`で、状態を記録する検査へ送る。",
+        "前段の443番ルールを`aws:drop`にし、落としたパケットを後段の許可ルールで復帰させる。",
+        "マッチしなかった場合の既定値だけを`aws:forward_to_sfe`へ変え、443番の`aws:pass`を残す。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "ログは原因を確認する助けになるが、経路の非対称は直らない。",
-        "このモードは一つの通信の往復に同じ検査 VPC 接続の AZ を使う。行きと帰りの経路をそろえると、同じ検査先で状態を追跡できる。",
-        "片方向を検査から外しても、両方向が同一の検査点を通る要件を満たせない。",
-        "接続ごとに同じ AZ を利用させる対象は、検査先を載せている VPC の接続。送信側だけでは検査先は固定されない。"
+        "状態を記録しない前段で許可されたパケットは後段に届かない。後段側の順序を変えても効果がない。",
+        "通信を通す決定をここで確定せず、後段の状態を記録するエンジンに渡す。前提どおり双方向が同じ検査先へ送られる。",
+        "前段で破棄したパケットは後段に到達しないので、後段では復帰できない。",
+        "既定動作が評価されるのは前段の明示ルールに一致しない場合。443番に一致したパケットは引き続き前段を通過する。"
       ],
       "en": {
-        "stem": "Research VPCs connect through Transit Gateway and use AWS Network Firewall in a dedicated inspection VPC. Requests and responses sometimes reach inspection endpoints in different Availability Zones (AZs). Rules that track connection state then drop one direction. What change keeps both directions at the same inspection endpoint?",
+        "stem": "AWS Network Firewall in an inspection VPC already sees both directions of TLS traffic at the same firewall endpoint. After a stateless allow rule for TCP port 443 was introduced, later stateful deny rules no longer apply to those flows. Routing is correct. Which change sends port 443 traffic to stateful inspection?",
         "options": [
-          "Log packets and drops in the inspection VPC while keeping the Transit Gateway routes in both directions unchanged.",
-          "Enable appliance mode on the inspection VPC's Transit Gateway attachment and route both directions through inspection.",
-          "Peer the inspection and source VPCs and use the peering route to forward return traffic directly.",
-          "Enable appliance mode only on the source-side Transit Gateway VPC attachments and leave the inspection attachment unchanged."
+          "Increase the priority of the stateful deny rule and retain `aws:pass` on the earlier port 443 rule.",
+          "Send packets that match port 443 to stateful inspection with `aws:forward_to_sfe` in the stateless rule.",
+          "Replace the earlier port 443 rule with `aws:drop` and let a later stateful allow rule recover those packets.",
+          "Change only the unmatched default action to `aws:forward_to_sfe` and keep `aws:pass` for port 443."
         ],
         "rationales": [
-          "Logs can help identify the problem but do not correct asymmetric traffic paths.",
-          "Appliance mode keeps the inspection VPC attachment's AZ consistent for the life of a flow. Symmetric route tables let the same endpoint track connection state.",
-          "Bypassing inspection in one direction violates the requirement for bidirectional inspection at the same point.",
-          "The attachment whose AZ must remain consistent is in the inspection VPC. Enabling it only on sources does not pin the inspection endpoint."
+          "Packets passed by a stateless rule never reach the stateful stage. Changing rule order only at that later stage does not help.",
+          "This hands off the packets to the stateful engine instead of making a final pass decision. The scenario already ensures symmetric routing.",
+          "A packet dropped by the stateless engine does not reach the stateful engine and cannot be recovered there.",
+          "Defaults apply to packets with no matching stateless rule. Port 443 packets still match the explicit pass rule."
         ]
       },
       "sources": [
@@ -2708,13 +2708,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Network Firewall — Transit gateway attachment",
-          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-tgw-multi-az.html",
+          "title": "Network Firewall の2種類の検査エンジン",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-rules-engines.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Network Firewall — Asymmetric routing",
-          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+          "title": "Network Firewall のルール動作",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/rule-action.html",
           "checked": "2026-12-13"
         }
       ]
