@@ -1,0 +1,343 @@
+{
+  "id": "23",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "23-01",
+      "stem": "会社は CloudFormation で、別リソースとして定義した権限ポリシーと、その権限がないと初期化できない処理リソースを更新する。処理リソースはポリシーをテンプレート内で参照していない。実行前には既存リソースが置き換わる見込みも確認したい。最適な手順はどれか。",
+      "options": [
+        "テンプレートでポリシーを先に記載し、差分を確認せず UpdateStack で適用する。",
+        "スタックポリシーで処理リソースを保護し、ポリシー作成の順番は既定のままとする。",
+        "処理側に `DependsOn` でポリシーへの依存関係を指定し、変更セットで置き換えを確認してから実行する。",
+        "変更セットで置換を確認するが、依存関係は CloudFormation がリソース名から推測するとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "テンプレートの記載順で並列処理の順序を制御できない。UpdateStack の直接実行では変更セットを確認する手順を持たない。",
+        "スタックポリシーは更新操作の保護に使う。参照のないリソース間で作成順は変えない。",
+        "依存のために作成・更新の順が管理され、変更セットで置換予定を確認できる。変更セットは更新成功そのものの保証ではない。 IAM 権限の反映に時間を要する場合に備え、処理側の再試行も検討する。",
+        "置換の確認はできるが、参照や明示依存のないリソース名だけで順序は決まらない。"
+      ],
+      "en": {
+        "stem": "A company updates a CloudFormation policy resource and a processing resource that cannot initialize until the policy is in place. The processing resource does not reference the policy in the template. Review planned replacements before execution. Which workflow is BEST?",
+        "options": [
+          "List the policy first in the template and run UpdateStack without a separate review artifact.",
+          "Protect the processing resource with a stack policy and leave resource ordering to the default.",
+          "Declare a DependsOn from the processing resource to the policy, and review the change set for replacement before execution.",
+          "Review replacements in a change set and rely on CloudFormation to infer dependencies from resource names."
+        ],
+        "rationales": [
+          "Template ordering does not impose deployment order. Direct execution omits change-set review.",
+          "A stack policy restricts update actions. It does not order resources that lack dependencies.",
+          "The dependency controls resource ordering, and the change set previews replacement. A preview does not guarantee update success. Consider retries for permission propagation separately from CloudFormation ordering.",
+          "The replacement review is useful, but names alone do not establish deployment dependencies."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation DependsOn",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-dependson.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-02",
+      "stem": "企業は AWS Organizations の複数 OU に監視設定を配る。対象 OU に新しく入るアカウントにも自動適用する。既存アカウントの次の更新では検証用 OU を先に変更し、展開先のリージョン順と同時処理を絞って障害の広がりを抑える。どの構成が最適か。",
+      "options": [
+        "サービスマネージド StackSets の OU 自動展開を有効にする。既存対象の更新は検証用 OU から始め、リージョン順と同時処理数を設定する。",
+        "自己管理の StackSet に全アカウントを手登録する。更新時はリージョン順を設定し、新規加入時は担当者が対象へ足す。",
+        "サービスマネージド StackSets を使うが、新規加入の自動展開は無効にする。全 OU・リージョンへの更新は一括適用する。",
+        "管理アカウントに普通のスタックを一つ作り、検証用リージョンから更新して、対象 OU 内のアカウントにも反映するとみなす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "アカウント加入時の展開と、既存アカウントに対する更新操作の設定を使い分ける。失敗許容数も前の展開を見て決める。",
+        "更新操作を制御できるが、OU に入ったアカウントを自動で展開する条件に合わない。",
+        "StackSets の権限設定を選んでも、新規自動展開と段階更新の要件を満たさない。",
+        "通常のスタックは各アカウントへ自動で展開しない。担当する仕組みは StackSets。"
+      ],
+      "en": {
+        "stem": "A company deploys monitoring configuration to several AWS Organizations OUs. New accounts must receive the baseline automatically. For the next update to existing accounts, pilot in a test OU and limit Regional deployment order and concurrency. Which design is BEST?",
+        "options": [
+          "Use service-managed StackSets with OU automatic deployment. Pilot updates in the test OU and configure Region order and operation concurrency.",
+          "Use a self-managed StackSet with explicitly maintained account lists, ordered Region updates, and manual additions for new accounts.",
+          "Use service-managed StackSets but disable automatic deployment and update all OUs and Regions together.",
+          "Create one ordinary stack in management, update it in a pilot Region, and assume member accounts receive the changes."
+        ],
+        "rationales": [
+          "Automatic onboarding and explicit update operation preferences are distinct. Choose failure tolerance based on rollout testing.",
+          "This can stage updates but not automatically onboard accounts from OU membership.",
+          "The permission model alone does not enable automatic onboarding or staged updates.",
+          "An ordinary stack does not deploy itself across member accounts; StackSets supplies that management layer."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Service-managed StackSets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-associate-stackset-with-org.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "StackSets automatic deployment",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Update StackSets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-update.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-03",
+      "stem": "チームは TypeScript の AWS CDK で本番スタックを管理する。検証段階では実リソースを作らずに、公開禁止のプロパティや暗号化設定が本番用の生成テンプレートに反映されるか確認する。承認したテンプレートと別の結果を本番で生成し直す運用は避けたい。必要な二つの対応はどれか。",
+      "options": [
+        "TypeScript がコンパイルできれば、生成先のプロパティも正しいと判断する。差分は本番適用後に確認する。",
+        "本番設定を使って CDK を合成し、生成されるテンプレートの公開範囲・暗号化を assertions で検査する。",
+        "ステージングの入力で生成したテンプレートだけを検査し、本番の設定へ切り替えた後の結果は確認しない。",
+        "本番適用時に最新 CDK 依存へ入れ替え、承認前の出力と違っても新しく合成する。",
+        "検査・承認したクラウドアセンブリ（テンプレートと関連資材）を版として保管し、本番ではその成果物を適用する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "型検査やコンパイルは、意図した CloudFormation 設定の確認とは別。",
+        "テストは実リソースを作らず、決めた設定値・リソースの存在を生成物から確認できる。",
+        "環境固有の条件で生成物が変わる場合、本番用の要件が満たされないことを見逃す。",
+        "版変更で生成結果が変わり得る。承認した成果物と適用する成果物を同じにする条件を破る。",
+        "合成をもう一度行わずに適用できる。設定や依存変更は新しい成果物として再検証する。"
+      ],
+      "en": {
+        "stem": "A team manages production stacks in AWS CDK with TypeScript. Without provisioning during validation, verify that no-public-access and encryption properties are present in the synthesized production template. Do not regenerate a different deployment artifact after approval. Which TWO measures meet the requirements?",
+        "options": [
+          "Treat TypeScript compilation as proof that synthesized properties are correct and inspect differences only after production deployment.",
+          "Synthesize with production configuration and use CDK assertions to test public-access and encryption properties in the generated template.",
+          "Review only the template synthesized with staging inputs; do not check what changes under production settings.",
+          "Upgrade CDK dependencies at production deployment and resynthesize even if output differs from the approved version.",
+          "Version the tested cloud assembly, including templates and assets, and deploy that approved artifact in production."
+        ],
+        "rationales": [
+          "Compilation does not verify the intended CloudFormation resource properties.",
+          "Assertions check expected resources and settings in the synthesized output without provisioning.",
+          "Environment-dependent synthesis can differ, so this does not verify production properties.",
+          "Dependency changes can affect output and violate the reviewed-artifact requirement.",
+          "Deploy the reviewed output without resynthesis. Treat dependency or configuration changes as new artifacts to test."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CDK template assertions",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/testing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CDK deploy from a cloud assembly",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-deploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-04",
+      "stem": "業務システムで緊急対応のため、CloudFormation 管理下の対応リソースの設定をコンソールから変更した。変更対象のプロパティはテンプレートに明示されている。この変更が意図的か確認するまで本番を変えず、宣言と現行値の差を一覧で確認したい。最適な手順はどれか。",
+      "options": [
+        "従来のテンプレートから通常の変更セットを作り、テンプレートの差分が空なら実環境も差異なしと判断する。",
+        "元テンプレートをすぐに再適用し、完了ログの有無で変更が意図的だったか判断する。",
+        "API 実行履歴から変更者と時刻だけを見て、テンプレートと現在値の比較は行わない。",
+        "スタックのドリフト検知を実行し、明示した設定と現在値の差を確認する。意図的か判断した後に是正案を作る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "通常の変更セットでは、コンソール変更で生じた現行の差を検出できるとは限らない。",
+        "確認前に本番を変えない条件に反し、更新から当時の変更意図は分からない。",
+        "変更履歴は調査に役立つが、宣言と現行値の差を一覧にする要件には足りない。",
+        "ドリフトとは宣言と現行のずれ。検知だけで本番の設定は戻らない。意図的な変更は宣言に取り込むか判断し、未承認なら別の更新で是正する。"
+      ],
+      "en": {
+        "stem": "During an incident, an operator changed a supported CloudFormation resource directly. The property is explicitly specified in the template. Make no production changes until the team classifies the incident edit, and list differences between declared and live values first. Which approach is BEST?",
+        "options": [
+          "Create an ordinary change set from the old template and treat an empty template diff as proof that the live resource matches.",
+          "Reapply the original template immediately and infer intent from the stack update result.",
+          "Use only API history to identify the caller and time without comparing current resource values to the template.",
+          "Run stack drift detection, compare declared fields with live values, and plan remediation after deciding whether the change was intentional."
+        ],
+        "rationales": [
+          "A normal change set does not necessarily report out-of-band live drift.",
+          "It conflicts with no-change review and cannot determine the operator's intent.",
+          "Audit history helps identify the cause but does not report differences from the desired state.",
+          "Drift is disagreement between desired and actual state. Detection does not revert it; first decide whether to record the change or roll it back."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation drift detection",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Detect stack drift",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/detect-drift-stack.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation drift-aware change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-05",
+      "stem": "チームはインフラ定義に固定した DB 認証情報を、定期的に更新できる方式へ移す。アプリの処理周期や画面に出す公開の設定値も共通管理するが、こちらは秘密にする必要がない。パスワード変更のたびに CloudFormation でアプリを展開し直さない。どの構成が最適か。",
+      "options": [
+        "全部を Parameter Store の SecureString に置き、SecureString だけで DB の認証情報も自動更新する。",
+        "Secrets Manager で認証情報を更新する。最初の展開で固定したアプリの環境変数には、変更が自動で届くとみなす。",
+        "DB 認証は Secrets Manager のローテーションと実行時の再取得を使い、非秘密の設定は Parameter Store に置く。",
+        "Parameter Store には公開設定を置き、DB の秘密値は CloudFormation のテンプレートに保持して版を更新する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "SecureString は保管時の暗号化を行うが、それだけで DB と保存値を合わせてローテーションしない。",
+        "Secrets Manager の中身が変わっても、起動時に固定した消費側の値は更新されない。実行時に再取得する経路が必要。",
+        "アプリのテンプレートに平文を残さず、同じ展開を更新のたびにやり直さない。実行ロールは必要な取得だけを許可する。",
+        "公開設定の管理はできるが、秘密値の固定と再展開の問題は残る。"
+      ],
+      "en": {
+        "stem": "A team is moving hardcoded database credentials out of infrastructure templates and needs periodic rotation. It also manages non-secret timing and display configuration centrally. Do not redeploy the application with CloudFormation on every password change. Which design is BEST?",
+        "options": [
+          "Store everything as Parameter Store SecureString and rely on that setting alone to rotate credentials in the database.",
+          "Rotate the credential through Secrets Manager and assume the static environment variable populated at initial deploy refreshes automatically.",
+          "Use Secrets Manager rotation and runtime refresh for credentials, and Parameter Store for non-secret configuration.",
+          "Store non-secret settings in Parameter Store but retain and update DB passwords in versioned infrastructure templates."
+        ],
+        "rationales": [
+          "SecureString encrypts stored values; it does not rotate both the stored credential and the database credential.",
+          "Rotating the secret does not refresh a previously injected static value. The consumer needs a runtime refresh path.",
+          "This avoids embedding a plaintext credential or redeploying on each rotation. Restrict the runtime role to needed lookups.",
+          "This manages ordinary settings but leaves hardcoded passwords and redeployment."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation secret rotation integration",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/cloudformation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Parameter Store and Secrets Manager",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/integrating_parameterstore.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation dynamic reference behavior",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-06",
+      "stem": "会社は CloudFormation の更新を二段階で保護したい。公開禁止などの構成違反は、管理対象のリソースを作成・変更する前に拒否する。構成検査を通った後でも、更新中に指定した CloudWatch アラームが発報したらスタック更新をロールバックする。必要な二つの設定はどれか。",
+      "options": [
+        "CloudFormation Hooks の Guard Hook などで事前ルールを実行し、違反時は失敗させるモードにする。",
+        "テンプレートを Guard で検査するが、結果を文書に残すだけで、違反しても更新を続ける。",
+        "CloudWatch アラームで障害を知らせるが、CloudFormation には知らせず人が手動で元に戻す。",
+        "アラームが発報してから事前ルールだけを評価し、スタックには手を加えない。",
+        "対象の CloudWatch アラームを CloudFormation のロールバックトリガーに設定し、必要な監視期間を選ぶ。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "事前に対象とプロパティを検査し、規則に反する変更を止める。警告だけでは拒否にならない。",
+        "項目は検出できても、違反時に実行を止める要件を満たさない。",
+        "監視はできるが、指定したアラームに応じたスタック更新の自動ロールバックにならない。",
+        "構成検査が成功していても性能や運用は悪化し得る。更新後に検査するだけでは両方の要件を満たさない。",
+        "アラームの発報に応じてスタック更新を戻せる。外部への書き込みなど、スタック外の副作用は別の復旧手順が要る。"
+      ],
+      "en": {
+        "stem": "A company wants two controls on CloudFormation updates. Reject prohibited resource configurations before management operations create or update the targeted resources. Even after policy checks pass, roll back the stack if selected CloudWatch alarms breach during the update. Which TWO controls meet the requirements?",
+        "options": [
+          "Use a pre-provision CloudFormation Guard Hook or equivalent hook and configure failures to block noncompliant changes.",
+          "Run Guard checks against the template, record violations in reports, and proceed with the update anyway.",
+          "Notify operators via CloudWatch but leave CloudFormation uninvolved in rollback.",
+          "After an alarm, evaluate only the pre-provision policy and make no change to the stack update.",
+          "Configure the identified CloudWatch alarms as CloudFormation rollback triggers for the required monitoring window."
+        ],
+        "rationales": [
+          "This validates target properties before provisioning and can block a violation; a warning would not enforce this.",
+          "Reporting detects the violation but does not prevent the update.",
+          "This alerts operators but does not make CloudFormation roll back automatically.",
+          "Operational failure can occur with a compliant configuration. A late policy check neither prevents bad provisioning nor rolls back on alarm.",
+          "A crossed trigger can roll back the stack operation. External side effects require separate recovery handling."
+        ]
+      },
+      "task": "5.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation Guard Hooks",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/guard-hooks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation rollback triggers",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
