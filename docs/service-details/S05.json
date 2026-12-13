@@ -1,0 +1,413 @@
+{
+  "id": "S05",
+  "status": "complete",
+  "overview": "Amazon VPC Lattice は、複数のVPC・AWSアカウントに分かれたアプリ同士をつなぐサービス。HTTPの宛先や利用するIAMロールを扱えるサービス機能と、DBなどのTCP接続を共有するリソース機能を使い分ける。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "VPC全体でなく利用する機能をつなぐ",
+      "body": "AWSはアプリ間の中継基盤を運用する。利用者はどのアプリやデータベースを見せるか、どこから誰を許すか、異常とみなす条件を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "サービスネットワーク",
+              "公開するサービスやリソースを束ねる論理的な境界。VPCのネットワークそのものを相互接続する仕組みではない。"
+            ],
+            [
+              "Latticeサービス",
+              "注文APIなどのアプリへの入口。リスナー（待受方式とポート）、転送ルール、ターゲットグループ（処理先の集合）を設定。"
+            ],
+            [
+              "リソース設定",
+              "共有するTCPの接続先を定義する。単体IP、DNS名、対応する既存AWSリソースなど。"
+            ],
+            [
+              "リソースゲートウェイ",
+              "共有先のVPCに通信を届ける入口。提供側リソースからはゲートウェイのIPが送信元に見える。"
+            ],
+            [
+              "AWS Resource Access Manager（RAM）",
+              "サービスネットワーク等を他アカウントへ共有する仕組み。接続経路や業務データへの権限を自動で作らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "似た名称を区別",
+          "text": "サービスを『サービスネットワーク』に登録することと、利用側『VPC』がそのネットワークへ接続することは別。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "関連付け、エンドポイント、他サービスの使い分け",
+      "body": "利用側がどこにあり、いくつのサービスネットワークを利用するかで入口を選ぶ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続方式の判断",
+          "rows": [
+            [
+              "候補",
+              "向く要件",
+              "費用・設定"
+            ],
+            [
+              "VPCの直接関連付け",
+              "同じVPC内のクライアントから一つのサービスネットワークを使う。",
+              "VPCごとに直接関連付けは一つ。必要なら関連付けにセキュリティグループを設定する。"
+            ],
+            [
+              "サービスネットワークVPCエンドポイント",
+              "同一VPCから複数のサービスネットワークを使う。またはVPNなどで接続した社内・他VPCから利用する。",
+              "AWS PrivateLinkの入口を作る。サブネットIP消費と入口・通信の料金を確認。直接関連付けだけでは他VPC等からは利用できない。"
+            ],
+            [
+              "NLBを使った個別サービスのPrivateLink",
+              "取引先向けに一つのサービスだけを私設公開する。",
+              "対象ごとにエンドポイントやNLBの運用が必要。共通のL7 IAM認可が必要ならLatticeを比較。"
+            ],
+            [
+              "VPC Peering / Transit Gateway",
+              "個別アプリに限らず、ネットワーク間で必要な通信経路を張る。",
+              "アドレス設計と経路制御が中心。Latticeのサービス単位の転送やIAMによる認可とは目的が違う。"
+            ],
+            [
+              "ALB / API Gateway",
+              "リージョンでWebの入口を作る、またはAPIを利用者向けに公開・管理する。",
+              "単一の公開入口ならまずこちら。複数アプリ・アカウント間の接続と権限を統一するならLatticeを比較。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "料金を比較する単位",
+          "text": "Latticeサービスは配置・処理量と、HTTP/HTTPSなら要求数、TLS透過ならTCP接続数。リソース共有やPrivateLinkの入口は別の課金体系で見積もる。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：HTTP、TLS、TCPリソース",
+      "body": "暗号化をどこで復号するかで、Latticeが要求内容を読める範囲が変わる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入口と転送先の制約",
+          "rows": [
+            [
+              "機能",
+              "試験での判断"
+            ],
+            [
+              "HTTP/HTTPSリスナー",
+              "HTTPのパス、メソッド、ヘッダー等に合うルールを設定できる。gRPCは対象グループのプロトコル版も確認。"
+            ],
+            [
+              "HTTPS終端",
+              "Latticeが入口で暗号を復号する。Latticeが生成するサービスDNS名なら証明書は管理され、自前ドメインなら対応する証明書を手配する。"
+            ],
+            [
+              "TLS透過（TLS_PASSTHROUGH）",
+              "暗号化したままアプリに渡す。独自ドメイン、TCPターゲットグループが必要。HTTP条件のルールやLambda宛先は使えず、認可ポリシーは匿名主体に限られる。"
+            ],
+            [
+              "ターゲットの型",
+              "INSTANCE、IP、Lambda、内部ALBなど。IP型は対象VPCのサブネット内IPを登録し、公開IPを任意に登録できない。"
+            ],
+            [
+              "リージョン内のAZ選択",
+              "入口の名前解決で近いAZを選べても、Latticeから処理先への配分はAZをまたぎ得る。処理先も複数AZに用意する。"
+            ],
+            [
+              "VPC関連付けの数",
+              "一つのVPCが直接関連付けできるサービスネットワークは一つ。サービスの所属ネットワーク数とは別で、複数接続にはサービスネットワーク型端点を使える。"
+            ],
+            [
+              "TCPリソース共有",
+              "データベース等はリソース設定＋リソースゲートウェイで共有。サービスネットワークの認可ポリシーはこの通信には適用されない。"
+            ],
+            [
+              "名前解決",
+              "リソース設定をサービスネットワーク経由で使い通常名を私設解決するには、資源側のネットワーク関連付けと、利用側の端点またはVPC関連付けの双方で設定を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "到達許可、IAM認可、業務認可",
+      "body": "ネットワークで到達できるかと、IAMの身元でアプリを呼べるかは別の判定。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの境界",
+          "rows": [
+            [
+              "境界",
+              "制御すること"
+            ],
+            [
+              "到達性",
+              "サービスとVPCをネットワークへ接続し、セキュリティグループで必要な通信を許可。共有されていることだけでは疎通しない。"
+            ],
+            [
+              "Latticeサービスの認証・認可",
+              "AWS_IAMを使うとき、署名（SigV4/SigV4A）で呼び出すIAMロールを証明する。サービスネットワーク全体と個別サービスの認可ポリシーを、適用範囲に応じて評価する。"
+            ],
+            [
+              "業務データ",
+              "注文IDを閲覧できるか等はアプリの認可。DB等のTCPリソースはLatticeのサービスネットワーク認可でなく、DB認証等で操作を制限する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWS_IAMの設定だけで安心しない",
+          "text": "ポリシーが匿名呼び出しを許す構成もある。署名必須の要件は、許可する主体を明示し、無署名や想定外ロールで拒否されることを試験する。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：注文APIと別アカウントのDB",
+      "body": "アプリ呼び出しを分離する要件と、DBの通信を通す要件では、同じネットワークでも認可の置き場所が異なる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "二つのアカウントで注文APIを共有",
+          "ordered": true,
+          "items": [
+            "基盤アカウントのサービスネットワークをAWS RAMで共有し、注文APIのLatticeサービスと呼び出し元VPCを関連付ける。",
+            "HTTPSとAWS_IAMを選び、許可されたIAMロールがSigV4で署名して注文APIを呼ぶ。呼び出すロールと、対象処理先で必要な通信を絞る。",
+            "Amazon ECS のIPターゲットを複数AZに登録。新旧タスクを切り替える場合は、対応するECSの組み込みのblue/green（新旧二系統切替）、linear（等間隔の段階移行）、canary（少量を先行）を比較する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "別アカウントのアプリにDB一つだけを共有",
+          "ordered": true,
+          "items": [
+            "提供側でDBのリソース設定とリソースゲートウェイを作成。AWS RAMで共有し、利用側には必要な宛先だけのリソースエンドポイントを比較する。",
+            "DBのTLS証明書に合う名前で接続し、DBのユーザー権限を最小化。L7ポリシーでSQLの権限を制御できるとは考えない。",
+            "2026年11月に提供されたCloudWatchのリソース指標で、提供側の処理量・接続数と利用側の入口を区別して監視する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "切り分け：接続不可と拒否を区別する",
+      "body": "関連付け、エンドポイント、ターゲット登録、認証のどこで止まったかを順番に確認する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "診断の順序",
+          "ordered": true,
+          "items": [
+            "利用側VPCからサービス名を解決する。外部のVPC・社内からならサービスネットワーク型エンドポイント経由かを確認する。",
+            "セキュリティグループと処理先の正常性確認を調べる。ECSではLatticeからの通信を許すAWS管理プレフィックスリスト（許可対象のIP範囲一覧）を確認する。",
+            "アプリの応答で認可エラーなら、呼び出し元IAMロール、署名、サービスネットワークと個別サービスのポリシーを照合する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "同じサービス名でも、転送・名前解決・ポリシーの適用対象を切り分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と修正",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "直接関連付け済みならVPNの社内からも引き継いで使える",
+              "他ネットワークから来る通信はサービスネットワーク型エンドポイントを経由させる。"
+            ],
+            [
+              "TLS透過でもHTTPのヘッダーで配分し、署名でIAMロールを確認できる",
+              "透過では復号しないのでHTTP内容を読めない。HTTP/HTTPSのL7ルール等を使う設計と区別。"
+            ],
+            [
+              "LatticeサービスのIAMポリシーでDBアクセスも認可",
+              "リソース設定へのTCP共有は別。DBのネットワーク許可、認証、SQL権限が必要。"
+            ],
+            [
+              "AWS RAMで共有したら疎通・業務権限も付く",
+              "関連付け等の経路・セキュリティグループ・必要な認証認可は別途設定。"
+            ],
+            [
+              "HTTPサービスの重みだけでアプリのロールバックまで保証",
+              "新旧版の移行はデプロイ管理、正常性監視、切り戻し条件と合わせて設計する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "サービスネットワークはアプリやTCPリソースを束ねる境界。VPC同士の一般的なルートを作るものではない。",
+    "AWSは中継基盤を管理し、利用者は共有、接続、正常性と認可の範囲を設定。"
+  ],
+  "memorization": [
+    "HTTP/HTTPSリスナー：HTTPのパス、メソッド、ヘッダー等に合うルールを設定できる。gRPCは対象グループのプロトコル版も確認。",
+    "HTTPS終端：Latticeが入口で暗号を復号する。Latticeが生成するサービスDNS名なら証明書は管理され、自前ドメインなら対応する証明書を手配する。",
+    "TLS透過（TLS_PASSTHROUGH）：暗号化したままアプリに渡す。独自ドメイン、TCPターゲットグループが必要。HTTP条件のルールやLambda宛先は使えず、認可ポリシーは匿名主体に限られる。",
+    "ターゲットの型：INSTANCE、IP、Lambda、内部ALBなど。IP型は対象VPCのサブネット内IPを登録し、公開IPを任意に登録できない。",
+    "リージョン内のAZ選択：入口の名前解決で近いAZを選べても、Latticeから処理先への配分はAZをまたぎ得る。処理先も複数AZに用意する。",
+    "VPC関連付けの数：一つのVPCが直接関連付けできるサービスネットワークは一つ。サービスの所属ネットワーク数とは別で、複数接続にはサービスネットワーク型端点を使える。",
+    "TCPリソース共有：データベース等はリソース設定＋リソースゲートウェイで共有。サービスネットワークの認可ポリシーはこの通信には適用されない。",
+    "名前解決：リソース設定をサービスネットワーク経由で使い通常名を私設解決するには、資源側のネットワーク関連付けと、利用側の端点またはVPC関連付けの双方で設定を確認する。"
+  ],
+  "comparisons": [
+    "VPCの直接関連付け：同じVPC内のクライアントから一つのサービスネットワークを使う。：VPCごとに直接関連付けは一つ。必要なら関連付けにセキュリティグループを設定する。",
+    "サービスネットワークVPCエンドポイント：同一VPCから複数のサービスネットワークを使う。またはVPNなどで接続した社内・他VPCから利用する。：AWS PrivateLinkの入口を作る。サブネットIP消費と入口・通信の料金を確認。直接関連付けだけでは他VPC等からは利用できない。",
+    "NLBを使った個別サービスのPrivateLink：取引先向けに一つのサービスだけを私設公開する。：対象ごとにエンドポイントやNLBの運用が必要。共通のL7 IAM認可が必要ならLatticeを比較。",
+    "VPC Peering / Transit Gateway：個別アプリに限らず、ネットワーク間で必要な通信経路を張る。：アドレス設計と経路制御が中心。Latticeのサービス単位の転送やIAMによる認可とは目的が違う。",
+    "ALB / API Gateway：リージョンでWebの入口を作る、またはAPIを利用者向けに公開・管理する。：単一の公開入口ならまずこちら。複数アプリ・アカウント間の接続と権限を統一するならLatticeを比較。"
+  ],
+  "cases": [
+    "別アカウントの注文APIは共通サービスネットワーク上のLatticeサービスへ。HTTPS/IAMを使い、許可ロールだけ呼ぶ。",
+    "DB単体を共有するならリソース設定とリソース端点を検討し、DB自身の権限とTLSを制御する。"
+  ],
+  "pitfalls": [
+    "直接関連付け済みならVPNの社内からも引き継いで使える：他ネットワークから来る通信はサービスネットワーク型エンドポイントを経由させる。",
+    "TLS透過でもHTTPのヘッダーで配分し、署名でIAMロールを確認できる：透過では復号しないのでHTTP内容を読めない。HTTP/HTTPSのL7ルール等を使う設計と区別。",
+    "LatticeサービスのIAMポリシーでDBアクセスも認可：リソース設定へのTCP共有は別。DBのネットワーク許可、認証、SQL権限が必要。",
+    "AWS RAMで共有したら疎通・業務権限も付く：関連付け等の経路・セキュリティグループ・必要な認証認可は別途設定。",
+    "HTTPサービスの重みだけでアプリのロールバックまで保証：新旧版の移行はデプロイ管理、正常性監視、切り戻し条件と合わせて設計する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S05/signed-order-api.svg",
+      "alt": "利用アカウントのアプリがロールで署名したHTTPS要求を、共有されたVPC Latticeサービスネットワーク経由で送り、提供アカウントの注文API用ECSタスクに配分する。",
+      "caption": "通信を許す関連付けと、呼び出しを許すIAM認可は別。サービスネットワークはVPCではなく論理的な境界。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Lattice概要",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "通信経路",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サービスネットワーク",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-networks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ネットワークとVPCの関連付け",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-associations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アクセス管理",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/access-management-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Authポリシー",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SigV4認証",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リスナー",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/listeners.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HTTPSリスナー",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/https-listeners.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TLS透過",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リスナールール",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/listener-rules.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ターゲットグループ",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/target-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "正常性確認",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/target-group-health-checks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リソース設定・DNS",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-configuration.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkサービスネットワーク端点",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/access-with-service-network-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSとLattice",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-vpc-lattice.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS展開方式の発表",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/amazon-ecs-vpc-lattice-blue-green-deployments/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TCPリソースのメトリクスの発表",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/vpc-lattice-cloudwatch-metrics/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Lattice料金",
+      "url": "https://aws.amazon.com/vpc/lattice/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "他のVPC接続方式との比較",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/transit-vpc-solution.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
