@@ -1,0 +1,597 @@
+{
+  "id": "08",
+  "status": "complete",
+  "summary": "書込みの障害切替、読み取りの負荷分散、履歴を消さない保存、古いキャッシュを捨てる設計は別です。実際の操作と障害時の挙動を比較し、Day 34の基礎を試験の判断に使います。",
+  "sections": [
+    {
+      "title": "1. RDS：自動切替と読取分散を二つの要件として解く",
+      "body": "AZは同じリージョン内で設備を分離した区画です。Amazon RDSでは「あるAZが止まっても書ける」と「平常時の検索負荷を別にする」を混同しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "適用する障害境界と接続先",
+          "rows": [
+            [
+              "方式",
+              "どの動作を保証するか"
+            ],
+            [
+              "Multi-AZ DBインスタンス",
+              "別AZの単一スタンバイ（待機系）に同期し、異常時は自動切替。通常は同じDBエンドポイント名を使うが、接続はし直す。待機系は読取に使えない。"
+            ],
+            [
+              "Multi-AZ DBクラスター",
+              "1台の書込用と2台の読取用を異なるAZに配置。ライター／リーダーの接続先を分ける。エンジン・リージョン・クラスの対応を確認する。"
+            ],
+            [
+              "読み取りレプリカ",
+              "非同期複製で読取負荷を分離。更新直後は遅れ得る。別リージョンのレプリカがそのまま自動で書込主系に変わるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：PostgreSQLの主系を自動復旧し、監査画面も分ける",
+          "items": [
+            "既存DBの方式を維持してAZ障害から自動復旧するため、まずMulti-AZ DBインスタンスにする。監査画面は別の読み取りレプリカへ向ける。要件と移行負担が合えばMulti-AZ DBクラスターも比較する。",
+            "注文の確定を直後に見る経路は書込先、遅れを許せる監査一覧のみ読取先へ送る。遅延上限を超えたら表示を止める、許可された経路へ戻す、などを決める。",
+            "主系の接続が切れる実験で、再接続と未確定トランザクションを扱えることを確認する。応答が来なかった注文を無条件に再実行せず、業務キーで確定済みか確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "読取用エンドポイントは全SQLを均等に振り分けない",
+          "text": "複数の読取先への分配は通常、接続単位です。アプリが接続を長時間使い回す場合、読取処理が一方へ偏らないか実際に確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Multi-AZ DBインスタンス＋別読取レプリカ",
+          "現構成の互換を重視し、HAと集計を分離",
+          "非同期読取・管理対象が増える",
+          "フェイルオーバーと複製遅延を監視",
+          "対応するDBクラスターの方が要件に合う"
+        ],
+        [
+          "Multi-AZ DBクラスター",
+          "自動復旧と二つの読取先を併用",
+          "エンジン等の制約、接続と遅延を管理",
+          "台数分の費用と負荷試験",
+          "対応しないエンジン・構成が必須"
+        ]
+      ]
+    },
+    {
+      "title": "2. Aurora Global Database：計画切替と災害切替",
+      "body": "Aurora Global Databaseでは、主リージョンが書込みを受け、二次リージョンへ非同期に複製します。復旧時間のRTOと、どこまでのデータ損失を許すかのRPOを分けて定めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "状況に合う切替",
+          "rows": [
+            [
+              "状況",
+              "選ぶ操作と確認事項"
+            ],
+            [
+              "両側が正常な計画保守",
+              "管理されたスイッチオーバー（予定切替）。同期の完了を待って主役割を入れ替えるため、データ損失を避ける。切替中の書込停止や接続し直す時間は見込む。"
+            ],
+            [
+              "主リージョンで突然の障害",
+              "管理されたフェイルオーバー（障害切替）。二次に届いていない更新を失う可能性。複製遅延と業務照合で実際のRPOを判断する。"
+            ],
+            [
+              "アプリの接続",
+              "グローバルライターエンドポイントを使うと同じ名前で新しい書込先へ接続できる。DNSの変更を観測し、古い接続や古い名前解決結果の残留を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：決済DBを計画移転し、別に災害訓練する",
+          "items": [
+            "計画保守前に両側の状態、対応エンジン版、レプリケーションの遅れを確認し、予定切替を選ぶ。書込みを抑え、切替後に同じ接続名で新主系へ到達できるか試す。",
+            "災害時は可能なら旧主への書込みを止める。新主へ切り替えてからルーティングを確かめ、業務イベントIDで未反映を照合する。",
+            "復旧までの時間にはアプリ再接続、残存処理、再開の判断までを含める。災害から戻す手続きも計画して、切替直後に元へ戻さない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "一つの名前が残っても再接続は必要",
+          "text": "グローバルライターエンドポイントは接続名の変更を減らします。DNSキャッシュ、接続プール、古い主系への書込み停止までは代替しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "スイッチオーバー",
+          "両リージョン正常で計画変更",
+          "書込み停止と既存接続の再確立",
+          "複製状態・切替・復帰を試験",
+          "主リージョンが失われている"
+        ],
+        [
+          "フェイルオーバー",
+          "主リージョン障害から早期再開",
+          "複製未到達分を失い得る",
+          "確定取引照合・古い主系の扱い",
+          "データ損失を許さない予定保守"
+        ]
+      ]
+    },
+    {
+      "title": "3. DynamoDB：最新の単件、索引の一覧、更新の競合を分ける",
+      "body": "パーティションキーは検索と分散の基点です。同じイベントや注文状態の一覧を効率よく出す設計と、確定済みの最新状態を取得する設計は同じとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "読み取りと書込みを分ける",
+          "rows": [
+            [
+              "目的",
+              "AWSでの手段と制約"
+            ],
+            [
+              "正本の最新の1件",
+              "表の主キーでGetItem。対応する表・LSIではConsistentReadを指定でき、先に成功した更新を読む。GSIには指定できない。"
+            ],
+            [
+              "顧客別の期間検索",
+              "同じパーティションキーを等値で指定し、必要ならソートキーに期間条件を付けてQueryする。全体のScanとは違う。"
+            ],
+            [
+              "別キーの軽い一覧",
+              "GSI（グローバルセカンダリインデックス、別キーで検索する追加索引）。未処理の品にだけ索引キーを入れる疎な索引も作れる。反映は結果整合性。"
+            ],
+            [
+              "確定時の競合",
+              "読取後に別の書込みが走り得る。項目のバージョン番号や状態に条件付き書込みを用い、状態が変わっていたら再読込・再判断する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：改札での最新判定と、イベント別の一覧を同時に提供",
+          "items": [
+            "チケットIDを表の主キーにし、入場の直前判定は強い整合性のGetItem。二重入場を防ぐ更新は『未入場』を条件にして、確定済みなら再確定しない。",
+            "イベント・時刻順の一覧はGSI。最新が必要な単件判定にGSI一覧の状態を流用しない。未処理だけを検索するなら処理完了時に索引キー属性を削除する。",
+            "少ない値だけをGSIのキーにすると特定の区画へ負荷が集中し、元の表に余裕があっても書込みが制限される。索引側の容量・偏り・障害理由を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "強い整合性の読取だけで、同時更新は防がない",
+          "text": "最新値を読んだ直後にも他の要求は更新できます。最後の更新で状態や版を条件にして、意思決定と確定の間が競合する場合を扱います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "強い単件読取＋条件付き書込み",
+          "最新判定と競合防止",
+          "表のキーと競合時の再試行",
+          "制限と条件不成立を分けて監視",
+          "単に遅れてよい一覧表示"
+        ],
+        [
+          "GSI＋用途別のキー",
+          "別キーの一覧を低コストで取得",
+          "結果整合性・索引への集中",
+          "索引の書込み容量と反映遅れ",
+          "最新を必ず読む単件判断"
+        ]
+      ]
+    },
+    {
+      "title": "4. S3：複製先にも保持条件を渡し、戻せるかを検証",
+      "body": "S3のバージョニングは世代を残す機能です。Object Lockは特定のオブジェクトの版を消せないように保護し、レプリケーションは別のバケットへ非同期に複製します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "削除の種類と保持の扱い",
+          "rows": [
+            [
+              "操作・設定",
+              "何が起きるか"
+            ],
+            [
+              "コンプライアンス／ガバナンス",
+              "コンプライアンスモードでは保持期限前の保護された版を、通常操作でルートユーザーも削除できない。ガバナンスモードは所定の権限と明示操作で迂回できる。"
+            ],
+            [
+              "削除マーカーと版の完全削除",
+              "版を指定しない削除は削除マーカー（通常表示から隠す印）を作る。条件を満たすルールならマーカーを複製できるが、版ID指定の完全削除は複製先に同じ削除として伝わらない。"
+            ],
+            [
+              "保持付きレプリケーション",
+              "複製元でObject Lockを使う場合は複製先でも有効にする。保護情報を読む権限と、SSE-KMSで暗号化する場合の鍵権限を確認する。保持設定付きの版は保持情報を複製先にも引き継ぐ。"
+            ],
+            [
+              "ルール設定前の記録",
+              "既存のオブジェクトを自動的に遡るわけではない。必要ならS3 Batch Replicationで対象を明示し、完了を検証する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：研究記録を2リージョンで改変不能に保管",
+          "items": [
+            "両側のバージョニング、Object Lock、複製ロール、複製先の所有・鍵を準備し、要件に合う保持モードを選ぶ。既存版とこれからの版は別の経路で移す。",
+            "異常削除を再現し、マーカーで隠れた版を復元できること、保持期限内の版を消せないこと、コピーが複製先から読めることを確認する。",
+            "レプリケーションの状態、遅延、未複製数を監視する。複製時間に要件があればS3 Replication Time Controlの対象と保証を確認し、全書込が即時に保護されると思わない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "『コピーがある』と『保持条件を満たす』は別",
+          "text": "複製設定だけでは監査の保持義務を満たしません。復元しようとしたときに参照する版、暗号鍵、権限が利用できるかも試験します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "リージョン間複製（CRR）＋Object Lock",
+          "別リージョンに保持義務付きの複製",
+          "保持設定と暗号鍵・削除の仕様",
+          "複製遅延・復元・保持費用",
+          "期限前の修正削除が業務上必要"
+        ],
+        [
+          "バージョニングとライフサイクル",
+          "編集の巻き戻し・保存費削減",
+          "保持期限内改変防止とは異なる",
+          "旧版の取出しと期限",
+          "削除をルートにも許さない必要"
+        ]
+      ]
+    },
+    {
+      "title": "5. EBS・EFS・FSx：アプリのアクセス方法を変えずに配置する",
+      "body": "EBSは仮想ディスク、EFSやFSxは対応する方式のファイル共有です。『データを置ける』だけでなく、複数クライアント、AZ、権限、移行元の方式が合うか確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件で切り分ける",
+          "rows": [
+            [
+              "やりたいこと",
+              "構成と制約"
+            ],
+            [
+              "単一EC2のディスクを別AZへ移す",
+              "元のEBSをAZを越えて直接接続しない。スナップショットから移行先AZに新しいEBSを作り、初期化・復元と起動を試す。"
+            ],
+            [
+              "複数AZのLinuxで共有ディレクトリ",
+              "Regional EFSと各AZのマウントターゲット（接続口）。NFS上のPOSIX権限と、アクセス点で使うルート・利用者を管理する。"
+            ],
+            [
+              "既存Windowsのファイル共有",
+              "FSx for Windows File ServerでSMBとMicrosoft ADを維持する。Unix権限だけを同等とは見なさず、移行時に資格・ファイルの権限を検査する。"
+            ],
+            [
+              "大規模な並列処理",
+              "FSx for Lustreなどの専用方式を候補にし、保持、計算終了後のデータ出力、クライアント対応を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：FargateのLinuxタスクと作業ホストで同じファイルを編集",
+          "items": [
+            "ECS/Fargateで対応するEFSボリュームを設定し、AZごとの接続口とマウントできるネットワークを確保する。同じパスと書込み権限を両方で確認する。",
+            "AZ障害で片側タスクが消えても、別AZのタスクと作業ホストが同じ共有を読み書きできるかを試す。アクセス点とファイルの権限を分ける。",
+            "SMBとADのACL（ファイルごとの許可表）を維持する案件ならFSx for Windowsを選び、EFSへ方式を変更する案は採らない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "複数台から読めることと、同時編集の正しさは別",
+          "text": "共有ファイルでも破損や競合を防ぐには、アプリでファイルロックや更新方法を設計します。復元とスループットも別に確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Regional EFS",
+          "LinuxとFargateでAZをまたぐ共有",
+          "対応マウント・NFS権限",
+          "利用量・接続・バックアップ",
+          "SMBとAD権限の保持が必須"
+        ],
+        [
+          "FSx for Windows File Server",
+          "Windowsの互換共有",
+          "接続ドメイン・ネットワーク",
+          "容量・バックアップと運用",
+          "Linux NFSで十分"
+        ]
+      ]
+    },
+    {
+      "title": "6. DAX・ElastiCache：何をキャッシュしたか、いつ捨てるか",
+      "body": "正本は正しい結果を確定する保存先、キャッシュは再利用する結果の一時保管先です。単件、一覧、集計のどれを高速化するのか先に決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "結果単位でキャッシュを分ける",
+          "rows": [
+            [
+              "経路",
+              "挙動"
+            ],
+            [
+              "DAXの項目キャッシュ",
+              "DynamoDBの単件などの結果を保管。DAX経由で項目を書き込む場合でも、一覧のキャッシュは別に扱う。"
+            ],
+            [
+              "DAXのクエリキャッシュ",
+              "Query/Scanの結果集合を別に保管。項目の書込みでは一致するクエリキャッシュは無効化されない。TTL（有効期限）や追い出しまで古い結果が残り得る。"
+            ],
+            [
+              "強い整合性が必要な取得",
+              "DAX経由の対応する強い整合性読み取りはDynamoDBへ渡されキャッシュされない。常に最新である必要がある経路を、結果整合性キャッシュと混ぜない。"
+            ],
+            [
+              "ElastiCacheのアプリ管理キャッシュ",
+              "集計の版や商品キーなどをアプリで決める。正本更新後に無効化し、失敗しても残り続けないようTTLを付ける。キャッシュなしでも正本に戻れるようにする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：注文確認は最新を保証し、週次レポートは速く返す",
+          "items": [
+            "注文IDを指定した確認は正本の強い読み取りを使う。版番号付きの公開済み週次レポートは、版番号をキーにしたElastiCacheを比較し、同じ版が何度も読まれる負荷を減らす。",
+            "結果を上書きする設計なら、正本の更新後に無効化して期限も付ける。更新と無効化の間の失敗、同時読込、失効時に要求が正本へ集中する場合も試す。",
+            "DAXに一致する項目を追加しても、以前のQuery結果が直ちに更新されるとは限らない。両者は同じキャッシュでないため、一覧に即時反映が必須なら正本への別経路を作る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "キャッシュ失効と書込み耐久性は別",
+          "text": "ElastiCache for Valkeyでは対応ノード型・Valkey 9.0以降の同期耐久設定もあります。これは書込みの耐久性の選択であり、アプリの正本とキャッシュの古い値が自動で一致するわけではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "強い正本読取＋版付きElastiCache",
+          "最新単件と更新されない集計を分離",
+          "キー・期限・失敗経路を設計",
+          "ヒット率とDB負荷を監視",
+          "すべての表示が低頻度で複雑化が不要"
+        ],
+        [
+          "DAXの結果整合性キャッシュ",
+          "同じDynamoDB読取が多く遅れを許容",
+          "項目とクエリは別、強い読取りの負荷は残る",
+          "TTLと正本の負荷を監視",
+          "負荷の主因が常時最新の読取り"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/08/aurora-global.svg",
+      "alt": "Auroraの主リージョンから二次リージョンへ非同期に複製し、予定切替と災害切替のどちらでも新しい書込先にグローバルライターエンドポイントが向く。災害切替では未複製分を失い得る。",
+      "caption": "グローバルライターエンドポイントは名前を維持します。予定切替と災害時の切替では、開始条件とデータ損失の可能性が異なります。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/08/s3-locked-replication.svg",
+      "alt": "バージョニングとObject Lockを設定したS3バケット間で、新しい版とその保持情報を複製し、既存版はBatch Replicationで指定する。版ID指定の完全削除は複製先へ伝わらない。",
+      "caption": "保持対象はオブジェクトの版。既存版の投入、複製先の権限、版の復元を別々に検証します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式試験ガイド：分野1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "RDS Multi-AZ単一スタンバイ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "RDS Multi-AZ DBクラスター",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "RDS Multi-AZ DBクラスターのエンドポイント",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-connection-management.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "RDS読取レプリカ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "Aurora Global Database切替と災害復旧",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBのQueryキー条件",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBの読み取り整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBの条件式",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBの疎な索引",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-indexes-general-sparse-indexes.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBのGSI側のスロットリング",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3レプリケーションに必要な条件",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3レプリケーションの対象と非対象",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3削除マーカーの複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-marker-replication.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3 Batch Replication",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3 Replication Time Control",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "暗号化されたS3オブジェクトの複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EBSボリューム",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EFSの機能と障害範囲",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "ECSとEFSのボリューム",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/efs-volumes.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "Amazon FSx for Windows File Server",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "Amazon FSx for Lustre",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/what-is.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "DAXの項目／クエリキャッシュと整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "ElastiCacheのキャッシュ戦略",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "ElastiCache for Valkeyの耐久設定",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
