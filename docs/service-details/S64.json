@@ -1,0 +1,309 @@
+{
+  "id": "S64",
+  "status": "complete",
+  "overview": "AWS Storage Gatewayは、社内アプリに既存のファイル共有・ブロックディスク・テープ装置の入口を残しながら、データをAWSへ置く管理型サービスです。",
+  "understanding": [
+    "AWS Storage Gatewayは、社内アプリに既存のファイル共有・ブロックディスク・テープ装置の入口を残しながら、データをAWSへ置く管理型サービスです。",
+    "入口がNFS/SMBのファイル、iSCSIのディスク、バックアップソフト用の仮想テープのどれかを先に決める。AWS側の置き場が似ていても、復元方法と料金は異なる。",
+    "AWSとの通信は非同期の処理を含む。拠点の書込み完了、クラウドに保管済み、クラウドから復元可能は別々に確認する。"
+  ],
+  "memorization": [
+    "S3 File Gateway：NFS/SMBのファイルにS3オブジェクトが対応し、ローカルキャッシュ（近くに残す一時保管）を使いながら非同期で反映。共有から書けても直ちにS3へ保存済みとは限らない。",
+    "RefreshCacheはS3上のオブジェクトの一覧情報を更新する。ファイル本体を一括で読み込んだり、複数経路の同時更新を直したりしない。",
+    "S3 File Gatewayで書込み中のオブジェクトをS3 APIで直接上書きしない。書込み経路を一つにし、他の共有は必要なら読取り専用とする。",
+    "Volume GatewayはiSCSIブロック装置。cachedは主データをAWS側に置き頻繁なデータを拠点に残す。storedは全主データを拠点に置きAWSへのバックアップを非同期で作る。",
+    "Volume GatewayのバックアップはEBSスナップショット。対応サイズ等を確認し、別のGateway volumeへの復元と、EC2が使うEBSへの復元を分ける。",
+    "Tape Gatewayは既存の対応バックアップソフトにiSCSIで仮想テープ装置を見せる。排出したテープをアーカイブし、復元時はTape Gatewayの仮想ライブラリへ取り出す。",
+    "AWS公式はアーカイブテープ取り出しの目安をGlacier Flexible Retrievalで通常3〜5時間、Deep Archiveで通常12時間以内と説明。業務再開には取り出し後のアプリ復元も含む。",
+    "FSx File GatewayはAmazon S3 File Gatewayと別製品。2024年10月28日から新規顧客には提供されない。"
+  ],
+  "comparisons": [
+    "AWS DataSync：既存のNFS/SMBから初回転送・差分転送を行う。移行後に既存アプリへ同じ共有を出し続けない場合に向く。転送量・対象API等を見積もる。",
+    "AWS Transfer Family：取引先がSFTP等のファイル転送クライアントを使い続ける場合に向く。社内ファイル共有やiSCSI装置ではない。",
+    "Amazon FSx for Windows File Server：Windowsアプリに共有ファイルの動作・ADによる認証やファイル権限が必要なら候補。S3オブジェクトへ保存したい要件だけでは同じ選択にならない。"
+  ],
+  "cases": [
+    "出版社：社内アプリはSMBのまま、版下をS3に保管。File Gatewayに書込みを集約し、アップロードの完了を確認してからS3側の加工を開始。",
+    "製造業：旧システムのiSCSIディスクを維持しながら、障害時に別ゲートウェイやEC2で復元できるよう、Volume Gatewayと定期スナップショットを検証。",
+    "放送局：対応バックアップソフトのテープ手順を維持しながら長期保管。Tape Gatewayへ書き、排出・保管・取り出し・復元の全体時間を測る。"
+  ],
+  "pitfalls": [
+    "S3 File Gatewayは同じS3オブジェクトへの同時書込みを調停しない。直接API更新を併用するなら別領域へ分ける。",
+    "拠点アプリの書込み成功、アップロード完了、復元可能時点は別。非同期の滞留と復元試験を確認。",
+    "Volume Gatewayはファイル共有ではなくディスク。cachedとstoredは容量の違いより主データがどこにあるかで選ぶ。",
+    "Tape Gatewayの保管先を、利用者のS3バケットの任意オブジェクトとみなさない。アーカイブテープは指定のTape Gatewayへ取り出す。",
+    "FSx File Gatewayが新規利用できないことと、Amazon FSx for Windows File Serverそのものの利用可否は別。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "いまのアプリが使う入口から決める",
+      "body": "AWS Storage Gatewayは、社内アプリに既存のファイル共有・ブロックディスク・テープ装置の入口を残しながら、データをAWSへ置く管理型サービスです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "クラウド側に何を置き、拠点で何を残すか",
+          "rows": [
+            [
+              "今の入口",
+              "AWS側に置くもの",
+              "拠点に残すもの"
+            ],
+            [
+              "NFS/SMB（ファイル共有）",
+              "S3 File Gatewayで、ファイルをS3オブジェクトとして保管。",
+              "既存の共有プロトコルと、近くに残すキャッシュ。"
+            ],
+            [
+              "iSCSI（ネットワーク越しに使うブロックディスク）",
+              "Volume GatewayでAWS側の主データまたは復元用のスナップショット。",
+              "既存のディスク接続。cachedではキャッシュ、storedでは全主データ。"
+            ],
+            [
+              "対応バックアップソフトのテープ",
+              "Tape Gatewayで仮想テープとアーカイブ。",
+              "テープの読書き・搬出操作。物理テープの保管は不要にできる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "採る理由がない場合",
+          "text": "アプリをS3 APIへ変更でき、移行後に共有入口が不要なら、DataSyncなどで移した後にS3へ直接アクセスする方がゲートウェイの運用を増やさずに済みます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：入口・状態・復元",
+      "body": "同じS3が裏側でも、ファイルやスナップショット、テープは別の方法で扱います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "方式別の保証と制約",
+          "rows": [
+            [
+              "機能",
+              "覚える点"
+            ],
+            [
+              "File Gateway",
+              "S3 File Gateway：NFS/SMBのファイルにS3オブジェクトが対応し、ローカルキャッシュ（近くに残す一時保管）を使いながら非同期で反映。共有から書けても直ちにS3へ保存済みとは限らない。"
+            ],
+            [
+              "キャッシュ更新",
+              "RefreshCacheはS3上のオブジェクトの一覧情報を更新する。ファイル本体を一括で読み込んだり、複数経路の同時更新を直したりしない。"
+            ],
+            [
+              "同時書込み",
+              "S3 File Gatewayで書込み中のオブジェクトをS3 APIで直接上書きしない。書込み経路を一つにし、他の共有は必要なら読取り専用とする。"
+            ],
+            [
+              "Volumeの保存方式",
+              "Volume GatewayはiSCSIブロック装置。cachedは主データをAWS側に置き頻繁なデータを拠点に残す。storedは全主データを拠点に置きAWSへのバックアップを非同期で作る。"
+            ],
+            [
+              "Volumeの復元",
+              "Volume GatewayのバックアップはEBSスナップショット。対応サイズ等を確認し、別のGateway volumeへの復元と、EC2が使うEBSへの復元を分ける。"
+            ],
+            [
+              "テープの入口と復元",
+              "Tape Gatewayは既存の対応バックアップソフトにiSCSIで仮想テープ装置を見せる。排出したテープをアーカイブし、復元時はTape Gatewayの仮想ライブラリへ取り出す。"
+            ],
+            [
+              "テープの取出し目安",
+              "AWS公式はアーカイブテープ取り出しの目安をGlacier Flexible Retrievalで通常3〜5時間、Deep Archiveで通常12時間以内と説明。業務再開には取り出し後のアプリ復元も含む。"
+            ],
+            [
+              "旧FSx方式",
+              "FSx File GatewayはAmazon S3 File Gatewayと別製品。2024年10月28日から新規顧客には提供されない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "移行・日常の共有・外部からの受渡しを分ける",
+      "body": "大量データが動くこと自体は同じでも、切替の後に使う入口が選択を変えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "競合・補完サービス",
+          "rows": [
+            [
+              "案",
+              "採る場合",
+              "費用・運用で見る所"
+            ],
+            [
+              "S3 File Gateway",
+              "社内アプリが継続的にNFS/SMBで読み書きし、S3オブジェクトも必要。",
+              "ゲートウェイの拠点負荷、キャッシュ、転送とS3の保存・リクエスト。"
+            ],
+            [
+              "DataSync",
+              "ファイルを初回・複数回の差分で移し、切替後は新しい保存先を使う。",
+              "転送の実行・対象のリクエストやデータ移送。常用共有の提供とは別。"
+            ],
+            [
+              "Transfer Family",
+              "取引先にSFTP等で入稿してもらう。",
+              "稼働するエンドポイント、転送量、認証と利用者のディレクトリ。"
+            ],
+            [
+              "FSx for Windows File Server",
+              "Windowsファイルサーバーと同種の動作やAD権限が必要。",
+              "ファイルシステム、スループット、バックアップ、プライベート接続。新規提供が終了したFSx File Gatewayとは別サービス。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "現場例：出版、業務ディスク、長期テープ",
+      "body": "接続が切れても安全に復元できるかまで確かめます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "出版社のSMBを維持する",
+          "items": [
+            "既存クライアントはSMBでS3 File Gatewayに接続。利用者の共有アクセスと、ゲートウェイがS3へアクセスするIAMを分ける。",
+            "同じS3キーを書き換えるのは一つの経路だけにする。書込みを業務で閉じた後、クラウド側の加工はアップロード完了通知を使って開始。外部で追加したファイルが共有に見えない場合は一覧更新を試す。",
+            "拠点回線が切れると未保存データとキャッシュ不足が問題になる。未送信量と回線を監視し、キャッシュのローカルディスクを失った場合の復旧も試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "製造業の旧ディスクを復元する",
+          "items": [
+            "拠点で全データの低遅延アクセスが必須でディスク容量があるならstored。拠点容量を抑え頻繁なデータだけを近くに保つならcachedを比較。",
+            "復元許容時間と失ってよいデータ量を決め、定期スナップショットを復元。復元後にディスクを接続するだけでなく、アプリが読み書きできることを確認。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "放送局のテープ手順を維持する",
+          "items": [
+            "対応バックアップソフトで仮想テープへ書き、排出・保管を確認。保管費だけでなく、取り出しとアプリが復号・読取りを終えるまでの時間から保管先を選ぶ。",
+            "復元先に使うゲートウェイとソフトウェア、必要な権限を事前に準備。使える復旧点とテープの状態を別に検証。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で間違えやすい境界",
+      "body": "『置ける』と『すぐ見える・上書きしてよい・障害で戻せる』は同じではありません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤りを見抜く",
+          "items": [
+            "S3 File Gatewayは同じS3オブジェクトへの同時書込みを調停しない。直接API更新を併用するなら別領域へ分ける。",
+            "拠点アプリの書込み成功、アップロード完了、復元可能時点は別。非同期の滞留と復元試験を確認。",
+            "Volume Gatewayはファイル共有ではなくディスク。cachedとstoredは容量の違いより主データがどこにあるかで選ぶ。",
+            "Tape Gatewayの保管先を、利用者のS3バケットの任意オブジェクトとみなさない。アーカイブテープは指定のTape Gatewayへ取り出す。",
+            "FSx File Gatewayが新規利用できないことと、Amazon FSx for Windows File Serverそのものの利用可否は別。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S64/storage-gateway-file.svg",
+      "alt": "社内SMBアプリはStorage Gatewayのキャッシュへ書き、AWS上のS3へ非同期で反映する。S3へのアップロードが完了したデータをクラウド処理が読む。",
+      "caption": "共有への書込み完了と、S3にファイルが保存された時点を分けます。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/services/S64/storage-gateway-tape.svg",
+      "alt": "既存バックアップソフトは仮想テープ装置を通じてAWSへ保存する。排出でアーカイブし、復元時は仮想ライブラリに取り出してソフトウェアで読む。",
+      "caption": "テープ取り出しの待ち時間は、アプリの復元時間に上乗せされます。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3 File Gatewayの仕組み",
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/file-gateway-concepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オブジェクト一覧の更新",
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/refresh-cache.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アップロード完了通知",
+      "url": "https://docs.aws.amazon.com/storagegateway/latest/APIReference/API_NotifyWhenUploaded.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Storage Gateway FAQ：書込み経路",
+      "url": "https://aws.amazon.com/storagegateway/faqs/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Volume Gateway cached／stored",
+      "url": "https://docs.aws.amazon.com/storagegateway/latest/vgw/StorageGatewayConcepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Volume Gatewayのバックアップと復元",
+      "url": "https://docs.aws.amazon.com/storagegateway/latest/vgw/backing-up-volumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Tape Gatewayの仕組み",
+      "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/StorageGatewayConcepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アーカイブテープ取り出し",
+      "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/retrieving-archived-tapes-vtl.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FSx File Gateway新規提供の変更",
+      "url": "https://docs.aws.amazon.com/filegateway/latest/filefsxw/DocumentHistory.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Storage Gatewayの料金",
+      "url": "https://aws.amazon.com/storagegateway/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSストレージ方式の選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS DataSyncの仕組み",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/how-datasync-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Transfer Familyの概要",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FSx for Windows File Serverのアクセス",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/supported-fsx-clients.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
