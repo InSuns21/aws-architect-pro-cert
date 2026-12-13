@@ -235,9 +235,9 @@
     },
     {
       "id": "08-F14",
-      "prompt": "AZ（独立した障害区画）AにあるEBSボリュームを、同じリージョンのAZ BにあるEC2へ直接つなげられるか。",
-      "answer": "つなげられない。EBSボリュームを直接接続できるのは同じAZのEC2だけ。",
-      "distinction": "対応するボリュームのMulti-Attach（複数インスタンスでの接続）も、別AZへの直接接続を許す機能ではない。",
+      "prompt": "単一AZ型のEBSボリュームをAZ A（独立した障害区画）に作った。同じリージョンの別のAZ BにあるEC2へ、このボリュームを直接つなげられるか。",
+      "answer": "つなげられない。単一AZ型のEBSボリュームを直接接続できるのは、同じAZのEC2だけ。",
+      "distinction": "Multi-Attach（対応するEBSを複数のEC2に付ける機能）も同じAZ内に限られる。別AZに待機コピーを置くMulti-AZ型とは異なる。",
       "task": "1.5",
       "serviceIds": [
         "S25"
@@ -246,6 +246,11 @@
         {
           "title": "EBS ボリュームを EC2 に接続する条件",
           "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-attaching-volume.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS Multi-Attach の単一AZでの接続条件",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
           "checked": "2026-12-13"
         }
       ]
@@ -361,6 +366,24 @@
         {
           "title": "ElastiCache の耐久性モード",
           "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F21",
+      "prompt": "EBSのMulti-AZボリュームで、待機AZのEC2に同じボリュームを事前に取り付けた。切替を実行する前に、待機側でもデータを読み書きできるか。",
+      "answer": "できない。読み書きできるのは稼働側だけ。明示的にフェイルオーバーして待機側を稼働側へ昇格させてから使う。",
+      "distinction": "対応するgp3/io2のMulti-AZ型は同一リージョン内の2つのAZに同期複製する。事前接続しても両側で同時に読み書きできず、同じAZ内で複数EC2から同時接続するMulti-Attachとも別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S25",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "EBS Multi-AZ の待機側アタッチと明示的フェイルオーバー",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
           "checked": "2026-12-13"
         }
       ]
