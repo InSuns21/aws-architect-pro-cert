@@ -1133,6 +1133,167 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-51",
+      "task": "4.1",
+      "stem": "資材会社の注文システムは RDS for MySQL の対応構成を使う。エンジンを上げる前に、流入する注文の変更が反映された別環境で実行計画と読み取り処理を試したい。試験環境は本番に影響を与えず、切替までは旧DBへの書き込みを続ける。接続名をアプリの一斉配備で更新できないため、切替後も現在のRDS接続名を使う。定めた停止時間を超えそうな場合は切替を強行しない。すでに対象バージョンと構成が管理型の切替に対応することは確認した。どの運用が適切か。",
+      "options": [
+        "スナップショットから独立した新版を作成する。試験後に旧DBを停止し、スナップショット取得後の差分は移行対象から外す。",
+        "Blue/Greenで新版を試験する。同期が充分でなくても設定した時間上限を無効化して切り替え、終了後に差分を確認する。",
+        "Blue/Greenで新版を試験し、同期と状態を確認して時間上限付きで切り替える。RDSの名前の引継ぎとアプリの再接続を検証する。",
+        "Blue/Greenで新版を試験する。管理型切替は実行せず、新環境の既存の検証用エンドポイントをアプリへ個別に配布する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "スナップショットの復元は復元後の変更を継続反映しない。注文の更新が切替先に欠ける。",
+        "時間上限は超過時に強行しないための条件。遅れは事前に計測し、切替のガードが成立する範囲で実行する。",
+        "試験場所を分離し、同期状況を見て時間上限を付けて切り替える。RDSのリソース名とエンドポイントが付け替わるが、既存接続は再接続の確認が必要。",
+        "その手順は旧接続名に切替を反映せず、アプリで新しい接続先を使う必要がある。"
+      ],
+      "en": {
+        "stem": "A supplier runs its order system on a supported RDS for MySQL configuration. Before upgrading the engine, it wants to test query plans and reads in an independent environment that keeps receiving current order changes. Testing must not affect production; the old database accepts writes until cutover. The application must retain the current RDS endpoint because it cannot coordinate a joint application deployment to change it. The team must not force a cutover beyond its planned interruption window. Support for the managed switchover has been verified. Which procedure meets the requirements?",
+        "options": [
+          "Create an independent upgraded instance from a snapshot. Test it, stop the old database, and omit changes made after the snapshot.",
+          "Use Blue/Green for testing. Disable the switchover time limit even if replication is behind, then check differences afterward.",
+          "Test the green environment, check replication and readiness, and use a bounded Blue/Green switchover. Validate endpoint reassignment and client reconnection.",
+          "Test the green environment. Skip the managed switchover and distribute its original test endpoint to application clients separately."
+        ],
+        "rationales": [
+          "An isolated snapshot restore does not keep applying later writes, so the upgraded database could omit orders.",
+          "The timeout exists to avoid forcing an overrun. Observe replication lag and respect the managed switchover guardrails.",
+          "This isolates testing and uses the managed time-bounded cutover. RDS reassigns names and endpoints, but applications still need to handle reconnects.",
+          "Bypassing the managed switchover does not redirect the original endpoint and requires clients to change configuration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Blue/Green配置の概念",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Blue/Green切替とガードレール",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-56",
+      "task": "4.2",
+      "stem": "公共料金の集計基盤では、業務アカウントの侵害に備え、別の保管アカウントにAWS Backupの復旧点を保持している。業務側にも保管側にも復旧作業用の認証情報を持ち込みたくない。契約で許可された保管期間中は、保管庫の管理者がふだんの操作で復旧点を消せないことも必要である。事故時、独立した復旧アカウントは保管側の認証情報なしで既にある復旧点から直接復元を開始したい。対象の復旧点は論理的に隔離された保管庫へのコピーと共有に対応し、保管アカウントや保管庫自体の削除は想定しない。どの二つの準備が必要か。",
+      "options": [
+        "保管側で通常の保管庫を使い、復旧アカウントにAWS RAMでその保管庫を共有する。",
+        "業務側から論理的に隔離された保管庫へコピーし、保管庫で設定するコンプライアンスモードの保持範囲が契約を満たすようにする。",
+        "保管側の認証情報を復旧アカウントで保管し、障害時は保管側へログインして復元を開始する。",
+        "保管側の論理的に隔離された保管庫を復旧アカウントへ事前にRAMで共有し、復旧側ロールと必要な復元先を使って訓練する。",
+        "業務側の保管庫でガバナンスモードを有効にし、緊急時に管理者が保持を短縮できるようにする。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "通常の保管庫はRAMで直接共有できない。必要なのは復旧側が自身の認証で元の復旧点を利用できる経路である。",
+        "論理的に隔離された保管庫にはコンプライアンスモードのVault Lockが備わる。保持期間の範囲を契約に合わせ、対応の確認後にコピーする。",
+        "運用する認証情報を分離できず、保管側へログインできない事象でも復旧する要件を満たさない。",
+        "論理隔離保管庫はRAM共有でき、復旧側で復元を開始できる。必要な共有受諾と権限を前もって検証する。",
+        "ガバナンスは許可された管理者が変更でき、保存場所も侵害の対象である業務アカウントに残る。"
+      ],
+      "en": {
+        "stem": "A utility protects its billing system by keeping AWS Backup recovery points in a storage account separate from the workload account. Recovery credentials must not be stored in either account. During the mandated retention period, vault operators must not be able to delete recovery points through normal administration. An independent recovery account must be able to restore from existing points without signing in to the storage account. The resource is supported for copying to and sharing from a logically air-gapped vault. Account or vault deletion is out of scope. Which TWO preparations meet these requirements?",
+        "options": [
+          "Use a standard vault in storage and share the entire vault with the recovery account through AWS RAM.",
+          "Copy recovery points to a logically air-gapped vault and set the applicable compliance retention bounds to satisfy the contract.",
+          "Store credentials from the storage account in the recovery account and sign in to storage during an incident before initiating restores.",
+          "Share the storage account's logically air-gapped vault with the recovery account through RAM in advance, and rehearse with the recovery role and destination.",
+          "Enable governance lock in the workload vault and let workload administrators shorten retention during an incident."
+        ],
+        "rationales": [
+          "Standard vaults are not directly shareable through RAM. The recovery account needs access to the source recovery points through its own credentials.",
+          "A logically air-gapped vault is locked in compliance mode. Match its retention bounds to the contract and verify copy support.",
+          "This does not separate the credentials or allow recovery without the storage account sign-in.",
+          "RAM can share logically air-gapped vaults so the recovery account can start restores. Verify any required acceptance and role authorization in advance.",
+          "Governance lock can be altered by authorized operators, and this copy stays in the potentially compromised account."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "論理隔離保管庫とRAMによる共有",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS BackupのVault Lock",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-60",
+      "task": "4.3",
+      "stem": "研究機器の予約基盤では二つのリージョンから同じ DynamoDB グローバルテーブルを読む。更新には、対象の機器の予約状態を確認してから書き込む条件付き更新を使う。同じ機器に対する二つの予約を別リージョンが同時に受付済みとすることは許されない。データは指定された二リージョンだけに置き、使用中の結果整合性のある方式を維持する。通常時は機器の所属するリージョンで更新を処理し、障害時は旧側の書き込み停止と未反映データの確認ができるまで、新規予約を止めてもよい。どの方式が要件を満たすか。",
+      "options": [
+        "各機器の書き込み先を所属リージョンに固定し、障害時は旧書き込みの停止と整合の確認をしてから対象機器だけを書き込み先変更する。",
+        "両リージョンで書き込みを許可し、条件付き更新を使う。障害時は両方の書き込みを続け、複製順序で衝突を解消する。",
+        "各機器の書き込み先を所属リージョンに固定するが、応答が遅ければ旧側を止めず別リージョンから追加で同じ機器へ書く。",
+        "両リージョンで書き込みを許可し、強い整合性でローカル読み取りした後、両リージョンで条件付き更新を行う。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "結果整合性のある複製でも、機器ごとに同時には一つのリージョンを書き込み先にすればリージョン間競合を避けられる。継続より整合性を優先して停止・確認を行う。",
+        "各リージョンで見える状態に対し更新が一度ずつ成功し得る。後から衝突を解決しても二つを受付済みと伝えた事実は消えない。",
+        "遅い応答は旧側が書き込みを停止した証拠ではない。異なるリージョンで書き込みが成功する窓ができる。",
+        "ローカルの強い整合性は別リージョンの未反映更新を参照可能にするものではない。"
+      ],
+      "en": {
+        "stem": "A research equipment booking system reads the same DynamoDB global table from two Regions. A reservation uses a conditional update that checks the existing booking state of the equipment. The system must not acknowledge competing reservations for one item at different Regions. Data must stay in the two designated Regions and the existing eventually consistent replication mode must be retained. In normal operation, process each item's writes in its home Region. During a failure, new bookings can pause until old writers are stopped and pending replication can be assessed. Which write design meets these requirements?",
+        "options": [
+          "Enforce each item's home Region for writes. On failure, disable old writers and verify consistency before changing the write Region for affected items.",
+          "Allow writes in both Regions with a conditional update. During a failure, continue both writers and reconcile conflicts using replication order.",
+          "Normally use each item's home Region, but issue writes to the same item in the other Region on slow responses without stopping its original writer.",
+          "Allow writes in both Regions and perform conditional updates after strongly consistent local reads in each Region."
+        ],
+        "rationales": [
+          "One permitted write Region per item avoids concurrent cross-Region writers under eventual replication. The design pauses to verify correctness rather than prioritizing continuous writes.",
+          "Both Regions can independently accept the same logical item if their local conditions hold. Later conflict resolution cannot retract earlier acknowledgments.",
+          "A slow response does not establish that the original writer has stopped. Sending a second update across Regions creates an overlap window.",
+          "Strong local reads do not make unapplied remote changes visible in an eventually replicated table."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDBグローバルテーブルの書き込み方式",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-global-table-design.prescriptive-guidance.writemodes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDBグローバルテーブルの動作",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
