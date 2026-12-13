@@ -1,6 +1,6 @@
-# AWS Solutions Architect Professional — 30日集中対策
+# AWS Solutions Architect Professional — 42日・全範囲復習
 
-SAP-C03 更新受験者向け非公式教材。2026-12-13 に試験ガイドを確認。
+SAP-C03 基礎を忘れていても復習できる更新受験者向け非公式教材。2026-12-13 に試験ガイドを確認。
 
 - [学習サイト（公開設定後）](https://insuns21.github.io/aws-architect-pro-cert/)
 - [開発計画](plan/README.md) / [運用規約](AGENTS.md)
@@ -24,6 +24,6 @@ Settings → Pages → Build and deployment → Deploy from a branch → main /d
 
 サービス別逆引き：初期要点一覧と各日で監査した詳細、関連一問一答。AWS構成図は公式アイコンを使用する。
 
-## v2 独立執筆計画
+## v3 独立執筆計画
 
-日別講義30、日英6問×30、暗記552枚、サービス別68計画、独立模試2×75問。詳細は plan/README.md と plan/tasks.json。初期サンプル以外は未完成。
+日別講義42、日英6問×42、暗記792枚、サービス別119計画、独立模試2×75問。詳細は plan/README.md と plan/tasks.json。plan/coverage.json は公式サービス105項目・スキル115項目の対応表。実際の完了状況は計画の配置と成果物を参照。
