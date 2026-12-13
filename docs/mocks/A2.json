@@ -791,6 +791,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-08",
+      "task": "1.2",
+      "stem": "食品卸の担当者は、既存の AI エージェントで倉庫の引当可能数を答えたい。引当可能数は分単位で変わり、Gateway から接続でき、対応する認証方式を使う社内 API が唯一の正本である。別の社内サービスには読み取り専用 Lambda 関数があり、将来は複数のエージェントから同じ道具を再利用したい。会社が採用したエージェントは MCP（AI が外部の道具を見つけて呼ぶための共通手順）クライアントを備える。独自の MCP 中継サーバーを管理しない場合、どの方式が最も適切か。",
+      "options": [
+        "社内API仕様とLambdaの入力定義をモデルの指示に加え、モデルにその場で呼び出させる。",
+        "各エージェントへAPIとLambdaの呼び出しコードを追加し、認証もエージェントごとに設定する。",
+        "在庫の時点コピーをKnowledge Baseに取り込み、質問が来たときにそのコピーを検索する。",
+        "AgentCore GatewayにAPIとLambdaを登録し、両方向の認証を設定して共通MCP接続点を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "説明文だけでは API 呼び出しも認証も実行されない。エージェントが実際に使える道具が必要。",
+        "現在の値は取得できるが、エージェントごとに同じ結合処理を維持する。管理される共通の MCP 接続点を使う条件に合わない。",
+        "検索結果は取り込み時点の在庫であり、正本の API を現在の値で読み取る要件を満たさない。",
+        "Gateway は API や Lambda を MCP から呼べる道具として提供し、受け付ける認証と接続先の認証を管理する。在庫は呼び出した時点で正本から取得できる。"
+      ],
+      "en": {
+        "stem": "A food wholesaler wants its existing AI agent to answer questions about allocatable inventory. Availability changes by the minute, and an internal API reachable from the gateway and using a supported authentication method is the sole authoritative source. Another internal service exposes a read-only Lambda function. The tools must eventually be reusable by several agents. The agent already includes a Model Context Protocol (MCP) client for discovering and invoking tools. Which design best avoids operating a custom MCP bridge?",
+        "options": [
+          "Add the internal API specification and Lambda input definition to the model instructions and have the model invoke them directly.",
+          "Add API and Lambda invocation code to each agent and configure authentication separately in each one.",
+          "Import a point-in-time inventory copy into a knowledge base and search that copy when a question arrives.",
+          "Register the API and Lambda with AgentCore Gateway, configure authorization in both directions, and use its shared MCP endpoint."
+        ],
+        "rationales": [
+          "An API description alone does not execute calls or authenticate them. The agent needs an invocable tool.",
+          "This can obtain current values, but duplicates integration code instead of using a managed, shared MCP entry point.",
+          "Retrieval returns indexed snapshots rather than calling the authoritative API for current inventory.",
+          "Gateway exposes APIs and Lambda as MCP tools and handles inbound and outbound authentication. The authoritative inventory is read when the tool is invoked."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock AgentCore — Gateway",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Gateway の送信先認証",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-building-adding-targets-authorization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-51",
+      "task": "4.1",
+      "stem": "小売業がオンプレミスの Oracle から Aurora PostgreSQL に移行する。スキーマと処理の変換は完了し、移行用のアクセス権や変更ログも準備した。移行中に旧DBへの更新を続けるが、切替時だけ短時間停止できる。移行先のデータを比較確認してから切り替え、停止直前の更新まで取り込むには、どの二つが必要か。",
+      "options": [
+        "AWS DMSの全件ロードと継続レプリケーションを組み合わせ、切替前に検証を実行する。",
+        "Oracleの物理バックアップを用意し、Aurora PostgreSQLのスナップショットから復元する。",
+        "切替の数日前に全件ロードだけ実施し、残りの更新は切替後に新しいDBで受け付ける。",
+        "旧DBの書き込みを停止し、移行先の変更適用が追いついたことを確認してから接続先を変更する。",
+        "旧DBへの書き込みを続けながら両DBへ接続を送り、複製の遅延は切替後に比較する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "全件ロードで初期データを、変更データキャプチャ（CDC）でその後の更新を反映する。DMSのデータ検証は移行元と移行先の対応するデータを比較する。",
+        "OracleとPostgreSQLの物理ファイルやスナップショットには互換性がなく、異種エンジンにそのまま復元できない。",
+        "初期ロードが終わった後の旧DBへの更新が移行されず、切替前の更新を失う。",
+        "書き込みを止めてから変更が適用済みであることを確認すれば、旧DBにだけ変更が残ったまま新DBへ接続を変えるのを防げる。",
+        "先に両方へ送ると新旧の書き込みが食い違う可能性がある。切替後の測定では切替時点の整合性を保証できない。"
+      ],
+      "en": {
+        "stem": "A retailer is moving from on-premises Oracle to Aurora PostgreSQL. Schema and code conversion are complete, and migration permissions and change logs are ready. Writes to the source must continue during migration, aside from a brief pause at cutover. Which TWO actions validate the target data before cutover and capture changes up to that pause?",
+        "options": [
+          "Combine AWS DMS full load and ongoing replication, and run data validation before cutover.",
+          "Take a physical Oracle backup and restore it from an Aurora PostgreSQL snapshot.",
+          "Perform only a full load several days before cutover and accept new changes on the target after cutover.",
+          "Stop writes to the source, verify that the target has caught up applying changes, and then redirect connections.",
+          "Route connections to both databases while writes to the old database continue, and check replication lag after cutover."
+        ],
+        "rationales": [
+          "Full load establishes the initial data; change data capture (CDC) applies subsequent updates. DMS data validation compares corresponding data at the source and target.",
+          "Oracle and PostgreSQL physical files and snapshots are incompatible; the backup cannot be directly restored to a different engine.",
+          "Source writes after the initial load would not be migrated, so changes before cutover would be lost.",
+          "Pausing writes and verifying that changes have applied avoids redirecting applications while some committed changes exist only on the source.",
+          "Sending writes to both systems too early risks divergence. Measurements after cutover do not establish consistency at the point of cutover."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS — Ongoing replication",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS — Data validation",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS での移行先の遅延の確認",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Troubleshooting_Latency_Target.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-48",
+      "task": "3.4",
+      "stem": "録音配信会社が S3 に保存する数 MB 以上の音源は、公開直後だけでなく数か月後に再び人気になることがある。どの音源が読まれるか事前に判断できず、どれも復元処理なしで即時に読み出したい。アクセスに応じて保存費を調整する方式はどれか。",
+      "options": [
+        "Intelligent-Tieringで任意のArchive AccessとDeep Archive Accessも有効にする。",
+        "Intelligent-Tieringの任意のアーカイブ層を無効にし、自動アクセス階層の移動を使う。",
+        "S3 Standardに全音源を固定し、アクセス頻度による階層の移動を行わない。",
+        "公開から30日でDeep Archiveに移し、アクセス要求が届いたときに復元する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "任意のアーカイブ層に入ったオブジェクトは標準の即時読み出しにならない。",
+        "自動の即時アクセス層間で保管費をアクセス頻度に合わせられる。対象となる大きさで、監視費との比較が必要。",
+        "即時読み出しはできるが、アクセス状況で保存費を調整する目的を満たさない。",
+        "Deep Archive は先に復元が必要で、即時読み出し要件に合わない。"
+      ],
+      "en": {
+        "stem": "A recording distributor stores S3 audio objects several MB or larger. A track can become popular again months after release. Read patterns are unpredictable, and every object must remain readable immediately without restoration. Which option adapts storage costs to demand?",
+        "options": [
+          "Enable the optional Archive Access and Deep Archive Access tiers in Intelligent-Tiering.",
+          "Use automatic access tiering in Intelligent-Tiering without enabling its optional archive tiers.",
+          "Keep all recordings in S3 Standard and do not move them by access frequency.",
+          "Transition recordings to Deep Archive after 30 days and restore them when a request arrives."
+        ],
+        "rationales": [
+          "Objects placed in the optional archive tiers are not available for ordinary instant reads.",
+          "Automatic instant-access tiers adapt storage rates to access patterns. Eligible object sizes and monitoring charges matter to realized savings.",
+          "Immediate reads work, but storage does not adapt to changing access patterns.",
+          "Deep Archive requires restoration before a normal read and does not meet immediate access."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Intelligent-Tiering",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Archived objects",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/archived-objects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-13",
+      "task": "1.4",
+      "stem": "企業買収後、二社の VPC が同じ IPv4 アドレス範囲を使用している。移行までアドレスは変更できないが、買収側から相手側の監査 API 一つへ非公開でアクセスしたい。相手側から買収側のサーバーへ新しい接続を開始できる必要はなく、ネットワーク全体も開放しない。最も適切な設計はどれか。",
+      "options": [
+        "パブリックNLBへAPIを置き、利用者側の固定の公開送信元IPからの接続に限定する。",
+        "VPCピアリングを作成し、双方のルートテーブルへ相手のIPv4範囲を追加する。",
+        "APIをNLBの背後に置いてPrivateLinkに公開し、利用者側のインターフェイスエンドポイントから接続する。",
+        "双方のVPCをTransit Gatewayに接続し、同一のIPv4範囲を両接続から伝播させる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "送信元を制限しても通信経路は公開であり、非公開アクセスの要件に反する。",
+        "互いに重複する IPv4 範囲の VPC をピアリングすることはできない。",
+        "利用側 VPC にエンドポイントのアドレスが置かれ、API 単位で接続できる。対向の重複ネットワークへ経路を追加する必要がない。",
+        "同じ宛先アドレスをそのまま交換しても区別できない。特定 API だけに提供する方式にもならない。"
+      ],
+      "en": {
+        "stem": "Following an acquisition, two companies' VPCs use the same IPv4 range. Addresses cannot change before migration, but the acquiring company needs private access to one audit API in the acquired VPC. The provider does not need to initiate connections to acquiring-company servers, and the wider network must remain inaccessible. Which design is most appropriate?",
+        "options": [
+          "Put the API behind a public NLB and restrict connections to the consumer's fixed public source IP addresses.",
+          "Create VPC peering and add routes to the other VPC's IPv4 range in both VPCs.",
+          "Put the API behind an NLB, expose it through PrivateLink, and connect through an interface endpoint in the consumer VPC.",
+          "Attach both VPCs to a Transit Gateway and propagate the identical IPv4 range from both attachments."
+        ],
+        "rationales": [
+          "A source restriction does not make an internet-facing endpoint private.",
+          "VPCs with overlapping IPv4 ranges cannot be peered.",
+          "The endpoint resides in the consumer VPC and exposes only the service. No routes to the overlapping provider network are needed.",
+          "Identical destinations cannot be disambiguated by advertising them as-is. This also is not service-level publication."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS — PrivateLink in multi-VPC networks",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/aws-privatelink.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — Peering limitations",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-40",
+      "task": "3.1",
+      "stem": "出版社は画像変換ワーカーを EC2 で運用する。平日日中は低遅延で受け付ける最小処理能力が必要だが、夜間の大量バックログは処理をやり直せる。一台や一種類のインスタンスへの固定を避け、日中の最低能力を維持しながら夜間の増分費用を抑えたい。最も適切な二つの対策はどれか。",
+      "options": [
+        "夜間の増分は複数の型とAZに分けたSpotを使い、価格・容量を考慮して選び、中断したジョブを再投入する。",
+        "日中の最低能力はオンデマンドで維持し、継続利用の割引は中断対策と分けて検討する。",
+        "夜間の増分をSpotで起動するが、中断したジョブは順番の変更を避けるため処理対象から外す。",
+        "日中の必要量も含めて、直近で最も安かった単一の型とAZのSpotに集約する。",
+        "日中の最低能力をSpotにし、処理時間に余裕のある夜間の増分だけをオンデマンドで維持する。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "複数プールを使って中断と容量不足の影響を抑え、やり直せる処理に限ることで安価な余剰容量を利用できる。",
+        "基礎分を Spot の中断に依存させずに済む。割引と容量確保は別の論点である。",
+        "中断時に失敗した処理の回復が難しくなり、Spot を使う前提を損なう。",
+        "Spot の供給と中断は保証されず、単一プールに集中する。",
+        "夜間の方が中断に耐えられるのに逆の配分にすると、必要な日中の最低能力まで中断の影響を受ける。"
+      ],
+      "en": {
+        "stem": "A publisher operates image workers on EC2. Weekday daytime traffic needs a minimum low-latency processing capacity. Overnight backlogs can be retried. The team wants to avoid depending on one instance or instance type and lower incremental overnight cost without sacrificing daytime baseline capacity. Which TWO measures fit?",
+        "options": [
+          "Use Spot across instance types and AZs for night-time bursts, select for price and capacity, and requeue interrupted jobs.",
+          "Keep the minimum daytime capacity On-Demand and evaluate steady-use discounts separately from interruption handling.",
+          "Use Spot for night-time bursts but remove interrupted jobs from processing to avoid changing their order.",
+          "Place even the required daytime capacity on one Spot instance type and AZ that was cheapest recently.",
+          "Use Spot for the daytime baseline and keep only the flexible night-time bursts on On-Demand."
+        ],
+        "rationales": [
+          "Multiple pools reduce exposure to interruptions and shortages; limiting Spot to retryable work lets the application use spare capacity safely.",
+          "The base avoids Spot interruptions. Discounts and capacity guarantees are separate decisions.",
+          "This removes the workload's ability to recover from interruptions and undermines the use of Spot.",
+          "Spot availability is not guaranteed, and this concentrates dependence in one pool.",
+          "This reverses the trade-off: the night-time work can tolerate interruptions, but the daytime baseline would now be interruptible."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 — Spot best practices",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
