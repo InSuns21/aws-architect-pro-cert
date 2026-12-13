@@ -1,0 +1,406 @@
+{
+  "id": "24",
+  "status": "complete",
+  "summary": "本番権限をビルドから切り離し、試験済みの一つの成果物を配る。通信の安全な切替、コンテナの準備・署名検証、失敗したときに戻せる条件を分けて設計する。",
+  "sections": [
+    {
+      "title": "1. クロスアカウント：成果物と本番操作の権限を分ける（5.2.1・5.2.3）",
+      "body": "例：開発組織で一つのビルドを作り、本番アカウントでは承認された同じ成果物だけを配る。公開バケットや担当者の長期アクセスキーは使わない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "登場する役割",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "CI/CD",
+              "小さな変更を繰り返しビルド・試験し、承認や確認を経て配布できるようにする一連の工程。"
+            ],
+            [
+              "パイプライン",
+              "取得、ビルド、試験、配布などを順に実行する指揮役。AWS CodePipelineを用いる。"
+            ],
+            [
+              "成果物（artifact）",
+              "試験済みのアプリ、パッケージ、配備定義などの受け渡し物。後の工程で同じ版を使う。"
+            ],
+            [
+              "アクションロール",
+              "別アカウントの必要な操作をパイプラインから実行するためのIAMロール。一時的に引き受ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "三つの許可を確認",
+          "items": [
+            "パイプラインのロールに本番アクションロールへの引受権限を与え、受け手の信頼ポリシーも指定したロールに絞る。配備先で実際に行う変更も対象資源へ限定する。",
+            "成果物保管のAmazon S3を非公開にし、読む主体だけをバケット側とIAMで許可する。AWS KMS顧客管理キーを使い、鍵側と呼び出し主体側の両方で復号を許可する。配備方式によって、実際に成果物を取りに行く実行ロールは異なる。",
+            "アクションが複数リージョンで動くなら、対象リージョンごとの成果物保管ストアと暗号化を用意する。パイプライン所属でない二つの別アカウント間へ成果物を直接渡せるとは考えない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "一時権限はKMSやS3の代わりにならない",
+          "text": "ロールの引受、バケットの許可、鍵の許可は別の照合。処理の責任を工程ごとに分け、単一の管理者ロールを全段階で使わない。"
+        }
+      ]
+    },
+    {
+      "title": "2. CodeBuild：試験済みの一つの版を昇格（5.2.1・5.2.2）",
+      "body": "例：依存パッケージを取り込み、ビルドと単体試験を行う。開発時に実行したコードへ本番変更権限を渡さず、承認後も試験した版をそのまま配る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "工程・責任・証拠",
+          "rows": [
+            [
+              "工程",
+              "何を固定するか"
+            ],
+            [
+              "ビルド",
+              "buildspec（ビルドの作業定義）に試験と出力を記述する。ログや成果物置き場を必要範囲に限る専用ロールを使う。"
+            ],
+            [
+              "合否判定",
+              "試験や検査の失敗で工程を進めない。検出結果を集めるだけで、次の配布を自動で止めるとはみなさない。"
+            ],
+            [
+              "昇格（promotion）",
+              "成功した出力の識別子を記録し、次の環境でも同じ出力を使う。環境差は設定で扱い、承認後に別のビルドを作らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "侵害や取り違えを抑える",
+          "items": [
+            "外から来た変更もビルド定義を実行し得る。未承認のビルドに本番へのアクセスや署名権限を与えず、必要な秘密値はSecrets Manager等から最小権限で取得しログへ出さない。",
+            "コンテナはイメージのダイジェスト（中身から計算した識別値）を記録して昇格。Amazon ECRの脆弱性検査等の結果を判定に使う場合は、必要な検査完了と許容条件を確認してから次へ進める。",
+            "不合格なら成果物が置き場に存在しても採用しない。事前に試験済みの第三者製品を配る場合にも、入力の版、検査結果、署名を承認に結び付ける。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. CodeDeploy blue/green：切替前に別環境を試す（5.2.5）",
+      "body": "例：予約サイトのEC2を更新する。今動いているサーバーを書き換えず、新しい群を準備し、検証が終わるまで本番利用者を移さない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "切替に関わるもの",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "blue／green",
+              "blueは稼働中の旧版、greenは新しく準備した版。別の実行環境として維持する。"
+            ],
+            [
+              "ロードバランサー",
+              "受け取った接続を登録済みのサーバーやタスクへ送る入口。どちらへ送るかの設定が切替を担う。"
+            ],
+            [
+              "ライフサイクルフック",
+              "配備の特定段階で実行する検査や処理。例：新しい群の動作確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "EC2での一例",
+          "items": [
+            "AWS CodeDeployのblue/greenで既存の群とは別に置換群を用意する。新しい群で接続や業務操作を確認し、本番経路を移す前に必要な承認を入れる。",
+            "切替後も旧群を所定時間は残し、戻す条件と担当を決める。二重稼働に必要な容量・費用と、旧群の廃棄時刻も見積もる。",
+            "新旧が同時にDBを使う場合は両版で読める変更にとどめる。通信を旧版へ戻しても、新版がDBへ確定した取引や外部システムの変更は消えない。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "blue/green",
+          "置換環境を本番経路の前に試したい",
+          "両環境と共通データの互換が必要",
+          "同時稼働の費用と戻す期間",
+          "容量不足で二重稼働できない"
+        ],
+        [
+          "rolling",
+          "同一環境で少しずつ更新したい",
+          "新旧の同時動作、準備確認が必要",
+          "追加容量は設定で調整",
+          "完全な別環境で事前試験が必須"
+        ]
+      ]
+    },
+    {
+      "title": "4. Canary・Linear：少量の異常を全体平均に隠さない（5.2.5）",
+      "body": "例：同期のAWS Lambda新バージョンは、一部の本番リクエストだけ受ける。件数が少なくても新版の失敗が増えたら戻したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Lambdaで観測するもの",
+          "rows": [
+            [
+              "用語",
+              "判断"
+            ],
+            [
+              "エイリアス",
+              "利用者が呼ぶ固定の名前。公開済みバージョンを指し、重み付きで旧版と新版へ振り分けられる。"
+            ],
+            [
+              "新版の指標",
+              "新バージョンに絞ったエラー・遅延・件数など。全体エラー率が小さくても新バージョンだけ高い場合がある。"
+            ],
+            [
+              "評価の時間窓",
+              "何分観測するかに加え、必要な処理数と性質を決める。少数のリクエストでは設定した比率と実数がずれることがある。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "少量で止める仕組み",
+          "items": [
+            "一部を送り一定時間後に残りを一度に移す条件はcanary。段階的に同じ幅で増やす条件はlinear。CodeDeployで対象版のアラームとロールバックを設定する。",
+            "CloudWatchで新版を識別できる指標（例：ExecutedVersionで分けたErrors）を確認し、アラームになる閾値、データ欠落、遅れて発報する条件を検証する。呼び出しの少ない時間は事前試験を組み合わせる。",
+            "監視のない重み付きエイリアスだけで自動復帰するとは考えない。更新を取り消す場合に消せない書き込みや通知は別途扱う。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Canary",
+          "少量で観測し合格後に全量",
+          "新版指標・必要な件数を確保",
+          "観測を組み込み失敗時に中止",
+          "途中の負荷水準を数段階試す必要"
+        ],
+        [
+          "Linear",
+          "配分を一定幅ずつ上げたい",
+          "複数時間窓の判断が必要",
+          "各段階の判断と時間を管理",
+          "短い観測のあと一度に切替を求める"
+        ]
+      ]
+    },
+    {
+      "title": "5. ECSとEKS：起動・準備・配布方式を確認（5.2.5）",
+      "body": "例：コンテナは起動直後に設定を読んで準備する。新しいプロセスがいることと、利用者のリクエストを受けられることを区別する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "実行基盤の用語",
+          "rows": [
+            [
+              "基盤",
+              "主な仕組み"
+            ],
+            [
+              "Amazon ECS",
+              "タスク定義がイメージと起動設定を持ち、ECSサービスがタスク数と配布を管理する。"
+            ],
+            [
+              "Amazon EKS",
+              "Kubernetesで動かし、Podは一つ以上のコンテナの実行単位。DeploymentはPodを新旧で入れ替える管理対象。"
+            ],
+            [
+              "readiness probe",
+              "Kubernetesが、Podを通常のサービス通信の対象に入れてよいか判定する確認処理。livenessは再起動の条件で役割が違う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "安全な入れ替え",
+          "items": [
+            "EKSでは試験したダイジェストをDeploymentに指定してrolling update（少しずつ入れ替える更新）。準備を確かめるreadinessを設定し、空けられる台数と追加で動かせる台数を設計する。",
+            "ECSではタスク定義や対象グループの正常性を確認する。現行のECSデプロイメントコントローラーはrolling、blue/green、linear、canaryを提供する。既存のCodeDeployコントローラーは別の制約に従う。",
+            "例えばCodeDeployを使うECSのNLB構成は全量一括の制約があるが、ECSネイティブのNLBを使う方式にその制約をそのまま当てない。方式・負荷分散装置・対応条件を組で確認する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. 検証済みの版だけ受け入れ、戻す対象も固定（5.2.2・5.2.4・5.2.5）",
+      "body": "例：本番EKSは承認された署名のイメージだけを実行し、問題発生時は前の署名済みダイジェストへ戻す。タグ名や署名ファイルの存在だけでは受け入れない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "別々に検査する",
+          "rows": [
+            [
+              "検査",
+              "確認できること／できないこと"
+            ],
+            [
+              "脆弱性検査",
+              "既知の脆弱性等を検出。署名を付けても安全と保証されない。"
+            ],
+            [
+              "署名と検証",
+              "AWS Signer等でイメージに署名し、信頼する発行元と対象ダイジェストを検証する。署名しただけでは実行を拒否できない。"
+            ],
+            [
+              "受入時の規則",
+              "KubernetesのAdmission Controller（作成時の入口検査）等で未承認イメージを拒否。例：GatekeeperとRatify、または対応設定のKyverno。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "配布と復旧を予行",
+          "items": [
+            "信頼ストアと受入ポリシーを設定し、承認された署名元とダイジェストを検査し、未署名、別の署名元、検証障害、承認済み旧版の扱いを確認する。Amazon ECRの署名生成とクラスタの受入拒否は別の機能。",
+            "旧版のイメージ・設定を保持し、戻した後の通信・主要機能を確認。署名の失効や鍵の更新時も戻せるかテストし、DB変更や外部通知に対する復旧を別途設計する。",
+            "AIを配る場合は版を選ぶ判定に既存の試験も残し、Amazon Bedrock Evaluations等で根拠のない回答や回帰を確認する。モデル採点だけに公開責任を渡さない。C03の5.2は署名・複数アカウント／リージョン・AI評価も明示する。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/24/cross-account-pipeline.svg",
+      "alt": "パイプライン側から本番アクションロールを引き受ける。成果物を読む主体にS3読取りとKMS復号を別々に許可する。",
+      "caption": "本番操作、S3の読み取り、KMSの復号をそれぞれ絞る。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/24/lambda-canary.svg",
+      "alt": "エイリアスを入口に大部分を現行版、少量を新版に送る。新版に絞ったCloudWatchの警報に応じて配布を止め、設定に従い戻す。",
+      "caption": "少量配布では全体平均ではなく新版の指標を見る。失敗時に旧版へ戻す動作は別途設定する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式5.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "試験公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Pipeline別アカウント",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Pipeline別リージョン",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "成果物の暗号化",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/S3-artifact-encryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeBuild作業定義",
+      "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeBuild権限ロール",
+      "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/setting-up-service-role.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECR拡張スキャン",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeDeployの配布方式",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "配分方式",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeDeployのアラーム",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/monitoring-create-alarms.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaバージョン配分",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda指標の区分",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-view.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSの配布コントローラー",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_service-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSネイティブのNLB",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/nlb-resources-for-blue-green.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS CodeDeploy",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSアプリ可用性",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/application.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECR管理署名",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/managed-signing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSの受け入れで署名検証",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/image-verification.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock評価",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
