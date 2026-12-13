@@ -295,7 +295,7 @@
     {
       "id": "A3-55",
       "task": "4.2",
-      "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。マウント先を変更する手順は用意済みで、待機側の接続・権限も検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。",
+      "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。過去の訓練では時間内に終えられた。今回は、15分以内に切替できることが確認できなければ旧側での運用を継続する。マウント先の変更手順、待機側への接続・権限は検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。",
       "options": [
         "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定を解除し、待機側の書き込みを検証してから再開する。",
         "送信元の書き込みを止め、複製設定を解除する。待機側の書き込みを検証して再開し、旧側の最終変更は後から比較する。",
@@ -306,13 +306,13 @@
         0
       ],
       "rationales": [
-        "停止後に、最終更新が最後の成功同期より前にあることを確認する。複製設定の削除後に待機側が書き込み可能であることを試し、目標時間を監視しながら再開する。",
+        "停止後に、最終更新が最後の成功同期より前にあることを確認する。複製設定の削除後に待機側が書き込み可能であることを試し、目標時間を監視しながら再開する。 この時間は運用目標であり、レプリケーション完了をAWSが保証する時間ではない。",
         "複製の解除が未同期の変更より先だと、最終状態を揃える要件を満たさない。事後の比較では不足を防げない。",
         "同期時刻より後に旧側で確定データが増えるうえ、両側で再開すると書き込み先が分かれる。",
         "複製関係が有効な間は待機側は読み取り専用なので、そのままでは書き込みを再開できない。"
       ],
       "en": {
-        "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A remount procedure is ready, and destination connectivity and permissions are tested. Once the destination starts handling writes, the old system must not resume writes. Which sequence verifies completion and moves traffic in the right order?",
+        "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A previous drill met the time target. In this release the team will keep using the source if it cannot verify that the switch can finish within 15 minutes. The remount procedure and destination connectivity and permissions have been tested. Once the destination starts handling writes, the old system must not resume writes. Which sequence verifies completion and moves traffic in the right order?",
         "options": [
           "Stop writes at the source and verify that replication has captured the final changes. Delete the replication configuration, test destination writes, and reopen intake.",
           "Stop writes at the source and delete the replication configuration. Test destination writes and reopen intake, then compare the source's last changes afterward.",
@@ -320,7 +320,7 @@
           "Stop source writes and verify that the last changes have replicated. Keep replication attached, remount the application to the destination, and resume writes there."
         ],
         "rationales": [
-          "After pausing, ensure the last committed update predates the last successful synchronization. Remove the replication relationship, verify destination writes, and monitor elapsed time as intake resumes.",
+          "After pausing, ensure the last committed update predates the last successful synchronization. Remove the replication relationship, verify destination writes, and monitor elapsed time as intake resumes. The time target is operational; it is not an AWS guarantee for replication completion.",
           "Removing replication before confirming catch-up can omit final changes. Comparing them after the switch cannot prevent this.",
           "New source changes can occur after the observed synchronization time. Reopening both sides also splits write authority.",
           "While the replication relationship is active the destination is read-only and cannot accept application writes."
@@ -1075,7 +1075,7 @@
     {
       "id": "A3-47",
       "task": "3.4",
-      "stem": "報道社は更新量が少ない数TBの EBS ボリュームを日次で保護している。運用チームは最近30日の任意の日次スナップショットから当日中にボリュームを作りたい。監査のため長期保管する四半期末の記録は改変せず、取得から少なくとも1年保管し、復元要求には5日以内で応じればよい。日次は増分が小さく、四半期末の保管物はほとんど使わない。実データの再アップロードを運用に追加せず、復元要件を守って長期費用を検討する二つの方針はどれか。",
+      "stem": "報道社は更新量が少ない数TBの EBS ボリュームを日次で保護している。運用チームは最近30日の任意の日次スナップショットから当日中にボリュームを作りたい。監査のため長期保管する四半期末のスナップショットは取得から少なくとも1年保管し、復元要求には5日以内で応じればよい。日次は増分が小さく、四半期末の保管物はほとんど使わない。実データの再アップロードを運用に追加せず、復元要件を守って長期費用を検討する二つの方針はどれか。",
       "options": [
         "日次を全件アーカイブし、90日未満で削除しても標準層より常に安いと見なす。",
         "直近30日の復元対象を標準層に残し、すぐに利用可能なスナップショットとして維持する。",
