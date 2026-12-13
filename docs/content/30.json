@@ -1,0 +1,593 @@
+{
+  "id": "30",
+  "status": "complete",
+  "summary": "必須の制約を残して選択肢を比較する練習です。運用負荷と費用、権限、私設DNS、移行の整合性、AI機能の違いを直前に確認します。",
+  "sections": [
+    {
+      "title": "1. 最小運用負荷：必要な制御だけを管理サービスに任せる",
+      "body": "試験問題で「運用を最小にする」とある場合も、まず互換性、変更できない既存サービス、権限、配送条件などの必須要件を消さずに候補を比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "判断点",
+              "見分け方"
+            ],
+            [
+              "Amazon EventBridge Pipes",
+              "一つの対応ソースから読み、任意のフィルター、情報の補完、対応ターゲットへの配信をつなぐ。Kinesis・Lambdaによる補完・SQSの例を組める。"
+            ],
+            [
+              "イベントバスとの違い",
+              "バスは受け取ったイベントをルールで各ターゲットへ振り分ける。バスのルールだけで既存ストリームを直接読んだり、二つのターゲットを前後順に結んだりしない。"
+            ],
+            [
+              "連続処理の復旧",
+              "再試行、処理不能イベントの退避、元データの保持、処理の重複対策を決める。マネージド方式でもアプリ側の再実行の安全性は残る。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "設備イベントの必要分だけを各地域の確認キューへ",
+          "items": [
+            "正常イベントを除外できる属性を決める。Pipesで既存ストリームを読み、対象を絞り、既存Lambdaを補完に使って、SQSへ送る。",
+            "フィルターに合わない記録を後から分析する必要と、対象記録の再試行・失敗時の保管を分ける。入力の保持と再処理の範囲を検証する。",
+            "複数分岐や長い承認待ちを持つ場合は、要件に応じてイベントバスやStep Functionsなどを比較する。サービスを増やすこと自体を最適化としない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "必須要件と優先順位を自分の言葉で言い直す",
+          "text": "「既存のストリームを使う」が必須、「運用負荷が小さい」が優先順位です。問題を読んだら候補名の前にこの違いを確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "EventBridge Pipes",
+          "対応する一経路で読み取り・補完・配信",
+          "対応ソース・対象と再試行に制約",
+          "独自の取得ループを減らせる",
+          "複数段の並列・承認分岐を持つ"
+        ],
+        [
+          "Lambdaなどで独自処理",
+          "特殊な分岐や変換が不可欠",
+          "処理・再実行を自前で管理",
+          "コードと障害対応が増える",
+          "管理機能だけで要件を満たせる"
+        ]
+      ]
+    },
+    {
+      "title": "2. 最小コスト：性能を通った候補の費用を同じ尺度で比較",
+      "body": "最安という条件では、性能や可用性を満たさない構成を先に外します。その上で、同じ期間・同じ処理量・同じ復旧要件で費用と運用負担を比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "方式",
+              "見る条件"
+            ],
+            [
+              "DynamoDBオンデマンド",
+              "要求量を基に費用が変わり、手動で常時容量を設定しない。過去ピークを大きく超える急増時は即時に無限の容量が出るわけではない。"
+            ],
+            [
+              "DynamoDBプロビジョンド",
+              "読み書きの容量を設定し、必要に応じて自動スケールを使う。負荷が落ちている時間の費用や、増加への追従を確認する。"
+            ],
+            [
+              "可用性の範囲",
+              "同一リージョン内の可用性要件を満たせるなら、リージョン間複製を費用削減策として無条件に追加しない。必要な故障境界から決める。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "実測で二方式とも性能を満たした予約台帳",
+          "items": [
+            "要求数と読み書きサイズ、索引を含む費用、繁忙期と閑散期の分布を読み取る。試験文で両方式の実測を前提にしているなら、根拠のない定説で置き換えない。",
+            "同じ1か月を基準に算出し、つねに必要な容量、急増対策、全体の費用差を比較する。価格は利用条件を変えて実環境で見積もる。",
+            "急増の条件が変わった場合は、過去ピーク、テーブルのウォームスループットや設定上限を確認して再試験する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "「プロビジョンドの方が常に安い」は成り立たない",
+          "text": "価格の比較は要件と負荷の条件に依存します。適合を確認した候補間で差が出る要因を、問題の数字や確認済みの条件に結び付けます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "オンデマンド",
+          "需要変動が大きく、実測・費用も適合",
+          "過去ピークや設定上限に注意",
+          "容量調整を減らせる",
+          "持続負荷で別方式が費用優位"
+        ],
+        [
+          "プロビジョンド＋自動調整",
+          "安定負荷で容量と費用を計画可能",
+          "急変の追従、付随する索引を検証",
+          "目標値・予備量を設定",
+          "予測不能な負荷で要件を満たせない"
+        ]
+      ]
+    },
+    {
+      "title": "3. IAMの拒否とKMS：例外と実際の許可を分ける",
+      "body": "IAMの評価では、適用される明示的拒否は一般の許可より優先します。AWS OrganizationsのSCPは対象のメンバーアカウントの権限上限であり、SCPに対象操作の例外があっても、操作が許可されたとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "制御",
+              "何が決まるか"
+            ],
+            [
+              "SCPで拒否",
+              "対象メンバーアカウントの通常ロールなどを、指定した管理操作で一律に制約する。後から付けたIAM許可ではその拒否を上書きできない。"
+            ],
+            [
+              "承認用ロールの例外",
+              "対象のロールだけを拒否の条件から外しても、別途必要な許可が要る。aws:PrincipalArnの値がIAMロールでどう表現されるかを確認する。"
+            ],
+            [
+              "KMSキーポリシー",
+              "キーに対して誰が操作できるかの基礎。直接許可、またはポリシーがIAMの許可を有効にする方法を区別する。暗号利用とキー管理操作を分離。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "通常ロールが保護対象のキーを無効化・削除できないようにする",
+          "items": [
+            "対象キーと操作を明確にして、SCPで通常ロールのDisableKeyやScheduleKeyDeletionなどを拒否する。暗号化に使う操作まで誤って拒否しない。",
+            "承認用ロールだけを例外にし、キーポリシー等で必要な管理操作を許可する。ロールに入れる条件と実際の承認手順も設計する。",
+            "通常ロール、例外ロール、既存暗号化処理それぞれを試す。CloudTrail通知は操作を知る手段で、事前の予防を置き換えない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "可否を判断する順序を崩さない",
+          "text": "最初に対象の主体・キー・操作、次に適用される明示拒否、最後に残る許可。これらのどれを変更した選択肢かを確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SCPの拒否＋KMS側の限定許可",
+          "通常ロールの後からの権限増加を抑止",
+          "対象と例外を慎重に設定",
+          "承認・監査・回帰試験",
+          "例外承認者にも拒否を強制したい"
+        ],
+        [
+          "警告、検出と調査のみ",
+          "既に起きた操作を知らせる",
+          "予防の要件は満たさない",
+          "ログ・受信後対応を管理",
+          "操作の確実な禁止が必須"
+        ]
+      ]
+    },
+    {
+      "title": "4. ネットワークとDNS：到達性と名前解決を別に確かめる",
+      "body": "IPで接続できても、名前をIPに引くDNSの経路が正しいとは限りません。Route 53のプライベートホストゾーンは、関連付けたVPCで内部向けの名前を扱います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "経路の向きと注意点"
+            ],
+            [
+              "Resolverインバウンド",
+              "AWS外のDNSからAWS側の名前を問い合わせる入口。オンプレミス側のDNSは対象ドメインだけを、VPNなどで届くエンドポイントのIPへ転送する。"
+            ],
+            [
+              "Resolverアウトバウンド",
+              "AWS内から外部DNSへ問い合わせる出口。逆方向の名前解決のために設定する。"
+            ],
+            [
+              "冗長化・権限",
+              "複数AZのエンドポイントIPと経路、名前解決するVPCの関連付け、送信元DNSからのポートを確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "オンプレミスからAWSの私設ドメインのみ解決したい",
+          "items": [
+            "IP疎通を確かめた上で、プライベートホストゾーンを関連付けたVPC側にインバウンドを構成する。",
+            "オンプレミスの再帰DNSに対象サフィックスの条件付き転送を設定する。関係のない名前まで転送しない。",
+            "名前が出るか、片方のAZや経路の停止時にも答えが得られるか、実アプリ接続が通るかを別々に試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "VPC内蔵のリゾルバーの予約アドレスは外部用の入口ではない",
+          "text": "オンプレミスとVPCの間にVPNがあっても、AWS内蔵リゾルバー宛の予約IPを外部DNSに直接指定する設計は使いません。インバウンドのIPを使います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "インバウンド＋条件付き転送",
+          "オンプレからAWSの私設名を解決",
+          "経路、AZ、VPCのゾーン関連付け",
+          "DNS通信の監視と冗長構成",
+          "AWSからオンプレ名を引く"
+        ],
+        [
+          "アウトバウンド＋Resolverルール",
+          "AWS内からオンプレDNSへ",
+          "逆向きの入口にはならない",
+          "名前空間と接続先を管理",
+          "外部からAWSの私設名だけを引く"
+        ]
+      ]
+    },
+    {
+      "title": "5. RTO・RPOと移行：短い停止枠に全件コピーを入れない",
+      "body": "RTOは停止を許容できる時間、RPOは失ってもよいデータの時間幅です。移行の切替と障害時の復旧では手順が違っても、時間とデータの両方を検証する点は共通します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "段階",
+              "時間と整合性の確認"
+            ],
+            [
+              "全件ロード",
+              "既存データを稼働中から移す。表・列の対応、整合性を先に確認し、短時間の最終切替枠から大きい処理を外す。"
+            ],
+            [
+              "変更データキャプチャ（CDC）",
+              "ログから変更を読み取り移行先に反映。PostgreSQLの論理レプリケーション、権限、ログの保持、反映遅延を事前に検証する。"
+            ],
+            [
+              "最終切り替え",
+              "書き込み停止の後、最終変更が反映されたと確認する。シーケンス、権限、インデックス、アプリ接続などDMSだけで移し切れない可能性のある項目を点検する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "倉庫DBを短時間の停止でRDSへ移す",
+          "items": [
+            "時間がかかるコピーは事前に済ませ、CDCの動作と確認用の業務データを用意する。切替前に時間を計って試す。",
+            "元系の書き込みを止め、最終反映、差分検証とアプリ接続を順に実行する。移行先の読み書きで確認した結果を記録する。",
+            "移行先で更新してから元に戻る場合を別に設計する。片方向の同期では旧DBに最新更新は戻らないので、復帰前の差分反映と整合性確認を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "「切替で読める」と「最後の更新がある」は別",
+          "text": "読み取りだけ成功しても最新の更新が欠けている場合があります。切替の実測と、利用できたデータの時点・差分を残します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "DMS全件ロード＋CDC＋短時間の書込停止",
+          "大容量で短い停止、最後の更新を反映",
+          "ソースログ・未移行オブジェクトを確認",
+          "複製監視、整合、復帰練習",
+          "変更取得に非対応で手法を変更できない"
+        ],
+        [
+          "停止して全量コピー",
+          "十分な停止時間があり構成が単純",
+          "全転送と検証を停止時間に含める",
+          "同期処理は少ないが停止負担",
+          "停止枠に全転送が入らない"
+        ]
+      ]
+    },
+    {
+      "title": "6. AIと新サービス：参照する、検査する、ホストする",
+      "body": "生成AIの検索拡張（RAG）は、回答を作るときに外部文書を参照する方式です。モデルの再学習、入出力ルールでの検査、指定コンテナでの推論実行はそれぞれ違う要件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "要件",
+              "検討する仕組み"
+            ],
+            [
+              "改訂した文書を参照して出典を返す",
+              "Amazon Bedrock Knowledge Basesのデータ取り込み・同期とRetrieveAndGenerate等を比較する。同期・索引反映・出典の確認を設計する。"
+            ],
+            [
+              "独自コンテナで推論する",
+              "Amazon SageMaker AIのカスタム推論コンテナ。対象のサービス契約、ヘルスチェック、呼出しと応答を満たすか確認する。BedrockのCustom Model Importは任意の実行コンテナを動かす機能ではない。"
+            ],
+            [
+              "入出力の検査",
+              "Bedrock Guardrailsは設定した方針で入出力を検査する。RAGの文書検索や、コンテナのホスティングは行わない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "改訂マニュアルの回答と既存の画像分類を別々に設計する",
+          "items": [
+            "文書の更新頻度、許可範囲と出典を先に定義する。知識ベースに同期し、旧版の記録が検索へ残らないか検証する。",
+            "分類器は既存の依存物と入力形式を確認し、SageMakerの対応インターフェイスを満たす構成で導入する。API、負荷、エラー処理を別に試す。",
+            "同じAIと呼ばれても役割に応じて割り当て、受験前には公式ガイド、出題範囲、名称、機能制約の変更を再確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "換算点を正答率に置き換えない",
+          "text": "公式試験は75問・180分で、65問が採点対象です。合格の換算スコア750は正答率75%ではありません。迷う問題は印を付け、残り時間で指定個数と「最小」「禁止」などの条件を見直します。DAY-30で全範囲の学習が完了するわけではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Knowledge Bases＋出典確認",
+          "文書改訂を反映し回答の根拠を提示",
+          "索引の同期・検索品質・アクセス範囲",
+          "更新監視と評価",
+          "任意コンテナを動かすことが主目的"
+        ],
+        [
+          "SageMaker AIカスタム推論",
+          "固有ライブラリのコンテナでモデルを提供",
+          "ヘルスチェックと推論の契約に従う",
+          "版管理、監視と容量",
+          "要件が文書を参照するQAのみ"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/30/pipes-filter-enrich-target.svg",
+      "alt": "EventBridge Pipesが既存Kinesisを読み、フィルターに合うイベントをLambdaで補完して結果を受け取り、SQSへ配信する。",
+      "caption": "Lambdaは補完処理に専念し、既存ストリームの読み取りやターゲットへの配信はPipesが仲介します。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/30/inbound-resolver-path.svg",
+      "alt": "オンプレミスDNSから対象ドメインの問い合わせをVPN経由でVPCへ送る。別AZのResolverインバウンドIPで受け付け、VPCに関連付けたプライベートホストゾーンで解決する。",
+      "caption": "外部からAWS向きなのでインバウンドです。接続経路があっても、問い合わせ先のIPを別に構成します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：出題形式と採点",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "試験案内：制限時間と設問数",
+      "url": "https://aws.amazon.com/certification/certified-solutions-architect-professional/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "SAP-C03 Task 1.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Kinesis source for EventBridge Pipes",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-kinesis.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Event filtering",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-event-filtering.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Enrichment",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/pipes-enrichment.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Pipes targets",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-event-target.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "SAP-C03 Task 3.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "DynamoDB on-demand capacity mode",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "DynamoDB table capacity cost optimization",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CostOptimization_TableCapacityMode.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "SAP-C03 Task 2.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "SCP examples",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "Control access to key deletion",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys-adding-permission.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "AWS principal ARN condition",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "SAP-C03 Task 1.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "Forwarding inbound DNS queries",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "Resolver best practices",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-resolver-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "SAP-C03 Task 4.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "AWS DMS ongoing replication",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "AWS DMS best practices",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_BestPractices.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "SAP-C03 Task 1.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "Bedrock Knowledge Bases retrieval",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-how-retrieval.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "Sync Knowledge Bases data",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "Custom Model Import",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "SageMaker custom inference containers",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/your-algorithms-inference-main.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "Pipesの再試行と失敗の扱い",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "DMSでPostgreSQLをソースとして使用",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.PostgreSQL.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "Bedrock Guardrailsの範囲",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+      "checked": "2026-12-13",
+      "task": "1.2"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    }
+  ]
+}
