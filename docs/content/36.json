@@ -1,0 +1,569 @@
+{
+  "id": "36",
+  "status": "complete",
+  "summary": "転送、BI、共同分析、クエリ基盤、連続・一括処理、共有の六つを分け、データの流れと権限境界を設計します。",
+  "sections": [
+    {
+      "title": "1. AppFlow：SaaSから取得する流れと変換を分離",
+      "body": "ETLはデータの抽出、変換、格納です。Amazon AppFlowのフローは対応するSaaSやAWSのサービス間をつなぎ、項目の対応付けや選別を行います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "設計時に確認すること"
+            ],
+            [
+              "コネクタ",
+              "発生元と宛先の組み合わせごとに認証方法、対応するデータ、転送能力、利用可能な起動方法が違う。"
+            ],
+            [
+              "全件と差分",
+              "初回は必要期間の全件、以降は差分という構成を作れる。差分の基準時刻と、更新・削除の扱いを発生元で確認する。"
+            ],
+            [
+              "軽い加工と複雑なETL",
+              "項目の対応付け、フィルター、対応する検証はAppFlowで行える。他の表との結合や大規模整形はS3到着後にAWS Glueなどで行う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "CRMから営業レポートへ毎朝届ける",
+          "items": [
+            "対応コネクタで初回を取り込み、スケジュール差分に切り替える。実行間に停止した場合や遡りで修正された場合を試す。",
+            "取り込んだ元データをS3に区分して保持し、重複しないキーと検証件数を用意する。複数ソースの整形は別工程にする。",
+            "対象SaaSの対応する変更イベントで早く反映できる場合はイベント起動を比較する。対応しない場合は許容遅延とAPI制限で周期を選ぶ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "取り込みが成功しても業務上の完全性は別",
+          "text": "SaaSの認証失効、権限の変更、項目名の変更、データ削除を検知する運用が必要です。定期的にSaaSと宛先の時点・件数を突き合わせます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AppFlow＋S3",
+          "対応SaaSの転送と軽い加工",
+          "コネクタと差分仕様に依存",
+          "認証・失敗の監視",
+          "未対応APIや複雑な結合が必要"
+        ],
+        [
+          "AppFlow＋Glueの変換",
+          "入力と変換を分離して再実行",
+          "加工と出力の重複対策が必要",
+          "ジョブの運用と費用",
+          "項目転送のみで足りる"
+        ]
+      ]
+    },
+    {
+      "title": "2. Quick Sight：BIの共有、行単位の認可、更新",
+      "body": "BIは売上などを集計し意思決定に使う仕組みです。公式試験の対象一覧はAmazon QuickSight、現行ドキュメントはAWS QuickのBI機能をQuick Sightと表記します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "使い分け"
+            ],
+            [
+              "ダッシュボードとデータセット",
+              "ダッシュボードの共有は閲覧先を決める。データセットにどの行を見せるかは行レベルセキュリティ（RLS）で別に設定する。"
+            ],
+            [
+              "RLSの適用範囲",
+              "Enterpriseの機能。閲覧者は規則で制限されるが、データセットの所有者には全データが見える。共有目的だけで所有者にしてはいけない。"
+            ],
+            [
+              "SPICEと直接クエリ",
+              "SPICEはBI側に取り込む高速な分析用ストレージ。取り込みの更新間隔が鮮度を決める。直接クエリは発生元の応答と並列実行負荷を考える。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "全国の営業所に同じダッシュボードを配る",
+          "items": [
+            "営業所IDで閲覧できる行を定義し、利用者グループと対応付ける。他地域のデータが見えないことと、兼務者の複数地域権限を試す。",
+            "毎朝更新で足りる場合はSPICEを比較する。更新の完了、最大遅延、更新失敗時の表示を確認する。",
+            "最新の確定値が必要なら直接クエリを検討し、データソースやアプリの混雑、権限、独立した分析用基盤の必要性を測る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "表示のフィルターはアクセス制御ではない",
+          "text": "表示条件だけで他地域の行を隠すのではなく、データセットのRLSを使います。同時に分析結果の配布やエクスポートが規程に沿うかも確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SPICE＋RLS",
+          "定期更新で十分、同じ分析を多数が見る",
+          "取り込み間隔と所有者の扱い",
+          "更新監視とルール保守",
+          "データを複製できない、即時性が必須"
+        ],
+        [
+          "直接クエリ＋RLS",
+          "データ更新を問合せ時に反映したい",
+          "バックエンドの性能と権限が影響",
+          "並行クエリと接続を監視",
+          "分析負荷を正本へ届けたくない"
+        ]
+      ]
+    },
+    {
+      "title": "3. Clean Rooms：元データを直接共有しない分析協業",
+      "body": "AWS Clean Roomsは複数の参加者が、それぞれのデータを使って合意した分析を行うためのサービスです。参加者が他社のデータに自由にアクセスできるという意味ではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "共同分析で決めること"
+            ],
+            [
+              "参加者と表",
+              "誰がクエリを実行し、誰が結果を受け取るかを参加役割で決める。協業に関連付けた表のクエリも規則で制限する。"
+            ],
+            [
+              "分析ルール",
+              "集計型は利用できる集計や結合領域を絞り、一定数以上の集計結果だけ返すなどの条件を設けられる。リスト型、カスタム型は用途と出力が異なる。"
+            ],
+            [
+              "差分プライバシー",
+              "対応条件では個々のデータに関する推測を抑えるため集計にノイズ等の制御を適用する。プライバシー予算と分析精度を比較する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "販売会社と広告会社が重複購入の統計だけ知りたい",
+          "items": [
+            "結合キー、許す集計、最小母数、クエリ実行者と結果受取先を定める。元の顧客リストを直接共有する方式は要件から外す。",
+            "小さいグループや重ねて実行した結果から個人を推測できないか確認する。集計しきい値は出力制御の一部であり、必要なら対応する差分プライバシーも検討する。",
+            "行を共有することが明示承認済みなら、同意と目的範囲の下でデータ共有の仕組みも比較する。協業の設定を変えるときは結果のアクセス範囲を再点検する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "元表を渡さないことと結果が無害であることは別",
+          "text": "集計でも組み合わせから個人を推定できる場合があります。結果の持ち出し、反復クエリと再識別のリスクを協業の条件として評価します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Clean Roomsの集計協業",
+          "行を配布せず合意した集計を行う",
+          "分析規則・参加者・結果を設定する",
+          "規則と出力の確認",
+          "自由な行アクセスが明示要件"
+        ],
+        [
+          "Lake Formationで管理された共有",
+          "合意済みの表の行・列を利用させる",
+          "受信者のアクセス範囲を管理",
+          "権限・監査運用",
+          "分析結果だけ渡したい"
+        ]
+      ]
+    },
+    {
+      "title": "4. OpenSearch・Redshift・Athena：同じデータでも探し方が違う",
+      "body": "分析基盤はデータの量だけでなく、検索、質問の頻度、結合、応答時間から選びます。正本、検索用の索引、集計用の表は役割が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "サービス",
+              "得意な処理と注意点"
+            ],
+            [
+              "OpenSearch Service",
+              "索引化した文書やログの語句・類似検索、素早い集計。更新の反映遅延、索引の保持と容量を確認する。"
+            ],
+            [
+              "Amazon Redshift",
+              "データウェアハウスで継続的な大規模集計・結合。取り込み設計やクエリ並列、サーバーレスを含む計算資源の利用量を評価する。SpectrumはS3上の外部表も扱う。"
+            ],
+            [
+              "Amazon Athena",
+              "S3などのデータをオンデマンドのSQLで調べられる。スキャン量課金を選ぶなら、列指向形式・区画の絞り込みとワークグループの利用制御が有効。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "顧客対応の即時検索と月次収益分析を分ける",
+          "items": [
+            "症状名やIDでログをすぐ探すならOpenSearchを比較し、運用上必要なログ期間だけ索引化する。長期原本は別に保管できる。",
+            "頻繁な業務結合はRedshift、S3に保管した履歴を必要時だけ調べるならAthenaを比較する。両方で実データの結合と同時実行を試す。",
+            "Redshift利用者がS3にある古い履歴も参照するならSpectrumを検討する。同じクエリ費用と速度がどの方式にも当てはまると考えない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "同じSQLでも費用を決める条件は違う",
+          "text": "発行の頻度、読み取る列や区画、同時実行、保持先を把握し、再現できるクエリで性能と費用を比較します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "OpenSearch索引",
+          "ログや文書を対話的に探す",
+          "取り込みと反映の時間差",
+          "索引計算・格納と更新",
+          "大規模な定例表結合が主目的"
+        ],
+        [
+          "Redshift",
+          "継続する大規模結合・BI",
+          "計算能力と取り込みを設計",
+          "資源利用と並行性を管理",
+          "稀なS3履歴の単純検索だけ"
+        ],
+        [
+          "Athena",
+          "S3に置いたデータを必要時にSQL検索",
+          "スキャン量とファイル配置が重要",
+          "区画・列・クエリ費用を管理",
+          "常時低遅延の全文検索"
+        ]
+      ]
+    },
+    {
+      "title": "5. Kinesis・MSK・Lambda・Glue・EMR：連続処理と一括処理",
+      "body": "ストリームは順に届くイベントを保持します。受信、読み取り、処理位置の記録、出力を分ければ、障害のときどこから再開するか決められます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "構成要素",
+              "選択基準"
+            ],
+            [
+              "Kinesis Data StreamsとMSK",
+              "KinesisはAWSのストリームで区画単位で扱う。MSKは管理されたKafkaで、既存のKafkaクライアントや運用設計が要件なら候補。どちらも全体順序は仮定しない。"
+            ],
+            [
+              "AWS LambdaとGlue",
+              "小さな処理をイベントから起動するならLambda。GlueのSparkストリーミングETLはマイクロバッチを使える。Glue 6.0以降のRTMはKafkaソース対応で、Kinesisは対象外。"
+            ],
+            [
+              "Amazon EMR",
+              "Sparkなどの処理基盤が必要な大規模変換・再集計で比較する。フレームワークや設定の自由度と運用負荷を見積もる。"
+            ],
+            [
+              "再処理と監視",
+              "最後に処理した位置、遅延、失敗データを分けて扱う。再試行や再生で出力の重複が発生しても結果を壊さない設計にする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "端末イベントを速報と日次集計に利用する",
+          "items": [
+            "端末IDなど意味のあるキーで分配し、一台だけが区画を圧迫しないか測る。既存Kafka互換の必要性とAWS連携の単純さを比較する。",
+            "軽量な整形や速報はLambdaで処理し、保持したイベントを失わずS3に蓄積する。バッチ再試行や順序に備え、出力を同じIDで識別できるようにする。",
+            "S3から日単位の大きな変換はGlueまたはEMRで別に処理する。複雑な連続変換が要件ならGlueストリーミングを、ソースと実行方式の組み合わせで選ぶ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "取り込み成功だけではエンドツーエンドの遅延を測れない",
+          "text": "キューやストリームに届いた時点と、利用側で結果を読めた時点を分けて記録します。処理の再試行中にもデータが保持される時間を確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Kinesis＋Lambda＋S3",
+          "軽量の連続処理と後段再分析",
+          "重複、同一キー順序、実行制約",
+          "遅延と再処理を監視",
+          "既存Kafka APIが必須"
+        ],
+        [
+          "MSK＋Glue Streaming",
+          "Kafka互換で連続集計",
+          "実行モード、処理位置、データ形式",
+          "運用と遅延の予算",
+          "連続処理がない"
+        ],
+        [
+          "Glue/EMRのバッチ",
+          "履歴をまとめて再計算",
+          "実行の終了まで結果が出ない",
+          "並列度と再実行を管理",
+          "秒未満の速報が必須"
+        ]
+      ]
+    },
+    {
+      "title": "6. Iceberg・Lake Formation：表の履歴と共有権限",
+      "body": "Apache Icebergはデータレイクのファイルを表として扱う形式です。AWS Glue Data Catalogは表の登録先、Lake Formationは共有する資源の権限を管理します。データ本体はS3に置きます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "単位",
+              "何を管理するか"
+            ],
+            [
+              "Icebergのスナップショット",
+              "表がどのデータファイルを参照するかを管理し、対応するエンジンで過去時点の読取りなどを行う。単独で不変バックアップにはならない。"
+            ],
+            [
+              "Lake Formationによる共有",
+              "別アカウントの共有にAWS RAMが使われる場合がある。受信側のリソースリンクは参照名であり、リンクへの許可だけでは元表を読む権限は得られない。"
+            ],
+            [
+              "エンジンと操作の制約",
+              "AthenaでIceberg表を読めても、Lake Formationに登録されたIceberg表のDDLは非対応。保守操作も利用エンジンと許可方式の対応表で確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "本社の売上Iceberg表から海外支社に必要な範囲だけ渡す",
+          "items": [
+            "本社がデータと表を管理し、必要な表・列などに対するLake Formation権限を共有する。利用者が読む操作と本社が行う保守操作、KMSや結果バケットの権限を別にする。",
+            "受信側にリソースリンクを設定し、リンクと対象への権限を確認する。許可された列が読め、許可外の列や別経路の直接参照ができないか確認する。",
+            "ファイル削除、圧縮、古いスナップショットの整理はデータ保持や規制と合わせて設計する。書込みエンジンを増やす場合はトランザクションと互換性も試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "取引先に渡すのが名前か、表の読取権限か、集計結果かを区別",
+          "text": "同じ表名が表示されるだけでは読み取れません。表を共有できない場合は、許可した集計結果だけ返すClean Roomsなどを比較します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Iceberg＋Catalog＋Lake Formation",
+          "共有データ上の表、権限と履歴を管理",
+          "リンク、対象権限、エンジン制約",
+          "登録・共有・保守・監査を管理",
+          "集計結果しか共有できない"
+        ],
+        [
+          "分離コピー・成果のみ",
+          "提供するデータを切り出す",
+          "更新遅れとコピー権限が生じる",
+          "再作成・保管・削除",
+          "同一データを管理された状態で参照必須"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/36/streams-and-batch.svg",
+      "alt": "Kinesis Data StreamsからLambdaがイベントを読み取り、履歴をS3に保存する。AWS Glueは保存した履歴から日次に再集計する。",
+      "caption": "連続処理と履歴の再集計を分けます。矢印はデータが進む方向で、読み取りAPIが向かう方向ではありません。",
+      "section": 5
+    },
+    {
+      "src": "diagrams/36/iceberg-shared-table.svg",
+      "alt": "提供側アカウントでLake Formationが表・列の読取を共有する。利用側のリソースリンクでGlue Data Catalogの元表を参照し、Athenaから提供側S3の許可範囲だけ読む。",
+      "caption": "リソースリンクは参照名です。元表を読む権限、エンジン側の権限、結果の出力先を別に確認します。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド：分野1と対応スキル",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1/1.5"
+    },
+    {
+      "title": "Amazon AppFlowのフロー",
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flows.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Amazon AppFlowの起動条件と差分",
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Amazon AppFlowのマッピングと構成",
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/create-flow-console.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "SAP-C03対象サービス一覧：Amazon QuickSight",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS Quickの名称更新",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-quick-aws-quick/",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Quick SightのBI機能",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/quick-bi.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS Quickの行レベルセキュリティ",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/row-level-security.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS Quickのデータ更新",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/refreshing-data.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Clean Roomsの分析規則",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Clean Roomsの集計規則",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Clean Roomsの差分プライバシー",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/dp-settings.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS分析サービスの選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/analytics-on-aws-how-to-choose.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Redshift Spectrum外部表",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-external-tables.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Athenaのデータ使用量制御",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Kinesis Data StreamsとLambdaの連携",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-create.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "連携サービスの選択と順序の範囲",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/application-integration-on-aws-how-to-choose.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Glueストリーミングと実行モード",
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/streaming-chapter.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AthenaでIceberg表を利用",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Lake Formationのアカウント間共有",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Lake Formationのリソースリンク権限",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/granting-link-permissions.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "1.1/1.5"
+    }
+  ]
+}
