@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- 試験関連1.1/1.4。直接関連付けとPrivateLink端点、IAM認可とTCPリソース、TLS透過とHTTPS終端、2026年のECS段階移行とCloudWatchリソース指標を公式22件で照合。7節、判断表5件、設計例2件。FLASH-07候補: VPC関連付けの個数と社内からの入口、サービス認可とTCP資源、TLS透過の制約（既存カードは変更しない）。
+- 図 signed-order-api.svg: AWS Architecture Icons 2026-07-31。未加工のVPC Lattice SVG `30c3de67801dcd79e597ad374ff964f26d3f2ebc3bd8d18f377e8246dfaee3a6` とECS SVG `768688ef725e0e02c5817b218d2cb9dda45c1b76921872f607253da91d881552`（SHA-256）。配布元・利用条件は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check`成功。実Chromium 1280px/360pxで直接リンク、7節/5表/3手順、図の配置と描画、キー操作、カテゴリと関連PrivateLink往復、横はみ出し・JS例外なし。公開PagesとAWS実機はこのPRでは未検証。
+- claim #260。一般公開資料の利用方針はREFERENCES.md、仕様根拠はAWS一次資料。本文と図は独自作成。
