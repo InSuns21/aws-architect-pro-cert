@@ -181,7 +181,7 @@
     {
       "id": "A3-65",
       "task": "5.2",
-      "stem": "検査システムの更新は、CodePipelineのV2パイプラインで生成したアプリとデータベース移行ファイルを、同じ本番ステージへ順次適用する。直近2版は後の版が前の版のスキーマ差分を前提にしているため、後から届いた版が承認待ちの前の版を追い越したり、置き換えたりしてはならない。一方、テストやビルドは本番の承認を待たずに先へ進んでよい。データベース移行を開始する前に、その版の承認が必須である。既存のパイプライン内で満たす最も適切な設定はどれか。",
+      "stem": "検査システムの更新は、CodePipelineのV2パイプラインで生成したアプリとデータベース移行ファイルを、同じ本番ステージへ順次適用する。直近2版は後の版が前の版のスキーマ差分を前提にしているため、先行する別の更新が本番ステージを使っている間も、後から届いた版がステージの空きを待つ前の版を追い越したり、置き換えたりしてはならない。一方、テストやビルドは本番の承認を待たずに先へ進んでよい。データベース移行を開始する前に、その版の承認が必須である。既存のパイプライン内で満たす最も適切な設定はどれか。",
       "options": [
         "QUEUED方式にする。本番ステージでは移行を先に実行し、承認の後にアプリを配備する。",
         "SUPERSEDED方式にする。本番ステージでは承認を最初に行い、次に移行、最後にアプリを配備する。",
@@ -198,7 +198,7 @@
         "古い待ち実行を置き換え得るうえ、DB変更が承認より先になる。"
       ],
       "en": {
-        "stem": "A laboratory updates its inspection application using a V2 CodePipeline that builds the application and its database migration files. A single production stage applies both. The newer of two releases assumes that the older release's schema migration has run; a later execution must not overtake or replace an earlier one waiting for approval. Tests and builds may proceed upstream while production approval is pending. The approver must authorize each release before its database migration starts. Which setup meets these requirements using the existing pipeline?",
+        "stem": "A laboratory updates its inspection application using a V2 CodePipeline that builds the application and its database migration files. A single production stage applies both. The newer of two releases assumes that the older release's schema migration has run; a later execution must not overtake or replace an earlier execution waiting to enter production while another update occupies that stage. Tests and builds may proceed upstream while production approval is pending. The approver must authorize each release before its database migration starts. Which setup meets these requirements using the existing pipeline?",
         "options": [
           "Use QUEUED mode. In production, run the migration first, then approve the release and deploy the application.",
           "Use SUPERSEDED mode. In production, approve first, then run the migration and deploy the application last.",
@@ -243,7 +243,7 @@
         "最終スナップショットを既定キーのまま共有する。移行先の鍵でコピーして復元と確認を行い、元の共有を解除する。",
         "最終スナップショットを元のカスタマー管理キーでコピーし、そのスナップショットを共有する。移行先で元の鍵のままコピーして復元を検証し、元の共有を解除する。",
         "最終スナップショットを元のカスタマー管理キーでコピーし、そのスナップショットと必要な鍵権限を共有する。移行先の鍵でコピーし、所有するコピーから復元して検証後に切り替える。",
-        "最終スナップショットを元のカスタマー管理キーでコピーして共有する。移行先の鍵でコピーを開始した時点で本番を切り替え、復元できるかは後から確認する。"
+        "最終スナップショットを元のカスタマー管理キーでコピーし、スナップショットと鍵権限を共有する。移行先の鍵でコピーを開始した時点で本番を切り替え、復元できるかは後から確認する。"
       ],
       "correct": [
         2
@@ -260,7 +260,7 @@
           "Share the final snapshot under the default key as is. Copy using the destination key, verify a restore, and revoke the original sharing.",
           "Copy the final snapshot under a source customer managed key and share it. Keep the source key on the destination copy, verify recovery, and revoke sharing.",
           "Copy the final snapshot under a source customer managed key and share the snapshot and required key access. Copy under the destination key, restore from the owned copy, and cut over after validation.",
-          "Copy the final snapshot under a source customer managed key and share it. Cut over as soon as copying under the destination key begins, and validate recovery afterward."
+          "Copy the final snapshot under a source customer managed key and share the snapshot and key access. Cut over as soon as copying under the destination key begins, and validate recovery afterward."
         ],
         "rationales": [
           "EBS snapshots encrypted under an AWS managed key cannot be shared. First create a shareable copy under a customer managed key.",
