@@ -1,0 +1,405 @@
+{
+  "id": "22",
+  "status": "complete",
+  "summary": "組織のバックアップ方針、改変防止、独立した復元経路を設計する。制御した障害実験と復旧演習で、データの戻った時点と業務が再開した時刻を測る。",
+  "sections": [
+    {
+      "title": "1. Backupポリシーと復元：保管から利用可能まで（4.3.1）",
+      "body": "例：教育グループの事業アカウントが増えても日次保護を統一し、復旧担当が授業データを読めることまで定期的に試す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "確かめる対象",
+          "rows": [
+            [
+              "用語",
+              "意味・検証"
+            ],
+            [
+              "バックアップポリシー",
+              "組織で保護対象、頻度、コピー先、保持期間の共通方針を設定する。"
+            ],
+            [
+              "復旧ポイント",
+              "ある時点のバックアップ。ジョブ成功は点ができたことを表し、業務を再開できる保証ではない。"
+            ],
+            [
+              "復元テスト",
+              "保護した資源を別の場所へ実際に作り直し、復元時間や利用可否を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "権限・対象・復元結果を点検",
+          "items": [
+            "AWS OrganizationsでAWS Backupのバックアップポリシーを使い、対象OUに統一方針を適用する。必要なロールや保管庫の存在、リージョン、対象資源とタグの選択条件をメンバー側でも確認する。",
+            "AWS Backupの対応資源に復元テスト計画を設定する。復元ジョブの結果とは別に、アプリの起動、読み取り、文字・件数などの業務確認を行う。標準のテスト自動化に未対応なら、承認済みの隔離環境で手順を定期実行する。",
+            "移行や新規参加で保護対象が漏れないよう、有効なポリシー、バックアップ作成、監査結果を確認する。使用後のテスト資源の片付けと費用も追う。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "2. Vault Lock：ロックと隔離の違い（4.3.4）",
+      "body": "例：本番アカウントの特権が悪用されても残るバックアップを用意する。削除の防御と、侵害された主体から離れて復旧する経路を別々に置く。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割の異なる制御",
+          "rows": [
+            [
+              "手段",
+              "効果"
+            ],
+            [
+              "バックアップ保管庫",
+              "復旧ポイントをまとめて管理する入れ物。アクセスの主体、コピー、暗号化と保持を設計する。"
+            ],
+            [
+              "Governanceモード",
+              "適切な権限を持つ主体はVault Lock設定を外せる。運用上の変更余地を残す。"
+            ],
+            [
+              "Complianceモード",
+              "猶予期間後は設定を外せず、ルートユーザーを含め保持中のポイントを早期削除できない。施行前に保持と費用を試す。"
+            ],
+            [
+              "論理的エアギャップ保管庫",
+              "AWS Backupの隔離型保管庫。対応資源を対象に、Complianceモードでロックされ、対応する復旧ポイントはAWS RAM等で別アカウントから利用できる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "隔離を復元まで設計",
+          "items": [
+            "データを運用アカウントと異なる管理境界に置く。保持を強制するだけでなく、独立した復旧ロール、対象リージョン、必要な承認と鍵の利用を確認する。",
+            "監査要件で保管期間を固定するならComplianceモードを検証後に使う。設定ミスを後から管理者が自由に直せる方式ではない。運用上の柔軟性が優先ならGovernanceも比較する。",
+            "論理的エアギャップを物理的な通信切断と思わない。対応するバックアップと共有方法、別担当による復元、必要な場合の複数者承認を個別に確認し、元の運用ロールなしで演習する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Governance",
+          "適切な管理権限で変更余地を残す",
+          "高度な権限を持つ侵害には単独で弱い",
+          "権限・例外・監査を設計",
+          "特権でもロック解除不可が必須"
+        ],
+        [
+          "Compliance＋独立復旧",
+          "保持中の削除を防ぎ復旧主体を分ける",
+          "猶予後に解除不可。資源・コピー・復元の前提を確認",
+          "保持コストと復旧試行が必要",
+          "保管期限を後から自由に短縮したい"
+        ]
+      ]
+    },
+    {
+      "title": "3. 別アカウントと別リージョンへのコピー（4.3.1・4.3.3）",
+      "body": "例：本番管理者の資格情報が流出しても、別リージョンの復旧担当はディスクの過去版を呼び出せる構成にしたい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "コピーの前に確認すること",
+          "rows": [
+            [
+              "対象",
+              "確認"
+            ],
+            [
+              "AWS Organizations",
+              "AWS Backupの標準的なクロスアカウントコピーは同一組織などの条件がある。管理側で機能を有効にする。"
+            ],
+            [
+              "受入保管庫",
+              "送信元に限定してバックアップコピーの受け入れを許す。復元・削除権限をコピーの権限と一緒に渡さない。"
+            ],
+            [
+              "暗号鍵",
+              "暗号化の方式や利用する鍵の条件は資源による。鍵と鍵ポリシーをコピー元・先で確認し、名前が同じでも別リージョンの鍵を同一視しない。"
+            ],
+            [
+              "対応範囲",
+              "資源・リージョン・連続バックアップかスナップショットかで異なる。別アカウントかつ別リージョンの一工程対応も確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "失敗を含めて測る",
+          "items": [
+            "コピー先は別アカウントかつ必要な場所を選ぶ。AWS管理キーを自由に別アカウントに共有できるとは考えず、資源によって必要な顧客管理キーと権限に寄せる。",
+            "最新コピーがいつ完了したかを監視し、失敗時は通知する。元の保護点が最新でも、復旧先に置いたコピーは古い可能性がある。",
+            "復元担当だけでコピー先から実際に回復する。単なる可用性が目的なら稼働中の冗長構成も合わせるが、レプリケーションだけで過去のクリーンな状態を残せるとは限らない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. ランサムウェア復旧：新しさだけで復旧点を選ばない（4.3.4）",
+      "body": "例：本番の認証情報が漏れ、不正変更の開始時刻も分からない。復旧目標を守りながら、被害を再持ち込みしない優先条件を定める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "判断を分ける",
+          "rows": [
+            [
+              "作業",
+              "理由"
+            ],
+            [
+              "封じ込めと証拠保全",
+              "侵害が疑われる本番アカウントからの不用意な操作を避け、アクセス遮断・認証情報の見直し・必要な証拠の保全を担当チームと行う。"
+            ],
+            [
+              "復旧点の選定",
+              "保存が成功した最新点でも不正変更後かもしれない。複数時点を比較し、その中で整合性と安全性を判断する。"
+            ],
+            [
+              "隔離復元",
+              "分離した復旧環境で認証情報、業務データ、アプリの振る舞いを確認し、確認前には利用者を戻さない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "戻すときの条件",
+          "items": [
+            "戻す地点に問題がなく、確認できる範囲で必要な設定の見直しと修正が済むまで外部通信を限定する。重要な業務データを照合し、判断根拠と残る差分を記録する。",
+            "Amazon S3 Object LockやAmazon EBSのスナップショットロックは対象資源の保護に使える。バックアップ全体の保持・隔離を担うAWS Backup Vault Lockと、実際に固定する対象を混同しない。",
+            "前の時点しか安全性を確認できない場合は、差分を業務記録から復元できるかを担当者と評価。復元した後の点検を省略して目標時刻だけを達成扱いにしない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "5. AWS FIS：予定した失敗だけを起こして測る（4.3.2・4.3.5）",
+      "body": "例：承認された試験環境の一台を止め、自動置換とサービスの復帰を確かめる。対象が選べない場合は、別の資源へ対象を広げない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "実験を組み立てる",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "平常時の仮説",
+              "例：一台が落ちてもエラー率は範囲内で、代替が起動して一定時間内に応答が回復する。"
+            ],
+            [
+              "実験テンプレート",
+              "対象、行う操作、実行ロール、停止条件を登録した実験の設計。"
+            ],
+            [
+              "停止条件",
+              "CloudWatchアラームが ALARM（警報）状態に入ると実験を止める設定。実験前まで勝手に元の資源を戻す機能ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "実施許可から結果まで",
+          "items": [
+            "対象は環境と識別条件を狭め、指定した一台と実験ロールの権限を確認する。解決対象が空なら失敗させ、対象なしのまま他のアクションを進める設定にしない。",
+            "平常時の値、停止アラームの状態、担当者・手動停止・後処理を確認してから開始する。通知が取れない状態で安全と思い込まない。",
+            "同じ時間範囲でアクション開始、検知、代替起動、応答回復の時刻を記録する。最初は範囲を絞り、成功と後処理を確認してから次の障害に進む。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. Resilience Hubと復旧演習の測定（4.3.2・4.3.3）",
+      "body": "例：注文処理がAZまたはリージョン障害で停止したとき、どれだけのデータが失われ、顧客がいつ注文を再開できるかを見積もってから演習する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目標・推定・実測",
+          "rows": [
+            [
+              "項目",
+              "確認すること"
+            ],
+            [
+              "RPO（目標復旧時点）",
+              "何分前までのデータに戻るのを許容するか。演習では障害想定時刻と、復元後に確認できた最新の確定データ時刻の差を測る。"
+            ],
+            [
+              "RTO（目標復旧時間）",
+              "いつまでの業務再開が必要か。演習では障害開始から、通常の利用経路で業務が通るまでを測る。"
+            ],
+            [
+              "Resilience Hubの評価",
+              "登録したアプリと復旧目標を基に、構成上の推定値と推奨策を示す。実測や合格保証ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "評価から演習へ",
+          "items": [
+            "AWS Resilience Hubでアプリの構成要素と復旧目標を登録し、構成の漏れ、想定と閾値の差を見つける。業務手順や外部依存で推定に見えない部分は演習側で補う。",
+            "障害経路ごとに、DNS・経路・権限・暗号鍵・データ・運用連絡まで確認する。自動の正常性検査に加え、通常の入口から読み取り・書き込みを試す。未検証の復旧手順を安全とみなさない。",
+            "C03 4.3は組織保護、復旧実測、技術的冗長化、改変防止、制御した実験を区別。何分でインフラが起動したかだけでなく、いつ業務とデータが戻ったかを証拠にする。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Resilience Hub評価",
+          "構成から目標との差を見つける",
+          "登録資源とモデルに依存、実測ではない",
+          "構成の変更後に再評価",
+          "実際の業務再開時間を証明したい"
+        ],
+        [
+          "模擬障害・業務復旧演習",
+          "実際の検知・復元・データ時点を測る",
+          "失敗範囲と停止条件を事前承認",
+          "準備、片付け、記録の時間を確保",
+          "設計初期で稼働対象がまだない"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/22/backup-copy.svg",
+      "alt": "本番アカウントのAWS Backupから、別アカウント・別リージョンへ許可された復旧点をコピーし、復旧ロールで隔離環境へ復元する。",
+      "caption": "対応する資源での一例。コピー対象と暗号鍵、保持、復旧ロールを別々に検証する。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/22/fis-experiment.svg",
+      "alt": "承認済み環境でFISが指定したEC2一台へ作用する。CloudWatchで観測したエラーが閾値を超えると停止し、別途後処理と復旧時間を確認。",
+      "caption": "対象と停止条件の境界。停止は実験を止めるだけで、全資源の自動復旧を意味しない。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式4.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "C02/C03公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Organizationsバックアップポリシー",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "復元テスト",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "保管庫のロック",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "論理的エアギャップ",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "複数者による承認",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Backupの機能対応",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-feature-availability.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "別アカウントのコピー",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "別リージョンのコピー",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "バックアップの暗号化",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/encryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "バックアップの耐攻撃性",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09-bp05.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EBS Snapshot Lock",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshot-lock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FIS停止条件",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FIS対象",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/targets.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FIS実験オプション",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resilience Hub目標",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/setup-resiliency-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resilience Hub評価レポート",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/review-assessment.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "復元の定期検証",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09-bp04.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
