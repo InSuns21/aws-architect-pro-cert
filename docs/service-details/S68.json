@@ -1,0 +1,300 @@
+{
+  "id": "S68",
+  "status": "complete",
+  "overview": "AWS Compute Optimizerは、AWSの対応リソースの利用実績を分析し、サイズや構成の変更候補を提示する。たとえば、毎月の締め処理を期限内に終えられるEC2を、費用も見ながら選び直す場面に使う。",
+  "understanding": [
+    "AWS Compute Optimizerは、AWSの対応リソースの利用実績を分析し、サイズや構成の変更候補を提示する。たとえば、毎月の締め処理を期限内に終えられるEC2を、費用も見ながら選び直す場面に使う。",
+    "CPUだけでなく、取得できるメモリやI/Oなどと、業務の繁忙期が観測期間に含まれるかを確認する。推奨は性能や納期の保証ではない。",
+    "推奨を見ること、担当者が変更すること、Automation（対応操作を承認した範囲で実行する別機能）を有効にすることは別。"
+  ],
+  "memorization": [
+    "Compute Optimizerは利用を開始する設定（オプトイン）が必要。推奨の算出に対応するリソースと観測実績が必要。",
+    "標準条件のEC2とEC2 Auto Scalingでは、直近14日のうち最低30時間のCloudWatchメトリクスが必要。推奨なしは過剰容量がない証明ではない。",
+    "EC2の適正化では通常14日の観測期間。対応する設定で32日を選べ、拡張インフラストラクチャ指標を有効にすると対応リソースで最大93日（有料）。",
+    "Linux EC2のOSメモリを使うなら、CloudWatch AgentでCWAgentのmem_used_percentなど、対応する方法で取得する。取得していなかった過去の値は補えない。",
+    "CPUしきい値はどの高負荷を分析対象に残すか、CPU headroomは推奨機種にどれだけCPU余力を残すか。調整しても業務の処理期限は試験する。",
+    "EC2や対応Fargate等の節約見積りはモードによって割引を反映できる。割引後でも未消化の契約や現実の需要と照合し、実請求の削減と同一視しない。",
+    "Automationは別途有効化。現在の実行対象は推奨の一部（未接続EBSをスナップショット後に削除、条件を満たす旧世代EBSの型更新など）。ルールのタグ・リージョン・実行頻度を限定する。",
+    "EC2のx86_64からArm64への移行には対応するOSイメージ、実行ファイル、依存先が必要。推奨が表示されても、既存イメージをそのまま使えるわけではない。"
+  ],
+  "comparisons": [
+    "Cost Optimization Hub：複数サービスやアカウントの最適化候補を集約し、重複を考慮して節約を優先順位付け。Compute Optimizerは資源ごとの利用実績や性能リスクを確認する。",
+    "CloudWatchとEC2 Auto Scaling：CloudWatchは指標・通知、Auto Scalingは希望・最小・最大容量の範囲で台数を追随。Compute Optimizerの機種候補とは役割が違う。",
+    "料金契約（Savings Plans・Reserved Instances等）：予測できる既存容量に対する割引。過大な機種が小さくなるわけではない。サイズ・台数の検証と購入は別に判断。"
+  ],
+  "cases": [
+    "月末のEC2帳票：OSのメモリを収集し、月末が入る期間で推奨を取り直す。候補を締め処理と同程度の負荷で試し、期限と停止時の戻し方で決める。",
+    "使っていないEBS：所有者や復旧用の保持条件を確認し、実行対象になり得るボリュームだけをタグで選別。スナップショットを復元できるか試し、削除後の保管費とIaCを点検する。"
+  ],
+  "pitfalls": [
+    "CPU平均だけでは適正化しない。月末などの負荷と、メモリ、ローカル／EBSのI/O、ネットワークを横断で確認。",
+    "観測期間を延ばしても採っていない指標は復元されない。稀な負荷は再現や試験で補う。",
+    "推奨があることと自動実行は別。条件に合うAutomationを承認した範囲でのみ使う。",
+    "推奨見積りが下がっても、契約済み支出がすぐ減るとは限らない。割引適用と未消化額に注意。",
+    "機種更新とアーキテクチャ移行を同一視しない。新しい実行ファイルを先に検証する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "何を守ったまま小さくしたいか",
+      "body": "AWS Compute Optimizerは、AWSの対応リソースの利用実績を分析し、サイズや構成の変更候補を提示する。たとえば、毎月の締め処理を期限内に終えられるEC2を、費用も見ながら選び直す場面に使う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "推奨の読み方",
+          "rows": [
+            [
+              "確認するもの",
+              "判断に使う理由"
+            ],
+            [
+              "可用性・処理期限",
+              "月末の帳票を何時までに出すか、Webの応答時間をどこまで許すかなど、守る指標を数値にする。"
+            ],
+            [
+              "観測した負荷",
+              "CloudWatch（AWSのメトリクス・ログの監視サービス）等でCPU・メモリ・ディスク・ネットワークの使用量を確認。繁忙期と未測定の指標を区別する。"
+            ],
+            [
+              "採る機種・戻し方",
+              "性能低下の見込み、対応アーキテクチャ、実測結果から選ぶ。少数で試し、問題があれば元の構成で戻せるようにする。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "推奨を採らない場合",
+          "text": "負荷を測れていない、新機能で今後の負荷が変わる、処理期限の試験ができない状態では、低いCPU平均だけで小型化しません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：観測期間・割引・Automation",
+      "body": "使える設定と、勝手に保証されることを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "固定して覚える条件",
+          "rows": [
+            [
+              "機能",
+              "設計判断"
+            ],
+            [
+              "利用開始",
+              "Compute Optimizerは利用を開始する設定（オプトイン）が必要。推奨の算出に対応するリソースと観測実績が必要。"
+            ],
+            [
+              "EC2の観測条件",
+              "標準条件のEC2とEC2 Auto Scalingでは、直近14日のうち最低30時間のCloudWatchメトリクスが必要。推奨なしは過剰容量がない証明ではない。"
+            ],
+            [
+              "観測期間",
+              "EC2の適正化では通常14日の観測期間。対応する設定で32日を選べ、拡張インフラストラクチャ指標を有効にすると対応リソースで最大93日（有料）。"
+            ],
+            [
+              "メモリの指標",
+              "Linux EC2のOSメモリを使うなら、CloudWatch AgentでCWAgentのmem_used_percentなど、対応する方法で取得する。取得していなかった過去の値は補えない。"
+            ],
+            [
+              "CPU設定",
+              "CPUしきい値はどの高負荷を分析対象に残すか、CPU headroomは推奨機種にどれだけCPU余力を残すか。調整しても業務の処理期限は試験する。"
+            ],
+            [
+              "実効費用",
+              "EC2や対応Fargate等の節約見積りはモードによって割引を反映できる。割引後でも未消化の契約や現実の需要と照合し、実請求の削減と同一視しない。"
+            ],
+            [
+              "Automation",
+              "Automationは別途有効化。現在の実行対象は推奨の一部（未接続EBSをスナップショット後に削除、条件を満たす旧世代EBSの型更新など）。ルールのタグ・リージョン・実行頻度を限定する。"
+            ],
+            [
+              "Armへの移行",
+              "EC2のx86_64からArm64への移行には対応するOSイメージ、実行ファイル、依存先が必要。推奨が表示されても、既存イメージをそのまま使えるわけではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "資源サイズ・台数・支払いを分ける",
+      "body": "費用を抑える場合でも、先に変えるのが機種なのか、台数なのか、契約なのかを決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "補完サービスとの選択",
+          "rows": [
+            [
+              "案",
+              "採る条件",
+              "費用と運用"
+            ],
+            [
+              "Compute Optimizer",
+              "利用実績から資源サイズ候補と性能上の懸念を見たい。",
+              "基本の推奨と有料の拡張観測を区別。収集する指標や実際の変更も別に管理。"
+            ],
+            [
+              "Cost Optimization Hub",
+              "複数アカウントとサービスで最適化案をまとめ、取り組む順を決めたい。",
+              "集約・割引を加味した見積りの前提を確認。個々の業務で変更できるかは別に試す。"
+            ],
+            [
+              "CloudWatch＋Auto Scaling",
+              "処理量の増減に応じて台数を変えたい。",
+              "監視・台数下限・増強遅れを設計。機種候補はCompute Optimizerと組み合わせる。"
+            ],
+            [
+              "購入オプション",
+              "安定して必要な利用量の時間単価を下げたい。",
+              "実需要と契約範囲を先に確定。使い切れない契約は容量を減らしても残り得る。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：月末に備える、未接続ディスクを整理する",
+      "body": "変更前に計測し、変更後も性能と実際の費用を確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "月末処理のEC2",
+          "items": [
+            "CloudWatch AgentからOSメモリの指標を取得し、最大負荷が観測できたかを見る。月周期なら対応する32日以上を検討し、観測できない処理は本番相当の負荷で再現。",
+            "候補で完了時刻、メモリ余力、ディスク待ちを測る。台数の予定増強が必要なら機種変更だけで済ませず、用途を分ける。",
+            "対象を限定して切り替え、次のピークまで監視。実績と契約を含めた費用を再計算し、期限を破るなら元へ戻す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "不要なEBSを安全に減らす",
+          "items": [
+            "未接続が32日以上でも、復旧・調査・保持目的かを所有者と確認。候補の一覧から、明示したタグとリージョンで実行対象を選ぶ。",
+            "対象を選んで適用するか、別途有効にしたAutomationの規則を使う。スナップショットと暗号鍵で復元できることを検証し、削除後の保管費と稼働環境との差（IaCのずれ）を追う。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で見抜く誤り",
+      "body": "安い候補、変えた結果、翌月の請求は別です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "条件を見落とさない",
+          "items": [
+            "CPU平均だけでは適正化しない。月末などの負荷と、メモリ、ローカル／EBSのI/O、ネットワークを横断で確認。",
+            "観測期間を延ばしても採っていない指標は復元されない。稀な負荷は再現や試験で補う。",
+            "推奨があることと自動実行は別。条件に合うAutomationを承認した範囲でのみ使う。",
+            "推奨見積りが下がっても、契約済み支出がすぐ減るとは限らない。割引適用と未消化額に注意。",
+            "機種更新とアーキテクチャ移行を同一視しない。新しい実行ファイルを先に検証する。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S68/compute-optimizer-metrics.svg",
+      "alt": "EC2の負荷をCloudWatchなどで収集してCompute Optimizerの候補を得る。担当者が繁忙期のサンプルで検証した後に採否を決める。",
+      "caption": "システムの候補提示と、業務を守れるかの実測は分けます。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/services/S68/compute-optimizer-ebs.svg",
+      "alt": "Compute Optimizerが未接続EBSの候補を提示する。対象のタグや保管条件を確認し、実行を選んだ対応アクションでEBSスナップショットを作成してから削除する。",
+      "caption": "推奨だけでは実行しません。Automationは対象と頻度を限定して用います。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Compute Optimizerの概要",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "利用開始",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/getting-started.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リソースごとの観測要件",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/requirements.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "分析するメトリクス",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2の推奨を読む",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "適正サイズの観測期間・余力",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/rightsizing-preferences.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張インフラストラクチャ指標",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/enhanced-infrastructure-metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "割引を考慮した節約見積り",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/savings-estimation-mode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automation",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/automation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automationの推奨対象",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/automation-rec.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automationの規則",
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/automation-rules.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Compute Optimizer公式料金",
+      "url": "https://aws.amazon.com/compute-optimizer/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Optimization Hubの優先順位",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/coh-prioritize-opportunities.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2 Auto Scalingの概要",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2：Arm64とx86_64等のアーキテクチャ",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
