@@ -22,7 +22,7 @@
 
 ## 完了記録（2026-12-13）
 
-- クレーム: [#25](https://github.com/InSuns21/aws-architect-pro-cert/pull/25)（`4e5bff29`）。実装: [content/quiz-03](https://github.com/InSuns21/aws-architect-pro-cert/compare/main...content/quiz-03)。
+- クレーム: [#25](https://github.com/InSuns21/aws-architect-pro-cert/pull/25)（`4e5bff29`）。実装: [#30](https://github.com/InSuns21/aws-architect-pro-cert/pull/30)。
 - 新規日英6問（択一4、複数2、全肢解説）。公式タスク1.1のうち、ECS/Fargate と EKS の実行・権限境界（1.1.6）、Service Connect と VPC Lattice の通信（1.1.7）、ECR の検査・保持（1.1.8）、ALB/NLB の入口設計（1.1.10）を具体的な要件判断として演習。
 - タスク、Pod、ServiceAccount、ターゲットグループ、ダイジェストを解説中で導入してから採否を説明。AWS一次資料を確認し、各問にURLと確認日を記録。日英の用語、前提、制約、選択数・順序・正答・全肢理由を対照。正答位置 A/B/C/D/E は 2/2/1/2/1。
 - Python の形式検証と `node --check docs/app.js` を実行。Chromium の390 pxで Day 03 の6問表示、キーボード、日英切替後の選択・採点維持、択一正答、部分選択の不正解と完全一致の正解、日英で横はみ出しとページエラーがないことを検証。
