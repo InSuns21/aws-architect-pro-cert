@@ -2600,46 +2600,41 @@
     {
       "id": "A3-41",
       "task": "3.1",
-      "stem": "検索用インデックス作成のEC2 Auto Scalingグループは、処理を途中から再開できる。割り込みが多い時間帯もあるが、通常は高い稼働率があり、試算ではSpot主体の運用を維持したい。複数のインスタンスタイプとAZを使え、アプリは置き換わる個体を待つ間も他の個体で処理できる。利用可能な場合は、中断の直前まで待たず、リスクの高い個体の代替の準備を早める。どの構成を選ぶか。",
+      "stem": "文書変換のLinuxコンテナはECS on Fargateで実行する。数分以上かかる各タスクの料金が高い。計測では実処理時間と必要メモリは同じまま、ファイルを整理してイメージのダウンロード時間を短縮できる。現行CPUアーキテクチャとタスク定義のCPU・メモリ量は保つ。ダウンロードの短縮はFargateのコンピューティング料金にどう影響するか。",
       "options": [
-        "Spotを一つのインスタンスタイプ、一つのAZに限定する。中断通知に先立つ推奨が必ず来ることを前提にする。",
-        "すべてをオンデマンドへ変更し、Spotの中断リスクのある個体は使用しない。",
-        "複数のSpot容量プールを使うが、価格だけを基準に選び、実際に割り込まれてから代替を準備する。",
-        "複数のSpot容量プールと容量を考慮する配分を利用し、Auto ScalingでCapacity Rebalancingを有効にする。"
+        "ダウンロードはCPUメトリクスに反映されないため、アプリの実処理が同じならコンピューティング料金は変わらない。",
+        "イメージのダウンロード開始からタスク終了までが課金対象なので、短縮により課金対象時間を減らせる。",
+        "イメージのダウンロードはAWS管理サブネットで処理されるため、短縮はコンピューティング料金ではなくS3保管料だけを減らす。",
+        "課金時間はLinuxで常に5分単位に切り上がるため、境界をまたがない限り短縮しても料金は変わらない。"
       ],
       "rationales": [
-        "供給元を狭めるうえ、リバランス推奨が割り込み通知より先に届くことは保証されない。",
-        "中断の回避にはなるが、試算で維持したいSpot主体の費用モデルを放棄する。",
-        "割り込み後に置き換えるだけでは、利用できる場合に代替準備を先行させる運用にならない。",
-        "容量取得先を分散し、容量を基準に選ぶ戦略で中断の可能性を抑える。Capacity Rebalancingでは推奨信号を利用して早めに代替を起動できる場合がある。"
+        "Fargateは実測のCPU使用率ではなく、指定したCPU・メモリ等に対してタスクの課金時間で料金を計算する。",
+        "ダウンロードも課金期間の一部。最低課金時間を超えるLinuxタスクなら、秒単位の課金対象時間を短縮できる。",
+        "ダウンロードを含む料金の計測区間を見落としている。イメージの整理はリポジトリ保管料にも影響し得るが、それだけではない。",
+        "Linuxは秒単位で、最低時間は1分。5分はWindowsの最低時間であり、5分単位への切り上げではない。"
       ],
       "correct": [
-        3
+        1
       ],
       "en": {
-        "stem": "EC2 Auto Scaling workers build search indexes and can resume interrupted work. Interruptions are frequent in some periods, but utilization is normally high and cost estimates favor remaining primarily on Spot. Several instance types and Availability Zones are supported, and other workers can continue while replacements come online. When possible, begin replacing an at-risk worker rather than waiting for the actual interruption. Which configuration is appropriate?",
+        "stem": "A document conversion service runs Linux containers on ECS with Fargate. Each task runs for several minutes or more. Measurements show that optimizing image contents can reduce its download time without changing application runtime or memory needs. Keep the existing architecture, CPU, and memory allocation. How does the shorter download affect Fargate compute charges?",
         "options": [
-          "Limit Spot to one instance type and Availability Zone. Assume a recommendation always precedes the interruption notice.",
-          "Move entirely to On-Demand and eliminate Spot workers at risk of interruption.",
-          "Use multiple Spot capacity pools but pick only by price. Start replacement after actual interruption.",
-          "Use multiple Spot capacity pools and a capacity-aware allocation strategy. Enable Auto Scaling Capacity Rebalancing."
+          "The download does not count as application CPU utilization, so identical application runtime means identical compute charges.",
+          "The billing window starts with image download and ends at task termination. A shorter download can reduce billed time.",
+          "The download runs through AWS-managed infrastructure, so only S3 storage charges, not Fargate compute charges, can decrease.",
+          "Linux billing always rounds up in five-minute blocks, so savings require crossing a five-minute boundary."
         ],
         "rationales": [
-          "This narrows available capacity, and a rebalance recommendation is not guaranteed to precede an interruption notice.",
-          "It avoids Spot interruptions but gives up the Spot-heavy cost model favored by the estimate.",
-          "Replacing only after interruption forfeits the opportunity to prepare earlier.",
-          "Diversify capacity pools and consider available capacity to reduce interruption exposure. Capacity Rebalancing can use recommendations to launch replacements early when possible."
+          "Fargate bills for requested CPU and memory over the billable duration, not measured application CPU utilization.",
+          "Downloading the image is part of the billed interval. For these Linux tasks above the minimum duration, shorter downloads reduce billed seconds.",
+          "This ignores the beginning of the Fargate billing window. Repository storage may also change, but is not the only effect.",
+          "Linux is billed by the second with a one-minute minimum. Five minutes is the Windows minimum, not a rounding interval."
         ]
       },
       "sources": [
         {
-          "title": "Auto ScalingのCapacity Rebalancingと容量の分散",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "EC2のリバランス推奨と中断通知",
-          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html",
+          "title": "AWS Fargate料金の計測区間とLinux/Windowsの最低時間",
+          "url": "https://aws.amazon.com/fargate/pricing/",
           "checked": "2026-12-13"
         }
       ]
@@ -3496,51 +3491,51 @@
     {
       "id": "A3-44",
       "task": "3.2",
-      "stem": "設計会社はAmazon S3を毎日数TB読む集計処理をVPC内で動かしている。夜間には、Direct ConnectでVPCに到達できる社内設備から少量のログも同じリージョンのS3に送る。両方とも標準のリージョン別S3ホスト名を使い続け、インターネットやNATを経由させない。社内DNSは条件付き転送を設定できる。VPC内の大容量アクセスにエンドポイントのデータ処理料金を追加せず、社内設備のアクセスを成立させる設計を2つ選べ。",
+      "stem": "ゲーム会社はAmazon ECRの同じLinuxコンテナイメージを三つのリージョンで頻繁に取得する。各リージョンの処理は独立し、デプロイ先にインターネット経路を作らない。試算では新しい版をリージョンごとに一度複製し保管する費用より、各タスクが遠隔取得する料金の方が高い。新しいリリースの転送費用を抑え、最終手順を維持するにはどの2手順が適切か。",
       "options": [
-        "S3インターフェイスエンドポイントのプライベートDNSをVPC内外で有効にし、VPC内でも同じ経路に集約する。",
-        "S3ゲートウェイエンドポイントを用意し、VPC内集計処理のサブネットのルートテーブルに関連付ける。",
-        "社内設備にインターフェイスエンドポイント固有のS3ホスト名を設定し、標準のリージョン別ホスト名は使わない。",
-        "社内DNSからRoute 53 Resolverのインバウンドエンドポイントに問い合わせを転送し、S3インターフェイスエンドポイントをインバウンドDNS限定で使う。",
-        "社内設備の通信をゲートウェイエンドポイントへの経路として、Direct Connect経由でVPC外へ広告する。"
+        "リリースのECRリポジトリを稼働リージョンへ複製し、利用可能になったイメージをリージョン内から取得する。",
+        "各リージョンのタスクに中央リージョンのURIを指定し、リージョン間のイメージ取得を続ける。",
+        "タスクのリージョン内にECRのAPI・Dockerレジストリ用インターフェイスエンドポイントと、イメージ層へのS3ゲートウェイエンドポイントを使う。",
+        "ECR API用エンドポイントだけを用意し、Dockerレジストリとイメージ層の取得もAPIエンドポイントのみで行わせる。",
+        "ECRの公開レジストリへ公開し、タスクからインターネット上のURLで取得する。"
       ],
       "rationales": [
-        "VPC内のDNSもインターフェイスエンドポイントへ向くと、大量の転送にそのエンドポイントのデータ処理料金がかかる。",
-        "VPC内集計のS3宛て通信は料金追加のないゲートウェイエンドポイントを使用する。DNSの結果をインターフェイスだけに向けない設定と組み合わせる。",
-        "固有のDNS名でアクセスできる構成でも、社内設備が標準のリージョン別ホスト名を維持する条件に反する。",
-        "社内設備には標準ホスト名をインターフェイスのプライベートIPに解決させ、VPC内の標準ホスト名はゲートウェイ経路で使える。",
-        "S3ゲートウェイエンドポイントはVPCの外の社内設備から直接利用できず、Direct Connectで延長できない。"
+        "新しいイメージの複製を各リージョンで確認してから配布すれば、各タスクの繰り返し転送を相当分減らせる。複製と保管の費用は残る。",
+        "取得のたびに別リージョンのレジストリへアクセスするため、試算で問題になった費用が残る。",
+        "プライベート経路ではAPI・レジストリに加え、S3上のイメージ層への到達経路を構成する。",
+        "APIだけでは必要なレジストリ接続およびS3上の層の取得に足りない。",
+        "インターネットへの経路を作らない要件に反する。"
       ],
       "correct": [
-        1,
-        3
+        0,
+        2
       ],
       "en": {
-        "stem": "An engineering firm's analytics jobs read several TB daily from Amazon S3 inside a VPC. On-site devices reachable through Direct Connect send a small set of logs to S3 in the same Region nightly. Both sets of clients must keep using standard Regional S3 hostnames without using the internet or NAT. On-premises DNS supports conditional forwarding. Which two configurations enable on-site delivery without adding endpoint data processing charges for high-volume in-VPC reads?",
+        "stem": "A game publisher repeatedly pulls the same Linux container image from Amazon ECR in three Regions. Workloads run independently and have no internet routes. Estimates show that replicating and storing each release once per Region costs less than repeated pulls from a distant registry. Which two steps reduce transfer costs for new releases without adding internet access?",
         "options": [
-          "Enable the S3 interface endpoint’s private DNS for both in-VPC and on-premises traffic, consolidating in-VPC requests on the same path.",
-          "Create an S3 gateway endpoint and associate it with the route tables of the subnets where in-VPC analytics runs.",
-          "Configure on-site devices with endpoint-specific S3 hostnames instead of the standard Regional hostnames.",
-          "Forward on-premises DNS queries to a Route 53 Resolver inbound endpoint, and use the S3 interface endpoint with private DNS only for the inbound endpoint.",
-          "Advertise a route to the gateway endpoint out of the VPC over Direct Connect for on-site devices."
+          "Replicate the release repository to the workload Regions, then pull each available image from its local Region.",
+          "Point tasks in every Region at the central Registry URI and continue pulling images across Regions.",
+          "Use local ECR API and Docker registry interface endpoints plus an S3 gateway endpoint to reach image layers.",
+          "Create only an ECR API endpoint and use it for the Docker registry and download of all image layers.",
+          "Publish to the ECR public registry and have tasks use its internet URL."
         ],
         "rationales": [
-          "When DNS in the VPC also directs traffic to the interface endpoint, its data processing charges apply to the high-volume transfers.",
-          "S3 traffic from in-VPC analytics uses the gateway endpoint without endpoint charges. Pair this with a DNS configuration that does not direct in-VPC resolution to the interface endpoint.",
-          "Using endpoint-specific DNS names can provide connectivity but violates the requirement for devices to retain standard Regional names.",
-          "On-premises devices resolve the standard hostname to interface endpoint private addresses; standard hostnames in the VPC still work over the gateway path.",
-          "The S3 gateway endpoint is not directly usable by on-premises devices outside the VPC and cannot be extended over Direct Connect."
+          "Checking local replication before rollout reduces repeated inter-Region pulls. Replication and storage charges still apply.",
+          "This retains the repeated cross-Region transfers identified in the cost estimate.",
+          "Private access requires connectivity to the ECR API, registry, and the S3 location serving layers.",
+          "An API endpoint does not handle registry and S3 layer access by itself.",
+          "The tasks must not rely on an internet route."
         ]
       },
       "sources": [
         {
-          "title": "S3ゲートウェイエンドポイントとインバウンドDNS限定の設定",
-          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "title": "Amazon ECRのプライベートイメージ複製",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "S3インターフェイスエンドポイントの到達範囲とDNS",
-          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+          "title": "Amazon ECRのインターフェイスエンドポイントとS3",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
           "checked": "2026-12-13"
         }
       ]
