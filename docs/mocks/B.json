@@ -1189,6 +1189,256 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-25",
+      "task": "2.2",
+      "stem": "大学が内部の Application Load Balancer で部門専用サイトを公開する。外部の公開 CA に内部ホスト名を出さず、管理された端末に限定して証明書を信頼させたい。既に組織の AWS Private CA があり、ALB と同じリージョンで使用できる。証明書の手動更新は避けたい。二つの策はどれか。",
+      "options": [
+        "ACM を通して AWS Private CA から証明書を発行し、対象 ALB に関連付け、ACM に更新に必要な権限を付与する。",
+        "ALB に秘密鍵を設定すれば、公開 DNS を通じてブラウザーがプライベートルートを自動信頼すると仮定する。",
+        "リージョンを問わず CloudFront 用の公開証明書だけを発行し、内部 ALB に結び付ける。",
+        "社内の自己署名リーフ証明書を毎回 ACM にインポートし、ACM が次回の発行とインポートを自動実行すると仮定する。",
+        "該当するルート CA 証明書を管理した端末の信頼済みストアに配布する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ACM で管理対象の証明書を調達し、統合サービスに関連付ける。CA 側に ACM の権限も付けて自動更新可能な構成にする。",
+        "秘密鍵の設定では端末の信頼ストアは変更されない。",
+        "内部名を公開 CA に出さない条件に反し、ALB には当該リージョンの証明書を用意する。",
+        "単なるインポートに ACM のマネージド更新は適用されない。",
+        "プライベート CA は公開の信頼ルートではないので、端末が信頼の起点を保持する必要がある。"
+      ],
+      "en": {
+        "stem": "A university exposes a departmental site through an internal Application Load Balancer. Keep internal hostnames out of public CAs and make the certificate trusted on managed devices only. An organizational AWS Private CA is available in the ALB's Region. Avoid manual certificate renewal. Which TWO steps meet these requirements?",
+        "options": [
+          "Request through ACM using AWS Private CA, associate the certificate with the ALB, and grant ACM the permissions needed for renewal.",
+          "Assume setting the private key on the ALB causes client browsers to trust the private root through public DNS.",
+          "Obtain a public CloudFront certificate regardless of Region and attach it to the internal ALB.",
+          "Import a self-signed leaf into ACM and assume ACM will automatically issue and import its replacement.",
+          "Distribute the appropriate root CA certificate into managed devices' trust stores."
+        ],
+        "rationales": [
+          "Obtaining and using the certificate through ACM and granting CA permissions supports managed renewal.",
+          "Installing a private key does not modify clients' trust stores.",
+          "This violates the public-CA restriction, and an ALB requires a certificate in its own Region.",
+          "Imported certificates are not eligible for ACM managed renewal.",
+          "A private CA is not a publicly trusted root; clients need the trust anchor."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ACM プライベート証明書の更新",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM プライベート証明書",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/private-certificates.title.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-26",
+      "task": "2.2",
+      "stem": "取引書類をアプリ側で暗号化して二つの AWS リージョンにコピーする。各リージョンの復旧アプリは、同じ暗号文を相手のリージョンに通信せず復号できなければならない。AWS KMS を使い、リージョンごとに異なる復旧ロールへ個別に許可する。データをコピーする際の追加の再暗号化は行わない。二つの設計はどれか。",
+      "options": [
+        "主キーのキーポリシーを一度だけ設定し、自動でレプリカに同期するのを待つ。",
+        "片方で KMS マルチリージョンの主キーを作成し、もう片方に関連するレプリカキーを作る。",
+        "各リージョンで別々の AWS 生成素材の単一リージョンキーを作り、別名だけ同じにする。",
+        "各リージョンのロールでローカルキーを呼び、各キーのキーポリシーをリージョンごとに設定する。",
+        "復旧側のアプリが主リージョンの KMS API を直接呼ぶことを必須にする。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "鍵素材などは同期されるが、キーポリシーはリージョンごとに異なる。",
+        "関連キーはキーIDと鍵素材を共有するため、暗号文を別リージョンで再暗号化せず復号できる。",
+        "同じ別名は別の鍵素材を相互復号できる状態にしない。",
+        "キーのポリシーは独立しており、復旧時はローカルの KMS と十分な権限だけで復号できる。",
+        "障害時に相手リージョンへ通信しないという復旧条件に反する。"
+      ],
+      "en": {
+        "stem": "An application encrypts transaction documents client-side and copies them to two AWS Regions. The recovery application in either Region must decrypt the same ciphertext without contacting the other Region. Use AWS KMS and separately authorize different recovery roles in the Regions. Do not add re-encryption during copying. Which TWO actions are appropriate?",
+        "options": [
+          "Set the policy on the primary key only and wait for it to synchronize to the replica.",
+          "Create a KMS multi-Region primary key in one Region and a related replica in the other.",
+          "Create independent single-Region keys with different AWS-generated material and give them the same alias.",
+          "Have each Region's role call its local key and configure each key policy separately.",
+          "Require the recovery application to call the primary Region's KMS API."
+        ],
+        "rationales": [
+          "Key material is synchronized, but key policies remain independent.",
+          "Related keys share key material and key ID, allowing decryption elsewhere without re-encrypting the ciphertext.",
+          "Using the same alias does not make different keys interoperable for decryption.",
+          "Policies are independent. Recovery uses only its local KMS and the necessary authorization.",
+          "This violates the no-cross-Region dependency requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "KMS マルチリージョンキー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "マルチリージョンキーの権限管理",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-27",
+      "task": "2.2",
+      "stem": "決済サービスが、自社で暗号ユーザーを管理する専用ハードウェアで署名しなければならない。既製のアプリは PKCS #11 で暗号装置を利用し、AWS KMS の API へ作り替えられない。1つのアベイラビリティーゾーンの停止後も継続できることが必要で、通常の処理量は1台でまかなえる。最も適切なのはどれか。",
+      "options": [
+        "CloudHSM を単一 AZ に2台置き、AWS が他 AZ の HSM を自動追加すると仮定する。",
+        "AWS CloudHSM のクラスターに異なる AZ の HSM を用意し、暗号ユーザーを構成してアプリを CloudHSM PKCS #11 ライブラリに接続する。",
+        "署名用の秘密鍵を S3 に入れてアプリ起動時に取得する。",
+        "標準の KMS キーだけを作り、既存の PKCS #11 呼び出しがそのまま KMS API へ接続されることを前提とする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "同じ AZ に複数置いてもその AZ の障害には耐えない。別 AZ を設計に含める。",
+        "HSM ユーザーと鍵の管理ができ、既存インターフェイスに対応する。各 AZ に配置すれば単一 AZ の停止で全ての HSM を失わない。",
+        "アプリ側で秘密鍵を扱い、専用ハードウェアで署名する条件を満たさない。",
+        "CloudHSM のクライアントライブラリと KMS API は別のインターフェイスであり、既存アプリの要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A payments service must sign on dedicated cryptographic hardware where it administers crypto users. The packaged app uses PKCS #11 and cannot be rewritten to call the AWS KMS API. It must continue after losing one Availability Zone; one device has enough capacity for the normal workload. Which design is MOST appropriate?",
+        "options": [
+          "Put two CloudHSMs in one AZ and assume AWS will automatically add HSMs in a second AZ.",
+          "Create an AWS CloudHSM cluster spanning AZs, configure crypto users, and connect the app through the CloudHSM PKCS #11 library.",
+          "Store the private signing key in S3 and retrieve it on startup.",
+          "Create only a standard KMS key and assume that the existing PKCS #11 calls work unchanged with the KMS API."
+        ],
+        "rationales": [
+          "Two devices in one AZ still share its failure boundary; another AZ must be included in the design.",
+          "This supports administering HSM users and keys and the existing interface. Separate AZs avoid losing every HSM in a single AZ outage.",
+          "This uses the key in the application rather than signing on dedicated hardware.",
+          "The CloudHSM client library and KMS APIs are different interfaces."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudHSM クライアントで鍵を利用",
+          "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/create-apps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudHSM の高可用性",
+          "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-high-availability-load-balancing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-28",
+      "task": "2.3",
+      "stem": "通信会社のネットワークチームが一つの Amazon VPC のルートを管理する。同じ AWS Organizations 組織のプロジェクトは、自分のアカウントからこの VPC の選定済みサブネットに EC2 や RDS を配置するが、共通経路を変更できないようにする。ネットワーク設定の複製を避け、プロジェクトに実行リソースの所有権を持たせる方法はどれか。",
+      "options": [
+        "公開インターネットを使えばルート構成共有を不要にでき、参加者リソースも共有 VPC 内にあるとみなす。",
+        "VPC ピア接続を作成し、プロジェクトがピア接続先のサブネットへ自分の EC2 を直接置く。",
+        "ネットワーク所有アカウントの管理者ロールを全プロジェクトに渡し、そこへ全 EC2 と RDS を作る。",
+        "ネットワークアカウントがサブネットを AWS RAM で対象の参加アカウントに共有する。各参加者は共有サブネットにアプリのリソースを作る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "通信経路を外部化することは、共通サブネットで参加アカウントがリソースを所有する仕組みにはならない。",
+        "ピア接続は接続した VPC 間をルーティングする仕組みであり、相手サブネットへ参加者のリソースを作る権限は与えない。",
+        "プロジェクトは自分のアカウントの所有リソースとして作れず、共通経路を変更できないという条件も満たさない。",
+        "各参加者は自分のリソースを所有できる。ルートテーブルなどの共有ネットワーク制御は所有者に残る。"
+      ],
+      "en": {
+        "stem": "A telecommunications company has one Amazon VPC whose routes are managed by the networking team. Projects in the same AWS Organizations organization must deploy EC2 or RDS into selected subnets from their own accounts but cannot modify shared routes. Which method avoids duplicating network configuration and preserves project ownership of application resources?",
+        "options": [
+          "Use the public internet instead of sharing routes and treat participant resources as being inside the shared VPC.",
+          "Create VPC peering and have projects place their own EC2 instances directly in the peer's subnets.",
+          "Grant every project an administrator role in the network owner account and create all EC2 and RDS there.",
+          "The networking account shares selected subnets with participant accounts through AWS RAM. Participants create application resources in the shared subnets."
+        ],
+        "rationales": [
+          "Using an external traffic path does not establish participant ownership in shared subnets.",
+          "Peering routes between VPCs; it does not let one account provision into the other's subnets.",
+          "This loses project-account ownership and conflicts with preventing changes to shared routes.",
+          "Participants own their application resources; the VPC owner retains common controls such as route tables."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC サブネット共有",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "所有者と参加者の責務",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-29",
+      "task": "2.3",
+      "stem": "メディア企業が EC2 上の Linux パッケージの脆弱性検出を複数アカウントで標準化する。本番ホストで修正パッケージを導入するのは承認済みのメンテナンス時間のみとし、一部の対応インスタンスでは検出時にエージェントを追加したくない。検出と修正を分ける二つの対策はどれか。",
+      "options": [
+        "Inspector のエージェントレススキャンで、検出した全パッケージを本番 EC2 に直接導入する。",
+        "Amazon Inspector の適格な EC2 のハイブリッドスキャンで、対応状況に応じてエージェントあり・なしの検出を利用する。",
+        "パッチ適用は Systems Manager 管理対象ノードで Patch Manager を使用し、承認済み時間に制限する。",
+        "CloudTrail の管理イベントを調べ、すべての OS パッケージの脆弱性自体を判定する。",
+        "Patch Manager のパッチを時刻を問わず適用することを、脆弱性検出より優先する。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "スキャンは検出であり、パッケージ修正を直接行う機能ではない。",
+        "Inspector は検出サービス。エージェントレスの適格インスタンスでは EBS スナップショットを利用してソフトウェア情報を収集できる。",
+        "修正は検出と独立した運用にする。パッチ導入には対象を Systems Manager の管理下に置くなど前提条件がある。",
+        "API 操作の記録だけではパッケージの種類・バージョンと脆弱性を照合できない。",
+        "承認済み時間だけ本番を変えるという変更運用に反する。"
+      ],
+      "en": {
+        "stem": "A media company standardizes Linux package vulnerability discovery on EC2 across accounts. Install production patches only during approved windows, and avoid adding an agent for discovery on some eligible instances. Which TWO actions separate detection from remediation?",
+        "options": [
+          "Use Inspector agentless scanning to install every detected package update directly on production EC2 instances.",
+          "Use Amazon Inspector hybrid scanning for eligible EC2 instances, with agent-based and agentless discovery according to eligibility.",
+          "Use Systems Manager Patch Manager on managed nodes for patch installation and schedule changes during approved windows.",
+          "Query CloudTrail management events to identify all vulnerable OS packages.",
+          "Prioritize running Patch Manager installation at any time over vulnerability discovery."
+        ],
+        "rationales": [
+          "Scanning discovers issues; it does not directly remediate package versions.",
+          "Inspector identifies vulnerabilities. Eligible agentless scans collect inventory using EBS snapshots.",
+          "Installation is separate from discovery and requires managed node configuration and other prerequisites.",
+          "API activity does not provide package-level matching to vulnerabilities.",
+          "This violates the production change-window requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Inspector の EC2 スキャン",
+          "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager Patch Manager",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
