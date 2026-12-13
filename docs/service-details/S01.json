@@ -1,0 +1,407 @@
+{
+  "id": "S01",
+  "status": "complete",
+  "overview": "Amazon VPC はAWSリージョン内の論理的に独立したネットワーク。サブネット、IPv4/IPv6アドレス、経路表、通信の許可を別々に設計し、必要な接続だけ通す。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "アドレス、経路、許可の順に考える",
+      "body": "VPC（Virtual Private Cloud）はリージョンをまたがない。サブネットはリージョン内の一つのAZ（障害を分離する領域）に置く。AWSはネットワーク設備を、利用者は設定とアプリの保護を担う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "働き"
+            ],
+            [
+              "CIDR",
+              "IPの範囲を表す記法。例: 10.0.1.0/24。VPC接続や将来の拡張で重複しないように計画する。"
+            ],
+            [
+              "サブネット",
+              "VPCのIP範囲を分け、接続口を配置する単位。同じVPCでも複数AZに分けて障害を分離する。"
+            ],
+            [
+              "経路表",
+              "宛先IPの範囲に対し次の行き先を決める。サブネットは明示的に設定しなければ主経路表を使う。"
+            ],
+            [
+              "インターネットゲートウェイ（IGW）",
+              "VPCに接続しインターネットへ出入りさせる。公共向けの経路、対応する公開アドレス、通信許可がそろって初めて公開通信が通る。"
+            ],
+            [
+              "NAT",
+              "ネットワークアドレスを変換する処理。私設IPv4のインスタンスが外に接続する際に、外から開始する接続を許可する装置ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "パブリックサブネットの定義",
+          "text": "IGWへ直接向かう経路があるサブネット。中のインスタンスに公開IPv4が付与されるか、ポートを公開できるかは別の設定。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：ルートとフィルター",
+      "body": "意図した通信が通るかは、両方向の経路と、接続点ごとの許可を合わせて確かめる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計・試験で使う違い",
+          "rows": [
+            [
+              "対象",
+              "具体的な制約"
+            ],
+            [
+              "経路の優先順位",
+              "宛先には最も長い一致（例: /24が/16に優先）。同じ範囲で静的経路と自動伝播経路が競合すれば静的経路が優先する。"
+            ],
+            [
+              "セキュリティグループ（SG）",
+              "主に仮想ネットワークカード単位。許可のみを列挙し、通信の状態を覚える。許可した通信への応答は逆方向ルールを別に書かなくても通る。"
+            ],
+            [
+              "ネットワークACL（NACL）",
+              "サブネット単位。番号順に評価する許可・拒否があり、前の通信状態を覚えない。戻りで使う一時ポートも必要に応じて明示する。"
+            ],
+            [
+              "IPv4の出入口",
+              "自分からインターネットへ出る私設IPv4にはパブリックNATを検討。IGWへの直接の経路と公開IPv4があれば、インスタンスが公開接続を受けられる構成にもできる。"
+            ],
+            [
+              "IPv6の出入口",
+              "公開可能なIPv6なら、外からの新規接続を受けない出口はegress-only IGW。私設IPv6範囲をそのまま直にインターネットへは出せない。"
+            ],
+            [
+              "DNS64/NAT64",
+              "IPv6専用の処理先からIPv4だけの相手を使う。DNS64がIPv4宛先に対応するIPv6の応答を生成し、NAT64が通信を変換する。"
+            ],
+            [
+              "VPCピアリング",
+              "経路は両側で設定。A–BとB–Cの接続だけではA–Cの通信はBを経由して通らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "経路表は宛先を選ぶ",
+          "text": "優先経路があってもSGやNACLが許可しなければ到達しない。NATやFWを挿入すると、先方から見える送信元にも注意する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "インターネット出口と閉じた接続",
+      "body": "外部Webへの出口、AWS APIへの私設経路、VPC同士の接続は別の要件として選択する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目的で選ぶネットワーク機能",
+          "rows": [
+            [
+              "候補",
+              "必要な場面",
+              "費用・運用の判断"
+            ],
+            [
+              "AZ単位のパブリックNAT Gateway",
+              "私設IPv4からインターネットへ。公開サブネットとIGWにつなぐ。",
+              "処理量・時間料金。複数AZではそれぞれに設置し、同じAZのNATへ送る構成を検討。"
+            ],
+            [
+              "Regional NAT Gateway",
+              "複数AZから一つのNAT IDへ向け、公開サブネットにNATを置かずAZへの自動拡張を使う。",
+              "必要なAZに展開される。稼働するAZごとの時間と処理量で課金。拡張は即時ではなく、その間は別AZ経由となり得る。RegionalモードはPrivate NAT非対応。"
+            ],
+            [
+              "Private NAT Gateway",
+              "TGW等で届く私設ネットワークに送るときに送信元を変換したい。",
+              "パブリック用ではない。IGWに向けても外部には出られない。個別の重複アドレスの課題はTGW/Cloud WANの対応する1:1 NATとも比較。"
+            ],
+            [
+              "VPCエンドポイント",
+              "対応するAWSサービスにインターネットを使わず接続。S3/DynamoDBはゲートウェイ型も比較。",
+              "ゲートウェイ型は追加料金なし。インターフェイス型のAWS PrivateLinkはAZ時間・処理量とDNS/SGを確認。"
+            ],
+            [
+              "VPCピアリング / AWS Transit Gateway",
+              "少数の直結か、多数のVPC・拠点を中継するか。",
+              "TGWは接続と転送の費用、経路制御の設計が必要。少数ならピアリングも候補。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "IPv6出口は用途を分ける",
+          "text": "IPv6同士のインターネット通信はegress-only IGW。IPv6専用からIPv4専用先には、DNS64/NAT64に必要な経路を設計する。"
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "公開の禁止と暗号化の統制",
+      "body": "個別ルールを上書きできる保護と、ネットワークを直接暗号化する機能を区別する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "統制と観測",
+          "rows": [
+            [
+              "機能",
+              "何を制御・観測するか"
+            ],
+            [
+              "VPC Block Public Access（BPA）",
+              "対象のインターネット経路を広く制御。入口のみ禁止か双方向禁止か、例外と各構成の対応を確認。SGとは別の制御。"
+            ],
+            [
+              "VPC Encryption Controls",
+              "監視モードで暗号化可否や阻害リソースを調べ、強制モードへ段階移行する。対応リソースと例外を管理し、すべてのアプリ通信にTLSを自動付与する機能とは考えない。"
+            ],
+            [
+              "VPC Flow Logs",
+              "通信の送受信・許可/拒否などを記録。パケット本文の採取ではなく、ログの対象や暗号化状態の判定条件を確認。"
+            ],
+            [
+              "Reachability Analyzer",
+              "指定の送信元と宛先の到達性を設定から解析する。アプリへ実際に通信を送り、応答や遅延を測るものではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "強制モードの前に",
+          "text": "必要なNATや検査などが強制モードで使えるか確認。例外が必要な経路は、その外側も含むTLS等を別途判断する。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：Web公開とS3への私設アクセス",
+      "body": "公開する部分と、インターネットを必要とする処理先を分離すると、経路と許可を説明しやすい。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "公開Webと非公開のアプリを2つのAZに配置",
+          "ordered": true,
+          "items": [
+            "インターネット向けApplication Load Balancer（ALB）を公開サブネットに置く。アプリは私設のサブネットで、ALBから必要なポートだけを許可。",
+            "アプリの外向き更新に限ってパブリックNATを使う。Regional NATか各AZのNATかを、IPの運用、拡張時の挙動、費用から決める。",
+            "ALBの正常性確認、アプリと戻り通信、片方のAZ停止時を試す。公開IPv4を付けただけでアプリを公開しない。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "VPC内のバッチにS3だけを許可する",
+          "ordered": true,
+          "items": [
+            "S3ゲートウェイ型エンドポイントをバッチの経路表に関連付け、S3の宛先だけが使える経路を作る。",
+            "エンドポイントポリシー、IAM、バケットポリシーを照合し、許可しないバケットへアクセスできないことも確認する。",
+            "新たに社内から私設S3アクセスが必要なら、ゲートウェイ型の使い回しではなく対応するS3インターフェイス型とDNSを検討する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "verify",
+      "title": "到達しないときに切り分ける順番",
+      "body": "既存アプリや外部サービスの問題を調べる前に、名前が何に解決され、どの経路に乗るか確認する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "最短の確認順",
+          "ordered": true,
+          "items": [
+            "接続元でDNS応答とIPv4/IPv6を確認し、実際の宛先IPを特定する。",
+            "サブネット経路と次の接続先を両方向でたどる。SG、NACL、送信元変換、ファイアウォールを照合する。",
+            "Reachability Analyzerの構成上の判定とFlow Logsの観測を組み合わせ、最後にアプリの稼働と認証・認可を確認する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "入口、経路、権限を同じものと考えない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と修正",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "公開サブネットに置けばどのEC2もIPv4で公開される",
+              "IGWの直接経路だけでなく、公開アドレスと許可が必要。"
+            ],
+            [
+              "NACLは許可した通信の応答を自動許可する",
+              "NACLは通信状態を覚えない。SGとの違い。"
+            ],
+            [
+              "IPv6からIPv4の宛先へegress-only IGWを使えば変換される",
+              "egress-only IGWはIPv6の出口。変換はDNS64/NAT64等を使う。"
+            ],
+            [
+              "Regional NATが一つなら費用も一つのAZ分、Private NATにも使える",
+              "配置したAZと処理量で課金し、RegionalはPrivate NAT非対応。"
+            ],
+            [
+              "Flow Logsと到達性解析が正常ならHTTPSアプリの認可も成功",
+              "ネットワークの観測・設定検証と、アプリの認証認可・正常性は別。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "VPCはリージョンのネットワーク、サブネットは一つのAZ。通信にはIP・経路・許可が別々に必要。",
+    "公開用経路と公開アドレス、NATとTLS、帰りの通信を分けて設計する。"
+  ],
+  "memorization": [
+    "経路の優先順位：宛先には最も長い一致（例: /24が/16に優先）。同じ範囲で静的経路と自動伝播経路が競合すれば静的経路が優先する。",
+    "セキュリティグループ（SG）：主に仮想ネットワークカード単位。許可のみを列挙し、通信の状態を覚える。許可した通信への応答は逆方向ルールを別に書かなくても通る。",
+    "ネットワークACL（NACL）：サブネット単位。番号順に評価する許可・拒否があり、前の通信状態を覚えない。戻りで使う一時ポートも必要に応じて明示する。",
+    "IPv4の出入口：自分からインターネットへ出る私設IPv4にはパブリックNATを検討。IGWへの直接の経路と公開IPv4があれば、インスタンスが公開接続を受けられる構成にもできる。",
+    "IPv6の出入口：公開可能なIPv6なら、外からの新規接続を受けない出口はegress-only IGW。私設IPv6範囲をそのまま直にインターネットへは出せない。",
+    "DNS64/NAT64：IPv6専用の処理先からIPv4だけの相手を使う。DNS64がIPv4宛先に対応するIPv6の応答を生成し、NAT64が通信を変換する。",
+    "VPCピアリング：経路は両側で設定。A–BとB–Cの接続だけではA–Cの通信はBを経由して通らない。"
+  ],
+  "comparisons": [
+    "AZ単位のパブリックNAT Gateway：私設IPv4からインターネットへ。公開サブネットとIGWにつなぐ。：処理量・時間料金。複数AZではそれぞれに設置し、同じAZのNATへ送る構成を検討。",
+    "Regional NAT Gateway：複数AZから一つのNAT IDへ向け、公開サブネットにNATを置かずAZへの自動拡張を使う。：必要なAZに展開される。稼働するAZごとの時間と処理量で課金。拡張は即時ではなく、その間は別AZ経由となり得る。RegionalモードはPrivate NAT非対応。",
+    "Private NAT Gateway：TGW等で届く私設ネットワークに送るときに送信元を変換したい。：パブリック用ではない。IGWに向けても外部には出られない。個別の重複アドレスの課題はTGW/Cloud WANの対応する1:1 NATとも比較。",
+    "VPCエンドポイント：対応するAWSサービスにインターネットを使わず接続。S3/DynamoDBはゲートウェイ型も比較。：ゲートウェイ型は追加料金なし。インターフェイス型のAWS PrivateLinkはAZ時間・処理量とDNS/SGを確認。",
+    "VPCピアリング / AWS Transit Gateway：少数の直結か、多数のVPC・拠点を中継するか。：TGWは接続と転送の費用、経路制御の設計が必要。少数ならピアリングも候補。"
+  ],
+  "cases": [
+    "公開ALBと私設アプリを複数AZに配置。アプリの外向き通信には要件に応じてNAT。",
+    "S3のみのバッチはゲートウェイエンドポイントと権限制御を使い、不要なインターネット出口を持たない。"
+  ],
+  "pitfalls": [
+    "公開サブネットに置けばどのEC2もIPv4で公開される：IGWの直接経路だけでなく、公開アドレスと許可が必要。",
+    "NACLは許可した通信の応答を自動許可する：NACLは通信状態を覚えない。SGとの違い。",
+    "IPv6からIPv4の宛先へegress-only IGWを使えば変換される：egress-only IGWはIPv6の出口。変換はDNS64/NAT64等を使う。",
+    "Regional NATが一つなら費用も一つのAZ分、Private NATにも使える：配置したAZと処理量で課金し、RegionalはPrivate NAT非対応。",
+    "Flow Logsと到達性解析が正常ならHTTPSアプリの認可も成功：ネットワークの観測・設定検証と、アプリの認証認可・正常性は別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S01/ipv4-egress.svg",
+      "alt": "各AZの私設サブネットにあるアプリが、同じRegional NAT Gateway IDを既定経路に指定する。NATからインターネットゲートウェイを経由して外部へ出る。",
+      "caption": "IPv4の外向き通信の経路。Regional NAT Gatewayは公開サブネットを必要としない。AZへの拡張完了後を示す論理図。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon VPCの仕組み",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サブネット",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サブネット経路表",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-route-tables.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "経路の優先順位",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "インターネットゲートウェイ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPv6アドレスの到達性",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-ip-addressing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPv6専用出口",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NAT Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Regional NAT Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DNS64/NAT64",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SGとネットワークACL",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Security.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC BPA",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa-basics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Encryption Controls",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-encryption-controls.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Flow Logsの制約",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Reachability Analyzer",
+      "url": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCピアリング",
+      "url": "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3ゲートウェイエンドポイント",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC料金",
+      "url": "https://aws.amazon.com/vpc/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}

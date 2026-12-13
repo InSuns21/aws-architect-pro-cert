@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- SAP-C03 1.3/1.4。リージョン・AZ・サブネット、SG/NACL・経路、NAT/IPv6/DNS64/S3端点、BPAと暗号化の統制を公式20件で照合。7節5表2ケース、診断手順。関連カード候補: SGとNACL、公開IPv4の要件、Regional NATとAZ料金、IPv6出口とNAT64（既存カードは変更しない）。
+- 図 ipv4-egress.svg: AWS Architecture Icons 2026-07-31。未加工のNAT Gateway SVG `dcb6c564523dd54b0a7475e99f926d92001b7295413b598f766922efc07bd768` とInternet Gateway SVG `d31cd837a33508372a7d43a556daa0138b6e2004c94a76e2f7f8b977409659aa`（SHA-256）。配布元・利用条件は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check`成功。実Chromium 1280px/360pxで7節/5表/3手順、直接リンク、図の位置と描画、キーボード目次、カテゴリと関連TGWリンクの往復、横はみ出し・JS例外なしを確認。AWS実機は未実施。公開Pagesはデプロイ後に確認。
+- claim #312。一般公開の参考資料はREFERENCES.mdの利用方針に従い、技術根拠はAWS公式のみ。本文と図は独自作成。
