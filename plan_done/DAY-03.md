@@ -38,6 +38,18 @@
 
 ## 学習時間・完了条件
 - 要点20分、設計比較25分、QUIZ-03 6問15分＋解説20分、FLASH-03 10〜15分（模試日は追加180分）。講義に問題・カード・サービス詳細を混在させない。
-- [ ] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
-- [ ] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
-- [ ] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+- [x] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
+- [x] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
+- [x] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+
+## 完了監査（2026-12-13 JST）
+
+- 実装: [DAY-03 PR #37](https://github.com/InSuns21/aws-architect-pro-cert/pull/37)。
+
+- Claim: [PR #28](https://github.com/InSuns21/aws-architect-pro-cert/pull/28)・Validate run 49064701259 成功後にマージ。
+- 0節でイメージ、コンテナ、ECSタスク定義・タスク・サービス、Kubernetes Pod・Deployment・Service、Fargateの責任境界を復習し、1〜6節で設計判断に進む。決定表は7件。
+- 実本文による公式スキルの対応: 1.1.6＝0〜3節（ECS/EKS/Fargate、実行/業務ロール、Pod Identity/IRSA、計算容量と責任）。1.1.7＝5節とVPC Lattice図（発見・通信・認可・観測）。1.1.8＝6節（スキャン方式・ライフサイクルプレビュー・保持・既存イメージのbackfill・安全な配布）。1.1.10＝4節（ALB/NLB、EKSコントローラー、API Gateway VPC Link、ヘルスチェック）。この講義以外のスキルへの網羅性は主張しない。
+- 技術監査: 公式試験ガイドとサービス仕様を本文順に再照合し、元計画の「ECR複製と安全なリリース」にC03のスキャンとライフサイクルを明示追加。既存イメージは自動複製されないが、明示的なbackfillを利用可能と区別。Pod IdentityをサポートしないFargate PodはIRSAと起動ロールを分離。通信と権限を同一視しない。
+- AWS Architecture Icons 2026-07-31版の公式64px SVGを無改変で埋め込んだ。ECS起動図はAWS-Fargate・Amazon-Elastic-Container-Registry・Amazon-Simple-Storage-Service、通信図はAmazon-VPC-Lattice・Amazon-CloudWatchを使用。埋込バイトは公式ZIPと一致、SVG title/descと代替テキストを確認。AWS公式配布の構成図利用案内に従う。
+- Pythonリポジトリ検証は完成状態を重ねた実ツリーで252計画を合格。Node構文検査も成功。AWSアカウントへの実配備は行っていない。
+- 実Chromiumで公開相当のアプリを候補から起動し、390pxと1280pxでホーム→Day 03、7節・7表、図2枚のデコードと代替テキスト、参考リンク、キーボード、画面横はみ出しなし・JS例外なしを確認。その後は本文中のECR backfill追記・一次出典追加のみで、表示構造・図は変更していない。公開版はマージ後に確認。
