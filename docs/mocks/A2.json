@@ -1851,6 +1851,281 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-30",
+      "task": "2.3",
+      "stem": "開発組織は Control Tower の管理下で新規プロジェクトごとに AWS アカウントを発行したい。新規アカウントは登録済みの組織単位（OU）に入り、標準構成に加えて共通のネットワーク設定を初回から持つ必要がある。毎回の手動構築を避ける仕組みはどれか。",
+      "options": [
+        "Configの集約先に共通ネットワークの定義を登録し、アカウント発行と構成の適用を任せる。",
+        "Account Factoryで登録済みOUに発行し、AFCのブループリントで共通構成を適用する。",
+        "請求をまとめた組織アカウントを発行し、プロジェクト開始後に担当者がネットワークを構築する。",
+        "OUのSCPに許可するネットワークAPIを指定し、アカウント発行時のサブネット作成を任せる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "アグリゲーターはデータ集約用であり、アカウントや環境を作らない。",
+        "アカウント発行と管理下への登録を標準化し、共通の構成も作成時に適用できる。",
+        "請求統合は構成の導入を自動化しない。",
+        "SCP は操作の許可上限を制御するもので、サブネットを実際に作成しない。"
+      ],
+      "en": {
+        "stem": "An engineering organization wants to issue a new AWS account for each project under Control Tower. The new account must join an already registered OU and have common network configuration in addition to the baseline from creation. Which solution avoids manual setup for each account?",
+        "options": [
+          "Register the common network design on a Config aggregator and use it to issue accounts and apply the configuration.",
+          "Use Account Factory to provision into the registered OU and use an AFC blueprint to apply the shared configuration.",
+          "Issue accounts with consolidated billing and have operators configure networking after project launch.",
+          "List allowed network APIs in the OU's SCP and rely on it to create subnets at account issuance."
+        ],
+        "rationales": [
+          "An aggregator collects data and does not provision accounts or resources.",
+          "This standardizes account creation and enrollment and deploys shared resources during provisioning.",
+          "Consolidated billing does not provision baseline network resources.",
+          "SCPs restrict actions; they do not create subnets."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower — Provision accounts",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/methods-of-provisioning.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower — Account Factory Customization",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/af-customization-page.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-66",
+      "task": "5.2",
+      "stem": "請求 API の Lambda は本番のエイリアス（バージョンを指す名前）から呼ばれる。新バージョンには最初の少量の通信だけを送り、エラー率が許容値を超えたら例外時の手作業なしで旧版へ戻す。問題がなければ全量に広げたい。どの方式が適切か。",
+      "options": [
+        "本番エイリアスをすべて新版に向け、エラー率のアラームが上がったら旧版へ戻す。",
+        "少量の重みを新版へ向けたエイリアスを手動更新し、エラー時の切り戻しも担当者が行う。",
+        "開発者にテスト用のエイリアスを提供し、本番のエイリアスは全量一度に切り替える。",
+        "CodeDeployのカナリア方式で段階移行し、CloudWatchアラーム時の自動ロールバックを設定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "切り戻しができても、最初に送る本番通信を少量に絞れない。",
+        "重み付きエイリアスで少量配信はできるが、アラーム時の復帰を手作業にしている。",
+        "テスト用エイリアスでは本番の少量配信を試せず、本番一斉切替となる。",
+        "カナリアは小さな対象から切り替える。警報やデプロイ失敗を戻す条件に設定できる。"
+      ],
+      "en": {
+        "stem": "A billing Lambda API is invoked through a production alias, a name that points to a deployed version. It must initially shift only a small fraction of traffic to the new version, revert automatically if the error rate exceeds a limit, and shift all traffic if healthy. Which design fits?",
+        "options": [
+          "Send all traffic on the production alias to the new version and revert if an error-rate alarm fires.",
+          "Manually point a small alias weight to the new version and have an operator revert it on errors.",
+          "Give developers a test alias, then switch the full production alias to the new version in one step.",
+          "Use a CodeDeploy canary deployment and configure automatic rollback on a CloudWatch alarm."
+        ],
+        "rationales": [
+          "Even if rollback is available, the initial rollout exposes all production traffic.",
+          "A weighted alias can send partial traffic, but this design makes recovery on an alarm manual.",
+          "A test alias is not a limited production rollout. The proposed production change is all at once.",
+          "Canary deployments expose an initial fraction and can use alarms or failed deployments to trigger rollback."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy — Lambda deployments",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-lambda.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy — Deployment configurations",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeployのロールバックと再配備",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-18",
+      "task": "1.5",
+      "stem": "設計事務所は Windows クライアントが使う共有フォルダーを AWS の管理サービスへ移す。各フォルダーへの既存の Windows アクセス権を引き継ぎ、利用者は通信可能な自社 Microsoft Active Directory で引き続き認証する。単一のアベイラビリティーゾーンが停止した場合は、手作業の復元なしで別 AZ のファイルサーバーに切り替える必要がある。必要な対応を二つ選べ。",
+      "options": [
+        "FSx for Windows File ServerをMulti-AZで配置し、別AZへの自動切替を利用する。",
+        "FSx for Windows File ServerをSingle-AZで配置し、日次バックアップで別AZへ切替を行う。",
+        "Amazon EFSを使い、NFSのアクセス権で既存のSMB共有のWindows権限を置き換える。",
+        "FSxの共有アクセスをIAMポリシーだけで許可し、既存Active Directoryには参加させない。",
+        "FSxを既存Active Directoryに参加させ、ファイル移行時にWindowsのアクセス制御リストを保持する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "サーバーとデータを別 AZ に用意し、優先側に障害が起きたとき待機側へ自動で切り替える。",
+        "単一 AZ の配置には別 AZ の待機サーバーがなく、バックアップを取るだけでは AZ 間の自動切替にならない。",
+        "NFS の権限管理を、そのまま Windows の SMB と ACL の互換構成にはできない。",
+        "IAM は FSx の API 操作を制御できるが、Windows クライアントのドメイン認証とフォルダー単位の権限とは別。",
+        "既存ドメインで本人・グループの認証と識別を継続し、フォルダー単位の権限を保持できる。"
+      ],
+      "en": {
+        "stem": "An engineering firm is moving shared folders used by Windows clients to an AWS managed service. Existing Windows folder permissions must be preserved and users must continue authenticating through a reachable self-managed Microsoft Active Directory. If one Availability Zone fails, storage must switch to a file server in another AZ without a manual restore. Which TWO actions fit?",
+        "options": [
+          "Deploy FSx for Windows File Server in Multi-AZ mode and use automatic failover to another AZ.",
+          "Deploy FSx for Windows File Server in Single-AZ mode and use daily backups to switch to another AZ.",
+          "Use Amazon EFS and replace the old SMB share permissions with NFS permissions.",
+          "Authorize FSx share access with IAM policies alone and do not join the existing Active Directory domain.",
+          "Join FSx to existing Active Directory and preserve Windows access control lists during file migration."
+        ],
+        "rationales": [
+          "It synchronously replicates data across AZs and automatically fails over to the standby file server.",
+          "Single-AZ does not provision the standby file server in another AZ. Backups do not provide automatic cross-AZ failover.",
+          "An NFS permissions model is not a drop-in replacement for Windows SMB and ACLs.",
+          "IAM can control FSx API operations, but it does not replace SMB domain authentication or folder access control.",
+          "This retains the existing domain identity context and folder-level permissions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx Windows — Overview",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx Windows — Multi-AZ",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx Windows — Self-managed Active Directory",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/self-managed-AD.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-39",
+      "task": "3.1",
+      "stem": "ニュース配信会社は EC2 で動く常時処理に、今後も一定の時間当たりの利用額がある。半年以内にリージョンを変更し、処理の一部を ECS on Fargate と Lambda に移す。容量確保そのものは不要。既知の移行前後の利用に同じ購入枠を適用して費用を抑えるにはどれが適切か。",
+      "options": [
+        "現在のリージョンとEC2ファミリーに絞り、EC2 Instance Savings Plansで割引を確保する。",
+        "指定AZにOn-Demand Capacity Reservationを作成し、その予約だけで移行前後の費用を抑える。",
+        "Database Savings Plansで時間単価を契約し、FargateとLambdaの実行時間へ適用する。",
+        "継続する妥当な時間当たり利用額を見積もり、Compute Savings Plansでその水準を契約する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "対象が指定リージョンの EC2 ファミリーであり、移行後の Fargate と Lambda は対象外。",
+        "指定の AZ の容量を確保する仕組みであり、移行先まで共通する割引ではない。",
+        "対象は対応するデータベース関連サービスで、Fargate と Lambda の計算時間用のプランではない。",
+        "Compute Savings Plans はリージョンの変更をまたぎ、対象の EC2、Fargate、Lambda を割引できる。持続する基礎分に絞れば使わない約束を抑えられる。"
+      ],
+      "en": {
+        "stem": "A news distributor expects steady hourly spend on an always-on EC2 workload. Within six months it will change Regions and move some processing to ECS on Fargate and Lambda. It does not require a capacity guarantee. Which purchase option can discount eligible usage both before and after migration?",
+        "options": [
+          "Target the current Region and EC2 family and secure the discount with an EC2 Instance Savings Plan.",
+          "Create an On-Demand Capacity Reservation in a specified AZ and use that alone to lower costs before and after migration.",
+          "Commit hourly spend with a Database Savings Plan and apply it to Fargate and Lambda execution.",
+          "Estimate a sustainable hourly level of usage and commit at that level with a Compute Savings Plan."
+        ],
+        "rationales": [
+          "Coverage is tied to the specified EC2 family and Region and does not extend to Fargate or Lambda.",
+          "This reserves capacity in that AZ, not portable discounts across the proposed services.",
+          "Those plans cover eligible database-related services, not Fargate and Lambda runtime.",
+          "Compute Savings Plans cover eligible EC2, Fargate, and Lambda usage across Regions. Committing to a defensible baseline avoids excessive unused commitment."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans — Plan types",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 — Capacity Reservations",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-34",
+      "task": "2.4",
+      "stem": "法律相談の要約サービスは、監査承認済みの一つの AWS リージョンでだけ、保存・モデル処理・監査ログ収集をする契約だ。数か国にまたがる地域別プロファイルは契約対象外で、リージョンが停止したときは別リージョンへ自動切替せず停止を許容する。扱う Bedrock モデルが承認済みリージョンの単一リージョン呼び出しに対応するとき、どの構成が最も適切か。",
+      "options": [
+        "承認リージョンから地理範囲を指定した推論プロファイルを呼び、保存とログだけは承認リージョンに置く。",
+        "モデルを承認リージョンで直接呼び、保存とログをそこに揃え、リージョンをまたぐ切替は設定しない。",
+        "グローバル推論プロファイルを使い、入力とログのS3保存先を承認リージョンに限定する。",
+        "モデルは承認リージョンで直接呼ぶが、監査ログは障害対策のために別リージョンへ複製する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "地域内の他リージョンで処理される可能性を残す。発信元だけでは一リージョンの条件を満たさない。",
+        "計算とデータの経路を一リージョンに限定し、障害時に制約を外して切り替えない。",
+        "保存先が承認済みでも、モデル処理が別リージョンになる可能性がある。",
+        "ログも契約上の対象なので、別リージョンへの転送は条件に反する。"
+      ],
+      "en": {
+        "stem": "A legal summarization service must store data, run model inference, and collect audit logs only in one approved AWS Region. Geographic profiles covering several countries are out of contract, and service interruption is acceptable rather than Regional failover. The model supports single-Region inference in the approved Region. Which design fits?",
+        "options": [
+          "Invoke a geographic inference profile from the approved Region, but keep storage and logs there.",
+          "Invoke the model directly in the approved Region, keep storage and logs there, and configure no cross-Region failover.",
+          "Use a global inference profile, and restrict the S3 destinations for inputs and logs to the approved Region.",
+          "Invoke the model in the approved Region, but replicate audit logs to a separate Region for resilience."
+        ],
+        "rationales": [
+          "Requests can be processed in other Regions in the geography, even with an approved source Region.",
+          "This keeps data and model execution in one Region rather than violating the constraint during failover.",
+          "In-Region storage does not constrain global model execution destinations.",
+          "Audit logs are covered by the contract, so exporting them elsewhere violates it."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Cross-Region inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Model invocation logging",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
