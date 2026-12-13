@@ -1,0 +1,343 @@
+{
+  "id": "18",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "18-01",
+      "stem": "経理担当者は AWS の月次費用の推移と予測を画面で見たい。データ分析チームは同じ費用を請求項目ごとに保存し、社内プロジェクト台帳と SQL で結合して毎月の配賦処理を再現したい。AWS API 呼び出しの監査ログは別の仕組みで保管済み。どの組合せが最適か。",
+      "options": [
+        "Cost Explorer で推移を確認し、毎月取得する画面の集計結果を請求明細の代わりに台帳と結合する。",
+        "傾向は Cost Explorer で確認し、明細は Data Exports の CUR 2.0 を S3 に出して結合する。",
+        "AWS Budgets の警告メールを月次請求明細として保管し、受信日時から翌月の費用を予測する。",
+        "CloudTrail で各 API 呼び出しを集計し、自社の単価表だけで AWS の割引後請求まで再現する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "画面の集計は分析に使えるが、個別の請求項目を含む再現可能な配賦処理には足りない。",
+        "画面で調べる用途と、明細を継続処理する用途を分けられる。価格や割引の列は配賦基準に合わせて選ぶ。",
+        "Budgets の通知は閾値を知らせるもので、明細データや分析用の予測画面ではない。",
+        "API 操作の回数だけでは利用単価や割引、使用時間など請求に必要な情報がそろわない。"
+      ],
+      "en": {
+        "stem": "Finance needs an interactive view of AWS spending trends and forecasts. Analysts need recurring line-item data to join in SQL against an internal project ledger and reproduce monthly allocations. API audit logs are retained separately. Which combination is BEST?",
+        "options": [
+          "Use Cost Explorer for trends and join the monthly console aggregates against the ledger as if they were billing line items.",
+          "Use Cost Explorer for trends. Export CUR 2.0 through Data Exports to S3 for the SQL join.",
+          "Store Budgets alert messages as monthly billing detail and forecast the following month from alert timestamps.",
+          "Count API calls from CloudTrail and use only an internal rate table to reproduce discounted AWS charges."
+        ],
+        "rationales": [
+          "Console aggregates support analysis but do not provide the detailed line items required for reproducible allocation.",
+          "This separates interactive investigation from repeatable line-item processing. Select cost and discount fields appropriate to the allocation method.",
+          "Budget alerts report threshold conditions, not detailed charges or a cost-analysis forecast view.",
+          "API request counts do not provide all billed usage hours, discounts, or rates required to reconstruct charges."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Analyzing costs with Cost Explorer",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CUR 2.0 cost and usage export",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Understanding cost and usage reports",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-cur-info.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-02",
+      "stem": "企業は複数 AWS アカウントの費用を、プロジェクト別のレポートにまとめたい。一つのアカウントに複数案件があり、対応リソースには `Project` タグを付けられる。共通運用アカウントの費用は、案件固有のタグがなくても「Shared」として残したい。レポートの分類を一元管理する方法はどれか。",
+      "options": [
+        "Cost Categories を連結アカウントだけで分類し、各アカウントは一つの案件に、運用は Shared にする。",
+        "各アカウントで `Project` をリソースに付け、請求側の有効化はせず Cost Explorer でタグ別に集計する。",
+        "`Project` を配賦タグとして使い、タグがない共通運用アカウントの費用は案件ごとに均等配分する。",
+        "配賦タグに `Project` を有効化し、Cost Categories で案件タグと共通運用アカウントを分類する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "一アカウントに複数のプロジェクトがあるので、アカウントだけでは区別できない。",
+        "コスト配賦タグの有効化が必要。そもそもタグが付かない共通費の扱いも残る。",
+        "配分できても、「Shared」として識別可能に残す要件に合わない。",
+        "タグと連結アカウントを条件にして請求明細を分類できる。未タグの項目を当然に案件費へ割り振らない。"
+      ],
+      "en": {
+        "stem": "A company needs project-level reporting across multiple AWS accounts. Several projects share each workload account, and supported resources have a Project tag. Operations-account expenses must remain classified as Shared even without project tags. Which design centrally manages the classification?",
+        "options": [
+          "Classify with Cost Categories by linked account only, mapping each workload account to one project and operations to Shared.",
+          "Tag each account's resources with Project and group by that tag in Cost Explorer without billing-side activation.",
+          "Use Project as an allocation tag and divide untagged operations-account charges evenly among project categories.",
+          "Activate Project for cost allocation and use Cost Categories to classify by project tag and the shared operations account."
+        ],
+        "rationales": [
+          "An account contains several projects; account identity alone cannot separate those costs.",
+          "Activate tags for allocation, and explicitly handle charges that do not carry the resource tag.",
+          "This allocates costs but does not preserve an explicit Shared classification.",
+          "Rules classify charges using tags and linked accounts while avoiding arbitrary assignment for untagged items."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Activate cost allocation tags",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create Cost Categories",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/create-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-03",
+      "stem": "開発用アカウントの月次予算で、十分な履歴がある。月末費用が予算を超える予測が出たら早めに担当者へ知らせる。実績が別の危険水準を超えたときは、承認を得てから開発者の新規 EC2 起動を制限し、稼働中の本番処理は止めない。必要な二つの設定はどれか。",
+      "options": [
+        "AWS Budgets の開発費の月次予算で、月末予測が基準を超えた時点の通知を設定し、担当者に送る。",
+        "実績通知だけを設定し、予算を超える前に毎回通知されるとみなす。",
+        "予測超過に応じて本番の EC2 を指定し、自動停止するアクションを設定する。",
+        "危険水準で開発者の EC2 起動権限を自動で取り消し、後から承認を確認する。",
+        "危険水準の実績で Budgets アクションを起動し、人の承認後に開発者の新規 EC2 起動を拒否する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "予測に対する通知なので実績超過より前に対処できる場合がある。請求データの遅れがあるため、リアルタイム停止の保証ではない。",
+        "指定した実績額に達したことは分かるが、月末の予測超過を通知する仕組みではない。",
+        "予測時に求められるのは通知。承認前に停止し、本番を止めない条件にも反する。",
+        "止める操作の範囲は近いが、承認を事前に得るという制約に反する。",
+        "通知とアクションを分け、さらにアクションの対象を開発ロールと新規起動に絞る。必要な実行権限と解除手順も管理する。"
+      ],
+      "en": {
+        "stem": "A development account has a monthly budget with sufficient history. Warn owners when forecasted end-of-month spend exceeds budget. If actual spend reaches a separate critical threshold, require approval before restricting developers' new EC2 launches. Do not stop running production services. Which TWO settings meet these requirements?",
+        "options": [
+          "On the development cost budget, configure forecast-threshold notifications to the accountable owners.",
+          "Use only an actual-spend threshold and assume it gives early warning of end-of-month overruns.",
+          "Automatically stop specified production EC2 instances when the forecast threshold is crossed.",
+          "Automatically revoke developers' launch permissions at the actual threshold, and obtain approval afterward.",
+          "At the actual critical threshold, use a manually approved budget action to deny new developer EC2 launches."
+        ],
+        "rationales": [
+          "A forecast warning may precede an actual breach. Billing data delay means this is not a real-time enforcement mechanism.",
+          "Actual-spend thresholds report reached costs; they are not forecast notifications.",
+          "Forecasts require notification only. This acts without approval and stops production.",
+          "The operation is scoped to developers but violates the required approval order.",
+          "This separates notification from enforcement, limits the action to developer launches, and requires an execution role and a release procedure."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Configure AWS Budgets actions",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-configure.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Budgets best practices",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Review and approve budget actions",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-review.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-04",
+      "stem": "イベント会社の費用は開催日と休業日で大きく違う。月次予算を超えなくても、過去の通常パターンから外れた一定規模以上の費用増を担当者へ知らせたい。対象は管理アカウントで集計する指定のメンバーアカウントで、請求データの反映まで待てる。追加の監視コードを運用しない方法はどれか。",
+      "options": [
+        "月次予算を開催時期に合わせて設定し、AWS Budgets の実績超過通知をイベント担当者に送る。",
+        "Cost Explorer にアカウント別の日次レポートを保存し、既存の当番が予定と費用の差を確認する。",
+        "対象メンバーの Cost Anomaly Detection モニターを作り、影響額の基準を持つ通知を登録する。",
+        "各アカウントの CloudTrail API 回数を固定単価に掛け、API 呼び出しの増加をそのまま請求の異常とみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "過去平均を基にした固定予算は使えるが、異常に増えた期間を通常パターンとの乖離で検出するものではない。",
+        "事後の分析には使えるが、異常時の自動通知を求められている。",
+        "通常の費用パターンとの差を検出し、通知の条件で小さな変動への割り込みを抑えられる。検出は即時ではない。",
+        "呼び出し回数から全課金を求められない。料金算出のコードも維持することになる。"
+      ],
+      "en": {
+        "stem": "An events company's costs vary between event days and closures. Alert owners when costs unexpectedly depart from normal historical patterns by a material amount, even if the monthly budget is not exceeded. Scope it to designated linked accounts from the payer and allow billing data to arrive first. Which design requires no custom monitoring code?",
+        "options": [
+          "Set monthly budgets for the event season and notify owners when actual monthly spending exceeds the fixed threshold.",
+          "Save daily Cost Explorer reports by account and have the existing duty roster compare costs with the event schedule.",
+          "Monitor the designated linked accounts with Cost Anomaly Detection and subscribe with a material-impact threshold.",
+          "Multiply CloudTrail API counts by a fixed rate and treat request spikes as billing anomalies."
+        ],
+        "rationales": [
+          "A fixed budget based on an average is not a learned baseline for out-of-pattern changes.",
+          "This supports analysis but does not send automatic anomaly alerts.",
+          "This detects deviations from learned spend patterns and limits low-impact notifications. Detection is not instantaneous.",
+          "API counts do not represent all billable usage and would require maintaining custom cost logic."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Cost Anomaly Detection",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Configure anomaly monitors and alert subscriptions",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-05",
+      "stem": "グループ会社は複数の独立した AWS アカウントを一つの AWS Organizations にまとめる。既存のリソースは各アカウントに残し、同じ請求販売元の利用料を管理アカウントが支払う。各アカウントの明細は残し、予約割引や Savings Plans の共有方針も管理したい。どの構成が最適か。",
+      "options": [
+        "Organizations の一括請求で支払いを集め、メンバー別の明細を参照して割引共有を設定する。",
+        "運用リソースを管理アカウントへ移し、旧アカウント名の費用配賦タグで明細を追跡する。",
+        "独立した請求を維持し、Cost Categories の分類で各アカウントの支払者だけを管理アカウントに変更する。",
+        "AWS Budgets で各アカウントの通知をまとめ、管理アカウントへ請求と予約割引も自動移転されるとみなす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "同じ請求範囲で支払いを集約しても、リソース所有やメンバー別明細は残る。共有条件と社内配賦方法は意識して設定する。",
+        "一括請求にリソース移管は不要で、既存アカウントへ残す条件に反する。",
+        "Cost Categories は費用の分類で、誰が AWS に支払うかは変更しない。",
+        "通知集約で請求関係や割引の適用範囲は変わらない。"
+      ],
+      "en": {
+        "stem": "A corporate group is bringing several standalone AWS accounts into one AWS Organizations organization. Keep existing resources in their accounts, centralize payment for usage from the same seller of record, retain account-level detail, and manage sharing of RI or Savings Plans discounts. Which approach is BEST?",
+        "options": [
+          "Use Organizations consolidated billing, retain per-member charge details, and configure discount sharing.",
+          "Move resources to management and track costs using allocation tags for their former standalone accounts.",
+          "Keep independent bills and use Cost Categories to change the payer to the management account.",
+          "Aggregate AWS Budgets notifications and assume bills and RI discounts move to management automatically."
+        ],
+        "rationales": [
+          "Consolidation centralizes payment without merging resource ownership or losing linked-account detail. Configure sharing and internal allocations explicitly.",
+          "Consolidated billing does not require transferring resources, which would violate the existing ownership requirement.",
+          "Cost Categories classify charges; they do not change the party paying AWS.",
+          "Collecting notifications does not change billing relationships or discount scope."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations consolidated billing",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations billing and pricing",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/pricing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-06",
+      "stem": "同じ Bedrock Converse API を呼ぶ複数の事業チームについて、請求済みの推論費をチーム別に可視化したい。別途、共通の業務基盤費を検証可能な利用量で配賦し、元の請求合計と一致させる。入力の原文は収集できず、同じモデルで入力・出力の単価が異なるため単純な要求回数は使わない。必要な二つの対策はどれか。",
+      "options": [
+        "共通プロファイルに呼び出しをまとめ、チーム別の原文ログと CUR の全体金額を SQL で突き合わせる。",
+        "チーム別のアプリケーション推論プロファイルと配賦タグで、CUR 2.0 の推論明細を分類する。",
+        "チーム別の呼び出し回数を集め、共通費を回数の割合で割る。入力と出力の長さは区別しない。",
+        "Cost Categories の分割ルールだけを設定し、分割後の合計が常に CUR 2.0 の各請求行へ直接入るとする。",
+        "入力・出力トークン数だけをチーム別に集計し、定義した重みで共通費を配賦して元の合計と照合する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "原文収集の禁止に反する。共通プロファイルの明細からは、チーム別の請求配賦も直接確認できない。",
+        "実際の請求額の分類には、対応した呼び出しで使用したプロファイルが使える。アプリの利用メーターから出した推定とは区別する。",
+        "要求の費用が同じとは限らず、要件の利用量指標にも合わない。",
+        "分割結果のコンソール表示と元の CUR 明細は別。自社の配賦処理では根拠と元合計との照合を保持する。",
+        "原文を持たずに利用量を測定できる。共有費の分け方は請求額そのものとは別の社内の決め事なので、再現できる根拠を残す。"
+      ],
+      "en": {
+        "stem": "Several business teams use the same Bedrock Converse API. Report billed inference costs per team. Allocate separate shared platform costs by measured usage and reconcile the allocation to original billed totals. Do not collect prompt text. Use more than request count because input and output have different unit rates on the same model. Which TWO actions meet the requirements?",
+        "options": [
+          "Use one inference profile, then join raw prompt logs labeled by team to overall CUR charges and reconstruct attribution.",
+          "Use team-specific application inference profiles and allocation tags to classify actual inference line items in CUR 2.0.",
+          "Count calls by team and allocate shared costs proportionally to request volume without distinguishing input or output length.",
+          "Configure only Cost Categories split charges and assume the split automatically rewrites CUR 2.0 line items.",
+          "Aggregate input and output tokens by team and allocate shared costs with documented weights, reconciling to billed totals."
+        ],
+        "rationales": [
+          "Raw logging violates the privacy constraint, and one shared profile does not directly identify billed costs per team.",
+          "The profile used for supported requests attributes billed amounts. Do not conflate invoice evidence with usage-based estimates.",
+          "Calls can have very different costs, so count alone is not the required usage driver.",
+          "Console split-charge views do not rewrite the export. Keep the allocation basis and reconcile it to original billed totals.",
+          "This measures usage without retaining content. Shared cost allocation is an internal accounting rule, so retain a reproducible basis alongside actual billed amounts."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Track Bedrock usage and costs",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-management.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Application inference profile cost allocation",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-application-inference-profiles.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cost Categories split charges",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
