@@ -1,0 +1,358 @@
+{
+  "id": "26",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "26-F01",
+      "prompt": "停止中のEC2のタグを調べる。対象EC2へログインせず、EC2のAWS APIを呼び出す工程をSystems Managerのランブック（運用手順書）に入れたい。どのアクションか。",
+      "answer": "`aws:executeAwsApi`。ランブックから権限のあるAWS APIを呼び出す。",
+      "distinction": "`aws:runCommand`は管理対象ノードでコマンドを実行する工程。EC2が停止中でも応答できる管理APIを呼ぶこととは別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "Systems Manager Automation の AWS API アクション",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-executeAwsApi.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F02",
+      "prompt": "Systems Manager Run Commandで、コマンドの配送期限には間に合った。対象ノードで実行が始まった後にスクリプトの制限時間を超えたことは、どの実行状態で区別するか。",
+      "answer": "Execution Timed Out。管理対象ノードで実行が始まったが、実行の制限時間内に終わらなかった。",
+      "distinction": "Delivery Timed Outは、配送期限内に対象側へ届かなかったことを示す。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Run Command の配信と実行のタイムアウト",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/monitor-commands.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F03",
+      "prompt": "Systems Manager Run Commandでタグを指定して配送した。対象タグの表記が誤っていて該当ノードが0台でも、親コマンドの状態がSuccessになる可能性があるか。",
+      "answer": "ある。親コマンドの状態がSuccessでも、タグに一致したノードが1台もない場合がある。",
+      "distinction": "配布の成功を保証したい場合は、対象ノードの件数とノードごとの実行結果を別に確認する。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Run Command の親コマンドとノードごとの状態",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/monitor-commands.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F04",
+      "prompt": "Session ManagerでSSHを中継して保守する。Session Manager側のセッションログを有効にすると、SSHで入力したコマンドと出力もCloudWatch Logsへ出るか。",
+      "answer": "出ない。Session ManagerのSSH接続やポート転送では、セッションの内容をログに記録できない。",
+      "distinction": "通常のSession Managerシェルと、別の通信を中継するトンネルでは、監査で確認できる内容が違う。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Session Manager のセッションログと SSH の制約",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F05",
+      "prompt": "監査担当が、Session Managerの通常シェルを誰がいつ開始したかに加え、入力したコマンドと出力も確認したい。CloudTrailのイベント記録だけで後者まで確認できるか。",
+      "answer": "できない。CloudTrailはセッション開始などのAPIの監査用。入力・出力は通常シェルのセッションログを別に有効にする。",
+      "distinction": "接続した事実の監査と、接続中に行った作業内容の記録は別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58",
+        "S55"
+      ],
+      "sources": [
+        {
+          "title": "Session Manager のセッション監査とログ",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F06",
+      "prompt": "新しいリージョンにあるインターネットへ出られないVPCで、現在のSSM AgentがSession Managerのデータチャネルを使う。`ec2messages`と`ssmmessages`のどちらへの経路を確保するか。",
+      "answer": "ssmmessages。Session Managerの通信チャネルを提供する。",
+      "distinction": "2024年以降に開設されたリージョンは ec2messages に未対応。運用時は対象リージョンとSSM Agentの要件を確認する。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "SSM Agent の ssmmessages と ec2messages",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-setting-up-messageAPIs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F07",
+      "prompt": "EventBridgeがSystems Manager Automationの起動要求を正常に届けた。起動後に手順書の操作で失敗した場合、EventBridgeの配信用デッドレターキューへ自動で入るか。",
+      "answer": "入らない。配信用デッドレターキューはターゲットへ配送できないイベントを扱う。起動後の手順書の失敗は実行状態を別に監視する。",
+      "distinction": "ターゲットがイベントを受け取ったことと、自動修復が成功したことは別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S22",
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "EventBridge の配信失敗とデッドレターキュー",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F08",
+      "prompt": "EventBridgeルールのターゲットへ配信できなかったイベントをキューに保管する。デッドレターキューに順序保証のあるSQS FIFOキューを指定できるか。",
+      "answer": "指定できない。EventBridgeルールのデッドレターキューはSQS Standardキューが対象。",
+      "distinction": "EventBridgeルールの配信先として使えるキューの種類と、配信失敗を保存する専用キューの要件は別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S22",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "EventBridge ルールで使えるデッドレターキューの種類",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F09",
+      "prompt": "古いAWS Configの非準拠判定を契機に、EventBridgeから修正用ランブックが始まる。通知後に運用者がすでに修正した可能性がある。書き込み操作の前に何を確認するか。",
+      "answer": "対象リソースの現在の設定を取得し、本当に修正が必要かを再確認する。",
+      "distinction": "通知や評価の記録は作成時点の状態。最新の実設定を読み直さないと、修正済みの資源に重ねて操作するおそれがある。",
+      "task": "5.4",
+      "serviceIds": [
+        "S56",
+        "S58",
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "AWS Config 自動修復で古い評価結果が使われる場合",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F10",
+      "prompt": "EventBridgeから受けた同じイベントについて、実行依頼の応答を受け取れず、まったく同じ入力で `StartAutomationExecution` を再試行する。二重起動を避けるため同じ値を渡す項目は何か。",
+      "answer": "ClientToken。元の依頼と全く同じ入力の再試行に、同じクライアントトークンを渡す。",
+      "distinction": "異なる修復の依頼に同じトークンを使うのではなく、一つの操作の再試行を識別する。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58",
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "SSM Automation 実行開始のクライアントトークン",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_StartAutomationExecution.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F11",
+      "prompt": "SQSキューを複数のEC2ワーカーで処理し、EC2 Auto Scalingのターゲット追跡で処理能力を増減する。滞留メッセージ総数と、稼働中EC2一台の滞留数のどちらを用いるか。",
+      "answer": "稼働中EC2一台当たりの滞留数。処理能力を増やすと一台の負担が下がる指標を使う。",
+      "distinction": "キューの滞留総数はワーカー台数に対して比例して変わるとは限らない。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "SQS キューの滞留量を使った Auto Scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F12",
+      "prompt": "EC2 Auto Scalingで、CPUとリクエスト数にそれぞれターゲット追跡ポリシーを設定し、両方で台数削減を有効にした。CPUだけが削減条件を満たしたら台数を減らすか。",
+      "answer": "減らさない。有効なターゲット追跡ポリシーがすべて削減可能と判定したときに台数を減らす。",
+      "distinction": "台数を増やす場合は、どれか一つのポリシーが増加を求めれば条件を満たす。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "複数ターゲット追跡ポリシーのスケールインとスケールアウト",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F13",
+      "prompt": "EC2 Auto Scalingのターゲット追跡で、新しいインスタンスを起動した直後はアプリがまだ要求を処理しない。設定したウォームアップ中も、そのインスタンスのCPUはグループの集計値に入るか。",
+      "answer": "入らない。ウォームアップ終了までは、新しいインスタンスの指標をグループの集計から除く。",
+      "distinction": "起動状態に入ったことと、負荷の変化を測る対象として十分に準備ができたことは別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "ターゲット追跡のインスタンスウォームアップ",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F14",
+      "prompt": "EC2の予測スケーリングを初めて有効にした。使うメトリクスを6時間前から送っているが、すぐに予測を作れるか。",
+      "answer": "作れない。選んだメトリクスに少なくとも24時間分の履歴が必要。",
+      "distinction": "24時間は予測を開始する最低条件。曜日による差などを捉えるには、より長い履歴が有効。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "EC2 予測スケーリングの履歴要件",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F15",
+      "prompt": "EC2の予測スケーリングで、需要がグループの最大台数を超えた場合に最大台数の自動引き上げを許可した。需要が下がると、その最大台数も以前の値に自動で戻るか。",
+      "answer": "戻らない。一度引き上げられた最大台数は、手動で更新するまで引き上げ後の値が残る。",
+      "distinction": "稼働台数が必要に応じて減ったことと、今後増やせる台数の上限が元に戻ったことは別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "予測スケーリングの最大容量と変更後の制約",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F16",
+      "prompt": "売り出し前にEC2 Auto Scalingのスケジュールされたアクションで最小台数を引き上げた。売り出しが終わる時刻にも別のアクションを作らないと、元の最小台数には戻らないか。",
+      "answer": "戻らない。予定アクションはその時刻に設定を変更する。後から元へ戻す予定アクションを別に準備する。",
+      "distinction": "スケジュールの終了時刻は設定を元に戻す操作ではなく、アクションの繰り返しの終了を表す。",
+      "task": "5.4",
+      "serviceIds": [
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "EC2 Auto Scaling のスケジュールされたアクション",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F17",
+      "prompt": "SSM Automationの `aws:approve` に3人を承認者として登録する。全員がそろうのを待つのではなく、2人が承認したら先へ進むにはどの項目を設定するか。",
+      "answer": "`MinRequiredApprovals` を2にする。登録者の中で必要な承認数を指定する。",
+      "distinction": "承認を依頼できる主体の一覧と、先へ進むために必要な人数は別の設定。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "SSM Automation の承認に必要な人数",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F18",
+      "prompt": "SSM Automationで、ある工程が失敗しても後片付けへ進むため `onFailure: Continue` を指定した。失敗した工程を最終結果のFailedにも反映したい。どの項目を明示するか。",
+      "answer": "該当ステップに `isCritical: true` を指定する。後続処理へ進んでも、その失敗を手順全体の失敗に反映する。",
+      "distinction": "onFailureは次にどう進むか、isCriticalは手順全体の成否に影響させるかの設定。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Automation の onFailure と isCritical",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F19",
+      "prompt": "Systems Manager Run Commandで複数のノードへ同時に修復を配り、MaxErrorsを0にした。最初の失敗が発生すると、すでに実行を始めた別ノードの処理も自動で取り消されるか。",
+      "answer": "取り消されない。最初の失敗で新しい配信を止めるが、着手済みのノードの処理は続く。",
+      "distinction": "新規の対象を追加で実行しないことと、すでに始まった処理を取り消すことは別。厳密に一台ずつ進めるなら並行数も絞る。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Run Command の最大エラー数と実行済み処理",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "26-F20",
+      "prompt": "途中でキャンセルされたSSM Automationで、途中まで変更した構成を安全な状態へ戻す工程を実行したい。通常のステップ失敗とは別に、キャンセル時の分岐先をどの項目で指定するか。",
+      "answer": "`onCancel`。対応するアクションのキャンセル時に、後片付けを行うステップへ分岐させる。",
+      "distinction": "キャンセルだけではすでに適用した変更を元に戻さない。通常のステップ失敗を扱う `onFailure` とは別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Automation のステップを取り消したときの分岐",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
