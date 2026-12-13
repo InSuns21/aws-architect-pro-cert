@@ -11,6 +11,7 @@
 - [x] 該当する実ブラウザ確認・CI・レビュー・plan_doneへの移動
 
 ## 2026-12-13 検証記録
+- 実装PR [#62](https://github.com/InSuns21/aws-architect-pro-cert/pull/62)。
 - 着手 [#56](https://github.com/InSuns21/aws-architect-pro-cert/pull/56)、Validate 49066641605 成功後にマージ。
 - 全7節を22ブロックに構造化。既存の全比較表、図5点と節位置、出典、講義ID、completeを維持。教材内の技術条件を削らず、§4を権限用語・設定手順・既定/Classicと拡張Customの比較・障害時の判断へ分割。SQS、SNS、ARN、IAM、FIFO、DLQ、シャード、冪等性などを平易な日本語で定義する。
 - Python全体検証（274計画）・Node構文・元データとの不変項目比較、実Chromium 360/1280pxで7節/22ブロック、図5点の読み込みと該当節、S20/S22への直リンク、追従目次のキーボード移動とフォーカス、不要な横スクロール/JS再現エラーなし。公開反映はマージ後に別確認。
