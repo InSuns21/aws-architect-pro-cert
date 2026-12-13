@@ -2478,6 +2478,48 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-57",
+      "task": "4.2",
+      "stem": "図書館システムは一つのCloudFrontディストリビューションで資料の閲覧（GET）と寄付申請（POST）を提供する。公開URLは維持する。閲覧データは二つのリージョンの配信元に同期済みであり、障害時は未キャッシュのGETも副系で応答させたい。寄付受付は、再送の安全性と申請IDの一意性が別途検証されるまで、副系へ転送してはいけない。閲覧の主系では停止時にHTTP 503を返す。どの構成がこの切り替え方針を満たすか。",
+      "options": [
+        "閲覧と寄付に同じオリジングループを設定する。503で副系へ切り替わることを、POSTの継続条件にもする。",
+        "閲覧には主副オリジングループを使用し、503を切り替え条件とする。寄付は専用パスから主系だけに送る。",
+        "閲覧は主系だけに送り、キャッシュの有効期間を延長する。寄付は専用パスから主系だけに送る。",
+        "閲覧と寄付を同じDNSフェイルオーバー名で主副のオリジンへ向ける。寄付のパスではキャッシュを無効にする。"
+      ],
+      "rationales": [
+        "CloudFrontのオリジングループはPOSTを副系に切り替えない。寄付受付の継続を503フェイルオーバーに任せられず、要件にも不要。",
+        "未キャッシュのGETは主系503で副系を試す。CloudFrontのパス別設定でPOSTの経路を切り分け、副系に送らない。",
+        "有効期間を延ばしても、まだキャッシュしていない資料のリクエストを副系で処理できない。",
+        "DNSの切り替えはHTTPメソッドやパスを区別しない。同じ名前の配信元を両方の経路に使うと、POSTも副系に届き得る。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "A library system uses one CloudFront distribution for document reads (GET) and donation requests (POST). Keep its public URLs. Read data is synchronized to origins in two Regions, and even uncached GETs should work at the secondary during an outage. Do not send donation requests to the secondary until retransmission safety and request-ID uniqueness have been validated separately. The primary read origin returns HTTP 503 when out of service. Which configuration meets this failover policy?",
+        "options": [
+          "Use one origin group for reads and donations. Treat failover on 503 as the mechanism for continuing POSTs as well.",
+          "Use a primary-secondary origin group for reads and fail over on 503. Send the separate donation path only to the primary.",
+          "Send reads only to the primary and extend the cache lifetime. Send the separate donation path only to the primary.",
+          "Use one DNS failover origin name for reads and donations. Disable caching for the donation path."
+        ],
+        "rationales": [
+          "CloudFront origin groups do not fail over POSTs. Failover on 503 cannot continue donation processing and is not required to do so.",
+          "A cache-miss GET tries the secondary after receiving 503 from the primary. A separate CloudFront path behavior keeps POSTs out of the secondary.",
+          "A longer cache lifetime does not make the secondary serve a document that is not already cached.",
+          "DNS failover does not inspect HTTP methods or paths. Using the same origin name for both routes can send POSTs to the secondary."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFrontのオリジンフェイルオーバー",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
