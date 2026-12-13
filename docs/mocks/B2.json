@@ -259,40 +259,40 @@
     },
     {
       "id": "B2-37",
-      "stem": "保険会社は、米国英語の社内チャットで契約条件についての一般説明を生成する。禁止語や形式だけを調べても、完結した回答が待機期間や資格要件などの規則と矛盾する事故は防げなかった。規則は形式化でき、回答の完成まで待てる。あいまい・未検証の回答は表示せず、人に確認を回す。承認済みの規則への適合を検査し、公開を実際に制御するにはどの二つか。",
+      "stem": "検査会社は、AI が生成した集計コードを実行して、担当班ごとに機密報告書を集計したい。報告書は承認済みの VPC 内ファイル API で参照でき、生成コードにインターネットは不要である。実行基盤には自社 VPC のルートと通信制御を適用し、同じ班の連続処理でも別の依頼の一時ファイルは閲覧させない。高度な権限を持つアプリ本体と同じプロセスでは実行しない。どの二つを組み合わせるか。",
       "options": [
-        "承認済みの規則を Automated Reasoning のポリシーに定義し、対応 API で完成した回答をその版に照らして検査する。",
-        "Bedrock の単語フィルターに待機期間の用語を登録し、それらを含まない回答は規則に従っているとみなす。",
-        "構造化 JSON を必須にし、項目名と型が合えば規則や不明点の追加検査を行わずに表示する。",
-        "アプリで検査結果と対象範囲を確認し、検証済みの回答だけを表示する。判定が曖昧、欠落、または対象外なら担当者へ回す。",
-        "モデルの出力を断片ごとにストリーミング表示し、全文の検査結果が出てから違反した部分を画面から取り除く。"
+        "集計コードを既存アプリと同じプロセスで実行し、プロンプトに外部通信と他の報告書の参照を禁止する指示を入れる。",
+        "AgentCore Code Interpreter のカスタムツールを VPC モードで作成し、許可済みの非公開 API へだけ到達できる経路と通信設定を使う。",
+        "Code Interpreter はデフォルトの環境で動かし、機密ファイルの宛先が名前に含まれていない場合だけアクセスを許容する。",
+        "班ごとに長期間使用する共有セッションを一つ作り、次の依頼の前にモデルにファイル名一覧の削除を頼む。",
+        "認可した依頼ごとに別の実行セッションを開始し、その依頼で許可したデータだけを渡して処理後に終了する。"
       ],
       "correct": [
-        0,
-        3
+        1,
+        4
       ],
       "rationales": [
-        "形式化した規則と回答の整合性を検査できる。判定は定義した変数や規則に限られ、回答全体の事実性を保証するものではない。",
-        "単語の有無は、資格要件や日数の組合せが形式化した規則を満たすかを示さない。",
-        "構造が正しいことと、値の組合せが保険規則に整合することは別である。",
-        "Automated Reasoning は検出モードであり、結果を返すが表示を自動で止めない。未検証や検査エラーも許可として扱わない。",
-        "対応する検査には完成したテキストが必要で、検査前に表示した部分の開示を後から取り消せない。"
+        "プロンプトは実行時のネットワークやファイルアクセスを権限制御しない。既存アプリの強い権限も共有する。",
+        "実行をアプリ本体と分離し、非公開 API に接続して自社 VPC 側で経路と到達範囲を制御できる。インターネットへの出口を作らない。",
+        "名前の規則は、VPC 内の通信制限にも各依頼の認可にもならない。",
+        "同じセッションを使う限り、ファイルや実行状態を完全に分離できない。モデルへの削除指示は隔離の境界ではない。",
+        "セッションの実行環境を使い回さず、入力ごとのアクセスをアプリでも照合する。ネットワークを絞るだけでは、同一セッションに残ったファイルは分離しない。"
       ],
       "en": {
-        "stem": "An insurer generates general explanations of contract conditions for an internal US English chat. Checking words and format alone has allowed otherwise complete answers to contradict waiting periods and eligibility rules. Those rules can be formalized, and the client can wait for a complete response. Ambiguous or unvalidated answers must go to human review rather than being displayed. Which TWO actions validate conformance to the policy and enforce the display decision?",
+        "stem": "An inspection company wants AI-generated aggregation code to process confidential reports for different teams. Reports are accessible through an approved private file API. Generated code does not need internet access. The company must apply its own VPC routing and network controls to execution, and temporary files from one request must not be visible to another, even from the same team. Do not run the code in the privileged application process. Which TWO actions meet the requirements?",
         "options": [
-          "Put the approved rules into an Automated Reasoning policy and use a supported API to check the complete response against that policy version.",
-          "Add waiting-period terms to a Bedrock word filter and assume that answers without those terms comply with the policy.",
-          "Require structured JSON and display any output with matching fields and types without a separate policy check.",
-          "Use application logic to release covered, validated answers only and escalate ambiguous, missing, or out-of-scope findings.",
-          "Stream each fragment to the user, then remove any violating text after the complete response has been checked."
+          "Run the generated code inside the existing application process and use prompt instructions prohibiting internet access and unrelated reports.",
+          "Configure a custom AgentCore Code Interpreter in VPC mode, with routes and network controls limiting access to the approved private API.",
+          "Run Code Interpreter in the default environment and permit file access based only on naming conventions.",
+          "Keep one long-lived shared session per team and instruct the model to delete visible file names before the next request.",
+          "Start a separate session per authorized request, give it only the approved input data, and end it when the job completes."
         ],
         "rationales": [
-          "This checks consistency with the formal rules. Findings cover modeled variables and rules, not the truth of every statement.",
-          "Word matching cannot establish that dates and eligibility conditions satisfy the formal policy.",
-          "A valid structure does not show that the values jointly comply with the policy.",
-          "Automated Reasoning is detect-only. It returns findings rather than blocking display; treat missing or failed validation as non-approval.",
-          "The checks need complete text, and later removal cannot undo releasing unvalidated content."
+          "A prompt is not a runtime network or file boundary. Code would share the application's privileges.",
+          "This separates execution from the main application, connects to the private API, and uses company VPC controls without adding internet egress.",
+          "Naming conventions enforce neither company VPC routing nor request-specific authorization.",
+          "Reusing a session does not isolate filesystem and runtime state. Prompted cleanup is not an isolation boundary.",
+          "Use isolated session state and enforce authorization before supplying input. Network controls do not isolate files left in a reused session."
         ]
       },
       "task": "2.5",
@@ -303,13 +303,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Automated Reasoning checks and limitations",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-automated-reasoning-checks.html",
+          "title": "VPC for AgentCore runtime and tools",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Integrate Automated Reasoning checks",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/integrate-automated-reasoning-checks.html",
+          "title": "Code Interpreter isolated sessions",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/code-interpreter-session-characteristics.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1232,7 +1232,7 @@
       ],
       "rationales": [
         "別の承認済み署名付き成果物が同じキーを上書きする場合を防げない。署名者の許可と今回の承認物は別。",
-        "承認物は固定できるが、警告では無効な署名を持つパッケージをブロックしない。",
+        "承認物は固定できるが、Warn では署名者が許可リスト外だったり、署名が期限切れ・失効扱いだったりする場合に警告のみで進み得る。署名後に内容が改変された場合の完全性チェックとは別である。",
         "依存物やビルド環境が変わると同じコミットでも別のバイト列になる。署名してもステージングで承認したファイルとは限らない。",
         "オブジェクト版で同じバイト列を参照し、コード署名の `Enforce` で承認された署名を検証する。権限も承認済みリリース工程だけに絞る。"
       ],
@@ -1246,7 +1246,7 @@
         ],
         "rationales": [
           "A different package signed by the authorized signer can overwrite the key. Trusting a signer does not pin the approved release.",
-          "This pins the artifact but does not prevent deploying it if the signature is invalid.",
+          "This pins the approved bytes, but Warn can proceed when a signer is not allowed or the signature is expired or revoked. That is separate from the integrity check for bytes altered after signing.",
           "Rebuilding the same commit can produce different bytes when dependencies or the environment change. Signing the new build does not make it the tested ZIP.",
           "The object version identifies the exact bytes, and code signing in `Enforce` mode verifies the authorized signature. Restrict deployments to the approved pipeline."
         ]
@@ -1419,7 +1419,7 @@
         "不調な AZ のターゲットを手動解除するが、ALB のサブネットや当該 AZ のノードへのルーティングはそのままにする。",
         "AWS FIS の実験で障害AZの全依存サービスを一斉に停止し、それを緊急の経路変更に利用する。",
         "Route 53 のリージョン単位のフェイルオーバーで、正常な AZ を含む現リージョン全体から外す。",
-        "ロードバランサーで ARC zonal shift を開始し、問題の AZ を一時的に除外する。"
+        "ALB の zonal shift 統合を有効にし、ARC で不調な AZ から一時的にトラフィックを移す。"
       ],
       "correct": [
         3
@@ -1436,7 +1436,7 @@
           "Deregister the impaired AZ's targets but leave routing to ALB nodes in that AZ unchanged.",
           "Use AWS FIS to stop every dependency in the impaired AZ and treat this as emergency routing control.",
           "Use Route 53 Regional failover to steer away from the entire current Region, including its healthy AZs.",
-          "Use ARC zonal shift on the load balancer to temporarily avoid the impaired AZ."
+          "Enable the ALB's zonal shift integration and start an ARC zonal shift away from the impaired AZ."
         ],
         "rationales": [
           "This can avoid the targets, but does not explicitly steer new traffic away from load balancer nodes in that AZ.",
@@ -1454,6 +1454,11 @@
         {
           "title": "ARC zonal shift の仕組み",
           "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.how-it-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enable zonal shift for Application Load Balancer",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-zonal-shift.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2457,7 +2462,7 @@
       "stem": "事業分離で、SSE-S3 の送信元バケットから別 AWS アカウントの S3 汎用バケットへ一度だけ DataSync で移行する。移行ロールは送信元アカウントのロールを利用する。転送後のオブジェクトは移行先が所有し、移行先のカスタマー管理 KMS キーで暗号化する。どの組み合わせが適切か。",
       "options": [
         "先のバケットで ACL を無効にし、移行ロールの KMS 権限を先のキーの別名 ARN に限定する。",
-        "先のバケットで ACL を無効にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
+        "ACL を無効にし、移行先バケットの既定暗号化に対象 CMK を設定する。移行ロールへ書込とそのキー ARN の利用権限を許可する。",
         "先のバケットは Object Writer にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
         "先のバケットで ACL を無効にし、移行ロールにはバケットアクセスだけを許し、KMS はバケットの既定の暗号化に任せる。"
       ],
@@ -2474,7 +2479,7 @@
         "stem": "A divestiture requires a one-time DataSync migration from an SSE-S3 bucket to a general purpose S3 bucket in another AWS account. Use a migration role from the source account. The destination account must own the resulting objects, encrypted under its customer managed KMS key. Which combination is appropriate?",
         "options": [
           "Disable destination ACLs and scope the migration role's KMS permissions to the destination key's alias ARN.",
-          "Disable destination ACLs and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
+          "Disable ACLs, set the destination default encryption to its customer managed KMS key, and grant the migration role write and key access scoped to the key ARN.",
           "Use Object Writer at the destination and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
           "Disable destination ACLs and grant only bucket access, relying on the default bucket encryption without KMS permissions."
         ],
@@ -2604,7 +2609,7 @@
     },
     {
       "id": "B2-73",
-      "stem": "小売会社の EC2 Auto Scaling ワーカーは、初回に拠点別の計算データを暗号化された EBS へ取り込み、準備に8分かかる。準備済みで停止したワーカーを起動する試験では50秒で処理を始められた。急増時に90秒以内にワーカーを増やしたいが、普段は予備の EC2 コンピュート料金を払わず、拠点固有のデータは共通 AMI に含めない。必要な台数とクォータは確認済みである。どれが適切か。",
+      "stem": "小売会社の EC2 Auto Scaling ワーカーは、初回に拠点別の計算データを暗号化された EBS へ取り込み、準備に8分かかる。準備済みで停止したワーカーを起動する試験では50秒で処理を始められた。急増時に90秒以内にワーカーを増やしたいが、普段は予備の EC2 コンピュート料金を払わず、拠点固有のデータは共通 AMI に含めない。90秒は運用目標で、必要台数を確保できることも試験済みである。どれが適切か。",
       "options": [
         "拠点固有のデータを焼き込んだ共通 AMI を用意し、新規のワーカーをその AMI から起動する。",
         "停止状態のウォームプールを用意し、準備が完了するまでフックで待ってから EBS データを保持したまま停止する。",
@@ -2621,7 +2626,7 @@
         "準備済みの容量は使えるが、`Running` の予備はまだコンピュート料金がかかる。"
       ],
       "en": {
-        "stem": "A retailer's EC2 Auto Scaling workers need eight minutes on first boot to populate encrypted EBS with site-specific data. Tests show a stopped, pre-initialized worker starts processing in 50 seconds. Bursts require workers within 90 seconds, but idle reserve instances must not incur EC2 compute charges and site data cannot be baked into a shared AMI. Sufficient pool sizes and quotas have been verified. Which configuration meets these constraints?",
+        "stem": "A retailer's EC2 Auto Scaling workers need eight minutes on first boot to populate encrypted EBS with site-specific data. Tests show a stopped, pre-initialized worker starts processing in 50 seconds. Bursts require workers within 90 seconds, but idle reserve instances must not incur EC2 compute charges and site data cannot be baked into a shared AMI. Ninety seconds is an operational target, and a capacity test confirmed that the required number can launch. Which configuration meets these constraints?",
         "options": [
           "Bake all site-specific data into a shared AMI and launch new workers from that image.",
           "Use a stopped warm pool, holding initialization with a lifecycle hook before stopping prepared instances with their EBS data retained.",
@@ -2703,47 +2708,52 @@
     },
     {
       "id": "B2-48",
-      "task": "3.4",
-      "stem": "大量の手数料照会を扱う Aurora クラスターで、直近3か月はストレージ I/O が総費用の45%を占める。読み取りと書き込みを減らせず、ノードの実行時間も変えない。予測可能な構成変更として、月間費用を比較する。適切な対応はどれか。",
+      "stem": "運用会社は Amazon OpenSearch Service の対応ドメインで、設備ログを一年分保持する。直近30日は書き込みながら検索し、31〜90日のインデックスは読み取り専用で、月例調査時に再接続の準備なしですぐに検索する。91日以降は監査でまれに参照するだけで、インデックスの再接続を待てる。残す全期間を検索可能な形式で保ち、測定済みの性能を維持しながら古い期間の常時稼働費を減らすにはどれか。",
       "options": [
-        "I/O-Optimized の計算・保存費を Standard の I/O 込み費と比較する。",
-        "I/O-Optimized の操作単位料金がないことだけを確認し、保存容量とコンピュートの単価の差を比較しない。",
-        "Standard を維持し、I/O-Optimized は I/O 操作ごとの追加単価が高い方式だと見なす。",
-        "RDS Proxy を追加すれば既存のストレージの全I/O課金がなくなると見なす。"
+        "全期間をホット層に残し、新旧インデックスを同じ性能と容量のノードで扱う。",
+        "直近以外をすべてコールドに置き、月例調査のたび31〜90日のインデックスを検索用に再接続する。",
+        "書き込み中はホット層、翌月以降しばらくは UltraWarm、古い監査用の分はコールドへ移し、必要時だけ UltraWarm に接続する。",
+        "現在書き込むインデックスまで UltraWarm に移して容量を抑え、古い監査用はホット層に残す。"
       ],
       "correct": [
-        0
+        2
       ],
       "rationales": [
-        "I/O-Optimized に個別 I/O 課金はないが、インスタンスと保存の単価が高くなる場合がある。I/O 比率が高い本件で有効か比較できる。",
-        "1操作の追加料金がなくても、DB インスタンスやストレージの料金が違う。合計で比較する必要がある。",
-        "I/O-Optimized は個別 I/O 課金をしない方式であり、前提が異なる。",
-        "Proxy は接続管理の機能であり、ストレージ方式の料金を無効にしない。"
+        "書き込みと調査は継続できるが、まれにしか読む必要のないデータにもホット層の常時リソースを割り当てる。",
+        "古いデータの費用は抑えられるが、31〜90日分を待ち時間なく調べられるという条件には合わない。",
+        "更新する期間と検索頻度の差で層を分ける。コールドは保存のみで直接検索せず、UltraWarm に再接続して調べる。",
+        "UltraWarm のインデックスは読み取り専用で、直近の書き込みを継続できない。古いデータの常時ホット容量も残る。"
       ],
       "en": {
-        "stem": "Storage I/O made up 45% of an Aurora cluster's charges over three months. The application cannot reduce reads or writes, and node hours will stay the same. The team wants to compare monthly costs for a predictable configuration change. Which action is appropriate?",
+        "stem": "An operations company retains one year of equipment logs on a supported Amazon OpenSearch Service domain. The most recent 30 days are searched while writes continue. Days 31 to 90 are read-only and must be immediately searchable in monthly investigations without an index attachment step. Older indexes are rarely used for audits, and analysts can wait for an index to be attached. The team must retain searchable data formats, preserve tested performance, and reduce ongoing resources for old data. Which design best meets these goals?",
         "options": [
-          "Compare I/O-Optimized compute and storage against Standard including I/O.",
-          "Check only that I/O-Optimized has no per-operation charge, without comparing its storage and compute prices.",
-          "Keep Standard because I/O-Optimized charges a higher additional amount per operation.",
-          "Add RDS Proxy and assume it eliminates all existing storage I/O charges."
+          "Keep all indexes on hot nodes at the same capacity and performance level throughout their retention.",
+          "Move all read-only indexes to cold storage and attach the days-31-to-90 indexes for each monthly investigation.",
+          "Use hot for active writes, UltraWarm for recent read-only investigations, and cold for old audit indexes, attaching old indexes to UltraWarm when needed.",
+          "Send current writable indexes to UltraWarm to cut storage cost and leave the oldest audit indexes on hot nodes."
         ],
         "rationales": [
-          "I/O-Optimized has no separate I/O charges but may have higher compute and storage rates. Comparing them tests the benefit for this I/O-heavy workload.",
-          "No per-operation charge does not make compute and storage costs identical. Compare full monthly totals.",
-          "I/O-Optimized does not bill individual I/O operations.",
-          "A proxy manages connections; it does not disable storage pricing."
+          "Writes and searches continue, but this keeps rarely used data on costly active hot resources.",
+          "This saves older-data resources but requires attachment before the month-end indexes can be searched.",
+          "Match tiers to writes and query frequency. Cold does not serve queries directly; attach an index to UltraWarm when it is needed.",
+          "UltraWarm indexes are read-only, so active writes fail the design and old data still consumes hot capacity."
         ]
       },
+      "task": "3.4",
       "sources": [
         {
-          "title": "Aurora ストレージ料金構成",
-          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Aurora の価格",
-          "url": "https://aws.amazon.com/rds/aurora/pricing/",
+          "title": "UltraWarm storage",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ultrawarm.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cold storage",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cold-storage.html",
           "checked": "2026-12-13"
         }
       ]
