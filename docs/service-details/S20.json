@@ -1,0 +1,177 @@
+{
+  "id": "S20",
+  "status": "complete",
+  "overview": "Amazon SQS は、仕事を一定期間キューに保持し、準備できたワーカーが取得するマネージド型メッセージキュー。通常の選択は Standard＋冪等なコンシューマー。業務上の処理順が不可欠なら FIFO を検討する。単一キューは競合コンシューマー向けで、全システムへの一斉配信や、処理済み履歴の長期再生を担う仕組みではない。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
+  "understanding": [
+    "負荷平準化：送信側が処理完了を待たず、ワーカーが消化可能な速度で受信できる。処理能力不足は解消されないため、最古メッセージ年齢と滞留件数の近似値、およびDLQを監視する。ワーカーを増やす場合も、DBや外部APIを飽和させない上限を置く。リクエスト元が同じ接続で即時の実行結果を必要とするなら、キューだけでは要件を満たさない。",
+    "順序の粒度：注文内の操作順だけが必要なら、FIFOの MessageGroupId を注文IDにする。異なる注文を並列に処理しながら、同じ注文は到着順を保てる。キュー全体を一つのグループにすると並列性を失う。複数送信元の業務時刻順が必要な場合、FIFOの受け付け順だけでは保証できない。",
+    "失敗と確認：処理が完了した結果を永続化してから削除する。途中のクラッシュ、処理後に削除できなかった場合、タイムアウト超過では同じ仕事を再実行し得る。業務イベントID等の重複判定と副作用の原子性、あるいは相手側の冪等キーが必要。",
+    "隔離と復旧：一時故障と恒久不良を分ける。再試行後も成功しないメッセージはDLQに隔離し、原因修正後に速度を抑えて戻す。先行イベントの成功が後続の正しさの条件なら、FIFOで先行だけをDLQに逃がして続行してはいけない。"
+  ],
+  "memorization": [
+    "Standard は少なくとも1回の配信を前提とし、重複と順序逆転を許容する。",
+    "Standardでも MessageGroupId を設定すると Fair Queues が機能する。これは特定テナントの大量流入が他のテナントの滞留に及ぼす影響を抑えるためで、順序は保証しない。",
+    "FIFO は MessageGroupId 内で順序を保つ。グループ間の全順序は保証しない。",
+    "FIFOの送信重複排除ウィンドウは5分。同じ論理イベントの再送には同じ MessageDeduplicationId を使う。ContentBasedDeduplication は本文をハッシュし、属性を含めない。",
+    "Visibility Timeout は受信済みメッセージを一時的に見えなくする時間。保持期間、送信時の DelaySeconds、処理済みの削除のいずれとも別。",
+    "DeleteMessage や ChangeMessageVisibility は MessageId でなく、その受信時の ReceiptHandle を参照する。",
+    "WaitTimeSeconds を0より大きくするとロングポーリング。空受信を減らせるが、HTTPクライアントの応答タイムアウトは待機時間より長くする。",
+    "SQSの RedrivePolicy で失敗隔離先の DLQ と maxReceiveCount を設定する。キュー種別は送信元と揃える。許可する元キューはDLQ側の RedriveAllowPolicy で制御できる。",
+    "DLQへの移動後、Standardでは元のエンキュー時刻を保持期間の計算に用い、FIFOではタイムスタンプがリセットされる。StandardのDLQ保持期間は元キューより長めに設定する。",
+    "SQSをイベントソースにしたLambdaで部分バッチ応答を使うには ReportBatchItemFailures を有効にする。FIFOは最初の失敗で処理を止め、失敗分と未処理分を返す。"
+  ],
+  "comparisons": [
+    "SQS Standard vs FIFO：順序不要で並列消化を優先するなら Standard。業務キー単位の順序が必須なら FIFO。FIFOの非並列部分はグループの粒度で決まり、どちらも消費側の冪等性や監視が必要。テナント間の滞留の偏りだけが問題なら Standard の Fair Queues を検討し、対象操作の追加料金も見積もる。",
+    "SQS単独 vs SNS＋購読者別SQS：同じ仕事をいずれかのワーカーが処理するなら単一キュー。請求・出荷が同じイベントを各自受け取り、障害や滞留も分離したいならSNSで各SQSへファンアウト。後者では配信元を制約するキューポリシーとSNS/SQS両方の費用・監視が加わる。",
+    "SQS vs EventBridge：ワーカーへのバックログと個別の処理確認が主ならSQS。イベントの中身や送信元によるルールベースの配信が主なら EventBridge。宛先の処理速度も分離したいなら EventBridge からSQSへ配送し、配信失敗と消費失敗を別々に監視する。",
+    "SQS vs Kinesis Data Streams：独立ワーカーが仕事を引き取るキューならSQS。保持したストリームを複数の処理系が独立に読み、保持期間内の過去データを再処理したいならKinesis。後者はパーティションキーと処理位置を管理し、ストリームの利用モード・保持期間なども費用評価に入れる。"
+  ],
+  "cases": [
+    "設計例1：注文急増時も請求と出荷を互いに待たせない。SNS Standardから請求・出荷それぞれのSQS Standardへ配信し、別々のLambdaイベントソースマッピングで消化する（図）。キューポリシーは sns.amazonaws.com の sqs:SendMessage を対象トピックの aws:SourceArn に限定する。SSE-KMSを選ぶならカスタマー管理KMSキーを用意し、キーのポリシーでSNSの kms:GenerateDataKey・kms:Decrypt、消費側の kms:Decrypt を確認する。外部請求の冪等キーを使い、部分バッチ応答で正常分の再処理を抑える。キューごとに最古メッセージ年齢、失敗・DLQを監視し、統合先の能力に合わせ同時実行を制御する。送信先への配信失敗はSNSの購読DLQ、受信後の処理失敗は元SQSのDLQで切り分ける。",
+    "設計例2：口座内の操作順を守りつつ、口座間は並列にしたい。SQS FIFOで口座IDをグループ、各操作の業務イベントIDを重複排除IDにする。同一リージョン・アカウントのDynamoDBへ、処理済みIDの条件付き登録と状態の更新を同一トランザクションで実施してから削除する。先行操作が失敗した場合は後続を正しい状態で適用できるまで止め、DLQ移動による順序の抜けを許容しない。キューの保持期間を超える復旧を要するなら、元イベントを保持する仕組みと再生成手順も別に用意する。",
+    "設計例3：プライベートサブネットのバッチワーカーから、インターネットに出ずSQSへ接続する。対応するインターフェイスVPCエンドポイントとプライベートDNSを用い、セキュリティグループで必要なTLS通信を許可する。ワーカーロールを受信・削除・可視性延長等に絞り、エンドポイントポリシーで到達可能なキューを限定する。エンドポイントポリシーはIAMやキューポリシーの代用ではない。エンドポイント固定費・処理データ量とNAT構成を比較し、DLQ redrive等のAWSサービス経由の許可を誤って潰さない。"
+  ],
+  "pitfalls": [
+    "「FIFOだから外部請求も1回」ではない。5分間の送信側重複排除と、可視性切れや削除失敗による再処理は別。請求先の冪等キーや業務DBに基づく処理済み判定で副作用を保護する。",
+    "「受信すれば処理済み」ではない。受信は一時的に不可視にするだけ。処理完了の永続化後に最新の受信ハンドルで削除し、長い処理は可視性延長や分割を検討する。",
+    "「長い保持期間を設定すれば可視性切れを防げる」ではない。保持期間は保管期限、Visibility Timeoutは受信後に別ワーカーへ渡るまでの猶予。長すぎる可視性は失敗後の再処理も遅らせる。",
+    "「一つのSQSに出荷と請求の両方をつなげば同報される」ではない。単一キュー上では仕事を取り合うため、宛先別のSQSをSNS等で購読させる。",
+    "「Lambdaの関数エラーは非同期呼び出し用DLQに入る」ではない。SQSイベントソースではポーラーが同期呼び出しし、元SQSの redrive policy が消費失敗を隔離する。SNSがSQSへ届けられない失敗は購読DLQの責務。",
+    "「DLQから再投入すれば当初の順序が戻る」ではない。再投入と新規到着は競合し得る。失敗が恒久的なら修正・検証後に対象と投入速度を決め、業務順序が必須なら業務状態と照合する。",
+    "「コンシューマー同時実行数を無制限に増やせば解決」ではない。キューは流入ピークを吸収するが、DBへの書き込み容量や外部APIの上限は変わらない。滞留時間と過負荷の双方を観測する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S20/order-fanout.svg",
+      "alt": "注文送信元がSNSへ発行し、請求用と出荷用のSQSへ配信。別々のLambdaイベントソースがポーリングし、消費に繰り返し失敗したメッセージは各キューのDLQへ隔離。",
+      "caption": "図：1 AWSリージョン・1アカウント内の論理構成。¹ Lambdaのイベントソースが受信して関数を呼ぶ（SQSからpushしない）。² 元キューの受信上限超過によるDLQ隔離。SNSの配信失敗を扱う購読DLQは図外。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS公式 SAP-C03 試験ガイド・対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS Standard — 配信保証と順序",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS SendMessage — Standard/FIFOの MessageGroupId と重複排除",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS Fair Queues — テナント間の滞留への対処",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS FIFO — グループごとの配信順序",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS FIFO — 受信ハンドル、グループID、重複排除ID",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queue-message-identifiers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS 可視性タイムアウトと再配信",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS 障害復旧 — 送信の重複排除と処理の再実行",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/designing-for-outage-recovery-scenarios.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS ショートポーリング・ロングポーリング",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS DLQ — RedrivePolicy と保持期間",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS DLQ の redrive — 送信先、権限、速度",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS KMS — 送信、受信、他サービスからの配信",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-key-management.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS インターフェイス VPC エンドポイント",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-internetwork-traffic-privacy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS から SQS へ — トピックを限定するキューポリシー",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS サブスクリプション DLQ",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-dead-letter-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda と SQS — ポーリングと同期呼び出し",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda の SQS イベントソース設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambda の SQS エラー処理と部分バッチ応答",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDB TransactWriteItems — 条件付きトランザクション",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS公式 — アプリケーション統合サービスの選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/application-integration-on-aws-how-to-choose.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kinesis Data Streams — データ保持と利用モデル",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/introduction.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kinesis Data Streams — データ保持期間の変更",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS CloudWatch — 最古メッセージ年齢・滞留件数の測定上の注意",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS 料金 — API リクエストと追加費用",
+      "url": "https://aws.amazon.com/sqs/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons — 2026-07-31 公式アイコンパッケージの配布ページ",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
