@@ -399,7 +399,7 @@
     {
       "id": "A3-01",
       "task": "1.1",
-      "stem": "地域の電力網は Kinesis Data Streams に機器の計測値を集め、監視と会計の二つの処理が同じ記録を再利用する。試験ではピーク時、共用の読み取り方式で会計側がまとめ読みを始めると、監視側に未処理データがたまり、障害検知の遅れが増えた。機器IDをキーにする書き込みとシャード数は今期変更できない。監視側は1シャードあたり専用の読み取り帯域が必要で、その方式の帯域に収まることを実測済み。会計側は多少遅れてよいが、同じストリームにある全記録は今までどおり読みたい。要件を満たし追加課金を最小化する構成はどれか。",
+      "stem": "地域の電力網は Kinesis Data Streams に機器の計測値を集め、監視と会計の二つの処理が同じ記録を再利用する。試験ではピーク時、共用の読み取り方式で会計側がまとめ読みを始めると、監視側に未処理データがたまり、障害検知の遅れが増えた。機器IDをキーにする書き込みとシャード数は今期変更できない。監視側は1シャードあたり専用の読み取り帯域が必要で、その方式の帯域に収まることを実測済み。今後、共用方式に他の利用者が追加されても影響を受けてはならない。会計側は多少遅れてよいが、同じストリームにある全記録は今までどおり読みたい。要件を満たし追加課金を最小化する構成はどれか。",
       "options": [
         "既存ストリームを維持し、監視と会計を両方とも拡張ファンアウトの利用者として登録する。",
         "既存ストリームを維持し、監視は共用読み取り、会計は拡張ファンアウトに変更する。",
@@ -416,7 +416,7 @@
         "ポーリング間隔を変えても共用帯域が専用にはならず、監視の帯域要件を満たさない。"
       ],
       "en": {
-        "stem": "A regional utility ingests equipment readings into Kinesis Data Streams. An operational monitor and a reconciliation job each consume the same records. In peak tests, batch reads from reconciliation compete with monitoring on the shared read path, and the monitor falls behind. The team cannot alter the device partition keys or shard count this quarter. The monitor needs exclusive per-shard read capacity and testing shows it fits within the available dedicated capacity. Reconciliation may lag but must still read every record from the same stream. Which design meets these requirements with the least additional charges?",
+        "stem": "A regional utility ingests equipment readings into Kinesis Data Streams. An operational monitor and a reconciliation job each consume the same records. In peak tests, batch reads from reconciliation compete with monitoring on the shared read path, and the monitor falls behind. The team cannot alter the device partition keys or shard count this quarter. The monitor needs exclusive per-shard read capacity and testing shows it fits within the available dedicated capacity. Future consumers on the shared path must not contend with it. Reconciliation may lag but must still read every record from the same stream. Which design meets these requirements with the least additional charges?",
         "options": [
           "Keep the stream and register both monitoring and reconciliation as enhanced fan-out consumers.",
           "Keep the stream, leave monitoring on shared reads, and move reconciliation to enhanced fan-out.",
@@ -451,7 +451,7 @@
     {
       "id": "A3-20",
       "task": "2.1",
-      "stem": "検診サービスはEC2のアプリからRDS for PostgreSQLに接続する。アプリはRDSの既定接続名を使うことができ、接続先との暗号化も検証済みである。監査指摘により、アプリの設定や端末にDBの長期パスワードを置けない。アプリは同じ実行ロールを使うが、今後追加される別機能には同じDB上でも注文処理用のDB利用者へ接続する権限を与えない。SQLで何ができるかは既存のPostgreSQL権限で制御し、新規接続と確立済みの接続を混同しない方式が必要である。どの設定が最も適切か。",
+      "stem": "検診サービスはEC2のアプリからRDS for PostgreSQLに接続する。アプリはRDSの既定接続名を使うことができ、接続先との暗号化も検証済みである。監査指摘により、アプリの設定や端末にDBの長期パスワードを置けない。今後追加する別機能は同じDBを使うが、注文処理用のDB利用者としては接続させない。実行ロールとDB利用者の分離は許される。SQLで何ができるかは既存のPostgreSQL権限で制御し、新規接続と確立済みの接続を混同しない方式が必要である。どの設定が最も適切か。",
       "options": [
         "機能の実行ロールを分ける。注文ロールには対象DB利用者への `rds-db:connect` を許可し、新規接続時にIAM認証トークンを生成する。",
         "機能の実行ロールを分ける。注文ロールにはRDSインスタンスの参照APIだけを許可し、新規接続時にそのレスポンスを認証トークンとして使う。",
@@ -468,7 +468,7 @@
         "短命なトークンを期限を超えて再接続に使うことはできず、別機能が同じ主体になれる権限の問題も残る。"
       ],
       "en": {
-        "stem": "A screening service on EC2 connects to RDS for PostgreSQL using its standard endpoint; validated transport encryption is available. An audit prohibits long-lived database passwords in application settings or on hosts. A new application feature will also connect to the database, but it must not be able to connect as the order-processing database user. PostgreSQL grants remain the authority for SQL actions. The connection method must distinguish new authentication from sessions that are already established. Which configuration best meets these requirements?",
+        "stem": "A screening service on EC2 connects to RDS for PostgreSQL using its standard endpoint; validated transport encryption is available. An audit prohibits long-lived database passwords in application settings or on hosts. A new application feature will also connect to the database, but it must not be able to connect as the order-processing database user. Execution roles and database users may be separated. PostgreSQL grants remain the authority for SQL actions. The connection method must distinguish new authentication from sessions that are already established. Which configuration best meets these requirements?",
         "options": [
           "Separate the features' execution roles. Allow the order role `rds-db:connect` for its database user and generate an IAM authentication token on new connections.",
           "Separate the features' execution roles. Allow the order role only the RDS instance discovery API and use its response as the token for new connections.",
