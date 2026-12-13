@@ -2666,6 +2666,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-67",
+      "task": "5.2",
+      "stem": "小売の基盤担当は、Systems Manager Automationの操作手順を夜間に自動実行し、障害時には権限を持つ担当者が同じ手順を手動でも開始する。公開キャンペーン中はどちらの方法でも本番リソースを変更させない。期間の管理は一つのAWS Systems Manager Change Calendarで行う。運用担当者はこの手順書を実行できるが、手順書の変更や対象リソースの直接操作はできない。どの設定が要件を満たすか。",
+      "options": [
+        "キャンペーンを含めて自動実行枠をメンテナンスウィンドウから除外する。手動実行は従来どおりにする。",
+        "変更手順の最初にカレンダーがOPENか確認するステップを置く。CLOSEDなら後続の変更を実行せず終了する。",
+        "変更手順の最後にカレンダーがOPENか確認するステップを置く。CLOSEDなら実行ログへ結果を記録する。",
+        "キャンペーン中の操作がCloudTrailに載ったときに、EventBridgeで運用担当者へ通知する。"
+      ],
+      "rationales": [
+        "自動実行枠だけの調整では、担当者が手動で同じ手順を始める経路を止めない。",
+        "カレンダーの状態を GetCalendarState で取得して `aws:assertAwsResourceProperty` で検査する。すべての起動経路が共通の最初の確認を通り、CLOSEDで中止する。",
+        "変更してから確認するため、禁止期間中の操作を事前に防げない。",
+        "変更の記録を通知できるが、通知は変更後なので予防にならない。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "A retailer runs a Systems Manager Automation runbook nightly, and authorized operators can start the same runbook manually during incidents. Neither path may modify production resources during campaigns. One AWS Systems Manager Change Calendar tracks the campaign periods. Operators can run the document but cannot edit it or modify those resources directly. Which configuration meets the requirement?",
+        "options": [
+          "Exclude campaign periods from the scheduled maintenance window. Leave manual starts unchanged.",
+          "Check that the calendar is OPEN at the start of the runbook. Stop before subsequent changes if it is CLOSED.",
+          "Check that the calendar is OPEN at the end of the runbook. Record the result in the execution log if it is CLOSED.",
+          "Use EventBridge to alert operators when a campaign change is recorded in CloudTrail."
+        ],
+        "rationales": [
+          "Adjusting only the scheduled window does not stop operators from starting the same runbook manually.",
+          "Use GetCalendarState and `aws:assertAwsResourceProperty`. Every path starts with the same check and stops if the state is CLOSED.",
+          "The check follows the changes, so it does not prevent campaign operations.",
+          "An alert can identify a recorded change, but it is sent after the change rather than preventing it."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Systems Manager AutomationのChange Calendar依存関係",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-change-calendar-automations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Change Calendar状態の取得",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetCalendarState.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
