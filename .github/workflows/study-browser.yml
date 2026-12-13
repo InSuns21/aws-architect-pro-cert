@@ -1,0 +1,22 @@
+name: Study browser
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'scripts/validate-study-browser.cjs'
+      - '.github/workflows/study-browser.yml'
+permissions:
+  contents: read
+jobs:
+  study-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8781 --directory docs > /tmp/study-http.log 2>&1 &
+          node scripts/validate-study-browser.cjs
