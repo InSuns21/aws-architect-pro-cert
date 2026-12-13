@@ -1,0 +1,3681 @@
+{
+  "id": "B",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "B-65",
+      "task": "5.2",
+      "stem": "動画サービスはコードをビルドし直さずに再生設定だけを段階配布したい。展開中か、全対象に展開した後の定められた期間にエラーが増えたら、自動で前の設定に戻す。どの二つの策を採るか。",
+      "options": [
+        "全リクエストを新コードへ同時に移す。",
+        "AppConfig で設定を段階配布し、アプリから動的に取得する。",
+        "監視する CloudWatch アラームと展開後の観測時間を設定する。",
+        "AppConfig へ設定を保存するが、アプリは旧ファイルを読み続ける。",
+        "環境変数を設定し直せば、起動済みプロセスが監視機能なしに段階的に値を変えると見なす。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "段階的な設定変更の要件に反する。",
+        "コードと設定を独立に配布でき、アプリが設定の更新を受け取る。",
+        "展開と観測期間のアラームを根拠に、自動で前の設定へ戻せる。",
+        "アプリに更新が届かない。",
+        "起動時設定の変更を既存プロセスに配布したり自動で取り消したりしない。"
+      ],
+      "en": {
+        "stem": "A video service needs to roll out playback configuration gradually without rebuilding the application. Automatically revert the setting on errors during rollout or within a defined period after full deployment. Which TWO steps meet the requirements?",
+        "options": [
+          "Switch all requests to rebuilt code simultaneously.",
+          "Roll out settings gradually with AppConfig and retrieve them dynamically in the app.",
+          "Configure the CloudWatch alarm and post-deployment bake time for rollback.",
+          "Store the configuration in AppConfig but keep the application reading the old file.",
+          "Assume changing startup environment variables gradually updates running processes without monitoring."
+        ],
+        "rationales": [
+          "This contradicts the configuration-only and gradual rollout requirements.",
+          "Code and configuration can be deployed independently, and the application can retrieve updates.",
+          "An alarm during deployment or bake time can trigger automatic configuration rollback.",
+          "The application does not retrieve the update.",
+          "This does not deliver changes to existing processes or automatically revert them."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AppConfig 段階展開",
+          "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/deploying-feature-flags.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AppConfig 自動ロールバック",
+          "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/monitoring-deployments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-15",
+      "task": "1.4",
+      "stem": "映像資料の管理会社が、既存の S3 バケットを Amazon VPC の EC2 と、専用線でその VPC に接続したオンプレミスの処理装置の両方から使う。EC2 は現在 S3 ゲートウェイエンドポイントを利用し、追加の時間・処理量課金を避けたい。新しい処理装置にもパブリックインターネットを通らない経路が必要だが、両方で通常の S3 リージョン名を変えずに使う。二つの変更はどれか。",
+      "options": [
+        "S3 のプライベート DNS をインバウンド Resolver 経由だけにし、社内の問い合わせを転送する。",
+        "社内アプリから専用線経由で S3 ゲートウェイエンドポイントを使う。",
+        "インターフェイスエンドポイントのプライベート DNS を全クライアントに適用する。",
+        "社内から同一リージョンの S3 インターフェイスエンドポイントへの経路を設ける。",
+        "社内 DNS から AWS のアウトバウンド Resolver へ問い合わせを転送する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "社内 DNS の問い合わせにはインターフェイスエンドポイントの名前解決を適用し、VPC内のEC2はゲートウェイ経路を使う。両者が標準の名前を維持できる。",
+        "ゲートウェイ型は専用線などの向こう側にあるオンプレミス資源から使用できない。",
+        "VPC 内の EC2 も有料のインターフェイスエンドポイントを使うことになり、現在のゲートウェイ経路の費用条件と合わない。",
+        "インターフェイスエンドポイントは VPC 内のプライベートアドレスで待ち受けるため、専用線などで接続された社内から届く経路を設計できる。",
+        "オンプレミスから AWS の Resolver へ入る問い合わせはインバウンドエンドポイントで受ける。アウトバウンドは反対方向。"
+      ],
+      "en": {
+        "stem": "A media archive uses an existing S3 bucket from both EC2 in a VPC and an on-premises processor connected to that VPC through a dedicated link. EC2 currently uses an S3 gateway endpoint and should avoid additional hourly and processing charges. The on-premises processor also must avoid the public internet. Both clients must keep using the standard Regional S3 hostname. Which TWO changes are appropriate?",
+        "options": [
+          "Enable S3 private DNS for inbound Resolver queries only; forward on-premises DNS.",
+          "Use the S3 gateway endpoint from on-premises clients over the dedicated link.",
+          "Enable unrestricted private DNS on the interface endpoint for all clients.",
+          "Route on-premises clients to a same-Region S3 interface endpoint.",
+          "Forward on-premises DNS queries to the AWS outbound Resolver endpoint."
+        ],
+        "rationales": [
+          "Queries entering from on premises resolve to interface endpoints, while VPC EC2 traffic can stay on the gateway path. Both use the standard hostname.",
+          "Gateway endpoints cannot be used by on-premises resources on the far side of Direct Connect or a similar link.",
+          "EC2 would also use the charged interface endpoint rather than the existing gateway path.",
+          "An interface endpoint listens on private VPC addresses that can be reached over a configured dedicated network link.",
+          "On-premises queries enter AWS through the inbound Resolver endpoint. Outbound endpoints are for the reverse direction."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 PrivateLink インターフェイスエンドポイント",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 ゲートウェイとインターフェイスの DNS",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-23",
+      "task": "2.1",
+      "stem": "士業会社が、内部 Application Load Balancer に載った Web 管理画面を委託先に使わせる。委託先にネットワーク全体への VPN 接続は提供しない。対応する OIDC の利用者基盤と対応済みの端末の信頼情報があり、許可した利用者と準拠端末がそろう場合だけ各 Web リクエストを許可したい。最も適切なのはどれか。",
+      "options": [
+        "Client VPN で利用者を認証し、管理画面のサブネットだけに経路を限定する。",
+        "ALB のセキュリティグループを委託先の送信元 IP のみにする。",
+        "公開 ALB に委託会社名の HTTP ヘッダーを条件としたルールを設定する。",
+        "Verified Access で内部 ALB を公開し、利用者と端末の条件を適用する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ネットワーク接続を提供する構成であり、端末の準拠をリクエスト単位で評価する要件も満たさない。",
+        "IP アドレスの判定だけでは個人の身元や端末状態が分からない。",
+        "任意に送れるヘッダーは、対応プロバイダーが提供する認証済み利用者や端末状態の代わりにならない。",
+        "ネットワーク全体ではなくアプリの入口で信頼情報を照合できる。ALB の直接到達を許さないようネットワーク側も設定する。"
+      ],
+      "en": {
+        "stem": "A professional-services company must let contractors use a web administration app behind an internal Application Load Balancer. Contractors must not receive network-wide VPN access. Supported OIDC user identity and supported device trust signals are available. Allow each web request only when both the user and the device satisfy the conditions. Which design is MOST appropriate?",
+        "options": [
+          "Authenticate users with Client VPN and restrict routing to the application's subnet.",
+          "Restrict the ALB security group to contractor source IP addresses.",
+          "Configure a public ALB rule that matches the contractor name in an HTTP header.",
+          "Use Verified Access for the internal ALB and require both identity and device conditions."
+        ],
+        "rationales": [
+          "This grants network access and does not evaluate device compliance per request.",
+          "An IP address alone does not establish individual identity or device posture.",
+          "An arbitrary header does not replace verified identity and device status from supported providers.",
+          "Access is evaluated at the application boundary instead of the whole network. Configure network controls so callers cannot reach the ALB directly."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Verified Access の開始手順",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/getting-started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Verified Access 信頼プロバイダー",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/trust-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-31",
+      "task": "2.3",
+      "stem": "管理アカウントを持つ企業が、アプリケーション用 OU の IAM 管理者にも、例外なしである禁止 API を使わせたくない。メンバーアカウントのルートユーザーも制限したいが、管理アカウントで組織運用に使うロールには影響させない。サービスリンクロールはその操作を禁止する要件の対象外とする。適切なのはどれか。",
+      "options": [
+        "禁止 API を明示的に拒否する SCP を対象 OU に付け、試験用アカウントで効果を確認する。",
+        "対象メンバーの SCP に禁止 API の許可だけを書き、管理アカウントではフルアクセスを無効にする。",
+        "管理アカウントの一つの管理者ロールに権限境界を付ければ、全メンバーのルートにも自動的に適用される。",
+        "各管理者にアクセス許可ポリシーで禁止 API の許可を追加し、監査ログでのみ検知する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "メンバーの主体には管理者権限があっても既定の SCP 上限が適用される。メンバーのルートも対象で、管理アカウントとサービスリンクロールには適用されない。",
+        "対象 API を許す記述は拒否ではない。また SCP は管理アカウントに効かない。",
+        "権限境界は指定した IAM 主体を制限するだけで、メンバールートに伝播しない。",
+        "事後検知は実行を拒否しない。"
+      ],
+      "en": {
+        "stem": "A company wants to prohibit a specific API even for IAM administrators in application OUs. Member account root users must be restricted, but roles in the management account responsible for organization operations must remain unaffected. Service-linked roles do not need to be covered by this prohibition. Which design is appropriate?",
+        "options": [
+          "Attach an SCP explicitly denying the API to the target OU and test its effect in a test account.",
+          "Write only an allow for the prohibited API in member SCPs and disable full access in the management account.",
+          "Apply a permissions boundary to one management-account administrator role and assume it automatically applies to member roots.",
+          "Add the prohibited API to each administrator's identity permissions and detect use only in audit logs."
+        ],
+        "rationales": [
+          "Member principals remain subject to the SCP ceiling despite administrator grants. Member root is covered, while management-account principals and service-linked roles are not affected.",
+          "An allow is not a prohibition, and SCPs do not affect the management account.",
+          "An IAM boundary constrains the entity to which it is applied; it does not propagate to member root users.",
+          "After-the-fact monitoring does not deny calls."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Organizations の SCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations の用語と概念",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-05",
+      "task": "1.2",
+      "stem": "カード会社の独自モデルは GPU で動作し、取引ごとの不正判定を API で同期的に返す。常時リクエストがある。既に SageMaker Model Monitor を利用している。監査では、SageMaker AI が受け付けた推論の入力・出力を一部サンプリングし S3 に保存する必要がある。入力は小さく、モデルは短時間で回答できる。追加の推論受付システムを作らず要件に合う構成はどれか。",
+      "options": [
+        "GPU の SageMaker AI リアルタイム推論で、入出力を S3 へサンプリングする。",
+        "SageMaker Serverless Inference で GPU とデータキャプチャを有効にする。",
+        "GPU の SageMaker AI 非同期推論で実行し、API は受付IDを返す。",
+        "SageMaker AI Batch Transform の結果を保存し、API から既存結果を取得する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "リアルタイム推論は同期応答を提供でき、GPU対応インスタンスを選択できる。データキャプチャで収集する割合とS3出力先を設定する。",
+        "事前に実行枠を用意しても、Serverless Inference では GPU とデータキャプチャをサポートしない。",
+        "非同期推論の受付IDはその取引の判定結果ではない。別の結果取得が必要となる。",
+        "夜間バッチでは現在の取引に対する同期判定を返せない。"
+      ],
+      "en": {
+        "stem": "A card issuer's custom model requires a GPU and must synchronously return a fraud decision for each transaction. Traffic is continuous. The company already uses SageMaker Model Monitor. Auditors require SageMaker AI to sample a portion of the inference inputs and outputs and save them to S3. Requests are small, and inference is fast. Which design meets these requirements without adding a separate inference intake system?",
+        "options": [
+          "Use SageMaker AI real-time inference on GPUs and sample input and output to S3.",
+          "Enable GPU and data capture on a SageMaker Serverless Inference endpoint.",
+          "Run GPU-backed SageMaker AI Asynchronous Inference and return a receipt ID.",
+          "Store SageMaker AI Batch Transform results and look up existing results through the API."
+        ],
+        "rationales": [
+          "Real-time inference can return synchronous results and run on GPU-backed instances. Configure the capture percentage and S3 output location.",
+          "Preprovisioning concurrency does not add GPU or data-capture support to Serverless Inference.",
+          "An asynchronous request receipt is not its inference result; separate result retrieval is needed.",
+          "An overnight job cannot synchronously determine the outcome for the current transaction."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SageMaker AI Serverless Inference の制約",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI 推論方式",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI リアルタイム推論のデータキャプチャ",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-data-capture.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-37",
+      "task": "2.5",
+      "stem": "社内調達エージェントが Gateway 経由で単価照会・発注・取消ツールを呼び出す。認証済みの担当者の種類と、リクエストに含まれる金額によって許可範囲が異なる。プロンプトに規則を書くだけでは足りず、エージェントが異なるツールや金額を選んでも実行時に拒否できる必要がある。二つの策はどれか。",
+      "options": [
+        "ツールの直接呼び出しを制限し、エージェントを Gateway 経由に固定する。",
+        "Gateway の強制モードで、Cedar により主体・ツール・引数を認可する。",
+        "金額上限を指示文に書き、Gateway とバックエンド権限は担当者で共通にする。",
+        "Gateway でログモードを使い、違反した操作を実行後に調査する。",
+        "ツール一覧取得時に認可し、後続の実行時は個別引数を確認しない。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "ツール側の直接アクセスを制御しないと、検証済みの Gateway 経路と同等の制限を保証できない。",
+        "ツール呼び出しの境界でポリシー判定を行えば、生成モデルの指示遵守に依存しない。",
+        "プロンプトは信頼できる権限境界ではなく、実行時の認可が必要。",
+        "記録は違反の把握に有用だが、実行を拒否するものではない。",
+        "一覧時に具体的な呼び出しの入力量を確認できないので、実行時の発注金額の制限を満たせない。"
+      ],
+      "en": {
+        "stem": "An internal procurement agent calls price lookup, ordering, and cancellation tools through a Gateway. Permissions vary by the authenticated employee's category and the amount in the request. A prompt is not sufficient: unauthorized selections or amounts must be rejected at execution. Which TWO actions meet these requirements?",
+        "options": [
+          "Restrict direct calls to tools and require the agent to use the Gateway.",
+          "Use Gateway enforcement with Cedar authorization for principal, tool, and arguments.",
+          "Set spending limits in the prompt and share Gateway and backend access across employees.",
+          "Use Gateway log mode and investigate violations after tool execution.",
+          "Authorize tool discovery without evaluating each invocation's arguments."
+        ],
+        "rationales": [
+          "A direct-access path would bypass the evaluated Gateway controls unless independently restricted.",
+          "Authorization at tool invocation does not depend on the model following instructions.",
+          "A prompt is not a secure authorization boundary.",
+          "Logging supports observation, but does not reject execution.",
+          "Discovery does not know concrete invocation arguments, so it cannot enforce the order amount."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AgentCore Gateway の Policy",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-getting-started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway の認可の仕組み",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/use-gateway-with-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-19",
+      "task": "1.5",
+      "stem": "保守会社は Amazon DynamoDB の作業履歴を機械IDで参照している。全体の0.1%未満が要対応で、担当班ごとに対応期限順で一覧したい。元の読み取りパターンを変えず、テーブル全体を毎回走査せずに参照したい。一覧は数秒の遅れを許容し、実際の更新は元の項目に対して行う。適切なデータ設計はどれか。",
+      "options": [
+        "Scan で担当班と要対応の状態を絞り、毎回テーブル全体を読む。",
+        "全履歴を担当班IDと期限の GSI に入れ、検索後に要対応だけ残す。",
+        "機械IDを共有する LSI を作り、担当班IDだけで全機械を検索する。",
+        "班ID・期限を要対応の項目だけに持たせ、スパース GSI を検索する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "Scan は絞り込み前に項目を読み取るため、該当項目だけを効率的に読む設計にならない。",
+        "対象外も索引に入るため、必要な少数項目だけを索引にする案より容量と読み取り負荷が増える。",
+        "LSIのパーティションキーは元テーブルと同じ機械IDであり、担当班だけで全機械を横断する Query はできない。",
+        "索引キーのない項目はGSIに入らず、要対応だけを班別・期限順で検索できる。GSIの読み取りは結果整合性で、遅れを許容する要件に合う。"
+      ],
+      "en": {
+        "stem": "A maintenance provider reads Amazon DynamoDB work history by machine ID. Fewer than 0.1% of items need action, and dispatchers need a due-date-ordered list by team. Preserve the existing access pattern without scanning the table for each list. The list tolerates a few seconds of delay, and updates target the base item. Which data design is appropriate?",
+        "options": [
+          "Scan the table and filter for the requested team and unresolved status.",
+          "Index all history by team and due date, then filter for actionable items.",
+          "Create an LSI sharing the machine key and query all machines by team ID.",
+          "Set team and due-date index keys only on actionable items and query the sparse GSI."
+        ],
+        "rationales": [
+          "A Scan reads items before filtering, so it does not efficiently read only the rare matches.",
+          "Indexing every historical entry increases storage and read work relative to indexing only actionable items.",
+          "An LSI uses the base table's machine-ID partition key, so a team-ID-only Query across machines does not work.",
+          "Items without the index keys are absent from the GSI, making the per-team due-date query sparse. GSI reads are eventually consistent, as allowed here."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB スパース索引",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-indexes-general-sparse-indexes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB GSI",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-24",
+      "task": "2.2",
+      "stem": "規制対象の基盤は KMS を呼ぶ既存アプリを維持するが、顧客側の鍵素材は AWS の外側だけで保管・使用しなければならない。暗号要求を処理する社外側経路の可用性も設計する。二つの対応はどれか。",
+      "options": [
+        "外部で作成した素材をKMSへインポートし、AWSの外だけで素材が使われるとみなす。",
+        "KMS 外部キーストアを構成し、顧客管理の外部鍵管理システムへプロキシを接続する。",
+        "外部の鍵管理・プロキシ・通信の冗長化を検討し、切断時の失敗と回復を検証する。",
+        "AWS内の CloudHSM キーストアで専用ハードウェアを使う。",
+        "標準のAWS管理キーを選び、外部キー管理装置が停止してもAWSに同じ素材のコピーがあると見なす。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "インポートされた素材はKMSの中で使われるので要件と異なる。",
+        "外部素材を AWS 側へインポートせず、外部で使う選択肢である。",
+        "外部経路に依存するため、接続不能時の暗号操作の失敗も運用で扱う。",
+        "専用の装置でも AWS 外に素材を置いて使う条件は満たさない。",
+        "顧客がAWS外で保有する鍵素材で暗号を行う設計ではない。"
+      ],
+      "en": {
+        "stem": "A regulated platform must retain its application calls to KMS, but the customer's key material must be held and used only outside AWS. Design for availability of the external cryptographic path. Which TWO actions fit?",
+        "options": [
+          "Import externally generated material into KMS and assume it is used only outside AWS.",
+          "Configure a KMS external key store with a proxy to the customer-managed external key manager.",
+          "Design redundancy for the key manager, proxy, and connectivity; test failure and recovery.",
+          "Use a CloudHSM key store with dedicated hardware inside AWS.",
+          "Use a standard AWS managed key and assume an identical external key copy is available in AWS."
+        ],
+        "rationales": [
+          "KMS uses imported material inside AWS, conflicting with the requirement.",
+          "The external material is used externally rather than imported into AWS.",
+          "Operations depend on the external path, whose failure and recovery require planning.",
+          "Dedicated hardware inside AWS does not satisfy external-only custody and use.",
+          "This does not use the customer's externally held key material."
+        ]
+      },
+      "sources": [
+        {
+          "title": "KMS 外部キーストア",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "外部キーストアの鍵操作",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external-key-manage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-45",
+      "task": "3.3",
+      "stem": "多部門企業がアカウントを共用しており、費用の集計上は既存の登録済み Cost Category（費用を社内の分類へ対応付ける仕組み）の `BusinessUnit` で部門を判別している。部門の月予算を超えていなくても、平常と異なる増加を検出したら該当担当者に知らせたい。既存分類を再利用する。最も適切な方法はどれか。",
+      "options": [
+        "AWS Cost Explorer でグラフを一度表示し、担当者のアラート購読は作らない。",
+        "各部門で AWS Budgets に月額予算だけを設定し、超過予測をいつも平常からの逸脱と同一とみなす。",
+        "管理アカウントで、BusinessUnit 別の Cost Anomaly Detection の監視と通知を設定する。",
+        "EC2 CPU 使用率の CloudWatch アラームを使い、全サービスの分類別費用の異常を判定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "集計結果は見られるが、自動の異常判定と通知は設定されない。",
+        "予算未達での急増と予算超過予測は別の条件であり、前者を直接判定しない。",
+        "モニターは費用の傾向から異常を検出し、分類単位で平常からの逸脱を通知できる。月間予算の到達とは別の判定。",
+        "EC2 の資源指標は、分類内で利用される全サービスの費用を代理しない。"
+      ],
+      "en": {
+        "stem": "Several departments share AWS accounts. The existing BusinessUnit cost category maps expenses to the departments' internal structure. Notify the responsible team if spending deviates from its normal pattern, even below the monthly department budget. Reuse the existing classification. What is MOST appropriate?",
+        "options": [
+          "View an AWS Cost Explorer chart once and do not configure alert subscriptions.",
+          "Create only monthly budgets and treat a forecast overrun as equivalent to unusual spend in every case.",
+          "Configure Cost Anomaly Detection and alerts by BusinessUnit in the management account.",
+          "Use CloudWatch alarms on EC2 CPU utilization to represent anomalous category-level spending across all services."
+        ],
+        "rationales": [
+          "A chart does not set up automatic anomaly detection and notifications.",
+          "Budget overruns and unusual increases below budget are different conditions.",
+          "This detects deviations from normal patterns using the existing cost category. It does not depend on exceeding a monthly budget.",
+          "An EC2 resource metric is not a proxy for total classified service spend."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Cost Anomaly Detection の設定",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Cost Categories",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-04",
+      "task": "1.1",
+      "stem": "複数の AWS アカウントにあるコンテナが、共通の調達API群を Amazon VPC Lattice サービスネットワーク経由で呼び出している。各仮想ネットワークからの到達性は設定済みだが、請求APIを呼べるのは請求処理用の IAM ロールだけにしたい。同じ仮想ネットワーク内でも複数のロールを使う。呼び出し元アプリは AWS 方式でリクエストに署名できる。最も適切な構成はどれか。",
+      "options": [
+        "請求サービスを AWS_IAM にし、SigV4 で署名した請求ロールを許可する。",
+        "サービスの認証を NONE にし、セキュリティグループで請求チームの VPC に絞る。",
+        "サービスの認証を NONE にし、通常の HTTP ヘッダーで請求ロールを指定する。",
+        "接続元の VPC をサービスネットワークに関連付け、サービスの認証を NONE にする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "Lattice の AWS_IAM 認証は署名から呼び出し主体を確認できる。サービス単位の認証ポリシーで請求APIを呼べるロールを絞り、接続の許可とAPIの許可を分ける。",
+        "ネットワークやセキュリティグループの絞り込みは接続を制御するが、同一ネットワークにいる IAM ロールを署名で判別しない。",
+        "自己申告のHTTPヘッダーは IAM の認証済み主体を表さない。NONE の構成では署名によるサービス認証も有効にならない。",
+        "仮想ネットワークの接続は到達性の条件。NONE では要求の署名によって IAM 主体を認可する要件を満たせない。"
+      ],
+      "en": {
+        "stem": "Containers in several AWS accounts access shared procurement APIs through an Amazon VPC Lattice service network. Connectivity from each virtual network is already configured. Only the billing workload's IAM role may call the billing API. Multiple roles are used within the same virtual network, and callers can sign requests using the AWS signing method. Which configuration is MOST appropriate?",
+        "options": [
+          "Enable AWS_IAM on the billing service and allow the billing role using SigV4.",
+          "Use NONE for service auth and restrict the security group to the billing team's VPC.",
+          "Use NONE for service auth and identify the billing role with a regular HTTP header.",
+          "Associate caller VPCs with the service network and use NONE for service auth."
+        ],
+        "rationales": [
+          "AWS_IAM auth identifies the caller from the request signature. The service auth policy limits which roles can call the billing API, independently of network reachability.",
+          "Network controls and security groups govern connectivity, not signed IAM identity for callers in the same network.",
+          "A self-declared HTTP header is not an authenticated IAM identity. With NONE, signed service authentication is not enabled.",
+          "Network attachment provides reachability. Auth type NONE does not authorize the IAM principal through signed requests."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC Lattice 認証ポリシー",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice 署名付きリクエスト",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-13",
+      "task": "1.4",
+      "stem": "同一企業の統合前の二部門が、互いに接続していない Amazon VPC 群で同じプライベートIP範囲を使っている。統合までアドレスを維持するが、VPC IP Address Manager（IPAM）では、各部門の内部での範囲重複を検出したい。将来接続する時点では、別途アドレス競合を解消する。二つの対策はどれか。",
+      "options": [
+        "IPAM のスコープ作成が、将来の VPC 間接続時の重複経路も自動で変換すると見なす。",
+        "同じプライベートスコープに部門別プールだけを作り、重複する範囲が部門別の独立した空間になると見なす。",
+        "プライベートアドレスをパブリックスコープに移して企業全体で重複を無効にする。",
+        "部門ごとに異なるプライベートスコープを使用する。",
+        "IPAM が既存範囲を既定のプライベートスコープで検出したら、対象VPCの範囲を適切な部門のスコープへ移す。"
+      ],
+      "correct": [
+        3,
+        4
+      ],
+      "rationales": [
+        "IPAM はアドレスを管理する機能で、転送時にIPを変換する装置ではない。",
+        "プールは同一スコープ内の割当単位で、独立したアドレス空間を作る単位ではない。",
+        "パブリックスコープはプライベート範囲を分けて再利用するためのものではない。",
+        "スコープは独立したアドレス空間。未接続のネットワークを分けて管理できる。",
+        "新しく検出されたプライベート範囲はふつう既定スコープに入る。追加スコープへ自動で振り分けられる前提にせず、既存範囲の配置を確認して移す。"
+      ],
+      "en": {
+        "stem": "Before an internal merger, two business units use the same private IP space in disconnected sets of Amazon VPCs. Keep those addresses until integration, but use VPC IP Address Manager (IPAM) to detect overlaps within each unit. Actual overlap will be resolved separately before future interconnection. Which TWO actions are appropriate?",
+        "options": [
+          "Assume that creating IPAM scopes will translate overlapping routes automatically when the VPCs are later connected.",
+          "Create only unit-specific pools under a single private scope and assume the duplicate ranges become independent address spaces.",
+          "Move the private addresses to the public scope to turn off organization-level overlap detection.",
+          "Use a different private scope for each unit.",
+          "When IPAM discovers existing ranges in the default private scope, move the affected VPC ranges to the appropriate unit's scope."
+        ],
+        "rationales": [
+          "IPAM manages addresses; it does not translate traffic as it crosses a network.",
+          "Pools group allocations within a scope; they do not represent independent address spaces.",
+          "The public scope is not a mechanism to split and reuse private ranges.",
+          "A scope represents a separate address space and can be used for disconnected networks.",
+          "Discovered private ranges normally enter the default scope. They are not automatically classified into additional scopes; review and move the existing allocations."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC IPAM スコープ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IPAM の CIDR 監視",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-33",
+      "task": "2.4",
+      "stem": "既存の CloudTrail Lake 利用企業が、監査用に保管していた組織証跡のイベントを、今年発生したイベントと一緒に SQL で調べたい。昔の原本S3ログを変えず、古い記録が保持期間から外れないようにする。どの方法か。",
+      "options": [
+        "履歴をイベントデータストアへコピーし、保持期間をコピー時点から数日にする。",
+        "組織証跡を新規作成し、既存のS3出力をそのまま新しい証跡に参照させる。",
+        "管理アカウントで履歴を組織ストアにコピーし、最古のイベントを覆う保持期間を設ける。",
+        "ログ整合性検証で生成されるダイジェストを、履歴検索の入力にする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "古いイベントはイベント時刻のため保持期間から外れる。",
+        "証跡作成だけでは古いイベントの Lake コピーを開始しない。",
+        "履歴をコピーでき、保持はコピー時刻でなくイベント時刻を基に評価される。",
+        "ダイジェストは改変検証の情報で、イベントを問い合わせるストアではない。"
+      ],
+      "en": {
+        "stem": "An existing CloudTrail Lake customer wants to query historic organization trail events together with this year's events in SQL, without altering the original S3 logs. Keep the oldest required records within retention. Which method is appropriate?",
+        "options": [
+          "Copy history to the event data store and set retention to only a few days from import.",
+          "Create an organization trail and point it at the existing S3 destination.",
+          "Copy history from the management account and set retention to cover the oldest events.",
+          "Use digests generated by log integrity validation as the historical query input."
+        ],
+        "rationales": [
+          "Old events may be outside retention based on their event times.",
+          "Creating a trail does not import historical events into Lake.",
+          "Historic events can be copied. Retention is based on event time, not the date of copying.",
+          "Digests verify integrity, not query historical events."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudTrail 履歴イベントのコピー",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-copy-trail-to-lake-eds.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail Lake の保持設定と利用条件",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/query-event-data-store-cloudtrail.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-47",
+      "task": "3.3",
+      "stem": "中央の CI 基盤の AWS 利用料を3部門で分ける。部門の直接費は Cost Categories で分類済みで、共有基盤の負担は財務と合意した固定割合にする。まず AWS の費用カテゴリ画面で配分を確認するが、翌月はデータエクスポートを使った独自の精算レポートにも同じ配分を出したい。適切な説明はどれか。",
+      "options": [
+        "部門の予算設定だけ変更し、請求の内訳が予算比率に従って自動配賦されると見なす。",
+        "中央アカウントのタグに3部門の名称を書けば、タグに含まれる文字列数で実費が均等分割される。",
+        "Cost Categories の分割ルールを作れば、常に詳細な AWS Cost and Usage Report の明細値も書き換えられる。",
+        "画面には分割ルール、精算レポートには同じ割合を用いた独自集計を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "予算は監視のための目標で、費用明細を部門に割り振る仕組みではない。",
+        "費用配賦タグは分類に使えるが、値を並べても数値配分の計算は行われない。",
+        "分割結果はその費用カテゴリ画面に表示されるが、使用状況レポートを書き換えない。",
+        "分割ルールによる配賦は Cost Categories の詳細画面で確認できるが、Cost Explorer や使用状況レポートを自動で再配分しない。"
+      ],
+      "en": {
+        "stem": "Three departments share AWS charges for a central CI platform. Direct department costs are already classified with Cost Categories. Finance approved fixed percentages for allocating the shared platform. First review the allocation on the AWS cost category page; next month, show the same allocation in a custom settlement report built from a data export. Which statement is correct?",
+        "options": [
+          "Change departmental budgets and assume actual billed line items are automatically allocated in proportion to those budgets.",
+          "Put all three names in one central-account tag and assume billing divides the charges by the number of strings.",
+          "Create a split charge rule and rely on it to rewrite the detailed AWS Cost and Usage Report line items.",
+          "Use a split charge rule in the console and apply the same allocation in the custom report."
+        ],
+        "rationales": [
+          "Budgets are monitoring targets, not an allocation mechanism.",
+          "Cost allocation tags classify costs; listing labels does not calculate a numerical split.",
+          "The split result appears in the category view but does not rewrite usage reports.",
+          "Split charges appear on the Cost Categories details page, but do not automatically reallocate Cost Explorer or usage-report figures."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Cost Categories 分割課金",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cost Categories の表示",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/view-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-42",
+      "task": "3.2",
+      "stem": "報道機関が、世界各地の拠点から一つのリージョンの S3 バケットへ大容量の映像を送る。遠隔地だけアップロードの遅さが業務を止めている。バケットの保管場所は変えず、速度が改善する経路だけに追加料金を許容する。どの対応が適切か。",
+      "options": [
+        "全拠点を最寄りリージョンの新規バケットに強制し、元バケットを廃止する。",
+        "新規メディアを S3 Glacier Deep Archive に入れれば、クライアントと S3 の間のインターネットの伝送が速くなると見なす。",
+        "既存の通常エンドポイントだけを使い続け、機能を有効にしただけで全アップロードが加速経路へ移行すると仮定する。",
+        "通常と加速エンドポイントを比較し、効果のある遠隔拠点だけで S3 Transfer Acceleration を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "元バケットの保管場所を維持する条件に反する。",
+        "保存階層はアップロード元からの長距離通信経路を加速しない。",
+        "クライアントが対応する加速エンドポイントを選ぶ必要がある。",
+        "エッジまでの経路を使い、その後は AWS ネットワークから対象バケットへ送る。アプリで経路を選べば効果と料金を分けて判断できる。"
+      ],
+      "en": {
+        "stem": "A broadcaster uploads large videos from worldwide offices to an S3 bucket in one Region. Slow uploads from remote offices alone disrupt operations. Keep the bucket location unchanged and accept extra cost only for routes that improve. Which approach is appropriate?",
+        "options": [
+          "Force every office to use a new bucket in the nearest Region and retire the original bucket.",
+          "Store new media in S3 Glacier Deep Archive and assume that this accelerates client-to-S3 internet transfers.",
+          "Continue using only the standard endpoint and assume enabling acceleration automatically moves all uploads to the accelerated path.",
+          "Benchmark both endpoints, then use S3 Transfer Acceleration only on routes that benefit."
+        ],
+        "rationales": [
+          "This violates the requirement to retain the original bucket location.",
+          "Storage class does not accelerate a long-distance upload network path.",
+          "Clients must select the acceleration endpoint.",
+          "The accelerated path uses the edge and AWS network to reach the same bucket. Client-side endpoint selection lets the team evaluate price and benefit by route."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 Transfer Acceleration の設定と比較",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration-examples.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Transfer Acceleration のエンドポイント",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration-getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-69",
+      "task": "5.3",
+      "stem": "保険会社の内部 API は、ログイン、申請一覧の取得、詳細の確認の順で使う。実利用がない夜間も異常を検知したい。API は VPC 内からのみ到達できる。二つの対応はどれか。",
+      "options": [
+        "カナリアを一度起動してスケジュールを無効にする。",
+        "Synthetics スクリプトを定期起動し、一連の操作を検証する。",
+        "カナリアを VPC に置き、CloudWatch と S3 へ結果を送れるようにする。",
+        "ALB では静的な1エンドポイントだけを確認し、ログインと申請取得を検証済みとみなす。",
+        "実ユーザーのブラウザーからのみデータを集め、利用者がいない時間も試験が走ると見なす。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "以降の継続的な夜間監視ができない。",
+        "実際の利用者がいなくても、複数手順の疑似操作を定期的に確認する。",
+        "内部の到達性に加え、検査結果を監視サービスへ返す通信も必要。",
+        "静的チェックで複数の業務手順の挙動は判定できない。",
+        "利用者の観測だけでは夜間の定期操作にならない。"
+      ],
+      "en": {
+        "stem": "An insurer's internal API is used in sequence: sign in, list claims, and view details. Detect failures overnight without real users. The API is reachable only inside a VPC. Which TWO actions fit?",
+        "options": [
+          "Run the canary once and disable its schedule.",
+          "Schedule a Synthetics script to check the full sequence of operations.",
+          "Run the canary in the VPC and allow delivery to CloudWatch and S3.",
+          "Check only one static ALB health endpoint and treat it as proof that signs-in and claim fetches work.",
+          "Collect only real-user browser telemetry and assume it runs synthetic tests when no users visit."
+        ],
+        "rationales": [
+          "This does not provide ongoing overnight monitoring.",
+          "Scheduled synthetic requests exercise multiple steps without real users.",
+          "Private reachability and a telemetry path are both needed.",
+          "A static health check does not exercise the business workflow.",
+          "Real-user monitoring alone does not execute periodic transactions at night."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch Synthetics",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC 探査の構成",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries_VPC.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-51",
+      "task": "4.1",
+      "stem": "工場はオンプレミス NFS のファイルを AWS DataSync の基本モードで Amazon EFS に移行する。元の数値ユーザーID・グループID・アクセス権は保持する。転送範囲は全共有で、マニフェストは使わない。最終同期後は今回転送しなかったファイルも含め、移行元と移行先の全範囲を検証したい。二つの対策はどれか。",
+      "options": [
+        "EFS アクセスポイントで移行専用の UID/GID を強制し、全ファイルをその所有者にそろえる。",
+        "検証モードを ONLY_FILES_TRANSFERRED にして最終転送分を照合する。",
+        "基本モードの VerifyMode を POINT_IN_TIME_CONSISTENT にする。",
+        "転送時だけチェックサムを見て、最終検証は NONE にする。",
+        "POSIX 所有権と権限を保持し、ID を強制しない EFS 接続で転送する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "アクセスポイントが固有IDを強制すると、異なる元の所有者を忠実に保持できない。",
+        "転送されたファイルだけが対象で、変更がなく今回は転送しないものを検証できない。",
+        "転送後に転送元と転送先の全範囲を確認する。最終時点の比較が必要なので、書き込みの影響も管理する。",
+        "転送時の整合性だけを確認するため、転送しなかった項目も含む比較の代わりにはならない。",
+        "ID 強制のアクセスポイントは所有者を置換し得るので、保持するなら適切な権限を持つ接続を用意する。"
+      ],
+      "en": {
+        "stem": "A factory uses AWS DataSync Basic mode to migrate an on-premises NFS share to Amazon EFS. Preserve its numeric user IDs, group IDs, and permissions. Scope the transfer to the whole share without a manifest. After final synchronization, verify the complete source and destination, including files not transferred in the final run. Which TWO actions are needed?",
+        "options": [
+          "Enforce a migration UID and GID through the EFS access point so all files share one owner.",
+          "Use ONLY_FILES_TRANSFERRED verification for items copied in the final transfer.",
+          "Set the Basic-mode VerifyMode to POINT_IN_TIME_CONSISTENT.",
+          "Use only in-transfer checksums and set end-of-transfer verification to NONE.",
+          "Preserve POSIX ownership and permissions over an EFS connection that does not enforce a fixed ID."
+        ],
+        "rationales": [
+          "Forcing one identity cannot faithfully retain multiple original owners.",
+          "This verifies copied items, not unchanged files that were not transferred in the final run.",
+          "DataSync verifies the whole source and destination after transfer. Manage concurrent writes so the final comparison is meaningful.",
+          "Transfer integrity alone does not compare the whole dataset, including untouched items.",
+          "An identity-enforcing access point can replace ownership. Use an appropriately authorized path that permits preserving original IDs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DataSync の EFS 設定",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-efs-location.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync のメタデータ設定",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync の転送後検証",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-57",
+      "task": "4.2",
+      "stem": "RDS のバックアップを持つ医療会社が、毎月、復元されたデータベースへ接続して所定テーブルの整合性を検査する。検査不合格を記録したい。本番 DB の置換はせず、試験用の DB を費用削減のため検証後に削除したい。二つの対策はどれか。",
+      "options": [
+        "本番環境のDBを毎月テスト復元で置き換え、動作しない場合にだけ元へ戻す。",
+        "リソースに付く復元テストのタグをすぐ取り除いて、自動クリーンアップを促進する。",
+        "EventBridge で復元を検知して検証し、結果を AWS Backup へ返す。",
+        "バックアップジョブが成功したときに復元テストを成功と記録し、データベースには接続しない。",
+        "AWS Backup の計画で、分離された環境へ定期復元する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "本番を変更しない条件に反する。",
+        "テスト識別に使うタグを除くと、自動クリーンアップが失敗し得る。",
+        "復元完了はアプリデータの整合性の証明ではないため、接続と業務上の検査を追加する。",
+        "バックアップの作成成功は復元の実行やデータ検査の成功を示さない。",
+        "予定された復元を標準化でき、本番DBを直接変更しない。検証ウィンドウの後には対応する試験資源の削除が行われる。"
+      ],
+      "en": {
+        "stem": "A healthcare company must restore an RDS backup monthly, connect to the restored database, and check specific tables for consistency. Record failed validation. Do not replace the production database, and delete test databases after validation to limit cost. Which TWO actions meet these requirements?",
+        "options": [
+          "Replace the production DB each month with the test restore and roll back only on problems.",
+          "Immediately remove the restore-test tag to speed up automatic deletion.",
+          "Use EventBridge to run validation on restore and report the result to AWS Backup.",
+          "Mark the restore test successful whenever a backup job succeeds, without connecting to a database.",
+          "Schedule AWS Backup restore tests into an isolated environment."
+        ],
+        "rationales": [
+          "This violates the no-production-change requirement.",
+          "Removing the identifying tag can break automated cleanup.",
+          "A completed restore does not prove application data correctness, so add connection and business validation.",
+          "Backup success does not demonstrate restore or data validation.",
+          "This standardizes scheduled restores without changing production. Supported test resources are cleaned up after the validation window."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Backup 復元テスト",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup 復元検証",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-49",
+      "task": "3.4",
+      "stem": "DynamoDB のイベント受付テーブルには、長い低負荷期間と予測しにくいピークがある。通常時の未使用容量へ課金される設定を避けたいが、一度だけ計画された広告配信で現在の実績ピークの3倍まで急増する。必要な上限とホットキーでないことは確認済みである。課金方式と急増対策の組み合わせはどれか。",
+      "options": [
+        "年間を通じて予測される最高値のプロビジョンド容量を固定し、未使用分は課金されないと見なす。",
+        "オンデマンドを使い、広告前にウォームスループットを確保する。",
+        "DynamoDB TTL を有効にして保存項目を削除すれば、広告による書き込みを全量処理できるとみなす。",
+        "オンデマンドへ変更すれば実績ピークに関係なく、直後にあらゆる負荷を瞬時に受けられると見なす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "プロビジョンド方式は実際に使わない容量の時間にも設定値に応じて支払う。",
+        "オンデマンドの従量制は閑散期のプロビジョンド容量払いを避ける。直前の実績ピークの2倍を急激に超える場合に備えて容量の準備を行う。",
+        "TTL は項目の有効期限処理であり、瞬間的な書き込み処理能力の事前準備ではない。",
+        "直近の実績ピークを大幅に超える急上昇では、テーブルにスロットリングが起こり得る。"
+      ],
+      "en": {
+        "stem": "A DynamoDB ingestion table has long quiet periods and unpredictable peaks. Avoid paying for idle provisioned capacity in normal operation, but a scheduled promotion will suddenly raise traffic to three times the established peak. Applicable quotas have been verified and requests are not concentrated on a hot key. Which combination addresses pricing and the surge?",
+        "options": [
+          "Set fixed provisioned capacity at the highest expected load for the whole year, assuming unused capacity is free.",
+          "Use on-demand, with warm throughput in place before the promotion.",
+          "Enable DynamoDB TTL to delete older items and assume this handles all promotional writes.",
+          "Switch to on-demand and assume any load immediately after the change works independently of previous peaks."
+        ],
+        "rationales": [
+          "Provisioned capacity charges are based on configured capacity even when unused.",
+          "Usage-based on-demand avoids the baseline provisioned capacity charge. Prepare capacity because a sudden increase past twice the preceding peak can throttle.",
+          "TTL expires items; it does not prewarm write capacity for a sudden surge.",
+          "A sudden increase well beyond the recent peak can still throttle."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB オンデマンド容量",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB ウォームスループット",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-61",
+      "task": "5.1",
+      "stem": "決済基盤の CloudFormation スタックで更新を自動化している。別のサービス設定を更新する間も、同じスタックの状態保存用資源だけは、デプロイ実行ロールの誤ったテンプレートが削除や置き換えを要求しても通常は実行させない。計画された例外は別権限で扱う。どの構成を使うか。",
+      "options": [
+        "変更セットを出力するが、保護ポリシーを設定せずに常に自動実行する。",
+        "該当IDの置換・削除をスタックポリシーで拒否し、通常ロールの上書きを禁じる。",
+        "スタックの終了保護だけを有効にし、更新中の個別資源置換も必ず止まるとみなす。",
+        "UpdateReplacePolicy の Retain だけで、置換操作自体を失敗させる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "変更内容の提示だけでは、誤った置換や削除を強制的に阻止しない。",
+        "スタックポリシーは更新操作中のリソース保護を行う。他の更新の許可と、例外時の権限は別に設計する。",
+        "終了保護はスタック全体の削除を保護するが、更新によるリソース置換の代わりではない。",
+        "Retain は置換された旧リソースの処理を制御する。置換の発生を禁止するものではない。"
+      ],
+      "en": {
+        "stem": "A payments platform automates updates to a CloudFormation stack. During unrelated service updates, the stateful resource must not normally be deleted or replaced even if the deployment role submits an erroneous template. Planned exceptions require separate authority. Which configuration should be used?",
+        "options": [
+          "Generate a change set but execute it automatically every time without resource protections.",
+          "Deny replacement and deletion in the stack policy; deny overrides for the normal role.",
+          "Only enable termination protection and assume it always blocks replacement of an individual resource during an update.",
+          "Use only Retain in UpdateReplacePolicy to make a replacement operation fail."
+        ],
+        "rationales": [
+          "Displaying the planned changes does not enforce a denial of accidental replacement or deletion.",
+          "A stack policy protects a resource during stack updates. Allow ordinary changes and manage exception privileges separately.",
+          "Termination protection protects against deletion of the whole stack, not resource replacement during an update.",
+          "Retain controls disposition of the old resource after replacement; it does not prevent replacement itself."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFormation スタックポリシー",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation UpdateReplacePolicy",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-60",
+      "task": "4.3",
+      "stem": "放送番組の配信元は二つのリージョンに S3 バケットを持ち、対応する S3 Multi-Region Access Point の同じ名前から読み書きする。平常時は片方にトラフィックを送り、障害時に運用担当者がルートを入れ替える。切替した後に未複製の更新が見えず、復旧後に逆方向の変更も反映したい。適切な説明はどれか。",
+      "options": [
+        "パッシブ側を10%の配分にして、パッシブのまま常に10%を処理する。",
+        "アクティブ／パッシブ経路と、必要な両方向のレプリケーションを別に構成する。",
+        "バケットのバージョニングを有効にするだけで、両方向へ必ず複製される。",
+        "フェイルオーバー制御を実行すれば、その時点ですべての旧バケットオブジェクトが新バケットへ同期される。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "パッシブルートはリクエストの対象外であり、10%の加重ルートではない。",
+        "ルート状態はリクエストの宛先だけを変える。データを同期する機能ではなく、未複製分のリスクと逆向きの更新は別設計が必要。",
+        "バージョニングは複製の前提の一つだが、ルールと権限も必要。",
+        "切替操作はアクティブとパッシブの状態を変えるもので、未複製データを送らない。"
+      ],
+      "en": {
+        "stem": "A broadcaster has origin S3 buckets in two Regions and uses one supported S3 Multi-Region Access Point name for reads and writes. Normally one Region receives traffic, and operators swap routes during a disruption. They must account for updates still pending at failover and carry changes in the opposite direction after recovery. Which statement is correct?",
+        "options": [
+          "Set the passive route to a 10% traffic allocation and keep it passive while it processes one-tenth of requests.",
+          "Configure active/passive routing separately from the needed bidirectional replication.",
+          "Enabling bucket versioning alone ensures both directions replicate.",
+          "Initiating failover synchronizes all objects from the original bucket to the new active bucket immediately."
+        ],
+        "rationales": [
+          "A passive route is ineligible for requests, not a weighted 10% route.",
+          "Routing states only change request destinations. Replication, the risk of pending changes, and reverse-direction updates need separate design.",
+          "Versioning is a replication prerequisite, not a substitute for rules and permissions.",
+          "Failover flips route states; it does not replicate pending data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 Multi-Region Access Point フェイルオーバー",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MrapFailover.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 ルート状態",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/FailoverConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-12",
+      "task": "1.3",
+      "stem": "食品工場で、工場内の Linux VM が生産ラインのセンサーを読み取り、ローカルの設備管理DBへ書き込む。AWS リージョンにデータを移さずに、リージョン内の既存 Amazon ECS と共通のサービス管理方式を採用したい。アプリは受信用負荷分散装置を必要とせず、稼働中の処理は AWS との短時間の回線断で止めたくない。適切な構成はどれか。",
+      "options": [
+        "工場内 VM を AWS Fargate の実行ホストとして登録し、タスクを配置する。",
+        "工場内 VM を ECS Anywhere に登録し、EXTERNAL タスクと構内の依存先を組み合わせる。",
+        "リージョンの ECS でタスクを動かし、構内DBへは既存の工場回線を経由させる。",
+        "ECS Anywhere のタスクに awsvpc と ALB を使い、工場内 VM へ配置する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "工場内の既存VMを Fargate の実行基盤として登録する機能ではない。",
+        "対応する外部インスタンスにタスクを置くと、センサーやDBへ構内でアクセスできる。AWSと切断しても稼働中タスクは直ちに止まらないが、新しい管理処理や構外の依存先の動作を当てにしない設計が必要。",
+        "処理がリージョンにあると、工場への経路の断絶で構内DBへの通信が途切れる。",
+        "外部 ECS インスタンスは awsvpc モードとサービス負荷分散をサポートしない。"
+      ],
+      "en": {
+        "stem": "At a food plant, local Linux VMs read production-line sensors and write to an on-premises equipment database. Use the same service-management approach as existing regional Amazon ECS without moving plant data to the Region. The application needs no inbound load balancer, and already-running processing should survive a brief connectivity loss to AWS. Which design is appropriate?",
+        "options": [
+          "Register the plant VMs as Fargate hosts and place tasks on them.",
+          "Use ECS Anywhere EXTERNAL tasks on plant VMs with local dependencies.",
+          "Run tasks in regional ECS and reach the plant database over the existing connection.",
+          "Use awsvpc and an ALB with ECS Anywhere tasks placed on plant VMs."
+        ],
+        "rationales": [
+          "Fargate does not register existing on-premises VMs to execute tasks.",
+          "Tasks on supported external instances can reach the plant's sensors and database locally. Running tasks continue during loss of AWS connectivity, but design without relying on cloud management operations or off-premises dependencies during that time.",
+          "Regional processing cannot reach the plant database after connectivity to the factory fails.",
+          "ECS external tasks do not support awsvpc mode or service load balancing."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ECS Anywhere の制約",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS Anywhere 切断時の挙動",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere-troubleshooting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-34",
+      "task": "2.4",
+      "stem": "大学のデータ保管用アカウントは一つの S3 汎用バケットを所有している。別アカウントの研究プロジェクトは、自分の VPC から承認済み接頭辞だけを読む。個別の S3 アクセスポイントを研究側が管理する一方、バケットの所有権と承認の最終権限は保管側に残す。また、研究者に直接バケット全体を許可しない。どの設計が適切か。",
+      "options": [
+        "インターネット起点でアクセスポイントを作成し、承認後に VPC 起点へ変更する。",
+        "VPC 起点のアクセスポイントで接頭辞を許可し、所有バケット側のポリシーは変更しない。",
+        "研究側にバケット全体の読み取りを許可し、VPC からの配布URLだけを接頭辞に制限する。",
+        "指定 VPC 起点で読み取り接頭辞を限定し、所有側もアクセスポイントを承認する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ネットワーク起点は作成後に変更できない。必要な起点で作成する。",
+        "アクセスポイントポリシーだけではバケット所有者の承認を代替できない。",
+        "知られている URL の範囲は認可にならず、広い許可を残せば他のオブジェクトにもアクセスできる。",
+        "他アカウントのバケットを参照するアクセスポイントでも、バケット所有側の承認は必要。VPC 起点と許可対象の絞り込みで接続経路と読み取り範囲を分けて制御する。"
+      ],
+      "en": {
+        "stem": "A university's data-storage account owns one S3 general purpose bucket. A research project in another account must read only approved prefixes from its own VPC. The research team administers its own S3 access point, while the storage account retains bucket ownership and ultimate authorization. Do not grant researchers direct whole-bucket access. Which design is appropriate?",
+        "options": [
+          "Create an internet-origin access point and switch it to VPC origin after approval.",
+          "Allow the prefix on a VPC-origin access point without changing the owner bucket policy.",
+          "Grant whole-bucket reads, but distribute only prefix-limited URLs to VPC clients.",
+          "Use a VPC access point scoped to the read prefix and authorize it at the bucket."
+        ],
+        "rationales": [
+          "The network origin cannot be changed after creation; create the access point with the desired origin.",
+          "The access point policy alone cannot substitute for bucket owner authorization.",
+          "URL distribution is not authorization. Broad grants leave other objects readable.",
+          "Cross-account access points still require authorization by the bucket owner. VPC origin and scoped permissions separately restrict the network path and readable data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 アクセスポイントポリシー",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 アクセスポイント制約",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-restrictions-limitations-naming-rules.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-25",
+      "task": "2.2",
+      "stem": "既に全社クライアントが信頼するオフラインの社内ルート CA があり、その秘密鍵を搬出できない。AWS Private CA で新しい下位 CA を運用し、ルートに直接すべての業務証明書を発行させない。二つの作業はどれか。",
+      "options": [
+        "AWS Private CA に下位 CA を作成し、その CSR を取り出して既存のルートまたは承認済み上位 CA に署名させる。",
+        "オフラインのルート秘密鍵をAWSへ書き出し、その鍵で現行業務の証明書を発行する。",
+        "下位CAを自己署名し、既存ルートを信頼する全端末が自動で信用するとみなす。",
+        "発行した業務用のリーフ証明書を下位CA証明書の代わりに取り込む。",
+        "署名済みの下位 CA 証明書と証明書チェーンを AWS Private CA へ取り込む。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "外部の上位CAが下位の公開鍵を証明する。上位の秘密鍵を移さない。",
+        "ルートの鍵を搬出しない条件に反する。",
+        "既存ルートにつながる署名の連鎖がない。",
+        "リーフ証明書は下位 CA の権限を証明するものではない。",
+        "既存の信頼起点と結び付けた下位 CA を利用可能にする。"
+      ],
+      "en": {
+        "stem": "A company already trusts an offline corporate root CA and cannot export its private key. Run a subordinate CA in AWS Private CA without issuing every workload certificate from the root. Which TWO steps are required?",
+        "options": [
+          "Create a subordinate AWS Private CA, export its CSR, and sign it with the existing root or approved parent CA.",
+          "Export the offline root private key to AWS and use it to issue workload certificates.",
+          "Self-sign the subordinate and assume all existing clients trust it automatically.",
+          "Import a workload leaf certificate in place of the subordinate CA certificate.",
+          "Import the signed subordinate CA certificate and certificate chain into AWS Private CA."
+        ],
+        "rationales": [
+          "The external parent certifies the subordinate's public key without exporting its private key.",
+          "This violates the root-key custody requirement.",
+          "It does not chain to the existing trusted root.",
+          "A leaf certificate does not establish subordinate CA authority.",
+          "This activates the subordinate under the existing trust hierarchy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "外部署名の Private CA",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaExternalRoot.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Private CA の階層設計",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-hierarchy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-68",
+      "task": "5.2",
+      "stem": "配布パイプラインが検証用と本番用を別々にビルドした結果、公開依存ライブラリが途中で更新され、承認済み ZIP と異なる ZIP を配布した。設定だけをデプロイ時に変更し、承認済みの実行物と本番の実行物を同じにしたい。どの設計が適切か。",
+      "options": [
+        "検証後の ZIP は削除し、承認ログに基づいて本番用を再構成する。",
+        "CodePipeline の一度のビルド出力を、検証と本番の両方で使用する。",
+        "検証と本番で同じ ZIP のファイル名を使う。",
+        "本番で同じブランチから最新版の依存関係を取得して再ビルドする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "承認の記録は実行物の保存ではない。",
+        "ビルドし直さないため外部の時間差に依存しない。",
+        "名前は内容の同一性を保証しない。",
+        "同じブランチ名でも同じ依存や内容になるとは限らない。"
+      ],
+      "en": {
+        "stem": "Separate staging and production builds deployed a ZIP different from the approved ZIP after a public library changed. Inject environment settings at deployment, and ensure the tested artifact and production artifact are identical. Which design is appropriate?",
+        "options": [
+          "Delete the tested ZIP and reconstruct production output from approval logs.",
+          "Use one CodePipeline build output for both staging and production.",
+          "Use the same ZIP filename for staging and production.",
+          "Rebuild from the same branch in production with the newest dependencies."
+        ],
+        "rationales": [
+          "An approval record is not artifact storage.",
+          "Not rebuilding avoids differences introduced over time by external dependencies.",
+          "A filename does not establish content identity.",
+          "The same branch does not guarantee the same dependencies or resulting content."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CodePipeline 成果物",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome-introducing-artifacts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "アクションの入出力",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/reference-action-artifacts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-09",
+      "task": "1.3",
+      "stem": "小売企業が仕入先から注文ファイルを受け取る SFTP の自社サーバーを廃止する。仕入先にはインターネット接続しかなく、固定宛先 IP をファイアウォールに登録する契約になっている。受け付ける送信元も契約先 IP に絞り、受信ファイルは Amazon S3 に直接保管したい。AWS側の運用負荷が最小の構成はどれか。",
+      "options": [
+        "Transfer Family の内部向け SFTP を使い、仕入先へプライベートIPを配る。",
+        "VPC ホスト型のインターネット向け SFTP に Elastic IP と送信元制限を設ける。",
+        "Transfer Family の標準公開 SFTP を使い、DNS から得た IP を配る。",
+        "S3 の署名付きアップロード URL を払い出し、SFTP から直接使用する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "内部向けのプライベートIPは、インターネットのみの仕入先から直接到達できない。",
+        "インターネット向けの VPC ホスト型に固定の Elastic IP を割り当て、受信元はネットワーク規則で制限できる。Transfer Family が SFTP と S3 の連携を提供する。",
+        "パブリックエンドポイントは返されるアドレスが変わり得る。契約で求められる固定IPを割り当てる方式ではない。",
+        "HTTPS URL は SFTP の接続先ではないため、クライアントの方式を維持できない。"
+      ],
+      "en": {
+        "stem": "A retailer is retiring its on-premises SFTP server for receiving supplier order files. Suppliers have only internet connectivity, and contracts require them to allowlist fixed destination IP addresses. The retailer must also restrict source IPs to suppliers and store incoming files directly in Amazon S3. Which AWS design has the LEAST operational overhead?",
+        "options": [
+          "Use an internal Transfer Family SFTP endpoint and distribute private IPs.",
+          "Use internet-facing VPC-hosted SFTP with Elastic IPs and source restrictions.",
+          "Use the standard public Transfer Family SFTP endpoint and distribute resolved IPs.",
+          "Issue S3 presigned upload URLs and use them directly from SFTP clients."
+        ],
+        "rationales": [
+          "Private endpoint addresses are not directly reachable from internet-only suppliers.",
+          "An internet-facing VPC-hosted endpoint supports Elastic IPs and inbound network restrictions. Transfer Family integrates SFTP with S3.",
+          "A public endpoint's resolved addresses can change. It does not provide assigned fixed IPs for this contract.",
+          "An HTTPS URL is not an SFTP endpoint; it would require changing the client protocol."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Transfer Family エンドポイント方式",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transfer Family の VPC サーバー",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-22",
+      "task": "2.1",
+      "stem": "中央監査チームはすべての利用リージョンで、AWS Organizations の組織外へ今も利用できる権限を公開している S3 バケット、IAM ロール、KMS キーを調べたい。過去に実際のアクセスがなかった場合も検出が必要で、組織内の別アカウントへの共有は対象外である。適切な設計はどれか。",
+      "options": [
+        "各対象リージョンで組織を境界にした外部アクセス分析を構成する。",
+        "未使用アクセス分析を1リージョンで設定し、リソースポリシーで組織外に共有された項目だけを集計する。",
+        "CloudTrail の直近30日間のログで、組織外のアクセス成功だけを検索する。",
+        "アカウントを信頼境界とした外部アクセス分析で、組織内の他アカウントをすべて組織外とみなす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "設定上可能な組織境界外からのアクセスを分析する。実際に API が使われていることを前提にしない。",
+        "未使用アクセス分析は主体に付与した未使用権限などを扱い、指定の外部共有検出とは目的が異なる。",
+        "成功した利用は分かるが、まだ利用されていない許可を検出できない。",
+        "アカウント境界と組織境界は異なり、求められた外部判定と一致しない。"
+      ],
+      "en": {
+        "stem": "A central audit team must find S3 buckets, IAM roles, and KMS keys that currently allow access from outside its AWS Organizations organization in every Region in use. Detect permissions even if no external caller has exercised them. Sharing with other member accounts is out of scope. Which design is appropriate?",
+        "options": [
+          "Configure organization-scoped external access analysis in each applicable Region.",
+          "Configure an unused access analyzer in one Region and use it to collect only resources shared outside the organization.",
+          "Search the previous 30 days of CloudTrail logs only for successful external access.",
+          "Use account-scoped external access analysis and count every other member account as external to the organization."
+        ],
+        "rationales": [
+          "This detects possible access from outside the defined organization, without requiring actual API use.",
+          "Unused access analysis concerns unused permissions and similar findings about identities rather than this external sharing requirement.",
+          "This finds observed activity, not permissions that have never been used.",
+          "Account and organization boundaries differ, so the resulting classification does not match the requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Access Analyzer の分析範囲",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "リージョン別の Access Analyzer",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-08",
+      "task": "1.2",
+      "stem": "保守用エージェントが複数回の会話に対応する。一回の作業中の道具の応答はその会話だけで再利用し、担当者の回答形式の好みは次回の会話にも反映したい。担当者間の記憶混入を防ぎ、実行コンテナを毎回作り直せることも必要である。Amazon Bedrock AgentCore を使う構成はどれか。",
+      "options": [
+        "短期記憶も長期記憶も、会話ごとの sessionId で分ける。",
+        "短期記憶を担当者と会話で分け、好みは担当者単位の長期記憶にする。",
+        "共有の actorId と sessionId を使い、会話の冒頭に担当者名を付ける。",
+        "会話と好みをコンテナのメモリに保持し、同一コンテナへ戻す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "会話だけに閉じた名前空間では、次回に別の識別子を使うと好みを引き継げない。",
+        "短期イベントは担当者と会話で分け、好みは担当者単位で次の会話に引き継ぐ。アプリ側は認証済み身元から識別子を決める。",
+        "全担当者を同じ識別子で扱うと、保存先で担当者や会話を分離できない。",
+        "コンテナを作り直すと消える状態に依存するため、再利用要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A maintenance agent handles repeated conversations. Tool results from one job should be reused only within that conversation, but a technician's preferred response format should carry over to future conversations. State must not mix between technicians, and execution containers must be replaceable. Which Amazon Bedrock AgentCore design meets these requirements?",
+        "options": [
+          "Scope short- and long-term memory by the conversation's session ID.",
+          "Scope short-term memory by actor and session, and preferences by actor.",
+          "Use a shared actor and session ID, identifying technicians in conversation text.",
+          "Keep conversations and preferences in process memory and reuse the same container."
+        ],
+        "rationales": [
+          "A namespace limited to one session would not preserve preferences in a new session with a different identifier.",
+          "Short-term events are scoped to the technician and conversation; preferences can persist across conversations per technician. The application maps authenticated identities to identifiers.",
+          "Shared identifiers prevent the data store from separating technicians and conversations.",
+          "Depending on process memory loses the state when a container is replaced."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AgentCore Memory の編成",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-organization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Memory の種類",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-types.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-58",
+      "task": "4.3",
+      "stem": "出版社の管理APIは複数AZの Application Load Balancer 上で稼働している。一つの AZ でだけ依存サービスへの通信が不安定だが、ターゲットの簡易チェックは成功する。残りの AZ で負荷を処理できることは検証済みで、既存の URL を変えず一時的に障害 AZ から新しいトラフィックを遠ざけたい。どの方法が適切か。",
+      "options": [
+        "影響を受けた AZ の健全性が確認できないまま、当該 AZ のみに負荷を集中させる。",
+        "AWS FIS の実験で障害AZの全依存サービスを一斉に停止し、それを緊急の経路変更に利用する。",
+        "Amazon Route 53 のリージョン間切替で本番リージョン全体を停止し、新しい公開URLを発行する。",
+        "ロードバランサーで ARC zonal shift を開始し、問題の AZ を一時的に除外する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "障害境界へトラフィックを集中することは要求と逆である。",
+        "FIS は障害試験で、既に障害中の AZ を対象資源から除外する経路制御ではない。",
+        "影響は一つのAZで、リージョン全体を変更したりURLを変えたりする必要はない。",
+        "同一リージョン内の一時的なゾーン切替に使える。残りのAZの容量を事前確認し、既存接続が即時に全て終わるとは見なさない。"
+      ],
+      "en": {
+        "stem": "A publisher runs an administrative API behind an Application Load Balancer across AZs. A dependency is unreliable only in one AZ, but elementary target checks still pass. The remaining AZs have tested capacity. Keep the URL and temporarily steer new traffic away from the impaired AZ. Which approach is appropriate?",
+        "options": [
+          "Concentrate all load in the affected AZ before confirming its health.",
+          "Use AWS FIS to stop every dependency in the impaired AZ and treat this as emergency routing control.",
+          "Stop the entire Region using Amazon Route 53 Regional failover, and publish a new public URL.",
+          "Use ARC zonal shift on the load balancer to temporarily avoid the impaired AZ."
+        ],
+        "rationales": [
+          "Sending traffic into the failure boundary is the opposite of the requirement.",
+          "FIS injects faults for experiments; it is not a routing control to exclude an already impaired AZ.",
+          "A single-zone impairment does not require changing the entire Region or the URL.",
+          "Zonal shift supports temporary avoidance within one Region. Prepare remaining-zone capacity and do not assume existing connections terminate immediately."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ALB のゾーンシフト",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/zonal-shift.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC zonal shift の仕組み",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-67",
+      "task": "5.2",
+      "stem": "環境変数が不足して ECS のローリング更新で新版タスクが何度も起動に失敗した。現在のローリング方式を維持し、更新を失敗と判定して直近の正常版に自動で戻したい。どの設定か。",
+      "options": [
+        "CodeDeploy のブルー／グリーンに切り替え、旧環境への復帰を構成する。",
+        "ローリング更新の前に最大稼働率を引き上げ、旧タスクの台数を維持する。",
+        "ECS のサーキットブレーカーと完了済み版へのロールバックを有効にする。",
+        "ローリングを維持し、CPU過負荷の CloudWatch アラームだけをロールバック条件にする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "切替手段ではあるが、現行の ECS ローリング方式を変えない要件に反する。",
+        "追加で起動する枠は作れるが、更新失敗の確定と自動ロールバックの設定は別。",
+        "定常状態へ移れない更新を失敗にでき、以前に成功したデプロイへ戻せる。",
+        "CPU過負荷検出は有用だが、タスクが起動しない本件では条件を満たさず戻らない可能性がある。"
+      ],
+      "en": {
+        "stem": "During an ECS rolling update, tasks repeatedly fail to start because a required environment variable is missing. Keep rolling updates, fail the deployment, and automatically return to the most recent working version. Which configuration is appropriate?",
+        "options": [
+          "Switch to CodeDeploy blue/green and configure rollback to the old environment.",
+          "Increase the rolling maximum percentage and retain capacity from previous tasks.",
+          "Enable the ECS deployment circuit breaker and rollback to a completed deployment.",
+          "Keep rolling deployments, with only a high-CPU CloudWatch alarm triggering rollback."
+        ],
+        "rationales": [
+          "This is a deployment approach, but it changes the required ECS rolling mechanism.",
+          "This makes room to start more tasks but does not fail and automatically roll back the deployment.",
+          "An update that cannot reach steady state can fail and return to an earlier completed deployment.",
+          "High CPU can be useful, but these tasks never start, so that alarm may not detect the deployment failure."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ECS circuit breaker",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS デプロイ失敗検出",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-failure-detection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-26",
+      "task": "2.2",
+      "stem": "暗号化用の KMS キーに取り込んだ鍵素材が期限切れになり、保管中の暗号文が読めなくなった。元の鍵素材は別の承認済み保管先に残っている。再発防止と既存暗号文の復旧に必要な二つの策はどれか。",
+      "options": [
+        "同じ KMS キーへ、期限切れになった元の鍵素材を再度取り込む。",
+        "有効期限を監視し、期限前の対応手順と元素材の保管を維持する。",
+        "同じ別名の新しいKMSキーを作り、無関係な素材で既存の暗号文を復号する。",
+        "旧KMSキーを直ちに削除し、復旧時まで別名だけ保持する。",
+        "期限切れの素材はKMSが自動で元の値を生成して再投入するので、通知だけを無視する。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "既存の暗号文には、暗号化時の鍵と素材が必要。",
+        "有効期限の通知と元素材の保管を組み合わせて、失効前に再取り込みを準備できる。",
+        "別名が同じでも鍵や素材が一致しない。",
+        "復号に必要なキーの識別情報を失うため、復旧を不可能にし得る。",
+        "KMSは元の外部素材を再作成できない。"
+      ],
+      "en": {
+        "stem": "Imported key material for a KMS encryption key expired, leaving retained ciphertext unreadable. The original material remains in approved separate storage. Which TWO steps recover existing ciphertext and help prevent recurrence?",
+        "options": [
+          "Reimport the original expired material into the same KMS key.",
+          "Monitor material expiration and maintain a pre-expiry procedure and a protected copy of the material.",
+          "Create a new KMS key with the same alias and decrypt old ciphertext using unrelated material.",
+          "Delete the old KMS key and retain only its alias until recovery.",
+          "Ignore the expiry because KMS regenerates and reloads identical key material automatically."
+        ],
+        "rationales": [
+          "Existing ciphertext depends on the original KMS key and material.",
+          "Alarms and retained original material support timely reimport.",
+          "An alias cannot make a different key and material equivalent.",
+          "Deleting the key can remove the ability to recover the ciphertext.",
+          "KMS does not regenerate the original external material."
+        ]
+      },
+      "sources": [
+        {
+          "title": "KMS インポート素材の保護",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/import-keys-protect.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "インポート素材の有効期限アラーム",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/imported-key-material-expiration-alarm.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-59",
+      "task": "4.3",
+      "stem": "チケット販売の SaaS で、イベント主催者の一つが持つ極端な負荷が、共用 DB の枯渇を通して他の全主催者の受付に影響する。同じ公開 URL を維持しながら、アプリ独自の障害境界を作り、拡大時は一つの境界に顧客を無制限に追加しない設計を採る。どの方法が適切か。",
+      "options": [
+        "アプリの計算処理だけ複数セルへ分け、すべてを現在の共用DBに接続する。",
+        "主催者 ID で独立セルへ振り分け、状態を共有せず、容量はセル追加で拡張する。",
+        "一つの巨大なセルだけを使用し、同時処理数を増やすことで顧客間の障害を分離する。",
+        "全要求をランダムにどのセルへ送っても、各セルで同じ主催者の状態を書き込まずに一貫して処理できると仮定する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "枯渇を起こした共通ストレージが全セルに影響するため、目的の障害境界を作れない。",
+        "問題が発生した主催者とそのセルの影響を他セルに広げにくい。共用する入口には重い処理やDBを集めず、共用部分の設計も検証する。",
+        "処理量が増えるだけで、枯渇時の影響を閉じ込める境界がない。",
+        "状態を適切に保持するセルへ決定的に振り分ける必要があり、無条件のランダム配分では成立しない。"
+      ],
+      "en": {
+        "stem": "In a ticketing SaaS platform, one organizer creates extreme demand and exhausts a shared database, affecting every organizer. Keep the same public URL, establish application-level fault boundaries, and do not put unlimited customers into one boundary as demand grows. Which design is appropriate?",
+        "options": [
+          "Divide compute across cells while keeping the current database shared by all of them.",
+          "Route by organizer ID to independent cells with isolated state, adding cells for capacity.",
+          "Keep one large cell and add concurrency to isolate failures among customers.",
+          "Route every request randomly to any cell and assume consistent organizer state without writing it in each cell."
+        ],
+        "rationales": [
+          "Exhaustion of the shared state store would still affect every cell, defeating the intended isolation.",
+          "A fault associated with one organizer and cell is less likely to spread. Keep heavy processing and shared database state out of the common entry point, and validate its design.",
+          "Higher capacity alone does not create fault boundaries.",
+          "Stateful requests need deterministic routing to an appropriate cell. Unconditional random routing does not provide this."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Well-Architected 障害隔離",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10-bp03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "セル設計",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/cell-design.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-54",
+      "task": "4.2",
+      "stem": "顧客台帳の DynamoDB 項目をバッチ処理が誤って多数削除した。ポイントインタイムリカバリ（PITR）は有効で、削除前の時刻は利用可能な範囲内にある。旧テーブルを証拠として残しながら、当時の台帳を新しいテーブルで復元したい。以前は Streams から更新を処理し、TTL で期限切れ項目を削除していた。二つの作業はどれか。",
+      "options": [
+        "Streams・TTL 等を設定し直し、検証後に新しいテーブルとストリームへ切り替える。",
+        "復元先の名前が変わっても以前のストリーム ARN とアプリ設定をそのまま用い、再接続を確認しない。",
+        "削除直前の検証済み時刻を指定して、新しいテーブル名へ PITR 復元する。",
+        "PITR を無効にして、削除した項目が DynamoDB Streams に永続的に残ることを頼りにする。",
+        "元のテーブル名を復元先に指定して現在の状態を上書きする。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "ストリームやTTL等は自動復元されない。テーブルとストリームの識別子も確認する。",
+        "新テーブルに作るストリームは異なる識別子となり、参照設定の確認が必要。",
+        "PITR復元は元テーブルの巻き戻しではなく、選んだ時刻から新テーブルを作るため、旧テーブルを残せる。",
+        "ストリームは永続バックアップではなく、削除前の時点を再現する手段としてPITRを使う。",
+        "DynamoDBの復元先は新しいテーブルであり、既存テーブルを直接上書きできない。"
+      ],
+      "en": {
+        "stem": "A faulty batch deleted many items from a DynamoDB customer register. Point-in-time recovery (PITR) is enabled, and the pre-deletion time is within the restorable range. Keep the original table as evidence, and make the earlier data available in a new table. The original used Streams for change processing and TTL to expire records. Which TWO actions are needed?",
+        "options": [
+          "Reconfigure settings such as Streams and TTL, then switch to the new table and stream after validation.",
+          "Reuse the old stream ARN and application settings unchanged and skip reconnect verification.",
+          "Restore to a verified moment just before the deletion under a new table name.",
+          "Disable PITR and rely on DynamoDB Streams retaining all deleted items permanently.",
+          "Restore to the original name and overwrite the current table state."
+        ],
+        "rationales": [
+          "These settings are not carried over automatically; verify new table and stream identifiers as well.",
+          "The new table's stream has a different identifier, so update and verify the references.",
+          "PITR creates a new table rather than rewinding the original, so the old table can be retained.",
+          "A stream is not a permanent backup. PITR is the mechanism for restoring the prior point in time.",
+          "DynamoDB restores to a new table and does not overwrite an existing table."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB テーブルの復元",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/pointintimerecovery_restores.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "PITR 復元時の設定",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-pitr-recovery-table-restore.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-44",
+      "task": "3.2",
+      "stem": "工場の高頻度 TCP 収集アプリを Network Load Balancer（NLB）で2つのAZに配置している。両AZのターゲットに十分な台数があり、クライアントが入る NLB ノードから別AZのターゲットへ送る通信が、AZ間転送費の大きな部分を占める。別AZのNLBノードに接続するクライアントも存在する。データ転送費を評価し、対象の通信を減らすにはどの施策が適切か。",
+      "options": [
+        "一方のAZのターゲットをすべて削除すれば、残るNLBノードとクライアントの通信は常に同一AZになるとみなす。",
+        "クロスゾーン負荷分散を有効にし続ける。Application Load Balancer と同じように、NLBと対象間のクロスゾーン転送が無償になるとみなす。",
+        "対象グループのクロスゾーン負荷分散を停止し、各 AZ の処理容量を確認する。",
+        "NLB のアイドルタイムアウトだけを長くし、通信のAZ境界が変わったとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "NLBノードまでのクライアント経路を変えるものではなく、複数AZの稼働も損なう。",
+        "NLB におけるAZ間経路の料金は ALB と同じ前提ではない。",
+        "ターゲットへの経路は同一AZに寄るが、クライアントからNLBノードの経路まで自動で変えるわけではない。AZ単位の処理余力を確認する。",
+        "接続時間の設定は、どのAZのターゲットを選ぶかを決めない。"
+      ],
+      "en": {
+        "stem": "A high-throughput TCP data collector uses a Network Load Balancer (NLB) in two AZs. Each AZ has sufficient targets. Traffic from the NLB node to targets in the other AZ makes up a large part of inter-AZ transfer charges. Some clients also connect to NLB nodes in a different AZ. Which action evaluates and reduces the targeted transfer cost?",
+        "options": [
+          "Delete all targets in one AZ and assume the remaining client-to-NLB connections will always be local to each client.",
+          "Leave cross-zone load balancing on and assume the NLB target path is free across AZs, as with an Application Load Balancer.",
+          "Disable target-group cross-zone balancing and confirm capacity in each AZ.",
+          "Increase only the NLB idle timeout and treat it as a change to AZ routing."
+        ],
+        "rationales": [
+          "This cannot ensure local client-to-node flows and reduces multi-AZ operation.",
+          "NLB inter-AZ traffic should not be costed using ALB assumptions.",
+          "Targets are selected locally, but this does not automatically change which load balancer nodes clients reach. Validate capacity per AZ.",
+          "Connection timeout does not determine a target's AZ."
+        ]
+      },
+      "sources": [
+        {
+          "title": "NLB ターゲットグループのクロスゾーン設定",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS NLB の転送費最適化",
+          "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/optimizing-data-transfer-costs-when-using-aws-network-load-balancer/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-20",
+      "task": "2.1",
+      "stem": "外部の GitHub Actions から通常環境と本番環境の AWS ロールを分ける。本番ロールは特定リポジトリの本番環境を宣言したワークフローだけが引き受ける。長期間のAWSキーを保存しない。二つの設定はどれか。",
+      "options": [
+        "GitHub の OIDC プロバイダーを登録し、STS の Web Identity フェデレーションを使う。",
+        "リポジトリ単位のアクセスキーを恒久的なシークレットに保存する。",
+        "STS 向け aud だけを検査し、発行元の sub を不問にする。",
+        "GitHub の利用者名をアプリ側で読み取り、ロールの AWS 信頼ポリシーでは条件を付けない。",
+        "本番ロールの信頼ポリシーを、STS の aud と指定リポジトリ・環境の sub に絞る。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "検証済みトークンを短期認証情報に交換する。",
+        "長期間のAWSキーを持たない要件と矛盾する。",
+        "aud は対象 API であり、当該リポジトリと環境の識別には sub の制限も必要。",
+        "ロール引き受け時点で条件を強制できない。",
+        "対象のトークンを条件で識別し、ワイルドカードによる広い引き受けを避ける。"
+      ],
+      "en": {
+        "stem": "GitHub Actions uses separate AWS roles for ordinary and production environments. Only workflows from one repository referencing its production environment may assume the production role. Do not store long-lived AWS keys. Which TWO settings meet the requirements?",
+        "options": [
+          "Register the GitHub OIDC provider and use STS web identity federation.",
+          "Store a repository-specific access key in a long-lived secret.",
+          "Check only the STS audience and accept any issuer subject.",
+          "Read a GitHub username only in the application and leave the AWS role trust unconstrained.",
+          "Restrict the production role trust to the STS audience and the specific repository/environment subject."
+        ],
+        "rationales": [
+          "A verified OIDC token can be exchanged for temporary credentials.",
+          "This conflicts with the no-long-lived-key requirement.",
+          "Audience does not identify the precise repository and environment; constrain the subject too.",
+          "This fails to enforce the conditions when assuming the role.",
+          "Token conditions identify the authorized workload without a broad trust wildcard."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM OIDC フェデレーション",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM GitHub 信頼条件の検証",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-17",
+      "task": "1.5",
+      "stem": "気象会社が Amazon S3 上の自社管理 Apache Iceberg テーブルを Amazon Athena エンジン3で更新している。修正後も過去の速報値を30日間だけ SQL で再現し、監査では当時の厳密なバージョンを指定する。30日を過ぎた履歴を不要に保持したくない。二つの対策はどれか。",
+      "options": [
+        "書き換えのたびに S3 上の置換前データファイルをただちに個別削除する。",
+        "発表時に対応する Iceberg スナップショットIDを記録し、監査時は FOR VERSION AS OF で参照する。",
+        "S3 バージョニングだけを設定すれば、Athena は Iceberg スナップショットがなくても旧バージョンを SQL から自動選択する。",
+        "保持設定で直近30日分のスナップショットを残し、VACUUM で保持条件を外れたスナップショットや不要ファイルを整理する。",
+        "スナップショットの保持時間を監査期間より短くし、期限切れ後の参照は Athena のクエリ履歴で復元する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "有効なスナップショットが古いデータファイルを参照している可能性がある。個別削除は監査用の読み取りを壊す。",
+        "スナップショットIDは発表時の特定のテーブル状態を識別するため、後から同じバージョンを指定できる。",
+        "S3 のオブジェクト世代と Iceberg のテーブル全体の整合したバージョンは別である。",
+        "履歴の参照に必要なスナップショットを残し、保持対象外の履歴と不要ファイルを Iceberg の操作として整理できる。",
+        "スナップショットを期限切れにすると、その状態にはタイムトラベルできない。クエリ履歴はテーブルの旧データを維持しない。"
+      ],
+      "en": {
+        "stem": "A weather company updates a self-managed Apache Iceberg table on Amazon S3 with Athena engine version 3. It must reconstruct preliminary published figures with SQL for 30 days and identify the exact version during an audit. It should not retain unnecessary history past 30 days. Which TWO actions meet these requirements?",
+        "options": [
+          "After every rewrite, immediately delete the replaced S3 data files individually.",
+          "Record the Iceberg snapshot ID at publication and query it with FOR VERSION AS OF during an audit.",
+          "Enable only S3 Versioning so Athena automatically selects old versions through SQL without an Iceberg snapshot.",
+          "Configure retention for the last 30 days of snapshots and use VACUUM to clean up out-of-retention snapshots and unneeded files.",
+          "Set snapshot retention below the audit window and use Athena query history to restore expired versions."
+        ],
+        "rationales": [
+          "A retained snapshot might reference an old file. Individually deleting it can break audit reads.",
+          "A snapshot ID identifies the exact table state at publication.",
+          "Object versions in S3 are not the same as a consistent table version in Iceberg.",
+          "Keep required snapshots and use Iceberg cleanup for expired history and unneeded files.",
+          "You cannot time travel to expired snapshots. Query history does not retain the table's historical data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Athena Iceberg 履歴クエリ",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-time-travel-and-version-travel-queries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena VACUUM",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/vacuum-statement.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-46",
+      "task": "3.3",
+      "stem": "経理部は Savings Plans 購入後もオンデマンド費用が残ると気付いた。追加契約を検討する前に、契約の一時間あたりの約束額が使い切られているかと、割引を適用できる使用量のうちどの部分が対象になったかを分けて確認したい。確認すべき二つの値はどれか。",
+      "options": [
+        "カバレッジレポートで、適用可能な費用のうち割引を受けた割合を確認する。",
+        "CloudWatch の CPU 利用率から契約費が使用された割合を計算する。",
+        "カバレッジが低いため、適用可能な使用の内訳や契約利用率を調べずに新しい契約を購入する。",
+        "利用率レポートで、購入済みの約束額のうち実際の使用へ適用された割合を確認する。",
+        "利用率レポートの分母を、オンデマンドを含む全使用コストと見なす。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "カバレッジは既存の使用にどこまで適用されたかを測る。購入済み契約が使い切られたことを直接示さない。",
+        "CPU 指標は契約の消化実績を示さない。",
+        "契約と使用の種類や時間が合わない場合もあり、カバレッジだけで追加購入を決めない。",
+        "利用率の分母は購入済みコミットメント。既存の約束額のうち利用されていない部分を見分ける。",
+        "約束額をどれだけ使用したかと、対象使用コストのどれだけをカバーしたかは別の比率。"
+      ],
+      "en": {
+        "stem": "Finance still sees On-Demand charges after purchasing Savings Plans. Before adding a commitment, it needs to distinguish whether it uses the hourly amount already committed and what portion of eligible usage costs receives the discount. Which TWO values should it review?",
+        "options": [
+          "Check the coverage report for the eligible usage cost receiving the discount.",
+          "Derive the portion of commitment used from CloudWatch CPU utilization.",
+          "Buy a new commitment on low coverage without checking eligible usage or utilization.",
+          "Check the utilization report for the share of purchased commitment applied to usage.",
+          "Treat total usage cost including On-Demand as the denominator of utilization."
+        ],
+        "rationales": [
+          "Coverage measures how much eligible usage receives the discount, not how much of the purchased commitment was consumed.",
+          "CPU usage does not measure financial commitment consumption.",
+          "Mismatch by time or type can matter; coverage alone does not justify buying more.",
+          "The denominator is purchased commitment, revealing the unused portion of existing commitments.",
+          "Commitment consumed and eligible spend covered are different ratios."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Savings Plans 利用率",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/ce-sp-usingPR.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans カバレッジ",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/ce-sp-usingCR.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-27",
+      "task": "2.2",
+      "stem": "決済サービスが、自社で暗号ユーザーを管理する専用ハードウェアで署名しなければならない。既製のアプリは PKCS #11 で暗号装置を利用し、AWS KMS の API へ作り替えられない。1つのアベイラビリティーゾーンの停止後も継続できることが必要で、通常の処理量は1台でまかなえる。最も適切なのはどれか。",
+      "options": [
+        "CloudHSM を同じ AZ に2台置き、PKCS #11 で接続する。",
+        "秘密鍵を S3 に暗号化して保管し、起動時にアプリへ読み込む。",
+        "CloudHSM を別々の AZ に置き、PKCS #11 で接続する。",
+        "標準の KMS キーを作り、既存の PKCS #11 で KMS に接続する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "同じ AZ に複数置いてもその AZ の障害には耐えない。別 AZ を設計に含める。",
+        "アプリ側で秘密鍵を扱い、専用ハードウェアで署名する条件を満たさない。",
+        "HSM ユーザーと鍵の管理ができ、既存インターフェイスに対応する。各 AZ に配置すれば単一 AZ の停止で全ての HSM を失わない。",
+        "CloudHSM のクライアントライブラリと KMS API は別のインターフェイスであり、既存アプリの要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A payments service must sign on dedicated cryptographic hardware where it administers crypto users. The packaged app uses PKCS #11 and cannot be rewritten to call the AWS KMS API. It must continue after losing one Availability Zone; one device has enough capacity for the normal workload. Which design is MOST appropriate?",
+        "options": [
+          "Place two CloudHSM devices in one AZ and connect via PKCS #11.",
+          "Store the key encrypted in S3 and load it into the application at startup.",
+          "Place CloudHSM devices in different AZs and connect via PKCS #11.",
+          "Create a standard KMS key and connect with the existing PKCS #11 interface."
+        ],
+        "rationales": [
+          "Two devices in one AZ still share its failure boundary; another AZ must be included in the design.",
+          "This uses the key in the application rather than signing on dedicated hardware.",
+          "This supports administering HSM users and keys and the existing interface. Separate AZs avoid losing every HSM in a single AZ outage.",
+          "The CloudHSM client library and KMS APIs are different interfaces."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudHSM クライアントで鍵を利用",
+          "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/create-apps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudHSM の高可用性",
+          "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-high-availability-load-balancing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-55",
+      "task": "4.2",
+      "stem": "動画サイトは Valkey を使う ElastiCache Global Datastore を二リージョンに持つ。主リージョンが長期停止した。待機側で書き込みを再開したいが、データのわずかな巻き戻りは許容し、リージョン内とリージョン間で自動切替が異なる点を復旧手順に反映する。適切な対応はどれか。",
+      "options": [
+        "リージョン内の自動切替を有効にしていれば、別リージョンが必ず自動昇格するまで待つ。",
+        "昇格せずに待機側の読み取り接続先へ書き込む。",
+        "待機クラスターを昇格し、確認後に書き込み先を切り替える。",
+        "主リージョンが停止していても、新旧リージョンへすべての書き込みを同時に送る。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "リージョン内の自動切替設定は他リージョンの昇格を自動化しない。",
+        "セカンダリを読み書きできる主系に変更する手順が必要。",
+        "リージョン間の複製は非同期であり、リージョン内の自動切替とは別にロールの変更が要る。",
+        "単一の書き込み主系の復旧手順と異なり、両方での受理を当てにできない。"
+      ],
+      "en": {
+        "stem": "A video site runs ElastiCache Global Datastore for Valkey across two Regions. The primary Region has a prolonged outage. Resume writes in the standby Region, with some data loss acceptable. Distinguish local from cross-Region failover behavior. Which action is appropriate?",
+        "options": [
+          "Wait for automatic cross-Region promotion because local automatic failover is enabled.",
+          "Write to the secondary reader endpoint without promotion.",
+          "Promote the secondary cluster, then verify it and redirect writes.",
+          "Send every write to both old and new Regions simultaneously despite the primary outage."
+        ],
+        "rationales": [
+          "Local automatic failover does not automate promotion in a different Region.",
+          "Changing the endpoint alone does not make the secondary a writable primary.",
+          "Inter-Region replication is asynchronous, and promotion is separate from automatic failover within a Region.",
+          "This does not recover a single current writer and cannot guarantee both accept writes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ElastiCache Global Datastore の制約",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Getting-Started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Datastore の昇格",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Console.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-75",
+      "task": "5.4",
+      "stem": "Systems Manager Automation の定型設定を800資源へ展開する。初期の設定不良が全体へ広がらないよう、同時に処理する資源数と、失敗後に新規投入を止める条件の両方を設定する。すでに実行中の処理が停止されるとは見なさない。どの設定か。",
+      "options": [
+        "作業開始の承認だけを得れば、初期失敗の件数に応じて自動で停止する。",
+        "最大並列度だけを設定し、失敗しても設定なしで残り資源への適用が必ず止まると見なす。",
+        "Automation のレート制御で同時実行数とエラーしきい値を別々に設定する。",
+        "イベントログの保持を短くし、実行中の対象数を減らす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "承認は開始条件であり、実行中の配布量や失敗数の制御ではない。",
+        "並列数と失敗の停止条件は異なる。",
+        "並列数を制限し、しきい値を超えたら他の対象への新しいディスパッチを止める。処理中の分の結果も追跡する。",
+        "ログ保持の変更は実行レートに影響しない。"
+      ],
+      "en": {
+        "stem": "An approved Systems Manager Automation runbook will change 800 resources. To limit the impact of an early issue, constrain the concurrently managed resources and stop dispatching new operations after a failure threshold. Do not assume already-running operations are canceled. Which configuration meets these requirements?",
+        "options": [
+          "Use only pre-execution approval and assume it automatically stops the rollout according to early failure counts.",
+          "Set only a concurrency limit and assume new operations always stop on failures without a threshold.",
+          "Configure concurrency and an error threshold separately in Automation rate controls.",
+          "Shorten audit log retention to reduce the number of concurrent targets."
+        ],
+        "rationales": [
+          "Approval gates starting the work, not in-flight rate or failure limits.",
+          "Concurrency does not define the error threshold.",
+          "Concurrency limits parallel operations; the threshold stops new dispatches. Track results of operations already in flight.",
+          "Retention settings do not affect execution rate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Systems Manager Automation のレート制御",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager Automation",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-53",
+      "task": "4.1",
+      "stem": "映像スタジオはオンプレミスの NetApp ONTAP から Amazon FSx for NetApp ONTAP へ大規模ボリュームを移す。データは既に重複排除・圧縮されており、その利点を転送でも使いたい。切替までは元で書き込みを続け、最終更新後にだけ移行先を新しい書き込み先として公開する。二つの策はどれか。",
+      "options": [
+        "元を停止して最後の差分を確認後、複製関係を解除して移行先へ切り替える。",
+        "NetApp SnapMirror で初回と増分を転送し、圧縮・重複排除を維持する。",
+        "複製の初回実行中に移行先を書き込み可能にして、両方への書き込みを許可する。",
+        "全ファイルを S3 へ読み出して再構成し、ネットワーク転送でも元の圧縮・重複排除の状態を確実に保つ。",
+        "稼働中の元に対する最後の差分は確認せず、最初のコピーの完了だけでクライアントを切り替える。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "最終転送後に移行先を開放することで、書き込み元が競合したり、元で受理した最新の変更を失ったりする危険を抑える。",
+        "同方式は重複排除・圧縮済みブロックの状態を保った転送に対応し、毎回の全量転送を必要としない。",
+        "二つの書き込み元へ分けると差分が競合し、安全な移行手順にならない。",
+        "ファイルを論理的に読み書きする方式は、ONTAPのブロック効率化状態を保持する SnapMirror の転送と異なる。",
+        "初回コピー後に受理した元の更新が反映されない可能性がある。"
+      ],
+      "en": {
+        "stem": "A video studio moves a large volume from on-premises NetApp ONTAP to Amazon FSx for NetApp ONTAP. Data is already deduplicated and compressed, and the transfer should benefit from that. Continue source writes until cutover and expose the destination as the new write target only after the final update. Which TWO steps are appropriate?",
+        "options": [
+          "Stop source writes, verify the final update, break the relationship, and switch clients.",
+          "Use NetApp SnapMirror for initial and incremental copies preserving data reduction.",
+          "Make the target writable during initial replication and allow both sides to take writes.",
+          "Read all files into S3 and rebuild them, assuming this preserves the source's block-level deduplication and compression during transfer.",
+          "Redirect clients when the first copy ends without checking for final source changes."
+        ],
+        "rationales": [
+          "Switching after the final transfer limits dual-writer conflicts and loss of recent accepted changes.",
+          "SnapMirror preserves data-reduction efficiencies in transfer and does not require repeated full copies.",
+          "Two writers may generate conflicting changes and cannot ensure a controlled cutover.",
+          "Logical file copies do not provide SnapMirror's preservation of ONTAP data-reduction properties in flight.",
+          "Writes accepted after the initial copy may be absent."
+        ]
+      },
+      "sources": [
+        {
+          "title": "FSx for ONTAP への SnapMirror 移行",
+          "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/migrating-fsx-ontap-snapmirror.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for ONTAP データ移行",
+          "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/migrating-fsx-ontap.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-71",
+      "task": "5.3",
+      "stem": "アプリの遅延とエラー率の個別アラームは調査のため残したいが、当番への通知は両方が同時に異常のときだけにしたい。さらに保守中を表すアラームが有効なら、当番への通知アクションだけを抑止し、個々の状態は評価し続ける。適切なのはどれか。",
+      "options": [
+        "AND の複合アラームで通知する。保守はダッシュボード上で状態だけ示す。",
+        "OR の複合アラームで通知し、保守を示すアラームでアクションを抑止する。",
+        "個別アラームの通知を保守時だけ抑止し、両方の状態は組み合わせない。",
+        "AND の複合アラームに通知を付け、保守アラームでアクションを抑止する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "AND は適切だが、表示だけでは保守時の通知アクションを抑止しない。",
+        "保守抑止は適切だが、OR では一方の異常だけでも通知する。",
+        "保守以外では片方の異常でも通知されるため、両方が異常のときだけの条件を満たさない。",
+        "個別監視を維持しつつ、通知時の組み合わせと抑止条件を分けられる。"
+      ],
+      "en": {
+        "stem": "An application must keep individual latency and error-rate alarms for investigation but page the on-call engineer only when both are in alarm. An active maintenance alarm must suppress paging actions without stopping state evaluation. Which design is appropriate?",
+        "options": [
+          "Page on an AND composite alarm and display maintenance status only on the dashboard.",
+          "Page from an OR composite alarm and suppress actions using the maintenance alarm.",
+          "Suppress paging on individual alarms during maintenance without combining alarm states.",
+          "Page on an AND composite alarm and suppress actions during maintenance."
+        ],
+        "rationales": [
+          "AND is appropriate, but a status display does not suppress paging actions.",
+          "Suppression is appropriate, but OR pages on just one underlying alarm.",
+          "Outside maintenance, either alarm could still page, violating the AND condition.",
+          "This separates individual evaluation from the combined notification and suppression behavior."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch 複合アラーム",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch 通知抑止",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-suppression.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-16",
+      "task": "1.4",
+      "stem": "保守用の EC2 は新規 IPv6 専用サブネットから、インターネット上にある IPv6 対応の更新サーバーに接続する。戻り通信は通すが、インターネット側から新しい接続を開始させない。既存の IPv4 サブネットの既定経路は変更せず、新規サブネットの IPv6 を許可する。どの構成が適切か。",
+      "options": [
+        "新規サブネットの ::/0 を出口専用インターネットゲートウェイへ向ける。",
+        "既存 IPv4 の 0.0.0.0/0 を共用し、IPv6 の既定経路は作成しない。",
+        "新規サブネットの ::/0 を S3 ゲートウェイエンドポイントへ向ける。",
+        "外部 IPv6 アドレスへの ::/0 を NAT64 の経路へ向ける。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "出口専用の装置は IPv6 の外向き接続と応答を通し、インターネット側が開始した接続を受け付けない。IPv4 の経路を変更する必要はない。",
+        "0.0.0.0/0 は IPv4 にのみ一致し、IPv6 の ::/0 の代わりにならない。",
+        "S3 のゲートウェイエンドポイントは任意のインターネット上のサーバーへの出口ではない。",
+        "NAT64 は IPv6 側のワークロードを IPv4 宛てに接続するための変換で、ネイティブ IPv6 宛ての出口とは異なる。"
+      ],
+      "en": {
+        "stem": "Maintenance EC2 instances in a new IPv6-only subnet must contact an IPv6-enabled update server on the internet. Allow response traffic but prevent internet hosts from initiating new connections. Keep the routes in the existing IPv4 subnets unchanged. Which design enables IPv6 for the new subnet?",
+        "options": [
+          "Route ::/0 for the new subnet to an egress-only internet gateway.",
+          "Keep the existing IPv4 default route without adding an IPv6 route.",
+          "Route the new subnet's ::/0 to an S3 gateway endpoint.",
+          "Use the NAT64 path for ::/0 to reach the public IPv6 server."
+        ],
+        "rationales": [
+          "An egress-only internet gateway permits IPv6 outbound connections and their replies while preventing connections initiated by the internet. No IPv4 route change is needed.",
+          "0.0.0.0/0 matches IPv4 only, not IPv6.",
+          "An S3 gateway endpoint does not provide access to arbitrary internet hosts.",
+          "NAT64 is for connecting IPv6 workloads to IPv4 destinations, not a native IPv6 internet exit."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC 出口専用インターネットゲートウェイ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC の経路表の例",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-table-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-50",
+      "task": "4.1",
+      "stem": "小売の会計処理を Oracle から Amazon RDS for PostgreSQL へ移す。移行期限を決める前に、ストアドプロシージャ、型、組み込み機能のうち自動変換できないものを特定する。DMS で表の明細を転送する工程は別途計画済みである。適切な進め方はどれか。",
+      "options": [
+        "DMS の全件ロードだけを行えば、すべてのプロシージャも同時に等価な PostgreSQL へ変換されると仮定する。",
+        "PostgreSQL を空で始め、Oracle のソースコードは変換せず、ストアドプロシージャを初回実行時に自動生成させる。",
+        "表の行数が一致すれば、ストアドプロシージャの動作も同じと判断する。",
+        "DMS Schema Conversion の評価を行い、変換できない定義を特定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "データ転送は異種エンジンのプログラム部品の移植や検証の代わりではない。",
+        "対象エンジンはソース固有のコードの意味を自動的に移植しない。",
+        "行数の照合はデータ転送の補助であり、処理の意味やトランザクションの違いを確かめない。",
+        "異種エンジンの変換をレポートで把握できる。自動変換結果と手動対応の両方をレビューし、データ転送とは別に検証する。"
+      ],
+      "en": {
+        "stem": "A retailer is migrating accounting from Oracle to Amazon RDS for PostgreSQL. Before committing to a deadline, identify the stored procedures, data types, and built-ins that cannot be converted automatically. A DMS task to transfer table data is already planned separately. Which approach is appropriate?",
+        "options": [
+          "Use DMS full load alone and assume it also converts every stored procedure to equivalent PostgreSQL code.",
+          "Start with an empty PostgreSQL database and have the first procedure calls generate procedures from unchanged Oracle code automatically.",
+          "Treat matching row counts as proof that the stored procedures behave identically.",
+          "Run a DMS Schema Conversion assessment and identify objects requiring manual conversion."
+        ],
+        "rationales": [
+          "Moving table data is not equivalent to translating and testing program objects.",
+          "The target engine does not automatically preserve the semantics of source-specific code.",
+          "Row counts help assess data movement, not behavior or transaction differences.",
+          "The report identifies heterogeneous conversion work. Review the automated and manual changes independently of data transfer."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DMS の変換評価レポート",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS Schema Conversion",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-02",
+      "task": "1.1",
+      "stem": "医療予約の変更通知を、優先キューと通常キューから同一の AWS Lambda Event Function が処理する。どちらも通常の Amazon SQS イベントソースマッピング（キューから取得して関数を呼び出す設定）を使い、プロビジョンドポーラーは使わない。下流の予約APIを守るため、優先キューは関数の同時実行18、通常キューは6までに制限したい。関数には別の呼び出し元がなく、必要なリージョンの同時実行枠は十分ある。二つのキューが同時に上限に達しても、関数側の設定で絞られないようにする二つの変更はどれか。",
+      "options": [
+        "優先キューと通常キューのイベントソースマッピングの最大同時実行数を、それぞれ18と6にする。",
+        "通常キューで、バッチサイズを6、バッチ待機時間を0秒にすることで同時実行を6に制限する。",
+        "関数の予約済み同時実行数を24にする。",
+        "関数の予約済み同時実行数を18にし、通常キューは余った枠だけを利用させる。",
+        "同じ関数の別名にプロビジョンド同時実行数6を設定して、それを通常キューの最大同時実行数として使う。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "マッピングごとの最大同時実行数を設定すると、それぞれのイベントソースが並行して起動できる関数の実行数を上限内に抑えられる。",
+        "バッチサイズは一回の呼び出しにまとめるメッセージ数の設定であり、並行する呼び出しの数の上限ではない。",
+        "関数は合計24の枠を持つ。別の呼び出し元がなく、両マッピングの上限の合計も24なので、関数の予約済み枠自体による競合を避ける。",
+        "通常キューが優先キューより後から枠を使う保証はなく、両方が最大負荷のときに18+6の枠を確保できない。",
+        "プロビジョンド同時実行は起動済みの関数実行環境を準備する設定。通常キューの同時実行上限の代わりにならない。"
+      ],
+      "en": {
+        "stem": "A medical scheduling platform uses one AWS Lambda Event Function to process a priority queue and a regular queue. Both use standard Amazon SQS event source mappings, which poll a queue and invoke the function; neither uses provisioned pollers. To protect a downstream booking API, cap function concurrency at 18 from the priority queue and 6 from the regular queue. The function has no other invocation sources, and the Region has sufficient concurrency capacity. Which TWO changes also avoid throttling from the function's own settings if both queues reach their caps simultaneously?",
+        "options": [
+          "Set the event source mapping maximum concurrency to 18 for the priority queue and 6 for the regular queue.",
+          "Set the regular queue's batch size to 6 and batching window to zero to cap its concurrency at six.",
+          "Set the function's reserved concurrency to 24.",
+          "Set the function's reserved concurrency to 18 and let the regular queue consume only spare slots.",
+          "Set provisioned concurrency to 6 on an alias of the function and use that as the regular queue's concurrency limit."
+        ],
+        "rationales": [
+          "The mapping-specific setting caps concurrent function invocations driven by each event source.",
+          "Batch size sets the message count per invocation, not the number of invocations that can run simultaneously.",
+          "Twenty-four slots cover the sum of both mapping caps. With no other invocation sources, the function's reserved concurrency does not create a competing bottleneck.",
+          "The regular queue is not guaranteed to use slots only after the priority queue, and 18 cannot cover a simultaneous 18 plus 6.",
+          "Provisioned concurrency preinitializes execution environments; it is not a concurrency maximum for that queue."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Lambda SQS スケーリング",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Lambda 同時実行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-01",
+      "task": "1.1",
+      "stem": "学習管理SaaSが、800校の帳票生成を一つの Amazon SQS Standard キューに積んでいる。成績発表日に特定校のジョブが急増し、他校のジョブが長時間待たされる。学校によってジョブの処理時間も異なる。全ジョブを維持し、学校内の処理順序は不要である。学校ごとのキューや独自の割当処理を設けず、他校の待ち時間への影響を抑える変更はどれか。",
+      "options": [
+        "学校別に処理時間を計測して、キュー全体の可視性タイムアウトを長くする。",
+        "Standard の MessageGroupId に学校IDを設定する。",
+        "FIFO に切り替え、全校で共通の MessageGroupId にする。",
+        "SNS の購読条件で負荷の高い学校のジョブを除外する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "受信済みメッセージを再受信できない時間を変えるだけで、学校別の処理優先度は制御しない。",
+        "Standard の Fair Queues はグループ識別子から学校を区別し、処理中の件数が偏った学校の影響を抑える。順序や完全な隔離は保証しないため、順序不要の今回に適し、重複防止も引き続き必要。",
+        "全校を一つの FIFO グループにすると、学校間の並列処理を制約し、大量送信した学校の先行ジョブが他校を待たせる。",
+        "購読の選別は不要なイベントを除く設定で、全ジョブを保持する要件に反する。"
+      ],
+      "en": {
+        "stem": "An education SaaS platform queues report-generation jobs for 800 schools in one Amazon SQS Standard queue. When grades are released, a surge from one school delays jobs for others. Processing duration also varies by school. Keep every job; in-school ordering is unnecessary. Which change reduces the effect on other schools' wait times without per-school queues or custom scheduling?",
+        "options": [
+          "Measure job durations by school and increase the queue visibility timeout.",
+          "Set MessageGroupId to the school ID on the Standard queue.",
+          "Switch to FIFO with one MessageGroupId shared by all schools.",
+          "Use an SNS subscription filter to exclude jobs from high-volume schools."
+        ],
+        "rationales": [
+          "Changing how long received messages stay hidden does not control school-specific processing priority.",
+          "Standard Fair Queues uses the group identifier to distinguish schools and reduce the impact of a school overrepresented among in-flight messages. It provides neither ordering nor hard isolation, and consumer deduplication remains necessary.",
+          "One FIFO group limits parallel processing across schools; earlier jobs from the high-volume school can delay other schools.",
+          "Subscription filtering removes unwanted events and would violate the requirement to keep every job."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon SQS Fair Queues",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon SQS SendMessage",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-40",
+      "task": "3.1",
+      "stem": "計算量の大きい動画メタデータ解析をオンデマンドの AWS Lambda Event Function で行う。現在は低いメモリ設定で CPU が制約になり、処理が長引く。メモリ不足は起きていない。経営側は応答時間を短くしつつ、一回の実行にかかる費用も減らしたい。二つの行動はどれか。",
+      "options": [
+        "CPU だけを固定する設定を変え、メモリはそのままにする。",
+        "割り当てメモリと課金時間から、一回当たり費用を比較する。",
+        "予約済み同時実行数を増やすだけで、一回の実行に使える CPU の配分を増やす。",
+        "メモリ使用率が低いので、CPU には影響しないと仮定してメモリを最小まで下げる。",
+        "同じ入力でメモリ設定を変え、実行時間を測る。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "オンデマンド Event Function の CPU は設定メモリに比例し、独立の CPU 設定で指定する方式ではない。",
+        "単位時間当たりの費用が上がっても、実行時間の短縮幅によって総額が減ることがある。",
+        "同時実行の枠は並列に実行できる件数を制御し、単体実行環境の CPU を増やさない。",
+        "メモリ不足がなくても、メモリ削減によって CPU が減り、処理時間が悪化し得る。",
+        "CPU は設定メモリに比例するため、割り当て量を増やして時間が短縮される可能性を測る。"
+      ],
+      "en": {
+        "stem": "A CPU-bound on-demand AWS Lambda Event Function analyzes video metadata. Its low memory setting yields long execution times, but it does not run out of memory. The business needs lower latency and lower cost per invocation. Which TWO actions should the team take?",
+        "options": [
+          "Change the independently configured CPU setting while leaving memory unchanged.",
+          "Compare cost per invocation using allocated memory and billed duration.",
+          "Increase reserved concurrency only to give each individual invocation more CPU.",
+          "Because memory use is low, set memory to its minimum and assume CPU is unaffected.",
+          "Measure runtime at several memory settings using the same inputs."
+        ],
+        "rationales": [
+          "On-demand Event Functions allocate CPU in proportion to memory rather than by a separate CPU setting.",
+          "A higher cost per unit of time can be offset by enough reduction in billed duration.",
+          "The concurrency limit governs how many invocations run in parallel, not an invocation's CPU allocation.",
+          "Even if memory is not exhausted, a reduction can lower CPU capacity and slow processing.",
+          "CPU scales with configured memory, so measure whether extra allocation shortens execution."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Lambda メモリ設定と CPU",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda Compute Optimizer の推奨",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-lambda-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-10",
+      "task": "1.3",
+      "stem": "地方の放送局は複数の AWS VPC を Transit Gateway に接続している。既存のインターネット経由 Site-to-Site VPN は拠点からリージョンまでの経路が変動し、NATトラバーサル対応の既存機器と事前共有鍵認証を維持しつつ、最寄りの AWS 接続地点から AWS のネットワークに入る経路にしたい。旧VPNを残したまま切替を試験する。どの方法が適切か。",
+      "options": [
+        "既存 VPN を維持し、顧客側装置を標準 Global Accelerator に登録する。",
+        "Virtual Private Gateway に新しい接続を追加して加速を選ぶ。",
+        "既存 Transit Gateway VPN の加速をオンにし、同接続の旧経路を維持する。",
+        "Transit Gateway に新しい加速 VPN を作り、試験後に経路を切り替える。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "標準アクセラレーターにオンプレミスの装置を登録する方法は、AWSが管理する加速VPN接続の代替ではない。",
+        "AWSが管理する加速は Transit Gateway に接続する Site-to-Site VPN の方式であり、Virtual Private Gateway のアタッチメントでは使えない。",
+        "既存VPNでは加速のオン・オフを切り替えられない。既存接続を保ったまま、別の接続を作る必要がある。",
+        "加速を新規作成時に指定すると AWS Global Accelerator が最寄りの AWS エッジを利用する。新旧トンネルを分けて段階切替できる。"
+      ],
+      "en": {
+        "stem": "A regional broadcaster connects several AWS VPCs to a Transit Gateway. Its existing internet-based Site-to-Site VPN has a variable internet route to the Region. It wants traffic to enter the AWS network at a nearby edge point, using the same NAT-traversal-capable customer device and preshared-key authentication. It must test the change while keeping the old VPN. Which approach is appropriate?",
+        "options": [
+          "Keep the existing VPN and register the customer device with standard Global Accelerator.",
+          "Add a new VPN to a virtual private gateway with acceleration enabled.",
+          "Enable acceleration on the existing Transit Gateway VPN and keep its original path.",
+          "Create an accelerated VPN on the Transit Gateway, then test and switch routes."
+        ],
+        "rationales": [
+          "Registering an on-premises appliance as a standard accelerator endpoint is not a substitute for a managed accelerated VPN connection.",
+          "Managed VPN acceleration applies to Site-to-Site VPN connections attached to a Transit Gateway, not a virtual private gateway.",
+          "Acceleration cannot be toggled on an existing VPN connection. Use a separate connection to leave the old one in place.",
+          "Set acceleration when creating the connection so Global Accelerator can use a nearby AWS edge. Separate tunnels support a staged cutover."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Site-to-Site VPN の加速",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/accelerated-vpn.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Site-to-Site VPN の新規接続",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/create-vpn-connection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-52",
+      "task": "4.1",
+      "stem": "事業分離で、SSE-S3 の送信元バケットから別 AWS アカウントの S3 汎用バケットへ一度だけ DataSync で移行する。移行ロールは送信元アカウントのロールを利用する。転送後のオブジェクトは移行先が所有し、移行先のカスタマー管理 KMS キーで暗号化する。どの組み合わせが適切か。",
+      "options": [
+        "先のバケットで ACL を無効にし、移行ロールの KMS 権限を先のキーの別名 ARN に限定する。",
+        "先のバケットで ACL を無効にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
+        "先のバケットは Object Writer にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
+        "先のバケットで ACL を無効にし、移行ロールにはバケットアクセスだけを許し、KMS はバケットの既定の暗号化に任せる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "オブジェクト所有条件は満たせるが、別アカウントのキーを DataSync に許可するには完全なキー ARN が必要。",
+        "先のアカウントがオブジェクトを所有する。先のバケットとキーポリシーでロールを許し、ロール側も必要なキー操作を完全な ARN に絞る。",
+        "暗号鍵の指定は合っていても、Object Writer ではコピーを書き込む側が所有し、移行先の所有条件を満たさない。",
+        "バケットポリシーと既定の暗号化だけでは、クロスアカウントロールの暗号操作は許可されない。"
+      ],
+      "en": {
+        "stem": "A divestiture requires a one-time DataSync migration from an SSE-S3 bucket to a general purpose S3 bucket in another AWS account. Use a migration role from the source account. The destination account must own the resulting objects, encrypted under its customer managed KMS key. Which combination is appropriate?",
+        "options": [
+          "Disable destination ACLs and scope the migration role's KMS permissions to the destination key's alias ARN.",
+          "Disable destination ACLs and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
+          "Use Object Writer at the destination and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
+          "Disable destination ACLs and grant only bucket access, relying on the default bucket encryption without KMS permissions."
+        ],
+        "rationales": [
+          "Ownership is correct, but permissions for the cross-account KMS key must use the full key ARN.",
+          "The destination account owns the objects. Authorize the role in destination bucket and key policies, and scope the role's necessary key actions to the full ARN.",
+          "The key reference can be correct, but Object Writer assigns ownership to the writer rather than the destination bucket owner.",
+          "Bucket permissions and default encryption do not authorize the role's cross-account KMS operations."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DataSync の S3 クロスアカウント転送",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/tutorial_s3-s3-cross-account-transfer.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync の S3 転送・SSE-KMS 権限",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-s3-location.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-43",
+      "task": "3.2",
+      "stem": "調査会社は、3つのアベイラビリティーゾーン（AZ）の EC2 からインターネット上のデータ提供元へ継続的に大容量の接続を行う。現在は全AZが1つのゾーン型 NAT ゲートウェイを経由し、AWS請求ではAZ間転送費が大きい。外部接続とAZ障害時の他AZの継続を維持する。増やす時間料金よりAZ間転送費の削減が大きいことは確認済み。どの設計が適切か。",
+      "options": [
+        "各プライベートサブネットを同じ AZ の NAT ゲートウェイに向ける。",
+        "すべての既定経路を S3 ゲートウェイエンドポイントへ送り、一般インターネットの提供元にも接続する。",
+        "NAT ゲートウェイを今の AZ の別サブネットへ移し、全 AZ が引き続き同じゲートウェイを使う。",
+        "パブリックIPのない EC2 の既定経路だけをインターネットゲートウェイに変更する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "各AZの通信が別AZのNATを経由しなくなり、ゲートウェイ単位の時間料金と引き換えにAZ間転送と単一AZ依存を抑える。",
+        "S3 のエンドポイントは任意の提供元へ出る経路にならない。",
+        "同じAZに残るなら他AZからの転送と単一AZ依存を解消しない。",
+        "プライベート IPv4 の EC2 のインターネット接続を確立するには他の設定が必要。既定経路だけで NAT の代わりにはならない。"
+      ],
+      "en": {
+        "stem": "A research company continuously transfers large amounts of data from EC2 in three Availability Zones (AZs) to internet data providers. All zones currently route through one zonal NAT gateway, and inter-AZ transfer charges are significant. Preserve external access and continued service in other AZs during a zonal outage. The team has confirmed inter-AZ savings exceed the extra hourly charges. Which design is appropriate?",
+        "options": [
+          "Route each private subnet through a NAT gateway in its own AZ.",
+          "Send all default traffic to an S3 gateway endpoint, including requests to arbitrary internet providers.",
+          "Move the single NAT gateway to another subnet in its current AZ and continue sharing it across all zones.",
+          "Change only the default route for EC2 instances without public IP addresses to point to an internet gateway."
+        ],
+        "rationales": [
+          "Traffic avoids crossing zones to reach NAT, reducing cross-zone transfer and zonal dependency in exchange for gateway hourly charges.",
+          "The S3 endpoint is not a general internet egress path.",
+          "Keeping one gateway in one AZ does not eliminate other AZs' data transfer or single-zone dependency.",
+          "A default route alone is not a replacement for NAT for IPv4 instances without public addressing."
+        ]
+      },
+      "sources": [
+        {
+          "title": "NAT ゲートウェイの課金",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NAT とアベイラビリティーゾーン",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-56",
+      "task": "4.2",
+      "stem": "入札システムは二つの対応 AWS リージョンで読み書きしている。片方のリージョンが停止しても、もう片方では成功応答済みの単一項目書き込みを強整合読み取りで確認したい。利用できる別の対応リージョンにはクライアントからアクセスするテーブルを置かず、合意に必要な役割だけを置きたい。アプリは DynamoDB のトランザクションAPIや TTL を使わない。どの方式か。",
+      "options": [
+        "二つの DynamoDB テーブルのリージョン間へ定期バックアップをコピーし、アプリに常に最新と扱わせる。",
+        "対象リージョンに独立した二つの DynamoDB テーブルを作り、同じ名前を付ける。",
+        "MRSC グローバルテーブルに二つのレプリカと別リージョンのウィットネスを置く。",
+        "二つのリージョンだけに DynamoDB の結果整合性グローバルテーブルを構成し、ローカルの強整合読み取りを指定して別リージョンの最新書き込みも強制する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "定期コピーには復旧時点の隔たりがあり、成功済み書き込みの強整合性を保証しない。",
+        "同名でも整合性や複製は有効にならない。",
+        "ウィットネスは複製合意に参加するが読み書きを提供しない。対応するリージョン構成で強整合性を提供する。",
+        "MREC の各リージョンへの伝播は非同期で、ローカルの強整合読み取りは伝播前の更新を可視にしない。"
+      ],
+      "en": {
+        "stem": "A bidding system reads and writes in two supported AWS Regions. If one Region becomes unavailable, the other must support strongly consistent reads of acknowledged single-item writes. A third supported Region can participate in agreement, but must not host a client-accessible table replica. The app does not use DynamoDB transactions or TTL. Which design is appropriate?",
+        "options": [
+          "Periodically copy DynamoDB backups and treat restored data as always current.",
+          "Create two independent DynamoDB tables and use the same name in each Region.",
+          "Use an MRSC global table with two replicas and a witness in a third Region.",
+          "Set up a two-Region eventual consistency global table and assume a locally strongly consistent read forces the most recent write from the other Region to be visible."
+        ],
+        "rationales": [
+          "Periodic backups introduce a recovery-point gap and do not provide strong reads of acknowledged writes.",
+          "A shared name does not enable replication or a consistency guarantee.",
+          "A witness participates in replication agreement but does not serve reads or writes. A supported configuration provides strong consistency.",
+          "Asynchronous MREC propagation means a local strong read does not make an unreplicated remote write visible."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB グローバルテーブルの仕組み",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB MRSC の設計",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-73",
+      "task": "5.4",
+      "stem": "EC2 Auto Scaling グループのワーカーが Amazon SQS のキューを処理する。ワーカーは外部サービスを待つ時間が多く、CPU は一貫して低い。しかし受付の急増で待ち時間が伸びるので、処理可能な台数に対する滞留量で動的に台数を変えたい。最低1台あり、処理時間は測定済み。どの指標が適切か。",
+      "options": [
+        "SQS の取得可能件数を InService 台数で割り、ターゲット追跡に使う。",
+        "キュー全体の滞留を各ワーカー数と無関係の固定目標として使う。",
+        "年間を通じた最大台数へ固定し、増減処理を廃止する。",
+        "平均 CPU のみを目標にし、外部待ちで CPU が低くても滞留を追跡できると見なす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ワーカー一台当たりの仕事の量であり、台数の増減と関係する制御指標になる。",
+        "同じ滞留量でも処理能力の違いを表さない。",
+        "動的に台数を変える目的に反する。",
+        "今回のボトルネックを CPU 指標だけでは把握できない。"
+      ],
+      "en": {
+        "stem": "EC2 Auto Scaling workers consume messages from Amazon SQS. CPU stays low because workers often wait on dependencies, but intake surges increase queue delay. Dynamically scale based on backlog relative to available worker capacity. At least one worker stays in service, and processing time has been measured. Which metric is appropriate?",
+        "options": [
+          "Target-track the SQS visible backlog divided by the InService instance count.",
+          "Use total queue backlog as a fixed target unrelated to worker count.",
+          "Fix the group at annual peak size and remove scaling.",
+          "Target only average CPU and assume it tracks backlog despite low CPU during external waits."
+        ],
+        "rationales": [
+          "Backlog per worker relates the work to the capacity available to process it.",
+          "The same queue total can correspond to very different available capacities.",
+          "This does not provide dynamic scaling.",
+          "CPU does not track the bottleneck in this scenario."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SQS に基づく Auto Scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "メトリクス数式のターゲット追跡",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-target-tracking-metric-math.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-64",
+      "task": "5.1",
+      "stem": "多数の EC2 のログ収集設定が手作業で変わる。Systems Manager 管理下の承認済み EC2 に対し、タグで選択し、今後起動する対象にも標準設定を継続して適用したい。どの方法が適切か。",
+      "options": [
+        "タグ対象の State Manager 関連付けで SSM ドキュメントを定期実行する。",
+        "準拠状態を AWS Config で記録し、エージェントの設定を定期的に棚卸しする。",
+        "起動テンプレートのユーザーデータで初回起動時に標準設定を投入する。",
+        "タグを対象に Run Command を一回実行し、対象の設定を標準値に戻す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "望ましい構成を対象への継続的な適用と関連付けられる。",
+        "記録や検査だけでは対象ノードに望ましい設定を再適用しない。",
+        "新規起動直後には適用できるが、稼働中に上書きされた設定を定期的に戻さない。",
+        "一度の修正に使えるが、将来の対象への再適用にはスケジュール等が必要。"
+      ],
+      "en": {
+        "stem": "Manual configuration changes can undo log collection on multiple EC2 instances. Apply the standard continually to approved Systems Manager managed nodes, including future instances, selected by tag. Which method is appropriate?",
+        "options": [
+          "Schedule a tag-targeted State Manager association using an SSM document.",
+          "Use AWS Config to record compliance and periodically inventory agent settings.",
+          "Apply the agent configuration on first boot through launch-template user data.",
+          "Run a tag-targeted Run Command once to reset configuration to the baseline."
+        ],
+        "rationales": [
+          "The association reapplies the desired configuration to the managed targets.",
+          "Recording and checking settings alone does not reapply the desired host configuration.",
+          "This prepares new instances, but does not regularly correct changes on running instances.",
+          "It fixes current targets once, without scheduled enforcement for future targets."
+        ]
+      },
+      "sources": [
+        {
+          "title": "State Manager の動作",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-about.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "State Manager 関連付け",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-associations-creating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-48",
+      "task": "3.4",
+      "stem": "大量の手数料照会を扱う Aurora クラスターで、直近3か月はストレージ I/O が総費用の45%を占める。読み取りと書き込みを減らせず、ノードの実行時間も変えない。予測可能な構成変更として、月間費用を比較する。適切な対応はどれか。",
+      "options": [
+        "I/O-Optimized の計算・保存費を Standard の I/O 込み費と比較する。",
+        "ストレージの実測量を考慮せず、I/O-Optimized の追加費用は常にゼロと見なす。",
+        "Standard を維持し、I/O-Optimized は I/O 操作ごとの追加単価が高い方式だと見なす。",
+        "RDS Proxy を追加すれば既存のストレージの全I/O課金がなくなると見なす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "I/O-Optimized に個別 I/O 課金はないが、インスタンスと保存の単価が高くなる場合がある。I/O 比率が高い本件で有効か比較できる。",
+        "I/O 課金がないことと、コンピューティング・保存の料金が増えないことは別である。",
+        "I/O-Optimized は個別 I/O 課金をしない方式であり、前提が異なる。",
+        "Proxy は接続管理の機能であり、ストレージ方式の料金を無効にしない。"
+      ],
+      "en": {
+        "stem": "Storage I/O made up 45% of an Aurora cluster's charges over three months. The application cannot reduce reads or writes, and node hours will stay the same. The team wants to compare monthly costs for a predictable configuration change. Which action is appropriate?",
+        "options": [
+          "Compare I/O-Optimized compute and storage against Standard including I/O.",
+          "Ignore actual storage usage and assume I/O-Optimized can have no additional costs.",
+          "Keep Standard because I/O-Optimized charges a higher additional amount per operation.",
+          "Add RDS Proxy and assume it eliminates all existing storage I/O charges."
+        ],
+        "rationales": [
+          "I/O-Optimized has no separate I/O charges but may have higher compute and storage rates. Comparing them tests the benefit for this I/O-heavy workload.",
+          "No I/O charge does not mean equal compute and storage rates.",
+          "I/O-Optimized does not bill individual I/O operations.",
+          "A proxy manages connections; it does not disable storage pricing."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Aurora ストレージ料金構成",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora の価格",
+          "url": "https://aws.amazon.com/rds/aurora/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-36",
+      "task": "2.5",
+      "stem": "公共文化施設の日本語対話アプリは、移行期間だけ Amazon Bedrock の外にあるモデルを使う。認可済みモデルへの呼び出しは今のままにし、モデルへ送る前の入力と利用者へ表示する前の出力を、同じ Bedrock Guardrails の設定で別々に評価したい。評価のために別の生成モデルを実行してはならない。適切なのはどれか。",
+      "options": [
+        "Guardrails を作成して、外部モデルへの通信を自動で検査させる。",
+        "外部モデル名を InvokeModel に渡し、既存の外部経路へ転送する。",
+        "外部モデルの前後で ApplyGuardrail を使い、結果に基づいて遮断する。",
+        "外部モデルからの応答を表示してから、出力を Guardrails で確認する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "外部経路を自動では仲介しないため、アプリがコンテンツを評価用の API に送る必要がある。",
+        "任意の外部モデル名を指定して、既存の外部経路を Bedrock のモデル呼び出しとして扱えるわけではない。",
+        "ApplyGuardrail はモデル呼び出しから分離した内容評価。外部モデルでも前後の判定に使え、許可・遮断はアプリが実施する。",
+        "入力送信も出力表示も事前に止められず、条件を満たさない。"
+      ],
+      "en": {
+        "stem": "A public cultural institution's Japanese-language chat app temporarily uses a model outside Amazon Bedrock. Keep the existing approved invocation path. Separately assess user input before sending it to the model and output before displaying it, using the same Bedrock Guardrails settings. Do not invoke another generative model for the assessments. Which design is appropriate?",
+        "options": [
+          "Create the guardrail and rely on automatic inspection of external model traffic.",
+          "Pass the external model name to InvokeModel to preserve the external route.",
+          "ApplyGuardrail before and after external inference and enforce its decision.",
+          "Show the response before checking the output with Guardrails."
+        ],
+        "rationales": [
+          "The application must submit content for evaluation; the external invocation path is not automatically intercepted.",
+          "An arbitrary external model name does not make a request an available Bedrock model invocation on that external path.",
+          "ApplyGuardrail evaluates content without a model invocation. The application can use it around external inference and enforce its decisions.",
+          "This cannot prevent sending disallowed input or displaying disallowed output."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock Guardrails 対応機能",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-supported.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ApplyGuardrail API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-14",
+      "task": "1.4",
+      "stem": "自治体の読み取り専用の災害情報 API は二つのリージョンにあり、更新元は別システムである。通常は主系を使用するが、サービスを停止せずに計画的な保守で待機系へ切り替えたい。DNS の手動編集に頼らず、当番担当者が二系統を誤って同時にオフにする操作を防ぐ。HTTP 正常性による自動切替は不要で、クライアントは既存の Route 53 名と DNS の有効期間に従う。二つの対策はどれか。",
+      "options": [
+        "Route 53 のレコードを ARC のルーティング制御用ヘルスチェックと結び付ける。",
+        "主系と待機系を Route 53 の同一比重の加重レコードにする。",
+        "主系のHTTPヘルスチェックで Route 53 を自動で切り替える。",
+        "切替の必要が出てから ARC クラスターとDNSの TTL を設定する。",
+        "ARC のデータプレーンで切り替え、両系オフを安全ルールで拒否する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ルーティング制御の状態を専用のヘルスチェックに反映させれば、DNS側の宛先判断を運用上の承認と連携できる。",
+        "平常時は主系だけへ送る要件に反する。",
+        "自動判定だけでは、当番担当者が計画時点を指定して切り替える目的に合わない。",
+        "災害時には事前構成したデータ処理用 API を使用する。DNS キャッシュの有効期間を無効化する仕組みでもない。",
+        "ARC は安全ルールで意図しない状態変更を抑えられる。切替は準備済みのクラスターの API で実行し、DNS のキャッシュが残る時間も見込む。"
+      ],
+      "en": {
+        "stem": "A municipality has a read-only disaster information API in two Regions, with updates originating from a different system. It normally serves traffic from the primary and needs a planned switch to standby for maintenance without a service outage. Avoid manual DNS record editing and prevent operators from inadvertently turning both paths off. Automatic HTTP health-based failover is not needed. Clients honor the existing Route 53 name and DNS TTL. Which TWO actions meet these requirements?",
+        "options": [
+          "Link Route 53 records to ARC routing-control health checks.",
+          "Configure primary and standby as equally weighted Route 53 records.",
+          "Fail over automatically in Route 53 using primary HTTP health checks.",
+          "Create the ARC cluster and set the DNS TTL only when a switch is needed.",
+          "Switch via the ARC data plane and use a safety rule to deny both routes being off."
+        ],
+        "rationales": [
+          "Routing control states drive the dedicated health checks so DNS routing can follow the operator approval workflow.",
+          "Equal weighting violates the requirement to send normal traffic only to the primary.",
+          "Health-based switching alone does not let operators schedule the planned route change.",
+          "Use a preconfigured data plane during incidents. It does not bypass existing DNS cache TTLs.",
+          "Safety rules guard against unintended state changes. Use a preconfigured cluster's data API and account for cached DNS records."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ARC ルーティング制御",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC データプレーンとコントロールプレーン",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/data-and-control-planes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-74",
+      "task": "5.4",
+      "stem": "Auto Scaling グループの起動時に、登録前の EC2 でソフトウェア準備と自己検査を行う。準備中のインスタンスに通常トラフィックを渡さず、準備に時間が掛かるときは所定の上限内で待機を延長したい。二つの対策はどれか。",
+      "options": [
+        "起動フックで待機し、準備完了時に CompleteLifecycleAction を送る。",
+        "ワーカー起動時の権限を全て削除し、フックへの成功通知が自動的に送られることを期待する。",
+        "終了ライフサイクルフックだけを設定し、起動前の待機を実施させる。",
+        "必要に応じてハートビートで待機を延長し、期限切れ時の結果を設定する。",
+        "ALB の接続解除遅延だけを変えて、新規インスタンスの準備を待たせる。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "準備と検査を通した起動だけを通常状態へ進める制御を作れる。",
+        "成功通知を送る処理とその権限は設計が必要。",
+        "終了用の遷移は起動を対象にしない。",
+        "生存通知で待機を延長できるが、全体の上限と期限切れ時の処理も必要。",
+        "接続解除時の処理であり、起動前の制御は行わない。"
+      ],
+      "en": {
+        "stem": "An Auto Scaling group must prepare software and run self-tests on new EC2 instances before registration. Do not route normal traffic to instances while preparing. Extend the wait within allowed limits if startup takes longer. Which TWO actions meet the requirements?",
+        "options": [
+          "Wait on a launch hook and send CompleteLifecycleAction when initialization succeeds.",
+          "Remove all worker startup permissions and assume completion will be signaled to the hook without configuration.",
+          "Configure only a termination lifecycle hook to wait before launch.",
+          "Extend the wait with heartbeats if needed and configure the timeout result.",
+          "Change only the ALB deregistration delay to hold a newly launched instance during preparation."
+        ],
+        "rationales": [
+          "A launch hook gates the move toward normal service on the preparation and validation workflow.",
+          "A successful completion callback must be implemented and authorized.",
+          "A termination hook does not apply to launch.",
+          "Heartbeats can extend the wait, subject to global limits and the configured default result.",
+          "Deregistration delay applies when removing a target, not the launch preparation gate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Auto Scaling ライフサイクル",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "フックの完了とハートビート",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/completing-lifecycle-hooks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-63",
+      "task": "5.1",
+      "stem": "手作業で作られた既存の DynamoDB テーブルを、既存の CloudFormation スタックに取り込む。データも現在の物理名も変えない。テーブルは他のスタックの管理下になく、取り込み対象の種類としてサポートされている。どの手順が適切か。",
+      "options": [
+        "定義と DeletionPolicy を追加し、物理 ID を対応付けた IMPORT 変更セットを使う。",
+        "通常の更新変更セットで同じ物理名を指定した新規テーブルを追加し、既存テーブルが自動的に関連付けられるとみなす。",
+        "実物にスタック名のタグを書き込むだけで、CloudFormation の論理IDに登録されるとみなす。",
+        "実物を削除して同じ名前で作り直せば、元のテーブルが保持されると見なす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "リソースの取り込みは、作り直さずに既存の物理リソースを論理IDの管理対象にできる。記載と実物の設定差は後で確認する。",
+        "通常の作成操作では既存の物理名と衝突し得る。明示した取り込みとは異なる。",
+        "タグだけでは CloudFormation の管理対象の登録にならない。",
+        "削除後の別リソースはデータや元の物理リソースを保持しない。"
+      ],
+      "en": {
+        "stem": "A manually created DynamoDB table must be brought into an existing CloudFormation stack without changing data or its physical name. It is not already managed by a stack, and its resource type supports import. Which steps are appropriate?",
+        "options": [
+          "Add the declaration and DeletionPolicy; use an IMPORT change set mapped to the physical ID.",
+          "Add a new resource with the same physical name in a regular update change set and assume the current table is automatically attached.",
+          "Add the stack-name tag to the resource and assume this registers the CloudFormation logical ID.",
+          "Delete the table and create it again under the same name, assuming the original table is preserved."
+        ],
+        "rationales": [
+          "Resource import brings an existing physical resource under a logical ID without recreating it. Check declared settings against the actual resource afterward.",
+          "A regular create can conflict with the existing name; explicit import is a different operation.",
+          "A tag does not register a managed resource in CloudFormation.",
+          "A separate resource after deletion does not retain the original table and data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "既存リソースの手動取り込み",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "既存のスタックへの取り込み",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-existing-stack.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-66",
+      "task": "5.2",
+      "stem": "CodeBuild の統合試験はプライベート RDS と公衆インターネット上の依存リポジトリに接続する。RDS を公開できない。CodeBuild に VPC アクセスを設定するとき、どの方法を選ぶか。",
+      "options": [
+        "プライベートサブネットを使い、RDS はグループで許可、外部通信は NAT に向ける。",
+        "プライベート RDS を許可し、ビルド用 VPC の AWS サービス用エンドポイントだけを構成する。",
+        "CodeBuild の VPC 接続を無効にし、通常のネットワーク上で外部依存を取得する。",
+        "CodeBuild が作るインターフェイスには公開 IP が自動で付くとみなし、パブリックサブネットとインターネットゲートウェイだけを設定する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "プライベートなDB接続と、公衆向けの外向き経路を分けられる。",
+        "AWS サービスへの非公開接続は可能だが、指定の公開リポジトリへの外向き経路がない。",
+        "外部依存には届いても、VPC の非公開 RDS への経路を用意できない。",
+        "CodeBuild はその方式でネットワークインターフェイスへ公開IPを割り当てない。"
+      ],
+      "en": {
+        "stem": "CodeBuild integration tests need private RDS and a public internet dependency repository. RDS must not be exposed publicly. How should CodeBuild VPC access be configured?",
+        "options": [
+          "Use private subnets with security-group access to RDS and NAT for public egress.",
+          "Allow private RDS access and configure only AWS service endpoints for the build VPC.",
+          "Disable CodeBuild VPC access and retrieve public dependencies using its default networking.",
+          "Use only public subnets and an internet gateway, assuming CodeBuild interfaces receive public IPs automatically."
+        ],
+        "rationales": [
+          "This separates private database access from outbound internet connectivity.",
+          "Private AWS service connectivity does not provide the path to the required public repository.",
+          "Public dependencies remain reachable, but the private database has no path.",
+          "The CodeBuild-created interfaces do not receive public IPs this way."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CodeBuild の VPC",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/vpc-support.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeBuild VPC アクセス設定",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/enabling-vpc-access-in-projects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-39",
+      "task": "3.1",
+      "stem": "工場の品質検査ソフトを EC2 に移す。既存契約はクラウドでの持ち込みを許可するが、物理プロセッサーのソケット単位でライセンスを数え、どのサーバーにソフトを配置したか記録することを求める。OS の更新でインスタンスを停止・起動するとき、指定の物理サーバーを再利用したい。要件を満たす設計はどれか。",
+      "options": [
+        "EC2 Dedicated Instances を使い、AWS Config に記録したインスタンス ID を物理サーバーの証跡にする。",
+        "EC2 のクラスター配置グループを使い、そのグループ内のインスタンス ID でライセンスを集計する。",
+        "EC2 Dedicated Hosts で配置先のホストを指定し、停止・起動時も同じホストを使うよう設定する。",
+        "EC2 Dedicated Instances を対象とする容量予約を作成し、予約 ID を物理サーバーの証跡にする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "専有されるが、物理ホストを指定したり停止・起動をまたいで再利用したりできない。インスタンス ID は物理ホストの識別子ではない。",
+        "クラスター配置グループは、通信の遅延を抑えるため近接した配置を行う仕組みであり、物理サーバー単位の配置・ソケットの情報を提供しない。",
+        "Dedicated Hosts ではホストの ID とソケット構成が分かる。配置先を指定でき、ホストアフィニティー（停止・起動時に同じホストを再利用する設定）を使える。AWS Config はホストの構成履歴を記録できる。",
+        "専有テナンシーの容量を予約できても、予約 ID は特定の物理サーバーの ID ではない。再起動時に同じホストを指定する手段にもならない。"
+      ],
+      "en": {
+        "stem": "A factory is moving quality-inspection software to EC2. The existing license permits deployment in the cloud, but licenses are counted by physical processor socket and the factory must record which servers run the software. It also wants to use the same designated physical server when it stops and starts an instance for OS updates. Which design meets these requirements?",
+        "options": [
+          "Use EC2 Dedicated Instances and treat instance IDs recorded by AWS Config as evidence of physical server placement.",
+          "Use an EC2 cluster placement group and count licenses from the instance IDs in that group.",
+          "Use EC2 Dedicated Hosts, target a specific host, and configure instances to reuse that host after a stop and start.",
+          "Create a Capacity Reservation for EC2 Dedicated Instances and use the reservation ID as evidence of physical server placement."
+        ],
+        "rationales": [
+          "Hardware is dedicated, but you cannot target a physical host or reuse a specified host after a stop and start. An instance ID is not a physical host identifier.",
+          "A cluster placement group places instances close to each other for lower network latency. It does not expose physical host placement or socket inventory.",
+          "Dedicated Hosts provide host IDs and socket information. Use targeted placement and host affinity to reuse a host after a stop and start. AWS Config can record host configuration history.",
+          "Capacity can be reserved for dedicated tenancy, but a reservation ID is not a physical server ID and does not bind the instance to one host on restart."
+        ]
+      },
+      "sources": [
+        {
+          "title": "EC2 Dedicated Hosts でのライセンス持ち込み",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-BYOL.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Dedicated Instances と Dedicated Hosts",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 配置グループ",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-groups.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 オンデマンドキャパシティー予約",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-18",
+      "task": "1.5",
+      "stem": "映像制作会社の Linux ワークステーションは Amazon FSx for OpenZFS の NFS（ネットワーク越しに共有ファイルを扱う方式）を使用する。同じファイルシステムで、数十TBの本番素材の固定時点を基にした書き込み可能なテスト作業領域をすぐ作りたい。テストによる変更は本番に影響させず、初期段階で数十TBの全コピーを行わない。最も適切な方法はどれか。",
+      "options": [
+        "本番ボリュームをスナップショットへ復元し、その領域にテスト端末を書き込ませる。",
+        "スナップショットの参照用ディレクトリをテスト端末へ書き込み用に公開する。",
+        "S3 へ全ファイルをエクスポートし、テスト用 NFS サーバーへ全量を戻す。",
+        "既存のスナップショットからクローンを作り、テスト端末でマウントする。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "本番を巻き戻して同じ領域にテストを書き込むと、本番データが変わり隔離できない。",
+        "スナップショットは変更しない時点の記録で、書き込み先として使うのはクローンである。",
+        "全量転送が必要で、テスト環境の迅速な作成という目的に合わない。",
+        "初めは同じデータを参照し、変更時に別の領域を割り当てるクローンを使う。固定時点を基にした別の書き込み可能ボリュームになる。"
+      ],
+      "en": {
+        "stem": "A production studio's Linux workstations use Amazon FSx for OpenZFS through NFS, a network file-sharing protocol. Inside the same file system it needs a writable test workspace quickly, based on a point-in-time view of tens of TB of production assets. Keep test edits separate from production and avoid copying tens of TB initially. Which approach is MOST appropriate?",
+        "options": [
+          "Restore the production volume in place and direct test writes to it.",
+          "Expose the snapshot directory as the writable target for test clients.",
+          "Export files to S3 and restore the entire data set onto a separate NFS server.",
+          "Create a clone from the snapshot and mount it on the test clients."
+        ],
+        "rationales": [
+          "In-place rollback and subsequent writes modify production instead of isolating tests.",
+          "A snapshot is an immutable point-in-time view. Use a clone as the writable target.",
+          "Transferring the full data set does not meet rapid provisioning without a full copy.",
+          "A clone initially shares existing data and allocates separate space for changes, providing a separate writable volume based on a fixed point."
+        ]
+      },
+      "sources": [
+        {
+          "title": "FSx for OpenZFS スナップショット",
+          "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/snapshots-openzfs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for OpenZFS のボリューム作成",
+          "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/creating-volumes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-03",
+      "task": "1.1",
+      "stem": "地域別の災害支援サイトでは、Application Load Balancer の背後のコンテナが利用者の仮申請をメモリに保存する。障害や増設で次のリクエストが別のコンテナへ行っても状態を引き継ぐ必要がある。15分後の再開は禁止するが、期限切れデータは後から削除できればよい。AWSで管理する保存先を使い、要求を満たす二つの対策はどれか。",
+      "options": [
+        "ALB の固定割当てを使い、コンテナ内に仮申請を保持する。",
+        "DynamoDB に仮申請を保存し、発行したセッションIDで取得する。",
+        "TTL を設定し、項目が取得できる限り申請再開を許す。",
+        "申請の照会・更新で期限を検査し、TTLは失効項目の削除に使う。",
+        "新規起動のコンテナが読むイメージに仮申請を保持する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "固定割当てはリクエストの宛先選択であり、停止したコンテナのメモリを復元しない。",
+        "状態をコンテナから分離するので、別のコンテナでも同じ識別子で仮申請を照会できる。",
+        "期限切れ項目が削除までは取得できるため、期限を過ぎた申請を再開できてしまう。",
+        "削除は非同期なので、期限に達した利用を厳密に止めるのはアプリ側。TTLは後片付けに使う。",
+        "イメージは起動用テンプレートで、実行ごとの仮申請を引き継ぐための共有状態ではない。"
+      ],
+      "en": {
+        "stem": "A regional disaster-relief website uses containers behind an Application Load Balancer and stores application drafts in container memory. Users must retain state when failover or scaling sends the next request to another container. Resuming after 15 minutes must be rejected, but expired data can be cleaned up later. Which TWO changes meet these requirements using AWS-managed storage?",
+        "options": [
+          "Use ALB stickiness and retain drafts in container memory.",
+          "Store drafts in DynamoDB and retrieve them by issued session ID.",
+          "Set TTL and allow resumption while the item is retrievable.",
+          "Check expiration on reads and updates; use TTL to clean up expired items.",
+          "Persist drafts inside the image read by newly launched containers."
+        ],
+        "rationales": [
+          "Stickiness selects a destination; it does not recover the memory of a stopped container.",
+          "Externalizing state lets another container retrieve the same draft by identifier.",
+          "Expired items remain readable until deletion, so this can let users resume after expiry.",
+          "Deletion is asynchronous, so application checks enforce the deadline; TTL handles cleanup.",
+          "An image is a launch template, not a shared store for drafts generated by running containers."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB 期限切れ項目の扱い",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ttl-expired-items.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ALB スティッキーセッション",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-28",
+      "task": "2.3",
+      "stem": "中央の Transit Gateway（TGW）を共有し、開発・本番 VPC を別アカウントのチームから接続する。両系統は共通分析 VPC だけへ接続し、相互接続しない。中央が経路制御、各チームが自身の VPC を管理する。どの設計か。",
+      "options": [
+        "AWS RAM で TGW を共有し、中央が系統別の TGW ルート表の関連付けと伝播を設定する。",
+        "全接続を同じ標準ルート表へ自動伝播し、相互到達だけを明示的な設定なしで止める。",
+        "RAM で共有した後は各チームが中央 TGW のルート表を上書きする。",
+        "各チームに TGW アカウントの管理者権限を付与し、相互接続の経路を個別調整させる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "所有者が TGW のルート表を制御できる。分析VPCからの戻り経路も設計する。",
+        "配置だけでは環境間の経路を互いに知らせない構成にならない。",
+        "参加アカウントは共有 TGW のルート表の管理権限を得ない。",
+        "中央だけが経路制御する要件に反する。"
+      ],
+      "en": {
+        "stem": "Share a central Transit Gateway (TGW) so development and production teams in separate accounts can attach their VPCs. Both networks reach a shared analytics VPC but not each other. Central networking owns routing controls. Which design fits?",
+        "options": [
+          "Share the TGW through AWS RAM and centrally associate and propagate routes for separate traffic domains.",
+          "Automatically propagate every attachment into one default route table and assume isolation without explicit routing controls.",
+          "After RAM sharing, have each team overwrite the central TGW route tables.",
+          "Make teams administrators of the TGW account and let them coordinate interconnections."
+        ],
+        "rationales": [
+          "The owner controls routing tables. Return paths from the analytics VPC must also be designed.",
+          "Propagating all routes into a common table does not establish the required route isolation.",
+          "Participants do not gain control of the shared TGW routing tables.",
+          "This violates central ownership of routing controls."
+        ]
+      },
+      "sources": [
+        {
+          "title": "共有 Transit Gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/working-with-transit-gateways.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway のルート表",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-11",
+      "task": "1.3",
+      "stem": "自治体のオンプレミスバックアップはテープ装置を制御する既存ソフトウェアの継続利用が必須。物理テープの搬出は廃止し、長期保管済みデータは要求が出たときに時間を掛けて戻せればよい。二つの方法を選べ。",
+      "options": [
+        "S3 File Gateway のSMB共有を iSCSI のテープドライブとして登録する。",
+        "ボリュームゲートウェイのスナップショットを既存アプリにテープ棚として提示する。",
+        "Tape Gateway の仮想テープ装置を iSCSI で接続する。",
+        "ソフトウェアでテープを取り出してアーカイブし、復元時はライブラリへ取得する。",
+        "アーカイブ先のデータをテープ取得なしで即時に読める前提で運用する。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "SMB のファイル共有に iSCSI テープ装置の意味はない。",
+        "ボリュームのスナップショットは仮想テープライブラリの代わりにならない。",
+        "対応する既存アプリから仮想のドライブ・ライブラリを利用できる。",
+        "取り出しを契機にアーカイブへ移動し、復元するときは取得に時間を見込む。",
+        "アーカイブには取得が必要で、即時アクセスとは異なる。"
+      ],
+      "en": {
+        "stem": "A municipality must keep its on-premises tape backup software but stop transporting physical tapes. Long-term archived data may take time to restore. Which TWO approaches apply?",
+        "options": [
+          "Register an S3 File Gateway SMB share as an iSCSI tape drive.",
+          "Present Volume Gateway snapshots as a tape shelf in the existing software.",
+          "Connect the Tape Gateway virtual tape devices through iSCSI.",
+          "Eject virtual tapes to archive them, and retrieve them to the library for restores.",
+          "Operate assuming archived tape data is instantly readable without retrieval."
+        ],
+        "rationales": [
+          "An SMB share does not implement an iSCSI tape device.",
+          "Volume snapshots are not a virtual tape library.",
+          "Supported backup applications continue to use a virtual drive and library.",
+          "Ejection moves the tape to the archive; retrieval takes time before restored access.",
+          "Archived tapes require retrieval and are not immediately accessible."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Tape Gateway の仕組み",
+          "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/StorageGatewayConcepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "仮想テープの取得",
+          "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/retrieving-archived-tapes-vtl.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-06",
+      "task": "1.2",
+      "stem": "航空機部品の整備担当者は Amazon Bedrock Knowledge Bases で手順書を検索する。部品番号の完全な文字列と、担当者が自然文で記した症状の両方を検索順位に反映したい。輸出許可で認められた文書区分だけを検索結果候補にし、アプリはサーバー側で担当者の区分を確認できる。検索基盤には絞り込み可能な本文フィールドを持つ Amazon OpenSearch Serverless がある。二つの変更はどれか。",
+      "options": [
+        "検索モードは SEMANTIC を使用し、検索時に質問をベクトルに変換する。",
+        "文書区分は生成用の指示文に渡し、検索時の候補は制限しない。",
+        "文書区分をメタデータに入れ、許可された区分で検索結果を絞る。",
+        "ベクトルと原文を照合できるよう HYBRID 検索を選ぶ。",
+        "該当文書をモデルに渡し、区分に合わない引用を表示から除外する。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "SEMANTIC はベクトルのみを使うため、明示的な文字列検索は加わらない。",
+        "生成への指示では、対象外の文書が検索されモデルへ渡ることを防げない。",
+        "アプリが信頼できる区分を入れて検索前に範囲を制限する。利用者が送った区分をそのまま信用する設計ではない。",
+        "対応する本文フィールドがあるため、意味の近さに加え、部品番号のような原文の情報も検索に使える。",
+        "引用を隠しても、対象外のテキストがすでにモデルの入力になっている。"
+      ],
+      "en": {
+        "stem": "Aircraft-parts technicians search manuals with Amazon Bedrock Knowledge Bases. Both literal part numbers and free-text symptom descriptions must influence ranking. Retrieval candidates must be limited to document classifications authorized for each technician, which the application can verify server-side. Amazon OpenSearch Serverless has a filterable text field. Which TWO changes meet these requirements?",
+        "options": [
+          "Use SEMANTIC search mode and embed the question during retrieval.",
+          "Pass classifications to the generator prompt without constraining retrieval candidates.",
+          "Store classification as metadata and filter retrieval by authorized classes.",
+          "Select HYBRID search for both vector similarity and text matching.",
+          "Send documents to the model and hide disallowed citations in the UI."
+        ],
+        "rationales": [
+          "SEMANTIC uses only the vector search, not an explicit lexical component.",
+          "An instruction to the model does not prevent retrieval and model exposure to unauthorized text.",
+          "The application supplies trusted classifications and restricts the retrieval candidates, rather than trusting values provided by the user.",
+          "With a supported text field, search can use raw terms such as part numbers alongside semantic similarity.",
+          "Hiding a citation does not undo exposure of the unauthorized text to the model."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock 検索設定とメタデータ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KnowledgeBaseVectorSearchConfiguration API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_KnowledgeBaseVectorSearchConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-41",
+      "task": "3.1",
+      "stem": "映像配信会社の EC2 は、今後3年間、同一リージョンの同一インスタンスファミリー（同系統のインスタンス型の集まり）を使う。サイズと OS は変更する可能性がある。常時稼働分は安定している一方、特番時の増加分は予測できない。需要が少ない時間帯に使い切れない契約を避けつつ、常時稼働分に深い割引を得るには、どの二つを組み合わせるべきか。",
+      "options": [
+        "増加分を含む最大時間帯の利用額を基準にし、全時間帯で同じ金額を契約する。",
+        "仮に他リージョンや AWS Fargate へ移す場合に備え、全常時稼働分を Compute Savings Plans で契約する。",
+        "平常時より使用量が多いイベント開催日の平均時間額で契約し、未使用分は次のイベント日まで保持する。",
+        "対象リージョンとファミリーを指定した EC2 Instance Savings Plans を選ぶ。",
+        "時刻ごとの過去の利用額から安定した常時稼働分を見積もり、予測不能な増加分には契約を付けない。"
+      ],
+      "correct": [
+        3,
+        4
+      ],
+      "rationales": [
+        "最大時間帯に合わせると、需要が低い時間帯で契約を消化できない可能性が高い。",
+        "Compute Savings Plans は条件変更への柔軟性が高い一方、提示されたリージョン・ファミリー固定の条件では一般に EC2 Instance Savings Plans の方が深い割引を得られる。",
+        "Savings Plans は1時間あたりの利用額を契約する。使わなかった枠を後の時間帯に繰り越せない。",
+        "リージョンとファミリーを固定する代わりに深い割引を得られる。同じ条件内でのサイズや OS の変更には引き続き適用される。",
+        "時間別に利用額を見て契約の基準を決める。不定期の上振れはオンデマンド料金などで扱えば、需要が低い時間の過剰な契約を避けやすい。"
+      ],
+      "en": {
+        "stem": "A video streaming company will use the same EC2 instance family in one Region for the next three years, but it might change instance sizes and operating systems. Its always-on usage is stable, while demand spikes for special events are unpredictable. Which TWO actions together obtain a deep discount for always-on usage without leaving it with unused commitments in quiet hours?",
+        "options": [
+          "Set the commitment for every hour at the peak hourly usage cost, including event-driven spikes.",
+          "Cover all always-on usage with a Compute Savings Plan in case the company moves Regions or migrates to AWS Fargate.",
+          "Use the average hourly spend on busy event days for the commitment and carry unused amounts to the next event day.",
+          "Choose an EC2 Instance Savings Plan for the identified Region and instance family.",
+          "Estimate the stable baseline from historical hourly usage and leave unpredictable spikes outside the commitment."
+        ],
+        "rationales": [
+          "A peak-based amount is likely to leave commitments unused in quieter hours.",
+          "Compute Savings Plans offer more flexibility. For the stated fixed Region and family, EC2 Instance Savings Plans generally offer a deeper discount.",
+          "Savings Plans are hourly spending commitments. Unused commitment does not roll forward to a later hour.",
+          "Fixing the Region and family secures a deeper discount. Eligible usage remains covered if the size or operating system changes within that scope.",
+          "Use hourly usage to size the commitment. Leaving unpredictable usage to On-Demand rates or other suitable purchasing options reduces the risk of overcommitment in quiet hours."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Savings Plans の種類",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans の利用への適用",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 購入方法の判断ガイド",
+          "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ec2-purchasing-options-aws-how-to-choose.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-72",
+      "task": "5.3",
+      "stem": "CloudWatch Logs のエラー行を条件にメトリクスフィルターを作る。対象ログが到着しエラー行がない分はゼロ、収集エージェントが停止してログが一行も届かない分は測定値がないこととして扱いたい。テナント別のディメンションは不要。どの設定・理解が適切か。",
+      "options": [
+        "既定値0なら、ログが一行もない時間にもフィルターが毎分0を発行する。",
+        "エラーメトリクスのデータ欠損を全て正常にして収集障害を無視する。",
+        "一致は1、既定値は0、ディメンションは無しとし、アラームで欠損を識別する。",
+        "テナントをディメンションに使いながら既定値も0にする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "ログイベントの取り込み自体がなければ、その期間の値は発行されない。",
+        "収集停止をゼロエラーと区別する要件に反する。",
+        "既定値はログが来たが一致しなかった場合に働く。ログ欠損自体の判定は別に行う。",
+        "メトリクスフィルターでディメンションを使うと既定値を付けられない。"
+      ],
+      "en": {
+        "stem": "A CloudWatch Logs metric filter counts error records. Treat a minute with arriving non-error logs as zero, but a minute when the agent stops and no logs arrive as missing telemetry. Tenant dimensions are unnecessary. Which configuration and interpretation is appropriate?",
+        "options": [
+          "A default value of zero makes the filter emit zero every minute even when no logs arrive.",
+          "Treat all missing error metrics as healthy and ignore collection failures.",
+          "Emit 1 for matches, default to 0 without dimensions, and distinguish missing data in the alarm.",
+          "Set a tenant dimension and a default value of 0."
+        ],
+        "rationales": [
+          "A period without ingested log events receives no metric value.",
+          "This conflates missing telemetry with zero errors.",
+          "The default applies when events arrive but nothing matches. Missing telemetry is a separate state.",
+          "Metric-filter dimensions cannot be combined with a default value."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch Logs フィルターの既定値",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs メトリクス作成",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CreateMetricFilterProcedure.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-29",
+      "task": "2.3",
+      "stem": "メディア企業が EC2 上の Linux パッケージの脆弱性検出を複数アカウントで標準化する。本番ホストで修正パッケージを導入するのは承認済みのメンテナンス時間のみとし、一部の対応インスタンスでは検出時にエージェントを追加したくない。検出と修正を分ける二つの対策はどれか。",
+      "options": [
+        "Patch Manager のパッチを時刻を問わず適用することを、脆弱性検出より優先する。",
+        "パッチ適用は Systems Manager 管理対象ノードで Patch Manager を使用し、承認済み時間に制限する。",
+        "Inspector のエージェントレススキャンで、検出した全パッケージを本番 EC2 に直接導入する。",
+        "CloudTrail の管理イベントを調べ、すべての OS パッケージの脆弱性自体を判定する。",
+        "Amazon Inspector の適格な EC2 のハイブリッドスキャンで、対応状況に応じてエージェントあり・なしの検出を利用する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "承認済み時間だけ本番を変えるという変更運用に反する。",
+        "修正は検出と独立した運用にする。パッチ導入には対象を Systems Manager の管理下に置くなど前提条件がある。",
+        "スキャンは検出であり、パッケージ修正を直接行う機能ではない。",
+        "API 操作の記録だけではパッケージの種類・バージョンと脆弱性を照合できない。",
+        "Inspector は検出サービス。エージェントレスの適格インスタンスでは EBS スナップショットを利用してソフトウェア情報を収集できる。"
+      ],
+      "en": {
+        "stem": "A media company standardizes Linux package vulnerability discovery on EC2 across accounts. Install production patches only during approved windows, and avoid adding an agent for discovery on some eligible instances. Which TWO actions separate detection from remediation?",
+        "options": [
+          "Prioritize running Patch Manager installation at any time over vulnerability discovery.",
+          "Use Systems Manager Patch Manager on managed nodes for patch installation and schedule changes during approved windows.",
+          "Use Inspector agentless scanning to install every detected package update directly on production EC2 instances.",
+          "Query CloudTrail management events to identify all vulnerable OS packages.",
+          "Use Amazon Inspector hybrid scanning for eligible EC2 instances, with agent-based and agentless discovery according to eligibility."
+        ],
+        "rationales": [
+          "This violates the production change-window requirement.",
+          "Installation is separate from discovery and requires managed node configuration and other prerequisites.",
+          "Scanning discovers issues; it does not directly remediate package versions.",
+          "API activity does not provide package-level matching to vulnerabilities.",
+          "Inspector identifies vulnerabilities. Eligible agentless scans collect inventory using EBS snapshots."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Inspector の EC2 スキャン",
+          "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager Patch Manager",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-38",
+      "task": "2.5",
+      "stem": "サポートセンターが、方言を含む少数の質問で回答の妥当性を検証したい。Bedrockの人手評価が利用できるリージョンで、現行と候補のモデル応答は既に生成して業務上安全なデータセットに保存済みで、元モデルを再度呼び出しても当時の回答は保証されない。担当者が保存済みの回答を比較して採点し、その結果を確認する。適切な設定はどれか。",
+      "options": [
+        "保存済み回答を自動評価ジョブに渡し、評価用モデルの採点結果を比較する。",
+        "評価に元モデルの識別子を指定し、Bedrock が元の質問から回答を再生成する。",
+        "新しい質問を抽出してモデルを呼び直し、チームが生成後の応答を採点する。",
+        "保存済み応答をカスタムデータセットに入れ、人手評価ジョブで採点する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "保存済み回答の比較には使えても、人が保存済み回答を採点する条件に合わない。",
+        "既存の実回答を評価対象とするため、同じモデルでも再取得では代替にならない。",
+        "対象が保存済みの応答である要件に反し、質問の差も比較に混入する。",
+        "持ち込んだ推論応答を指定すれば、モデルを再呼び出しせずに実際の回答を人が評価できる。"
+      ],
+      "en": {
+        "stem": "A contact center wants humans to judge answer quality on a small set of questions that include regional dialects. In a Region that supports Bedrock human evaluation, the current and candidate model responses were already generated and saved in an approved dataset; invoking the original models again would not necessarily reproduce those answers. Reviewers must compare and score the stored answers. Which configuration is appropriate?",
+        "options": [
+          "Submit saved answers to automated evaluation and compare the judge model's scores.",
+          "Specify the original models so Bedrock regenerates answers from the original prompts.",
+          "Sample new prompts, invoke the models again, and ask the team to grade their outputs.",
+          "Supply saved responses in a custom dataset to a human evaluation job."
+        ],
+        "rationales": [
+          "It can compare stored answers, but does not meet the requirement for human scoring.",
+          "Even the same models may not reproduce the stored answers under evaluation.",
+          "This violates the requirement to score stored responses and introduces differences in the question sets.",
+          "Supplying inference responses lets human reviewers evaluate the actual answers without invoking the models again."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock 人手評価のデータセット",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets-custom-human.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock 人手によるモデル評価",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-type-human.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-35",
+      "task": "2.4",
+      "stem": "給付金申請サービスが、外部の本人確認業者を追加する。これまで申請データは社内システムだけを通っていた。稼働前に、暗号化やアクセス制御の製品名を並べるだけでなく、新しい境界でどのデータが漏えい・改変し得るかを評価し、修正の優先順位を付ける。最初に取るべき方法はどれか。",
+      "options": [
+        "本番の例外ログと応答エラーの基準を決め、稼働後にリスクを採点する。",
+        "外部業者の認証・権限をレビューし、通信する本文や添付データは調査から外す。",
+        "業者との TLS の設定を調査し、業者が保管・削除するデータは対象外とする。",
+        "データフローと信頼境界を図示し、境界ごとの脅威と対策の優先順位を決める。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "エラーの頻度だけでは、データ漏えいや改変が起こり得る経路を評価できない。",
+        "通信内容の種類や境界が分からないと、必要な保護と残余リスクを評価できない。",
+        "通信暗号化では、受け取った先での閲覧・保管・複製リスクを消せない。",
+        "実際のデータの流れと信頼の変化を把握してから、影響と可能性に応じて緩和策を選べる。"
+      ],
+      "en": {
+        "stem": "A public-benefits application is adding an external identity-verification provider. Application data previously remained within internal systems. Before launch, identify where data might be disclosed or modified at the new boundary and prioritize fixes rather than listing security products. What should the team do FIRST?",
+        "options": [
+          "Set baseline exception and error metrics and score risks after production deployment.",
+          "Review provider authentication and permissions but exclude transferred content and attachments.",
+          "Review TLS to the provider while excluding its retained data and deletion processes.",
+          "Map data flows and trust boundaries, then prioritize threats and mitigations at each boundary."
+        ],
+        "rationales": [
+          "Error frequency alone does not identify exposure or modification paths.",
+          "Without data types and trust boundaries, the team cannot evaluate appropriate controls and residual risk.",
+          "Transport encryption does not remove access, retention, or duplication risks at the recipient.",
+          "Actual flows and trust transitions let the team select mitigations based on impact and likelihood."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Well-Architected 脅威モデリング",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp06.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected Security Pillar",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-32",
+      "task": "2.4",
+      "stem": "病院が委託先から受けたファイルを承認済み Amazon S3 バケットに保存している。監査部門は30日ごとに、指定バケットの特定接頭辞にある対応形式のファイルから、一般的な個人情報に加えて、既知の書式を持つ病院固有の患者番号を検出する必要がある。少数のランダム調査ではなく、この範囲の対象を全て調査する構成はどれか。",
+      "options": [
+        "指定接頭辞のオブジェクトの SSE-KMS 状態を使って、機密性を分類する。",
+        "Macie の定期ジョブで全対象を調べ、管理済みと病院独自の識別子を指定する。",
+        "指定接頭辞への操作を S3 サーバーアクセスログで調べ、ログ本文を識別子で検索する。",
+        "Macie の自動検出に指定バケットを含め、サンプル調査の結果を使用する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "暗号化は保護手段であり、ファイル内容を分類しない。",
+        "ジョブの範囲・割合・識別子を指定して、対応形式およびアクセス可能な対象を継続して調査できる。検出結果の扱いは別に設計する。",
+        "アクセスログは操作記録で、オブジェクト本文の検査を提供しない。",
+        "自動検出によるサンプリングは範囲内の全件を確認した証明ではない。"
+      ],
+      "en": {
+        "stem": "A hospital stores files received from suppliers in approved Amazon S3 buckets. Every 30 days, auditors must check supported files in specified bucket prefixes for common personal information and a hospital-specific patient identifier with a known format. Inspect all eligible objects in scope, not a small random sample. Which design is appropriate?",
+        "options": [
+          "Classify sensitive objects in the target prefixes by their SSE-KMS state.",
+          "Scan all in-scope files with recurring Macie jobs using managed and custom identifiers.",
+          "Review S3 server access logs for the prefixes and search the log text for identifiers.",
+          "Include the buckets in automated Macie discovery and use its sampled results."
+        ],
+        "rationales": [
+          "Encryption protects data but does not classify contents.",
+          "Discovery jobs can target the scope, share, and identifiers for supported and accessible objects. Design handling of findings separately.",
+          "Access logs record operations, not object content classification.",
+          "Samples from automated discovery do not establish that every in-scope object was inspected."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Macie 検出ジョブの作成",
+          "url": "https://docs.aws.amazon.com/macie/latest/user/discovery-jobs-create.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Macie 自動検出の仕組み",
+          "url": "https://docs.aws.amazon.com/macie/latest/user/discovery-asdd-how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-07",
+      "task": "1.2",
+      "stem": "研究組織は機密文書の推論を単一の指定 AWS リージョン内に限定し、一定期間の契約で推論の処理容量を予測可能にしたい。現在の Amazon Bedrock オンデマンド推論は負荷が続く時間帯に容量不足になる。使用モデルと指定リージョンは Provisioned Throughput 対応済み。リージョンを増やさず要件を満たすのはどれか。",
+      "options": [
+        "グローバルクロスリージョンの推論プロファイルを指定し、呼び出し元で一つのリージョンを設定する。",
+        "指定リージョンの Provisioned Throughput を購入し、割り当てたモデルを呼び出す。",
+        "地域別クロスリージョンの推論プロファイルに Provisioned Throughput を関連付け、すべての転送先リージョンを許可する。",
+        "既存モデルのオンデマンド呼び出しをプロファイル別にタグ付けし、要求数の計上だけで容量を予約する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "呼び出し元が一つのリージョンでも、グローバルプロファイルでは推論先が他リージョンになる。",
+        "指定リージョン内で対応モデルの容量を用意し、予約した容量を推論の対象として呼ぶ。",
+        "地域全体の処理を許す構成は単一リージョン条件に反し、クロスリージョンプロファイルは Provisioned Throughput をサポートしない。",
+        "タグは利用状況の集計などに用いるが、それだけでは推論の処理容量を予約しない。"
+      ],
+      "en": {
+        "stem": "A research organization must process confidential documents in a single designated AWS Region and wants predictable inference capacity with a capacity commitment. Its existing on-demand Amazon Bedrock workload encounters sustained capacity errors during busy periods. The model and designated Region support Provisioned Throughput. Which design meets the requirements without adding Regions?",
+        "options": [
+          "Specify a global cross-Region inference profile and configure a single origin Region at the caller.",
+          "Purchase Provisioned Throughput in the designated Region and invoke that model.",
+          "Associate Provisioned Throughput with a geographic cross-Region inference profile and allow every destination Region.",
+          "Tag on-demand calls by profile and rely on tracking request usage to reserve capacity."
+        ],
+        "rationales": [
+          "A global profile can route inference to other Regions even if the caller uses one source Region.",
+          "Capacity is provisioned for the supported model in the designated Region, then explicitly targeted for inference.",
+          "Allowing the entire geography violates the one-Region requirement, and cross-Region profiles do not support Provisioned Throughput.",
+          "Tags help attribute usage, but do not reserve inference capacity."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock の容量確保",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-70",
+      "task": "5.3",
+      "stem": "同一 AWS リージョンで20個の業務アカウントにまたがるサービスを監視する。運用チームが中央アカウントで、選定済みロググループ、メトリクス、トレースをアカウント切替なしに調査したい。元ログをすべて独自の再配信基盤へ複製することは望まない。どの方式か。",
+      "options": [
+        "中央に CloudWatch のシンクを作り、同じリージョンの業務側からリンクする。",
+        "各アカウントのログだけを S3 へ送って、CloudWatch のメトリクスとトレースも自動で共同調査できると見なす。",
+        "CloudTrail の証跡を作り、サービスのログ・メトリクス・トレースのすべてを置き換える。",
+        "全業務アカウントへ管理者として手動で切り替えて画面を確認する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "シンクは共有先、リンクは観測データの共有設定。選択したログ、メトリクス、トレースへ中央からアクセスできる。",
+        "ログの保管だけでは別の観測データは共有できない。",
+        "操作監査とアプリの観測データは同じではない。",
+        "切替不要の中央調査にならず、不要に広い権限も与える。"
+      ],
+      "en": {
+        "stem": "Operations monitors a service across 20 workload accounts in one AWS Region. From the central account, the team needs to investigate selected log groups, metrics, and traces without switching accounts. It does not want to copy all source logs through a custom forwarding system. Which design fits?",
+        "options": [
+          "Create a central CloudWatch sink and link source accounts in the same Region.",
+          "Send only logs to S3 and assume metrics and traces will automatically be available for joint CloudWatch investigation.",
+          "Create a CloudTrail trail to replace application logs, metrics, and traces.",
+          "Manually switch into every source account as an administrator to view its console."
+        ],
+        "rationales": [
+          "The sink is the sharing destination; the links define shared telemetry. The central account can access selected logs, metrics, and traces.",
+          "Log storage alone does not share the other telemetry types.",
+          "API auditing is not the same as application telemetry.",
+          "This requires switching and grants unnecessary broad privileges."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch クロスアカウント観測",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch ソースアカウントのリンク",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account-Setup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-62",
+      "task": "5.1",
+      "stem": "研究部門ではすべての本番 S3 バケットを CloudFormation 経由で作る。新規作成・更新の段階で、要求された設定が必須暗号化方式に合致しないものは実際の作成前に拒否する。まず試験アカウントで影響を確認してから強制する方針である。どの方法が適切か。",
+      "options": [
+        "Hook を WARN のまま維持し、違反の警告だけで実際の作成が必ず中止されると見なす。",
+        "CloudTrail で不適合な操作後に通知が来るようにし、それを作成前に拒否したものと扱う。",
+        "CloudFormation Hook で暗号化を検査し、試験は WARN、本番は FAIL にする。",
+        "AWS Config の定期ルールだけを入れ、不適合な本番バケットが実際に作成される前に CloudFormation 要求を必ず拒否すると見なす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "WARN は警告表示で、プロビジョニングを続行できる。",
+        "事後検出では拒否の条件を満たさない。",
+        "Hook は作成・更新前の対象設定を検査でき、FAIL は不適合な CloudFormation 操作を阻止する。別経路の操作は別の制御が必要。",
+        "Config で状態を評価することと、CloudFormation が資源を作る前に操作を拒否することは別。"
+      ],
+      "en": {
+        "stem": "A research unit provisions all production S3 buckets through CloudFormation. During creation or update, it must reject requests that violate the required encryption configuration before the resource is provisioned. Test the impact in a sandbox before enforcement. Which method is appropriate?",
+        "options": [
+          "Leave the hook in WARN mode and assume every warning halts provisioning.",
+          "Notify on a CloudTrail event after creation and treat the notification as pre-provisioning denial.",
+          "Check encryption with a CloudFormation Hook: WARN in the test account, FAIL in production.",
+          "Use only a scheduled AWS Config rule and assume it denies every noncompliant CloudFormation request before the resource is created."
+        ],
+        "rationales": [
+          "WARN reports noncompliance but allows provisioning to continue.",
+          "After-the-fact detection does not meet the denial requirement.",
+          "Hooks can inspect resource settings before creation or update. FAIL blocks noncompliant CloudFormation operations; alternative provisioning paths need separate controls.",
+          "Evaluating deployed configurations differs from rejecting an operation before CloudFormation provisioning."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFormation Hooks",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/what-is-cloudformation-hooks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Hooks の WARN/FAIL",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hook-configuration-schema.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-30",
+      "task": "2.3",
+      "stem": "AWS Organizations の組織で、各業務アカウントの承認済み EBS ボリュームを同じ基準で AWS Backup の日次バックアップ対象としたい。アカウントが業務 OU に追加されたときも、個別にバックアップ計画を作成する運用は避けたい。一方で、それぞれのアカウントに適用された設定を確認する必要がある。どの構成が適切か。",
+      "options": [
+        "業務 OU の SCP で実行 API を許可し、毎日のジョブを自動生成する。",
+        "OUのバックアップポリシーに既存の役割と保管庫を指定し、有効ポリシーを確認する。",
+        "業務 OU にタグポリシーを付け、タグ名で保管庫と時刻を設定する。",
+        "管理アカウントでバックアップ計画を作り、業務 OU の子へ継承させる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "SCP は権限の上限を定めるもので、ジョブのスケジュールは定義しない。",
+        "継承規則で有効ポリシーが作られるが、利用する IAM ロールや保管庫の準備は別に必要。アカウントごとに実際の設定を確認できる。",
+        "タグ規約は分類に有効でも、それ自体では AWS Backup のジョブを構成しない。",
+        "ローカル計画は組織ポリシーではないため、OU に追加されたアカウントへ継承されない。"
+      ],
+      "en": {
+        "stem": "An AWS Organizations organization wants the same AWS Backup daily backup standard for approved EBS volumes across workload accounts. Avoid creating separate plans manually when an account joins the workload OU. The team also needs to verify settings applied to each account. Which design is appropriate?",
+        "options": [
+          "Authorize the backup API in a workload OU SCP to generate daily jobs.",
+          "Use the OU backup policy with provisioned roles and vaults; verify the effective policy.",
+          "Attach an OU tag policy and encode backup vaults and schedules in tags.",
+          "Create a local plan in the management account for inheritance by the workload OU."
+        ],
+        "rationales": [
+          "An SCP defines a permission boundary; it does not schedule jobs.",
+          "Inheritance yields effective policies, but referenced roles and vaults must exist. Inspecting effective policies confirms actual account settings.",
+          "Tag conventions assist resource classification but do not configure AWS Backup jobs by themselves.",
+          "A local plan is not an Organizations policy and will not be inherited by accounts joining the OU."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Organizations のバックアップポリシー",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "バックアップポリシーの設定項目",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup_syntax.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-21",
+      "task": "2.1",
+      "stem": "開発チームが自らプロジェクトの IAM ロールを作成する。作成時に組織指定の上限ポリシーを必須にし、通常の ID ベースの許可ポリシーから運用用 API の権限を得られないようにする。ロールに直接許可するリソースポリシーはこの演習の範囲外。開発側にその上限の編集・削除もさせない。二つの策はどれか。",
+      "options": [
+        "開発者の iam:CreateRole を、指定の permissions boundary を付けた要求に限定する。",
+        "指定の境界ポリシーを普通の ID ベースポリシーとして付け、ロール作成は無条件に許す。",
+        "開発者が境界の変更・削除や、境界ポリシー自身の編集を行える権限を与えない。",
+        "役割の信頼ポリシーだけで、信頼された開発者による AWS API 利用の範囲まで制限する。",
+        "境界を外せる権限を与え、削除を監査イベントとして通知する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "権限境界は ID ベースで付与できる権限の上限。ロール作成の条件で境界なしのロールを防げる。",
+        "別のポリシーを追加した場合の上限にはならず、指定ポリシーがない作成も防げない。",
+        "境界の後付け変更とポリシー内容の差替えに対して、管理者側が制御を保持する。",
+        "ロールの信頼は誰が引き受けるかを決めるもので、引き受け後に実行できる API の上限ではない。",
+        "通知だけでは禁止した変更を事前に拒否できない。"
+      ],
+      "en": {
+        "stem": "Developers create their own project IAM roles. Require a centrally specified ceiling policy at creation and prevent normal identity-based policy grants for operational APIs. Resource policies granting access directly to roles are out of scope. Developers must not be able to remove or edit the ceiling. Which TWO steps meet these requirements?",
+        "options": [
+          "Allow developers to call iam:CreateRole only when the specified permissions boundary is supplied.",
+          "Attach the ceiling policy only as an ordinary identity policy and allow unconditional role creation.",
+          "Do not grant developers permissions to change or remove the boundary or to edit the boundary policy itself.",
+          "Use only the role trust policy to limit what AWS APIs the trusted developer can call as that role.",
+          "Allow boundary removal and notify on deletion through an audit event."
+        ],
+        "rationales": [
+          "The boundary caps identity-based grants. A creation condition prevents roles without it.",
+          "It does not cap additional policy grants, and role creation without the policy remains possible.",
+          "This preserves administrative control against later boundary removal or policy replacement.",
+          "The trust policy controls who may assume the role, not the API ceiling for an assumed session.",
+          "Notification does not prevent a forbidden change."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM の権限境界",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM permissions boundary の条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
