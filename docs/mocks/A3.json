@@ -297,7 +297,7 @@
       "task": "4.2",
       "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。過去の訓練では時間内に終えられた。今回は、15分以内に切替できることが確認できなければ旧側での運用を継続する。マウント先の変更手順、待機側への接続・権限は検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。",
       "options": [
-        "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定を解除し、待機側の書き込みを検証してから再開する。",
+        "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定を解除し、待機側の書き込みを検証してから再開する。 ただし許容停止時間内の完了を見込めなければ切り替えを中止する。",
         "送信元の書き込みを止め、複製設定を解除する。待機側の書き込みを検証して再開し、旧側の最終変更は後から比較する。",
         "送信元の書き込みを継続し、直近の同期時刻を確認する。複製設定を解除して待機側を検証し、二つのリージョンで受付を始める。",
         "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定は維持してアプリを待機側に付け替え、そこで書き込みを再開する。"
@@ -306,7 +306,7 @@
         0
       ],
       "rationales": [
-        "停止後に、最終更新が最後の成功同期より前にあることを確認する。複製設定の削除後に待機側が書き込み可能であることを試し、目標時間を監視しながら再開する。 この時間は運用目標であり、レプリケーション完了をAWSが保証する時間ではない。",
+        "停止後に、最終更新が最後の成功同期より前にあることを確認する。複製設定の削除後に待機側が書き込み可能であることを試し、目標時間を監視しながら再開する。 この時間は運用目標であり、レプリケーション完了をAWSが保証する時間ではない。 停止時間内に最終同期と切り替えテストを完了できる見込みがなければ、切り替えを中止する。",
         "複製の解除が未同期の変更より先だと、最終状態を揃える要件を満たさない。事後の比較では不足を防げない。",
         "同期時刻より後に旧側で確定データが増えるうえ、両側で再開すると書き込み先が分かれる。",
         "複製関係が有効な間は待機側は読み取り専用なので、そのままでは書き込みを再開できない。"
@@ -314,13 +314,13 @@
       "en": {
         "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A previous drill met the time target. In this release the team will keep using the source if it cannot verify that the switch can finish within 15 minutes. The remount procedure and destination connectivity and permissions have been tested. Once the destination starts handling writes, the old system must not resume writes. Which sequence verifies completion and moves traffic in the right order?",
         "options": [
-          "Stop writes at the source and verify that replication has captured the final changes. Delete the replication configuration, test destination writes, and reopen intake.",
+          "Stop writes at the source and verify that replication has captured the final changes. Delete the replication configuration, test destination writes, and reopen intake. Abort the cutover if it cannot be completed within the downtime budget.",
           "Stop writes at the source and delete the replication configuration. Test destination writes and reopen intake, then compare the source's last changes afterward.",
           "Keep source writes running and check the latest synchronization time. Delete the replication configuration, test the destination, and open intake in both Regions.",
           "Stop source writes and verify that the last changes have replicated. Keep replication attached, remount the application to the destination, and resume writes there."
         ],
         "rationales": [
-          "After pausing, ensure the last committed update predates the last successful synchronization. Remove the replication relationship, verify destination writes, and monitor elapsed time as intake resumes. The time target is operational; it is not an AWS guarantee for replication completion.",
+          "After pausing, ensure the last committed update predates the last successful synchronization. Remove the replication relationship, verify destination writes, and monitor elapsed time as intake resumes. The time target is operational; it is not an AWS guarantee for replication completion. Abort if final sync and cutover verification are unlikely to fit the outage window.",
           "Removing replication before confirming catch-up can omit final changes. Comparing them after the switch cannot prevent this.",
           "New source changes can occur after the observed synchronization time. Reopening both sides also splits write authority.",
           "While the replication relationship is active the destination is read-only and cannot accept application writes."
@@ -1350,7 +1350,7 @@
     {
       "id": "A3-66",
       "task": "5.2",
-      "stem": "予約システムの本番は CodePipeline の既存デプロイ段階から更新される。元のパイプライン構造と同じ構造の、戻せる過去の成功実行は残っている。変更は承認済みの時間帯にだけ開始し、時間外の実行は本番に入らず停止させる。さらに、配備処理が成功を返した直後に新しい失敗が増えたら、利用者向けのCloudWatchアラームを短時間確認し、確認期間の終了時にも警報状態なら自動で旧版に戻す。承認時間帯内であっても、この監視結果は次の段階への進行より優先する。どの二つの設定が必要か。",
+      "stem": "予約システムの本番は CodePipeline の既存デプロイ段階から更新される。元のパイプライン構造と同じ構造の、戻せる過去の成功実行は残っている。変更は承認済みの時間帯にだけ開始し、時間外の実行は本番に入らず停止させる。さらに、配備処理が成功を返しても、成功後条件の初回評価時点で利用者向けCloudWatchアラームがALARMなら短時間回復を待ち、待ってもALARMなら自動で旧版に戻す。承認時間帯内であっても、この監視結果は次の段階への進行より優先する。どの二つの設定が必要か。",
       "options": [
         "本番段階の開始条件にDeploymentWindowを置き、条件に合わないと失敗にする。",
         "本番段階の失敗時条件にだけCloudWatchAlarmを置き、配備アクションが成功した場合は評価しない。",
@@ -1365,12 +1365,12 @@
       "rationales": [
         "入口の時間帯条件を満たすときだけ本番段階へ進める。Failを指定するので時間外は開始されない。",
         "ジッターや性能劣化で実際の利用者に失敗が出ても、配備アクションが成功した場合はこの条件が評価されない。",
-        "成功後の条件で品質を見る。待ち時間を置いても許容状態に戻らない場合に条件の失敗を判定し、失敗した条件の結果をロールバックとする。事前に戻し先を確認する。",
+        "成功後条件の初回評価でALARMなら回復を待つ。待っても条件を満たさなければ、事前に確認した戻し先へロールバックする。",
         "配備前の状態を確認できても、新版を配った後の劣化には対処できない。",
         "配備後に時間を確認しても、本番への開始時刻の制限を守れない。"
       ],
       "en": {
-        "stem": "A reservation application is updated by an existing production deployment stage in CodePipeline. A successful prior execution under the same pipeline structure remains available as a rollback target. A production deployment may start only within an approved window; outside it the execution must fail before entering production. The deployment action can report success before user-facing errors rise. Watch a CloudWatch alarm for a short period after successful deployment and automatically roll back if the alarm remains in ALARM at the end of the check. Which TWO settings meet these requirements?",
+        "stem": "A reservation application is updated by an existing production deployment stage in CodePipeline. A successful prior execution under the same pipeline structure remains available as a rollback target. A production deployment may start only within an approved window; outside it the execution must fail before entering production. The deployment action can report success even if the user-facing CloudWatch alarm is already in ALARM when the success condition first evaluates it. Wait briefly for recovery from that state, and roll back if it remains in ALARM. Which TWO settings meet these requirements?",
         "options": [
           "Add DeploymentWindow as the production stage Entry condition and use Fail when the condition is not met.",
           "Check CloudWatchAlarm only under On Failure; do not evaluate it if the deployment action succeeds.",
@@ -1381,7 +1381,7 @@
         "rationales": [
           "This gates entry by time. Choosing Fail prevents starting the stage outside the approved window.",
           "An action can succeed while users experience a fault. On Failure alone would not run after a successful action.",
-          "A success condition evaluates post-deployment quality during its wait period and rolls back when the condition fails. Verify the rollback target in advance.",
+          "The On Success rule can wait for an initially ALARM measurement to recover. Roll back if the condition still fails, using a verified rollback target.",
           "A preflight health check does not react to degradation from the deployed revision.",
           "Checking the window after deployment does not enforce the time of production entry."
         ]
@@ -2340,7 +2340,7 @@
     },
     {
       "id": "A3-70",
-      "task": "5.1",
+      "task": "5.3",
       "stem": "映像変換用のEC2群は日中に増減する。運用者はCloudWatchに送る同じ名前空間のCPUメトリクスを、リソースタグで本番群だけに絞りたい。1台でもしきい値を超えれば通知し、すでに別の1台が超えてアラーム全体がALARMのままでも、新たに超えたインスタンスを識別して通知する。対象は同一アカウント・リージョンにあり、対象台数はアラームで扱える範囲に収まる。個別アラームの増減を管理せずに実現するにはどうするか。",
       "options": [
         "Metrics Insightsでタグを絞り、全台のCPUを平均する。アラーム全体の状態変化を受け取る。",
@@ -2434,7 +2434,7 @@
     },
     {
       "id": "A3-71",
-      "task": "5.1",
+      "task": "5.4",
       "stem": "会計システムのStep Functions Standardワークフローは、請求書の発行を記録してから、外部の送信サービスへ通知を依頼する。発行の状態は成功として記録されたが、通知は送信サービスの権限拒否で失敗した。権限を直した後、元の実行履歴と入力を維持し、発行済みの処理を繰り返さず通知から続けたい。対象の実行は失敗終了から1時間未満で、履歴数など再実行の条件も満たす。どの手順が適切か。",
       "options": [
         "元の実行を再開（redrive）する。元の入力と成功済み状態を保持し、通知の失敗箇所から続ける。",
@@ -2669,7 +2669,7 @@
     },
     {
       "id": "A3-67",
-      "task": "5.2",
+      "task": "5.4",
       "stem": "小売の基盤担当は、Systems Manager Automationの操作手順を夜間に自動実行し、障害時には権限を持つ担当者が同じ手順を手動でも開始する。公開キャンペーン中に始まった実行は、どちらの方法でも本番リソースを変更する段階へ進ませない。期間の管理は一つのAWS Systems Manager Change Calendarで行う。運用担当者はこの手順書を実行できるが、手順書の変更や対象リソースの直接操作はできない。どの設定が要件を満たすか。",
       "options": [
         "キャンペーンを含めて自動実行枠をメンテナンスウィンドウから除外する。手動実行は従来どおりにする。",
