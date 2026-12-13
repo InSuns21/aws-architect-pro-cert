@@ -3401,6 +3401,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-66",
+      "task": "5.2",
+      "stem": "請求 API の Lambda は本番のエイリアス（バージョンを指す名前）から呼ばれる。新バージョンには最初の少量の通信だけを送り、エラー率が許容値を超えたら例外時の手作業なしで旧版へ戻す。問題がなければ全量に広げたい。どの方式が適切か。",
+      "options": [
+        "本番エイリアスを即座に新版へ向け、数分後にログを手動で確認する。",
+        "同じ名前の Lambda 関数を上書きし、バージョンを一切発行しない。",
+        "CodeDeploy のカナリア方式を用い、少量を新版へ送り、CloudWatch アラームを監視してしきい値超過時に自動ロールバックする。",
+        "開発者が別の URL で新版を試し、本番エイリアスのエラー率は監視しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "最初から全量が影響を受け、アラームによる自動復帰もない。",
+        "旧版と新版の両方に配分する構成にならない。",
+        "カナリアは小さな対象から切り替える。警報やデプロイ失敗を戻す条件に設定できる。",
+        "開発時の試験のみでは、本番トラフィックの段階移行と自動復帰の条件を満たさない。"
+      ],
+      "en": {
+        "stem": "A billing Lambda API is invoked through a production alias, a name that points to a deployed version. It must initially shift only a small fraction of traffic to the new version, revert automatically if the error rate exceeds a limit, and shift all traffic if healthy. Which design fits?",
+        "options": [
+          "Point the production alias entirely at the new version immediately and review logs manually later.",
+          "Overwrite the Lambda function and publish no versions.",
+          "Configure a CodeDeploy canary rollout that shifts a small fraction, monitors a CloudWatch alarm, and rolls back automatically if it breaches.",
+          "Test the new version at a separate developer URL without monitoring errors on the production alias."
+        ],
+        "rationales": [
+          "This exposes all traffic immediately and lacks automatic rollback.",
+          "This does not support weighted traffic between two published versions.",
+          "Canary deployments expose an initial fraction and can use alarms or failed deployments to trigger rollback.",
+          "Testing outside production does not give automatic rollback during live traffic migration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy — Lambda deployments",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-lambda.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy — Deployment configurations",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-67",
+      "task": "5.2",
+      "stem": "製薬会社の社内アプリでは、ECR のコンテナを検証済みのものだけ本番へ昇格する。言語パッケージの重大な脆弱性をリリースの判定材料に含め、コードの由来と受領したイメージの完全性も本番側で検証したい。必要な二つの工程はどれか。",
+      "options": [
+        "Inspector と連携する ECR 拡張スキャンの結果を、対象イメージのダイジェスト（内容を識別する値）で確認し、重大な検出が基準を超える場合は昇格を止める。",
+        "ECR イメージのタグ名に `approved` を付けるだけで、署名と検査結果の確認を省略する。",
+        "言語パッケージの検査も ECR 基本スキャンだけに任せる。",
+        "AWS Signer によるイメージ署名を導入し、昇格時に承認された署名元の署名と対象ダイジェストの一致を検証する。",
+        "暗号化した ECR リポジトリに保管することだけを、イメージの署名検証として扱う。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "拡張スキャンは言語パッケージの検査を含む。ダイジェストで検査した内容と昇格対象を結び付けられる。",
+        "タグの名前は由来や脆弱性の有無を証明しない。",
+        "基本スキャンの対象は OS パッケージで、要件には言語の依存パッケージも含まれる。",
+        "署名は承認された署名元と内容の検証に使う。脆弱性の評価とは別の工程である。",
+        "保存時の暗号化は受け取ったイメージの署名や発行元を検証しない。"
+      ],
+      "en": {
+        "stem": "A drugmaker promotes only approved ECR container images to production. The release gate must consider critical programming language dependency vulnerabilities, and production must verify image provenance and integrity. Which TWO steps are required?",
+        "options": [
+          "Evaluate ECR enhanced-scan findings through Inspector for the image digest and deny promotion when critical findings violate the threshold.",
+          "Mark the image with an `approved` tag and omit signature verification and scan checks.",
+          "Rely only on ECR basic scanning for programming language package vulnerabilities.",
+          "Sign images with AWS Signer and verify the trusted signature against the target digest during promotion.",
+          "Treat encryption of the ECR repository as signature verification."
+        ],
+        "rationales": [
+          "Enhanced scanning covers language dependencies, and the digest ties scan results to the exact candidate.",
+          "A tag name is not proof of origin or vulnerability status.",
+          "Basic scanning targets OS packages, not the required language dependency coverage.",
+          "Signing verifies trusted provenance and content integrity; it is distinct from vulnerability assessment.",
+          "Encryption at rest does not validate the publisher's signature on the image."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Enhanced scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Basic scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Signer — Verify an image",
+          "url": "https://docs.aws.amazon.com/signer/latest/developerguide/image-verification.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-68",
+      "task": "5.2",
+      "stem": "会計の生成 AI アプリはモデル変更を自動リリースする前に、業務質問への正確さと書式の退行を検出したい。承認済みの質問と参照回答を利用でき、各リリース候補を同じ基準で比較する。どの工程が最も適切か。",
+      "options": [
+        "候補の CPU 使用率と応答時間だけを集め、低遅延なら回答も正確とみなす。",
+        "承認済みの評価セットを固定し、Bedrock Evaluations と必要な形式のチェックを実行する。比較基準を事前に決め、候補が基準に達しなければ展開しない。",
+        "新しい候補が生成した回答を、その候補自身の唯一の正解データにする。",
+        "本番へ全量を切り替え、後から問い合わせの件数で書式と正確性を判定する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "速度の指標は回答の正確性・書式の判定を代替しない。",
+        "同一の入力と基準で評価し、比較結果をリリース条件に利用できる。個別の書式要件は別の決定的な検査でも確認する。",
+        "評価対象に合わせて答えを変えると独立した正しさの尺度にならない。",
+        "展開前に退行を検出するという要件に反する。"
+      ],
+      "en": {
+        "stem": "An accounting generative AI application must detect regressions in factual accuracy and formatting before automatically releasing model changes. The team has approved prompts and reference answers and must compare each candidate against the same criteria. Which stage should it add?",
+        "options": [
+          "Collect only CPU and latency and treat fast responses as accurate.",
+          "Keep a fixed approved dataset, run Bedrock Evaluations and the required format checks, and block deployment if the candidate fails predetermined criteria.",
+          "Use each candidate's own outputs as its only reference answers.",
+          "Go to full production and judge formatting and accuracy from support volumes afterward."
+        ],
+        "rationales": [
+          "Performance metrics do not establish answer accuracy or format correctness.",
+          "A consistent dataset and criteria support regression comparisons and a release gate. Deterministic checks can enforce exact formatting requirements.",
+          "Changing reference answers to match candidates removes independent measurement.",
+          "This checks only after rollout and violates the pre-release requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Evaluations",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Prompt datasets",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-69",
+      "task": "5.3",
+      "stem": "保険見積もりサイトのチームは、誰もアクセスしない深夜にも主要経路の失敗を検出したい。同時に、実際に利用者が見る画面が国やブラウザーによって遅くなる問題も測りたい。適切な監視を二つ選べ。",
+      "options": [
+        "ロードバランサーの CPU 使用率だけを資料に使い、ブラウザーの描画時間もそこから推定する。",
+        "実利用者の通信だけを記録し、訪問者がいない夜間にも同じ検査要求が来るとみなす。",
+        "CloudWatch Synthetics で主要操作を行うスクリプトを定期実行し、操作の成功と時間を記録する。",
+        "内部 DB の監査ログだけで、国別のページ体験を把握する。",
+        "CloudWatch RUM で実ブラウザーの許可済みテレメトリを集め、地域やブラウザーごとの体験を分析する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "サーバー側の資源指標でブラウザーの描画や端末からの経路を直接測れない。",
+        "無訪問時は実測がない。定期的な動作確認を別に用意する。",
+        "定期的に操作を模擬するため、利用者がいない時間にも異常を確認できる。",
+        "実利用者の端末とブラウザーの体感は内部 DB ログには含まれない。",
+        "実利用者のページ性能は端末側から観測する。定期試験では再現しにくい利用環境の差を見られる。"
+      ],
+      "en": {
+        "stem": "An insurance quotation site needs early detection when its key journey fails even late at night with no visitors. It also needs to measure actual page slowdowns by country or browser. Which TWO monitoring approaches fit?",
+        "options": [
+          "Use only load balancer CPU readings to infer browser load times.",
+          "Use only observed real-user traffic and expect it to generate test requests in idle periods.",
+          "Schedule CloudWatch Synthetics canaries that exercise the critical journey and record success and timing.",
+          "Infer country-level page experience from internal database audit logs alone.",
+          "Use CloudWatch RUM to collect permitted telemetry from real browsers and analyze experience by geography and browser."
+        ],
+        "rationales": [
+          "Server-side utilization does not measure rendering or the browser's end-to-end path.",
+          "Without visitors there are no observations. A scheduled probe is needed for proactive checking.",
+          "Scheduled simulated journeys expose failures even without actual visitors.",
+          "Internal database audit logs do not measure browser and device experience.",
+          "Client telemetry measures the experience real users see, including variation that probes may not reproduce."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch — Synthetics canaries",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch — Monitoring overview",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-70",
+      "task": "5.3",
+      "stem": "出版社の注文 API は予算上、月単位の信頼性目標を許容する。運用者は単発の失敗に毎回対応するより、成功率の悪化でその月に許容できる失敗分が急速に尽きそうなときに警報を受けたい。どの方式が適切か。",
+      "options": [
+        "実際の注文 API 成功率を指標にした SLO（サービス目標）を定義し、失敗の許容分を消費する速さに対して CloudWatch Application Signals のアラームを設定する。",
+        "一件エラーが起きたら必ず警報し、集計期間は持たない。",
+        "CPU 使用率が低い場合に注文は成功したとみなし、実際の API 結果を測らない。",
+        "月末だけ成績を集計し、失敗が多かった翌月に通知する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "成功率から目標と許容失敗分を定義し、期間内に使い切る速度を監視する。単発の失敗が直ちに通知になる必要はない。",
+        "単発通知を避け、月の失敗許容量に対して早期警報を出す目的に合わない。",
+        "CPU 指標だけでは業務 API が成功したか分からない。",
+        "振り返りはできるが、当月の許容分が急速に減っている間に対策できない。"
+      ],
+      "en": {
+        "stem": "A publisher's order API has a monthly reliability objective. Operators do not want to page on each individual failure; they want an alert when degradation is rapidly consuming the month's allowed failures. Which design fits?",
+        "options": [
+          "Define an SLO from actual order API success and configure a CloudWatch Application Signals burn-rate alarm for rapid consumption of its allowed failures.",
+          "Alert on every single error without any evaluation window.",
+          "Treat low CPU utilization as successful ordering without measuring API outcomes.",
+          "Compute the score only at month end and notify the team in the next month."
+        ],
+        "rationales": [
+          "A request-success objective defines an error budget, and a burn-rate alarm measures how quickly it is being consumed rather than paging on every failure.",
+          "This violates the requirement to avoid paging for every isolated error and ignores monthly allowance.",
+          "CPU utilization alone does not measure a successful business request.",
+          "This permits retrospective reporting but not an actionable early warning."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch — Service level objectives",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
