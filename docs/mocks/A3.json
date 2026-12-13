@@ -3232,6 +3232,50 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-28",
+      "task": "2.3",
+      "stem": "製造グループはAmazon Security Lakeへ複数AWSアカウントのVPC Flow Logsと、オンプレミス装置から来る非対応形式のセキュリティログを集約する。後者も既存の分析基盤が読む列形式と共通イベント項目に統一し、同じ仕組みで検索する。前者の変換を自作・運用する作業は避けたい。どの取り込み方法を選ぶか。",
+      "options": [
+        "VPC Flow LogsをAWSの組み込みソースとして有効にする。装置ログは送信側でOCSF準拠のParquetに変換し、カスタムソースとして登録した出力先へ送る。",
+        "VPC Flow LogsをAWSの組み込みソースとして有効にする。装置ログは未変換のままカスタムソースへ送り、Security Lakeに変換させる。",
+        "VPC Flow Logsをカスタムソースとして登録し、グループがParquet・OCSFへ変換する。装置ログは未変換のままカスタムソースへ送る。",
+        "VPC Flow Logsと装置ログを両方ともカスタムソースにし、送信側で両方をParquet・OCSFへ変換する。"
+      ],
+      "rationales": [
+        "組み込みAWSソースはSecurity LakeがParquetとOCSF（Open Cybersecurity Schema Framework、共通のセキュリティ項目定義）へ整える。カスタムソースは供給側がこの形式と格納要件を満たす。",
+        "組み込みAWSソースの処理は正しいが、Security Lakeはカスタムソース向けに生ログの形式変換を代行しない。",
+        "装置ログが所定形式でないうえ、組み込みソースで足りるVPC Flow Logsにも不要な変換処理を持つ。",
+        "所定形式にはできても、VPC Flow Logsの変換を自作しない要求に反する。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A manufacturer collects multi-account VPC Flow Logs and security logs from on-premises appliances that use an unsupported format into Amazon Security Lake. Use the same query system for appliance logs, with the columnar format and common event fields already used by the analytics platform. Avoid building and operating transformations for the AWS logs. Which ingestion design meets these requirements?",
+        "options": [
+          "Enable VPC Flow Logs as a native AWS source. Convert appliance logs to OCSF-compliant Parquet on the producer side and send them to the custom source location.",
+          "Enable VPC Flow Logs as a native AWS source. Send raw appliance logs to a custom source and let Security Lake convert them.",
+          "Register VPC Flow Logs as a custom source and transform them to OCSF and Parquet internally. Send raw appliance logs to another custom source.",
+          "Register both VPC Flow Logs and appliance logs as custom sources, converting both to OCSF and Parquet on the producer side."
+        ],
+        "rationales": [
+          "Security Lake converts native AWS sources to Parquet and OCSF, the Open Cybersecurity Schema Framework. Custom producers must meet the schema, format, and storage requirements."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Security Lakeの組み込みソースの変換と登録",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/source-management.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Lakeカスタムソースの必須形式",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/custom-sources.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
