@@ -1,0 +1,328 @@
+{
+  "id": "27",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "27-01",
+      "stem": "物流会社は荷物追跡用の独自 TCP プロトコルを、2 リージョンの Network Load Balancer（NLB）で提供している。端末は DNS を使わず、本社が事前に許可した固定 IPv4 アドレスの組にのみ接続できる。片方のリージョンが落ちても、端末側の設定を変えず健全なリージョンで新規接続を受け付けたい。最も運用負荷が少ない構成はどれか。",
+      "options": [
+        "各リージョンの NLB に固定 IP を割り当て、Route 53 のフェイルオーバーレコードで障害時に応答先を変える。",
+        "CloudFront のオリジングループに各リージョンの NLB を登録し、失敗時にはもう片方を利用する。",
+        "Global Accelerator の標準型に両リージョンの NLB を登録し、その固定 IP を端末に設定する。",
+        "各リージョンの NLB に固定 IP を割り当て、障害検知時にプライマリの IP をもう一方のリージョンへ再関連付けする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "切替は DNS 応答を受ける利用者にしか届かない。固定 IP に直接接続する端末は同じ行き先へ接続し続ける。",
+        "CloudFront は HTTP 系の配信を扱い、任意の TCP プロトコル用の受け口ではない。",
+        "固定 IP はアクセラレーターにひも付き、NLB を個別に知らなくても健全な経路に新しい TCP 接続を振り分けられる。",
+        "リージョン単位の Elastic IP は他リージョンへ再関連付けできない。自動化しても制約は変わらない。"
+      ],
+      "en": {
+        "stem": "A logistics company serves a custom TCP parcel tracking protocol through Network Load Balancers (NLBs) in two Regions. Devices do not use DNS and can connect only to a set of IPv4 addresses preapproved by headquarters. If one Region fails, the healthy Region must accept new connections without device changes. Which design has the least operational overhead?",
+        "options": [
+          "Assign static IPs to each regional NLB and use a Route 53 failover record to change the destination on failure.",
+          "Register the NLBs in a CloudFront origin group so the other Region can be used on failure.",
+          "Register both regional NLBs with a standard Global Accelerator and configure devices with its assigned static IPs.",
+          "Assign static IPs to the regional NLBs and reassociate the primary IPs with the other Region when a failure is detected."
+        ],
+        "rationales": [
+          "The change reaches only DNS clients. Devices that connect directly to fixed IPs keep trying the same destination.",
+          "CloudFront handles HTTP-based delivery and is not a listener for an arbitrary TCP protocol.",
+          "The fixed IPs belong to the accelerator; new TCP connections can go to a healthy path without devices knowing the individual NLBs.",
+          "Regional Elastic IPs cannot be reassociated in a different Region. Automation does not remove that constraint."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Standard accelerators",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic IP addresses",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-02",
+      "stem": "保険会社は複数アカウント・複数 AZ の業務サーバーから、同一リージョンの中央 S3 バケットへ帳票を保存する。S3 の公開エンドポイントは利用せず、書き込みを既存の業務用 IAM ロールと各 VPC の承認済み経路に限定したい。利用可能な AZ で処理を続けられ、最も管理が少ない構成はどれか。",
+      "options": [
+        "全 VPC の送信を中央アカウントの NAT ゲートウェイに集約し、S3 バケットには NAT のパブリック IP だけを許可する。",
+        "各 VPC に S3 ゲートウェイエンドポイントを用意し、業務サブネットのルートと、バケット側の業務ロール・許可エンドポイント条件を設定する。",
+        "中央 VPC だけに S3 ゲートウェイエンドポイントを作り、各 VPC から Transit Gateway で経路を共有して業務ロールを許可する。",
+        "各 VPC に S3 ゲートウェイエンドポイントを設置し、中央バケットに組織 ID での書き込み許可を追加して経路やロールの条件は設けない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "指定の IAM ロールに限定する設計にならず、S3 の公開エンドポイントへ向かう NAT 経路は承認済みプライベート接続ではない。",
+        "S3 同一リージョン通信は各 VPC のエンドポイント経由にできる。クロスアカウントのロール許可と `aws:SourceVpce` などの経路条件を併用する。",
+        "S3 ゲートウェイエンドポイントを Transit Gateway 越しの別 VPC から使うことはできない。",
+        "組織 ID は所属先を確認する条件で、承認経路や指定ロールを特定しない。"
+      ],
+      "en": {
+        "stem": "An insurer's application servers run across accounts and Availability Zones and write reports to a central S3 bucket in the same Region. Traffic must use approved private paths instead of public S3 endpoints, and writes must be limited to existing application IAM roles and approved paths from their VPCs. Which design retains AZ-level continuity with the least administration?",
+        "options": [
+          "Route outbound traffic from all VPCs through a central NAT gateway and allow only the NAT public IP in the S3 bucket policy.",
+          "Create an S3 gateway endpoint in each VPC and use bucket policy conditions for approved endpoints and roles.",
+          "Create a single S3 gateway endpoint in the central VPC, share the route through Transit Gateway, and grant the application roles access.",
+          "Set up S3 gateway endpoints per VPC and allow writes by organization ID on the bucket without conditions for path or role."
+        ],
+        "rationales": [
+          "This does not confine access to the designated IAM roles, and NAT to the public S3 endpoint is not an approved private connection.",
+          "Each VPC can use its own endpoint for same-Region S3 traffic. Combine cross-account role grants with a path condition such as `aws:SourceVpce`.",
+          "Other VPCs cannot use an S3 gateway endpoint through a Transit Gateway.",
+          "Organization ID identifies organization membership, not the approved path or designated role."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway endpoints for Amazon S3",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Controlling access from VPC endpoints with bucket policies",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-03",
+      "stem": "予約管理の基盤には、今後 1 年以上続くと確認した ECS Fargate・Lambda の一定の使用量がある。大きなイベントの後だけ、途中で止まってもキューからやり直せる Linux/x86 の Fargate バッチ処理が急増する。既存の実行方式は変えず、通常分と突発分の費用を別々に抑えるにはどの二つを選ぶか。",
+      "options": [
+        "通常分には Compute Savings Plans を購入し、確実に続くオンデマンド支出を基準にコミット額を決める。",
+        "通常分には EC2 Instance Savings Plans を購入し、Fargate タスクが動くリージョンと CPU アーキテクチャに合わせる。",
+        "突発的に増えるバッチの最大使用量を基準に Compute Savings Plans の時間当たりコミット額を決める。",
+        "突発バッチを EC2 Spot のワーカーノードへ移し、コンテナ基盤で中断された処理をキューから再開する。",
+        "中断可能なバッチの実行に ECS の `FARGATE_SPOT` を使い、再試行は既存キューで処理する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Compute Savings Plans は ECS on Fargate と Lambda の対象使用に適用される。短いピークではなく通常時の確実な水準を基準にする。",
+        "EC2 Instance Savings Plans をリージョンなどに合わせても、Fargate や Lambda は割引対象にならない。",
+        "ピーク以外の時間にも契約額がかかる。変動分を賄うために、使わない時間まで約束することになる。",
+        "割引を使える現実的な代案だが、Fargate のまま実行する条件から外れる。",
+        "割引と引き換えに中断が起こり得る。キューから再試行できる Linux/x86 バッチに適し、定常分に追加で利用する。"
+      ],
+      "en": {
+        "stem": "A reservation platform has a confirmed floor of Amazon ECS on Fargate and Lambda usage for at least a year. After major events it gets bursts of Linux/x86 Fargate batch jobs that can restart from a queue if interrupted. Which two actions reduce steady and burst costs separately without changing the existing execution platforms?",
+        "options": [
+          "Purchase Compute Savings Plans for steady usage and base the commitment on the On-Demand spend that is expected to persist.",
+          "Purchase EC2 Instance Savings Plans for steady usage, matching the Region and CPU architecture of the Fargate tasks.",
+          "Size the hourly Compute Savings Plans commitment to the highest burst usage of the batch jobs.",
+          "Move burst batch jobs to EC2 Spot worker nodes and let the container platform restart interrupted jobs from the queue.",
+          "Use the ECS `FARGATE_SPOT` capacity provider for interruptible batch jobs and retry them through the existing queue."
+        ],
+        "rationales": [
+          "Compute Savings Plans apply to eligible ECS on Fargate and Lambda usage. Base the commitment on a sustained floor, not short peaks.",
+          "Matching a Region or architecture does not make Fargate or Lambda eligible for EC2 Instance Savings Plans.",
+          "The hourly commitment also applies off peak. That would commit spend in hours the platform does not need the burst capacity.",
+          "This can reduce cost, but it changes the Fargate execution platform.",
+          "Fargate Spot trades possible interruptions for a discount. Queue-based retries make it suitable for these Linux/x86 jobs on top of steady capacity."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Compute Savings Plans and Reserved Instances",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Fargate capacity providers",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-04",
+      "stem": "設計会社は図面を FSx for NetApp ONTAP のボリュームに保存し、既存ツールから NFS で更新する。リージョン障害時は別リージョンで途中から編集を再開する必要がある。直近の変更の一部は失ってもよいが、障害後に数十 TB のバックアップを復元する時間はない。どの構成が要件を満たすか。",
+      "options": [
+        "FSx をマルチ AZ にし、リージョン障害時は別リージョンから現在の NFS アドレスをそのまま参照する。",
+        "別リージョンに FSx バックアップを定期コピーし、障害発生後に新しいボリュームを復元して NFS の接続先を変える。",
+        "図面を S3 にコピーしてレプリケーションで別リージョンへ送り、NFS クライアントの接続先を S3 に切り替える。",
+        "SnapMirror で別リージョンの FSx ボリュームへ定期複製し、復旧時は複製先を書き込み可能にして NFS を切り替える。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "マルチ AZ の切替は同じリージョン内の障害対策で、別リージョンに書き込み可能なコピーは準備されない。",
+        "別リージョンへのデータ保護はできるが、障害後の復元作業を必要とする。事前に使えるボリュームは用意していない。",
+        "通常の S3 バケットは既存 NFS クライアントの接続先ではない。既存ワークフローをそのまま復旧できない。",
+        "通常時から複製先にデータがある。複製間隔と遅延で失われ得る更新量を確認し、昇格と接続先切替を事前に演習する。"
+      ],
+      "en": {
+        "stem": "A design company stores drawings on FSx for NetApp ONTAP volumes and edits them over NFS with existing tools. During a Regional outage, it must resume editing in another Region. It can lose a limited amount of recent changes but cannot wait for tens of TB to be restored after the outage. Which design meets the requirements?",
+        "options": [
+          "Deploy FSx across multiple AZs and use its existing NFS address from the other Region during a Regional outage.",
+          "Copy FSx backups periodically to the other Region, then restore a volume and change the NFS destination after an outage.",
+          "Copy drawings to S3, replicate to the other Region, and point the NFS clients at S3 during recovery.",
+          "Use SnapMirror to pre-replicate an FSx volume in the other Region, then promote it and switch NFS."
+        ],
+        "rationales": [
+          "Multi-AZ failover handles failures within a Region and does not prepare a writable copy in another Region.",
+          "This protects the data in another Region, but it still requires restore work after the outage. No ready-to-promote volume is prepared.",
+          "An ordinary S3 bucket is not an endpoint for the existing NFS clients, so this does not directly recover the workflow.",
+          "The destination already has data in normal operation. Validate the loss exposure from the interval and lag, and rehearse promotion and remounting."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for ONTAP FAQ",
+          "url": "https://aws.amazon.com/fsx/netapp-ontap/faqs/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Replicating data using SnapMirror",
+          "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/scheduled-replication.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-05",
+      "stem": "店舗管理アプリの本番環境は CloudFormation で管理している。以前、テンプレートの小さな変更でリソースの置き換えが起きた。運用チームは、本番スタックに予定される更新・置き換え・削除を適用前にレビューし、承認したものと同じ変更だけを CI/CD パイプラインから実行したい。どれが適切か。",
+      "options": [
+        "本番スタックに対して変更セットを作り、置き換えと削除を確認して承認し、パイプラインからその変更セットを実行する。",
+        "本番テンプレートに `ValidateTemplate` を実行し、リポジトリの差分を承認して同じテンプレートを直接更新する。",
+        "開発スタックの変更セットを承認し、パラメータを本番用に差し替えて、本番スタックを直接更新する。",
+        "本番スタックにロールバック条件を追加し、更新開始後に監視アラームとリソースイベントを確認する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "変更セットは適用予定の変更を表示する。承認を変更セット ID と結び付ければ、後から別のテンプレートで直接更新する誤りを防げる。",
+        "テンプレートの妥当性や行の差分では、本番スタックでどのリソースが置き換えられるかを確認できない。",
+        "スタックやパラメータが異なると変更内容も変わる。開発環境への確認は本番の変更レビューの代わりにならない。",
+        "失敗時の対応には役立つが、更新を開始する前に置き換えや削除を確認する仕組みではない。"
+      ],
+      "en": {
+        "stem": "CloudFormation manages production for a retail application. A small template edit previously caused a resource replacement. The operations team must review planned updates, replacements, and deletions against the production stack before applying them, and the CI/CD pipeline must execute exactly the reviewed changes. Which approach fits?",
+        "options": [
+          "Create a production change set, review planned changes, and have the pipeline execute the approved change set.",
+          "Run `ValidateTemplate` on the production template, approve the repository diff, and update directly with that template.",
+          "Approve a change set on the development stack, substitute production parameters, and update production directly.",
+          "Add rollback triggers to the production stack and inspect alarms and resource events after starting the update."
+        ],
+        "rationales": [
+          "A change set shows proposed effects. Tying approval to its ID avoids directly updating with a different template later.",
+          "Template validation and line diffs do not identify which actual production resources CloudFormation would replace.",
+          "Different parameters and stack state can change the proposed effects. A development review does not review production changes.",
+          "This helps with recovery after a failure, but it does not preview replacements or deletions before execution."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Update stacks using change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "View change sets",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets-view.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-06",
+      "stem": "人事システムは外部への経路がないサブネットから、同一リージョンの Amazon Bedrock の基盤モデルを直接呼び出す。モデルの入出力を検査する Amazon Bedrock Guardrails の承認済み版を必ず通し、アプリの変更で指定が省略された場合も呼び出しを拒否したい。どの二つを組み合わせるか。",
+      "options": [
+        "Bedrock の設定操作用インターフェイスエンドポイントを作り、モデルを呼び出す SDK でプライベート DNS を利用する。",
+        "Bedrock Runtime のインターフェイスエンドポイントを作り、プライベート DNS と HTTPS を許す通信設定を用意する。",
+        "アプリの共通設定に Guardrails の識別子と版を入れ、呼び出しログで未指定の要求を検出する。",
+        "IAM に `ApplyGuardrail` の許可を足し、アプリで別途入力チェックを実行してから、現在の推論権限のままモデルを呼ぶ。",
+        "推論の IAM ポリシーで承認済み Guardrails の識別子と版を条件にし、不一致・未指定の呼び出しを明示的に拒否する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "設定用の `bedrock` エンドポイントはモデルを実行する `bedrock-runtime` 用とは別。設定用だけでは推論を送れない。",
+        "推論 API に対し、公開インターネットへの経路なしで接続できる。エンドポイントのセキュリティグループで送信元を限定できる。",
+        "設定の欠落を記録できても、API の実行前には止められない。",
+        "チェックの呼び出しやモデル出力の検査を強制しない。推論 API の権限だけで指定なしに呼べてしまう。",
+        "`bedrock:GuardrailIdentifier` の不一致を拒否する。`ApplyGuardrail` も対象のガードレールに限定して許可すれば、承認済み版を使った推論を実行できる。"
+      ],
+      "en": {
+        "stem": "An HR application directly invokes a foundation model in Amazon Bedrock in the same Region from subnets with no public egress. The model's inputs and outputs must always pass through the approved version of Amazon Bedrock Guardrails, and invocation must be denied even if an application change omits it. Which two actions should be combined?",
+        "options": [
+          "Create a Bedrock control-plane interface endpoint and configure the SDK to use private DNS for inference requests.",
+          "Create a Bedrock Runtime interface endpoint and configure private DNS and network access for HTTPS.",
+          "Store the guardrail identifier and version in shared application configuration and detect requests that omit them in invocation logs.",
+          "Grant `ApplyGuardrail`, have the application check inputs separately, and leave its existing inference permissions unchanged.",
+          "Use an IAM condition to deny inference without the approved guardrail identifier and version."
+        ],
+        "rationales": [
+          "The `bedrock` control-plane endpoint is separate from `bedrock-runtime`. A control-plane endpoint alone cannot carry the inference request.",
+          "This enables inference without a public internet path. The endpoint security group can limit allowed sources.",
+          "This can detect missing settings, but it does not prevent the API call from executing.",
+          "This does not enforce the check or output review. The inference permissions still allow invocation without it.",
+          "Deny mismatches on `bedrock:GuardrailIdentifier`. Allow `ApplyGuardrail` on the specified guardrail so requests using the approved version can succeed."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock VPC interface endpoints",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enforcing a specific guardrail during inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
