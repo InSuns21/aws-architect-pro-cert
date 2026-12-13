@@ -1,0 +1,435 @@
+{
+  "id": "39",
+  "status": "complete",
+  "summary": "料金契約、請求の分類、実行時の容量、転送と保管を分けて見直す。監視やバックアップに必要な機能を失わないことを条件に、総費用を比較する。",
+  "sections": [
+    {
+      "title": "1. 契約で安くするのか、起動分を確保するのか（3.1）",
+      "body": "例：普段のEC2は翌年度にFargateへ移す可能性がある。一方、四半期だけの処理イベントでは特定AZでサーバーを起動したい。契約対象を一つにまとめない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "数字を見る順番",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "カバレッジ（適用範囲）",
+              "割引可能な使用のうち、契約割引が実際に適用された割合。"
+            ],
+            [
+              "利用率",
+              "契約済みの金額や対象のうち、使った割合。適用範囲が低くても、既存の約束分が余っている可能性がある。"
+            ],
+            [
+              "AZと容量",
+              "AZはリージョン内の分離区画。容量はそこで実際に対象資源を起動できる余地。割引購入と別に評価する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "契約の量を決める",
+          "items": [
+            "翌年動かす場所・実行基盤を先に決める。EC2のファミリーとリージョンを固定できるならEC2 Instance Savings Plans、FargateやLambdaも対象に含むならCompute Savings Plansが候補。両者とも起動容量は予約しない。",
+            "EC2のリージョンRI（Reserved Instances）は請求上の割引。ゾーンRIは指定AZの対象容量も確保する。期間が短いなら、条件の合うOn-Demand Capacity Reservationで必要期間だけの確保を比較する。未使用分も費用になる。",
+            "適正化後の安定分を契約し、不確実な部分をオンデマンド等に残す。時間単位の約束なので、月平均の使用量が同じでも時間的に集中すると使われない契約と割引外の使用が両方発生し得る。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ゾーンRI",
+          "特定AZの安定利用と容量確保",
+          "機種・AZなどの条件を確認",
+          "期間拘束、利用率を監視",
+          "短期イベント、実行基盤を移す"
+        ],
+        [
+          "Compute SP／EC2 Instance SP",
+          "対象使用の安定分を割引",
+          "EC2 Instance SPは特定ファミリー・リージョン。両方とも容量を確保しない",
+          "時間単位の約束と割引の適用を監視",
+          "特定場所の起動容量だけが要る"
+        ],
+        [
+          "オンデマンド容量予約",
+          "短期または長期に指定AZで起動",
+          "起動条件と受入可能な容量を確認",
+          "未使用枠も課金",
+          "料金割引だけが要る"
+        ]
+      ]
+    },
+    {
+      "title": "2. タグ、分類、元明細と社内振替（3.3）",
+      "body": "例：共同の配信基盤を各部門へ請求したい。月の始めと終わりで分類ルールや利用状況が変わっても、後で金額を説明できるようにする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "別々に保存する証拠",
+          "rows": [
+            [
+              "項目",
+              "使い方"
+            ],
+            [
+              "費用配分タグ",
+              "資源の情報を請求データで使えるよう有効化する。開発時のタグ追加と請求への反映は別。"
+            ],
+            [
+              "Cost Categories",
+              "アカウントや有効なタグで費用を分類する。分類できないものも別の区分として残す。"
+            ],
+            [
+              "CUR 2.0",
+              "AWS Data Exportsの費用・利用量の詳細出力。対象の請求ビュー・費用指標・通貨・出力日を統一し、SQL再集計に使う。"
+            ],
+            [
+              "社内振替",
+              "共有費を合意した利用比などで分け、原本と別の結果表にする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "差額の原因を追う",
+          "items": [
+            "原本のCURに直接上書きせず、どのルールで各部門に配ったかを残す。元のタグ・分類結果・承認された配賦計算の版を固定すると、同じ月を再計算できる。",
+            "Cost CategoriesのSplit chargeはカテゴリ詳細とCSVに配分結果が出るが、Cost ExplorerやCURの元の費用を変えない。CURから再現可能にするなら外部加工の手順が必要。",
+            "社内通知だけでよい場合は予算担当への可視化だけで足りる。振替をするなら未分類、丸め、返金、割引の費用指標も合意し、総額と照合する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. 予算・異常・運用監視は見る時間が違う（3.3.5）",
+      "body": "例：キャンペーンで計画的にクラウド費を増やす月がある。月額上限に近い動きと、短時間の処理誤りによる急増を別々に担当者に知らせたい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "通知の選択",
+          "rows": [
+            [
+              "監視",
+              "見る量・時間"
+            ],
+            [
+              "AWS Budgets",
+              "あらかじめ決めた実績額・予測額の境界。請求データの更新が前提で、リアルタイムな支払上限ではない。"
+            ],
+            [
+              "AWS Cost Anomaly Detection",
+              "過去のパターンからの逸脱。通常の水準や利用履歴が必要で、請求反映の遅れもある。"
+            ],
+            [
+              "Amazon CloudWatchなど",
+              "要求数や誤作動による処理量を運用指標で監視。早く止める判断は実行上限などと組み合わせる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "通知の次に誰が動くかを決める",
+          "items": [
+            "コストアラートには担当、対応期限、参照するデータと調査手順を付ける。サービス・環境・事業部の範囲をそろえ、意図的な支出と未知の増加を見分ける。",
+            "危険な支出の制限を自動化する場合は、設定できるBudget Action、対象の権限、承認・解除、検証済みの影響範囲を確認。本番停止を安易に紐付けない。",
+            "負荷の増加を分単位で止めるなら、予算通知ではなく実行時の診断・同時性やサービス上限を使う。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. ネットワークは経路単位で料金と故障範囲を比較（3.2）",
+      "body": "例：2つのAZのプライベートサブネットからS3へ大量に出力する。ほかに外部のAPIも利用する。一つの出口にまとめるだけでは、費用と可用性に問題が残る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "経路ごとに判断",
+          "rows": [
+            [
+              "経路",
+              "確認する費用・制約"
+            ],
+            [
+              "同一リージョン内のS3",
+              "VPCのゲートウェイエンドポイントを条件に合う経路表へ関連付け、S3通信をNATに流さない。入口自体の追加料金とS3の利用料を区別。"
+            ],
+            [
+              "ゾーンNATゲートウェイ",
+              "別AZのNATに送るとAZ間転送も確認する。一つのAZに集中させると、そのAZの影響も受ける。"
+            ],
+            [
+              "Regional NAT Gateway",
+              "インターネット向けのリージョン方式は複数AZへ自動展開できる。新AZへの展開が終わるまで別AZを通る場合がある。プライベート通信に使う通常のNAT Gatewayはゾーン方式を確認。TGW／Cloud WANの接続に組み込まれた1:1 NATは別機能（Day07）。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "固定費と負荷に比例する費用を分ける",
+          "items": [
+            "トラフィックがどのAZ・リージョン・入口・中継を通るか図にし、稼働時間（拡張されたAZ単位の料金を含む）・処理量・転送量の三点を見積もる。単一IDだから固定料金一つとはみなさない。",
+            "閉域の特定サービスへは対応VPCエンドポイントを比較。S3ゲートウェイ型をオンプレからそのまま使う前提にせず、必要な場合はS3インターフェイス型等を確認する。",
+            "トラフィックが少ないと経路の入口費用が効き、多いとデータ処理や転送が効く。安い案でも障害時に S3 や外部APIの経路が残るかを検証する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "S3ゲートウェイ型",
+          "同一VPCの対応S3トラフィックをNATから分離",
+          "対応経路とポリシーを設計",
+          "入口自体に追加料金なし、サービス利用料は残る",
+          "一般の外部APIへの出口が必要"
+        ],
+        [
+          "AZごとのゾーンNAT",
+          "外部から見せる出口を個別に制御",
+          "各AZの経路・正常性を確認",
+          "台数分の時間・処理料、不要なAZ跨ぎを減らす",
+          "稼働AZの変更に自動追従が必須"
+        ],
+        [
+          "Regional NAT Gateway",
+          "インターネット向け出口を単一リソースで管理",
+          "新AZ展開に時間、対応AZ条件",
+          "稼働AZごとの時間・処理費を確認",
+          "プライベートNATが要件"
+        ]
+      ]
+    },
+    {
+      "title": "5. Database Savings Plansと保管の最適化（3.1・3.4）",
+      "body": "例：注文DBのI/O（読取り・書込み）が増える一方、古い帳票はほとんど読まれない。DBの請求割引と、容量・I/O・保管の改善を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "購入の前に測るもの",
+          "rows": [
+            [
+              "費用の場所",
+              "判断"
+            ],
+            [
+              "稼働容量",
+              "CPU、メモリ、接続数、急増時の遅延。規模が変えられるなら検証してから契約を考える。"
+            ],
+            [
+              "データベースのI/O",
+              "頻繁なI/OならAurora StandardとI/O-Optimizedを総額で比較。I/O-OptimizedはI/O操作の個別課金はないが、同じ計算・保管単価という意味ではない。"
+            ],
+            [
+              "お蔵入りのファイル",
+              "S3の保管クラスをアクセス頻度と復元時間で選ぶ。最短保管期間、取り出し、移行要求、少量オブジェクトの扱いを含める。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "契約と保管は別の請求項目",
+          "items": [
+            "Database Savings Plansは対象のデータベース使用を、一定金額/時間・1年・前払いなしで約束する。対象サービス、エンジン、型、リージョン、使用タイプは公式料金表を確認。同じ使用にRDS RIやDynamoDBの予約容量割引を重ねない。",
+            "契約に入る使用と別にストレージ・バックアップ・ライセンス等を明細で確認する。Amazon RDSのストレージ自動拡張は不足を緩和するが、拡張後に自動で縮まない。",
+            "S3はアクセスが読めないならIntelligent-Tieringの監視費と対象サイズを確認。アーカイブの取り出し速度が業務要件を満たさなければ、保管が安くても採らない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. バックアップと監視：守る範囲を削らず無駄を下げる（3.4・関連4.3）",
+      "body": "例：開発・本番のEBSバックアップとアプリログが積み上がる。監査と復元に必要なものを残し、すべてを同じ期間・頻度で保存するのをやめる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "保護と記録を分ける",
+          "rows": [
+            [
+              "機能",
+              "役割"
+            ],
+            [
+              "Amazon Data Lifecycle Manager（DLM）",
+              "設定に応じてAmazon EBSのスナップショットやEBS系AMIを作成・保持・削除する。サービス横断の統一保護を置き換えない。"
+            ],
+            [
+              "AWS Backup",
+              "対応資源の保護ポリシー、コピー、復元を共通で扱う。復元テスト、隔離と鍵、保持を含めて設計する。"
+            ],
+            [
+              "Amazon CloudWatch",
+              "ログの取り込み、保管、検索、メトリクス等を扱う。それぞれの課金を別に分析する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "監査に必要なデータは推測で消さない",
+          "items": [
+            "本番の復旧目標と法令・契約の保管条件からバックアップの頻度と世代を選ぶ。消去する前に別コピーと復元要求を確認し、EBS以外の資源までDLMで保護されると思わない。",
+            "ログは必要な保持期間を定義し、検索できる機能が要るログに適合するクラスを選ぶ。個々のユーザーIDをメトリクスの区分にすると系列数と費用が膨らむことがある。監査を欠かさず、用途ごとにログと数値の指標を分ける。",
+            "請求明細の利用タイプと保存量・走査量の指標を確認し、無駄な反復収集を削る。復元や監視の必要性を満たさなくなる削減は採らない。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/39/allocation-evidence.svg",
+      "alt": "CUR 2.0の元明細をS3に保管し、Athenaで配賦ルールを適用する。元明細と社内配分表を分け、総額と照合する。",
+      "caption": "分析で作った配分表はAWSの請求データとは別。分類ルールと利用した出力を追えるようにする。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/39/nat-path-comparison.svg",
+      "alt": "VPC内のEC2から同一リージョンのS3へはゲートウェイ型エンドポイント、外部APIへはNAT Gatewayを使う。",
+      "caption": "経路ごとの請求要因を追う。外部向けはゾーン方式・リージョン方式の稼働と転送を比較する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式3.1〜3.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plans種別",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plans適用順",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ゾーン・リージョンRI",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2容量予約",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コスト配分タグ",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CUR 2.0",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "共有費分割の出力",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Budgets",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Budgetsアクション",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "異常検知",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Regional NAT Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC料金",
+      "url": "https://aws.amazon.com/vpc/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3ゲートウェイ入口",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Database Savings Plans",
+      "url": "https://aws.amazon.com/savingsplans/database-pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plans FAQ",
+      "url": "https://aws.amazon.com/savingsplans/faqs/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auroraのストレージ費用",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDSストレージ自動拡張",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3保管クラス",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3 Intelligent-Tiering",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EBS DLM",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Backup復元テスト",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudWatch Logsのクラス",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudWatch料金",
+      "url": "https://aws.amazon.com/cloudwatch/pricing/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
