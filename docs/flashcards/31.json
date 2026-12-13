@@ -1,0 +1,361 @@
+{
+  "id": "31",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "31-F01",
+      "task": "4.3",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "別々のAWSアカウントのチームが、同じ物理的なアベイラビリティーゾーン（AZ）へEC2を配置したい。リージョン内で表示名の末尾が両方とも `a` なら、同じ場所だと判定してよいか。",
+      "answer": "表示名だけで判定せず、両アカウントで同じAZ IDであることを確認する。",
+      "distinction": "AZの表示名はアカウントによって対応先が異なり得る。AZ IDはアカウントをまたいで同じ物理的なAZを識別する。",
+      "sources": [
+        {
+          "title": "AWS Availability Zone ID",
+          "url": "https://docs.aws.amazon.com/global-infrastructure/latest/regions/az-ids.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F02",
+      "task": "1.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "利用を終えた任意有効化リージョンを、EC2やストレージを残したままアカウントで無効にする。無効化すれば、残った資源の請求は止まるか。",
+      "answer": "止まらない。リージョンを無効にしても既存リソースは削除されず、標準の料金が発生し続ける。",
+      "distinction": "リージョンの利用可否と、そのリージョン内の各リソースのライフサイクルは別。無効化する前に不要資源と保持すべきデータを棚卸しする。",
+      "sources": [
+        {
+          "title": "AWSリージョン無効化後も残るリソースの料金",
+          "url": "https://docs.aws.amazon.com/accounts/latest/reference/manage-acct-regions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F03",
+      "task": "1.1",
+      "serviceIds": [
+        "S13",
+        "S01"
+      ],
+      "prompt": "Well-Architectedレビューで、EC2の業務用ポートに広すぎる受信ルールが見つかった。利用者が設定するセキュリティグループの修正も、基盤の物理ネットワークを運営するAWS側の責任か。",
+      "answer": "利用者側の責任。セキュリティグループはAWSが提供するが、自分のワークロードに対する許可は利用者が設定する。",
+      "distinction": "物理ネットワークや仮想化基盤を管理するのと、アプリに必要な通信範囲を決めることを分ける。",
+      "sources": [
+        {
+          "title": "AWS Well-Architectedの責任共有モデル",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F04",
+      "task": "1.1",
+      "serviceIds": [
+        "S13",
+        "S25"
+      ],
+      "prompt": "東京のEC2を再作成するために用意したEBSを使うAMI（起動イメージ）を、大阪の復旧用起動テンプレートにも入れたい。東京と同じAMI IDを大阪に指定できるか。",
+      "answer": "指定できない。大阪へAMIをコピーし、大阪のAMI IDを使う。",
+      "distinction": "AMIを共有する権限と、別リージョンで起動できるコピーは別。コピー先のイメージIDをリージョンごとに管理する。",
+      "sources": [
+        {
+          "title": "EC2のAMIをリージョン間でコピー",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/CopyingAMIs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F05",
+      "task": "5.4",
+      "serviceIds": [
+        "S13",
+        "S119"
+      ],
+      "prompt": "EC2 Auto Scalingのインスタンス更新で、失敗時は以前の設定へ自動で戻す。起動テンプレートの版が `$Latest` または `$Default` の参照でも、この自動ロールバックを使えるか。",
+      "answer": "使えない。その参照形式の代わりに、明示したバージョン番号を使う構成にする。",
+      "distinction": "自動ロールバックには、更新前の起動設定を特定できることが必要。テンプレートの最新・既定は別操作で移動し得る。",
+      "sources": [
+        {
+          "title": "EC2 Auto Scaling インスタンス更新のロールバック制約",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F06",
+      "task": "1.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "EC2の訓練ジョブで通信遅延を下げるため、クラスタープレイスメントグループ（インスタンスを近くに配置する仕組み）を使う。同じグループに複数のAZのEC2をまとめられるか。",
+      "answer": "まとめられない。クラスタープレイスメントグループは単一AZに収まる。",
+      "distinction": "近接配置による高性能と、AZ障害をまたいで運用を続ける設計は別。一つのクラスタープレイスメントグループが両方を満たすわけではない。",
+      "sources": [
+        {
+          "title": "EC2のプレイスメント戦略",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F07",
+      "task": "4.3",
+      "serviceIds": [
+        "S11"
+      ],
+      "prompt": "1つのApplication Load Balancer（ALB）で複数のアプリへ配信する。うち1つにだけ、受け付けたAZから別AZのサーバーへ配信しない要件がある。ALB全体の設定ではなくどこで設定するか。",
+      "answer": "そのアプリのターゲットグループでAZ間負荷分散を無効にする。",
+      "distinction": "ALB本体のAZ間負荷分散は常に有効。ターゲットグループは通常これを継承するが、グループ単位では上書きできる。",
+      "sources": [
+        {
+          "title": "ALBのターゲットグループ属性",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F08",
+      "task": "4.3",
+      "serviceIds": [
+        "S11"
+      ],
+      "prompt": "Application Load Balancer（ALB）のターゲットグループで、有効なすべてのAZの登録済みターゲットが同時に正常性検査で異常になった。ALBはそのグループへの転送を必ず止めるか。",
+      "answer": "止めるとは限らない。この条件では異常とされたターゲットにも配信する（フェイルオープン）。",
+      "distinction": "正常なターゲットが残っているときの除外と、全ターゲットが異常のときの動作は別。遮断が必要なら正常性検査だけに頼らない。",
+      "sources": [
+        {
+          "title": "ALBのヘルスチェックと全件異常時の配信",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F09",
+      "task": "5.4",
+      "serviceIds": [
+        "S119",
+        "S13"
+      ],
+      "prompt": "EC2 Auto Scalingの新規インスタンスは、アプリの起動を待つ正常性検査の猶予期間中にEC2の `running` 状態ではなくなった。猶予いっぱいまでインスタンス交換を待つか。",
+      "answer": "待たない。Auto Scalingが `running` でないことを検出すると、猶予中でも異常と判定し置き換える。",
+      "distinction": "起動中アプリの準備を待つ猶予であり、EC2が動いていない状態を正常扱いする猶予ではない。",
+      "sources": [
+        {
+          "title": "EC2 Auto Scalingのヘルスチェック猶予期間",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F10",
+      "task": "5.4",
+      "serviceIds": [
+        "S11"
+      ],
+      "prompt": "ALBのターゲットを入れ替えるため登録解除した。処理中の要求も接続もない場合、設定済みの登録解除待ち時間を使い切るまで実際の解除は完了しないか。",
+      "answer": "時間を使い切らなくてよい。処理中の要求も接続もなければ、実際の解除は直ちに完了する。",
+      "distinction": "待ち時間は進行中の処理を終えさせる上限。コンソール表示が期限まで `draining` のままでも、処理の完了とは区別する。",
+      "sources": [
+        {
+          "title": "ALBの登録解除待ち時間",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F11",
+      "task": "1.1",
+      "serviceIds": [
+        "S78",
+        "S11"
+      ],
+      "prompt": "Elastic Beanstalkの配備で、新しい版に送るリクエストを最初は一部だけに絞って比較したい。現在の環境はNetwork Load Balancerを使う。組み込みのTraffic splittingをそのまま選べるか。",
+      "answer": "選べない。Traffic splittingに対応するにはApplication Load Balancerを使う環境が必要。",
+      "distinction": "同時に旧版と新版のインスタンスを稼働できることと、新版に送るリクエスト割合を試すことは別。",
+      "sources": [
+        {
+          "title": "Elastic BeanstalkのTraffic splitting要件",
+          "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F12",
+      "task": "1.1",
+      "serviceIds": [
+        "S78",
+        "S28"
+      ],
+      "prompt": "Elastic Beanstalk環境と一緒に作ったRDSのDBを、環境の廃止後も動く実体として残したい。環境の終了前にDBの削除ポリシーを何に設定するか。",
+      "answer": "`Retain`（保持）にする。環境の終了時にDBを削除せず、その後は外部DBとして接続する。",
+      "distinction": "スナップショット保存は復元のための控えを残す設定で、今ある稼働中のDBをそのまま残す設定とは違う。",
+      "sources": [
+        {
+          "title": "Elastic Beanstalkの環境終了とDBの保持",
+          "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.terminating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F13",
+      "task": "1.1",
+      "serviceIds": [
+        "S78",
+        "S13"
+      ],
+      "prompt": "Elastic Beanstalkで数台ずつ置き換える間も、普段のリクエスト処理台数を下回りたくない。配備期間だけ追加インスタンスを使える場合、通常のRollingに何を加える方式を選ぶか。",
+      "answer": "Rolling with additional batch（追加バッチ付きローリング）を選ぶ。既存分を外す前に新しい版の追加分を起動する。",
+      "distinction": "通常のRollingは入れ替え中の組が一時的に配信から外れ、利用可能な台数が減る。追加分は配備時の一時的な容量。",
+      "sources": [
+        {
+          "title": "Elastic Beanstalkのローリング配備方針",
+          "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F14",
+      "task": "5.4",
+      "serviceIds": [
+        "S77",
+        "S16"
+      ],
+      "prompt": "ECSのタスクを0個まで減らす処理で、稼働中タスクのCPU指標だけを目標追跡に使っている。タスクが0個になったあと、需要が戻ったことを検出して増やすにはどんな指標が必要か。",
+      "answer": "タスクが0個でも需要が出れば観測できる指標が必要。目標追跡は需要を示すデータ点を受け取ってから増やす。",
+      "distinction": "タスクのない状態で稼働中タスクのCPUを観測することはできない。再開条件には、キューなど処理対象側で観測できる指標を検討する。",
+      "sources": [
+        {
+          "title": "ECSの0タスクからの自動スケーリング",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F15",
+      "task": "5.4",
+      "serviceIds": [
+        "S77",
+        "S16"
+      ],
+      "prompt": "Application Auto Scalingで定時セール前だけECSの最低タスク数を3から10にする予約を入れた。時刻になった時に3タスクしかなければ、CPUが上がるまで10タスクへの増加は待つか。",
+      "answer": "待たない。予約時刻に最低数が10に更新され、現在の数がそれより少なければ10まで増える。",
+      "distinction": "時刻で処理能力の下限を上げる動作と、負荷指標に従って増やす動作は別。セール後の下限は別の予約で戻す。",
+      "sources": [
+        {
+          "title": "Application Auto Scalingのスケジュールによる範囲変更",
+          "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/scheduled-scaling-policy-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F16",
+      "task": "5.4",
+      "serviceIds": [
+        "S77",
+        "S16"
+      ],
+      "prompt": "標準のECSデプロイコントローラーでアプリのタスクを入れ替えている。入れ替え中にApplication Auto Scalingの自動縮小が止まれば、急な負荷に対する自動拡張も同じように停止するか。",
+      "answer": "停止しない。ECSのデプロイ中は自動縮小を止めるが、自動拡張は別途停止しない限り続く。",
+      "distinction": "縮小保留は入れ替え中の処理能力を守るための動作。外部デプロイコントローラーにはこの規則を当てはめない。",
+      "sources": [
+        {
+          "title": "ECSデプロイ時の拡張と縮小の扱い",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F17",
+      "task": "4.3",
+      "serviceIds": [
+        "S13",
+        "S25"
+      ],
+      "prompt": "EC2で再作成可能なキャッシュをインスタンスストア（ホストに付属する一時ディスク）に置いた。OSの再起動とEC2の停止後の再開で、同じようにデータが残るか。",
+      "answer": "残り方は異なる。再起動でデータは保持されるが、インスタンスを停止するとインスタンスストアのデータは失われる。",
+      "distinction": "停止後にも保持すべきデータは、EBSなど永続ストレージを使う。再起動で残ったことは永続性の確認にならない。",
+      "sources": [
+        {
+          "title": "EC2インスタンスストアのデータ寿命",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F18",
+      "task": "5.4",
+      "serviceIds": [
+        "S89",
+        "S13",
+        "S119"
+      ],
+      "prompt": "障害復旧用の別リージョンでEC2 Auto Scalingの最大台数を増やした。別リージョンでも通常リージョンのオンデマンドEC2の実績と同じ台数を必ず起動できるか。",
+      "answer": "できるとは限らない。対象リージョン・アカウントのオンデマンドvCPU上限を別途確認する。",
+      "distinction": "Auto Scalingの最大値はグループの設定で、AWSのvCPU使用上限を引き上げない。上限以内でも必要な実容量が確保されるとは限らない。",
+      "sources": [
+        {
+          "title": "EC2のオンデマンドインスタンス上限",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-on-demand-instances.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F19",
+      "task": "4.3",
+      "serviceIds": [
+        "S119",
+        "S13"
+      ],
+      "prompt": "3つのAZに広げたEC2 Auto Scalingグループで、1つのAZの追加起動が失敗している。AZごとの台数を同数に保つことより、まず残りのAZで必要な総台数を回復したい。どちらのAZ配置戦略を選ぶか。",
+      "answer": "Balanced best effortを選ぶ。あるAZで起動に失敗すると、別の正常なAZで起動を試みる。",
+      "distinction": "Balanced onlyは、AZ別の配分を維持するため失敗したAZでも起動を試み続ける。",
+      "sources": [
+        {
+          "title": "EC2 Auto ScalingのAZ分散戦略",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-availability-zone-balanced.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-F20",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S57"
+      ],
+      "prompt": "AWS Fault Injection Serviceで復旧訓練を行い、利用者エラーのCloudWatchアラームを安全上の中止条件にした。アラームで中止した実験は、正常に戻れば同じ実行を再開できるか。",
+      "answer": "再開できない。中止した実験をもう一度行うには、新たな実行を開始する。",
+      "distinction": "中止条件は障害の影響を許容範囲で打ち切るためのもの。一時停止して復帰後に自動継続する設定とは違う。",
+      "sources": [
+        {
+          "title": "AWS FISの中止条件",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
