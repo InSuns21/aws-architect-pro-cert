@@ -1,0 +1,351 @@
+{
+  "id": "19",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "19-F01",
+      "prompt": "S3で新しくライフサイクル移行ルールを作った。100 KBのオブジェクトを含むが、オブジェクトサイズは設定していない。そのような小さいオブジェクトも既定で移行するか。",
+      "answer": "移行しない。新しいライフサイクル設定の既定では、128 KB未満のオブジェクトを他の保管クラスへ移行しない。",
+      "distinction": "オブジェクトサイズの条件を明示したルールでは挙動を変えられる。S3 Intelligent-Tieringのクラス内の自動階層化とは別の機能。",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 ライフサイクルの移行と小さいオブジェクト",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F02",
+      "prompt": "バージョニングを有効にしたS3バケットで、現行版に対する Expiration（有効期限）だけを設定した。期限が来たら過去版の保存料金もなくなるか。",
+      "answer": "なくならない。現行版に削除マーカーが付き、元のデータは旧版として残る。不要な旧版には NoncurrentVersionExpiration を設定する。",
+      "distinction": "一覧でファイルが見えない状態は、旧版を物理的に削除した状態とは別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 ライフサイクル期限切れと旧バージョン",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F03",
+      "prompt": "保管クラスへ移した日から120日後に消すS3オブジェクトがある。S3 Glacier Flexible RetrievalとDeep Archiveのどちらで、最低保管期間の未経過分まで請求されるか。",
+      "answer": "Deep Archive。最低保管期間は180日で、120日で消すと残り相当分も請求対象になる。",
+      "distinction": "Flexible Retrievalの最低保管期間は90日。ライフサイクルによる削除でも最低保管期間の料金は免除されない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 の有効期限と最低保管期間",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F04",
+      "prompt": "通常のリージョンでEBS gp3を使い、容量だけを購入する。ストレージ料金に含まれるベースライン（基本性能）は何か。",
+      "answer": "3,000 IOPS（1秒当たりの入出力回数）と125 MiB/sのスループット（毎秒のデータ量）。",
+      "distinction": "別料金で設定した分と違い、基本性能は容量料金に含まれる。",
+      "task": "3.4",
+      "serviceIds": [
+        "S25"
+      ],
+      "sources": [
+        {
+          "title": "EBS gp3 の基本 IOPS・スループット",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F05",
+      "prompt": "通常のリージョンで、十分な容量のEBS gp3を基本の3,000 IOPSのまま使う。2,000 MiB/sに設定したい場合、スループット欄だけを変更できるか。",
+      "answer": "できない。スループット上限は設定IOPSの0.25 MiB/s倍なので、2,000 MiB/sには最低8,000 IOPSが必要。",
+      "distinction": "容量、IOPS、スループットは個別に設定するが、それぞれの設定値に組み合わせの上限がある。EC2側の上限も別に確認する。",
+      "task": "3.4",
+      "serviceIds": [
+        "S25",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "EBS gp3 のスループットと IOPS の上限",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F06",
+      "prompt": "EBS gp3とgp3aの料金を比較する。gp3でストレージ料金に含まれていたベースラインのIOPSとスループットは、gp3aでも含まれるか。",
+      "answer": "含まれない。gp3aでは設定したIOPSとスループットにそれぞれ料金がかかる。",
+      "distinction": "対応する保存容量や設定できる最大性能が近くても、性能料金の内訳まで同じではない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S25"
+      ],
+      "sources": [
+        {
+          "title": "EBS gp3a と gp3 の基本性能課金の違い",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F07",
+      "prompt": "新しく設定したEFSのライフサイクルで8 KiBのファイルをIA（低頻度アクセス層）へ移す。IAの保存料は8 KiB分のままか。",
+      "answer": "8 KiB分のままではない。IAの保存料は1ファイルにつき最低128 KiB分がかかる。",
+      "distinction": "128 KiBは料金計算上の最小値で、実ファイルが128 KiBに書き換わるわけではない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "EFS のファイルに対する最小課金サイズ",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/metered-sizes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F08",
+      "prompt": "EFSのファイル本体をArchive（長期低頻度保管層）に移した。ファイル名や所有者などの情報もArchive料金で扱われるか。",
+      "answer": "扱われない。ファイル名・所有者・ディレクトリ構造などのメタデータはStandardに残る。",
+      "distinction": "データ本体が移っても、ファイルを探すために使う情報の保存先まで変わるわけではない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "EFS のライフサイクルとメタデータ",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F09",
+      "prompt": "EFSのライフサイクルが「一定期間読まれていない」ことを判断する。OSで確認したファイルの時刻だけを見れば、移行予定を正確に推定できるか。",
+      "answer": "できない。保管層の移行判断には、EFSが内部で管理するアクセス時刻が使われる。",
+      "distinction": "ファイル属性に見えるタイムスタンプと、EFSが保管層を変える時刻の管理は別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "EFS がライフサイクルに使うアクセス時刻",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F10",
+      "prompt": "複数AZにまたがるEFS Regionalを、Elasticではないスループットモードで使っている。IAだけでなくArchiveにも移行する。Archiveの利用にはどのスループットモードが必要か。",
+      "answer": "Elastic Throughput。RegionalでElastic Throughputを使用するファイルシステムがArchiveを利用できる。",
+      "distinction": "RegionalであるだけではArchiveの利用要件を満たさない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "EFS Archive の対応ファイルシステムとモード",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F11",
+      "prompt": "DynamoDBをオンデマンドにした。短時間に書き込みが急増する問題に備え、費用を抑えるためテーブルに最大書き込みスループットを設定した。上限超過の書き込みはどうなるか。",
+      "answer": "上限を超える書き込みは制限される（スロットリング）。",
+      "distinction": "オンデマンドで容量の手動管理を省けても、設定した最大処理量を無条件に超えて処理するわけではない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB オンデマンドの最大スループット",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F12",
+      "prompt": "DynamoDBのテーブルを販売開始に備えて事前増強する。Warm Throughput（直ちに処理できる量）を現在値より高く設定すると、各リクエストの料金とは別に何が発生するか。",
+      "answer": "事前増強したスループット分の一回限りの料金が発生する。",
+      "distinction": "自然な利用増に伴いDynamoDBが処理可能量を増やすことと、利用前に明示的に値を設定して増やすことは別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB Warm Throughput の事前増強料金",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F13",
+      "prompt": "DynamoDBのプロビジョンド容量をAuto Scalingで調節している。新しいGSI（別のキーで検索する索引）の書き込みだけが混んだとき、テーブルの書き込み容量を上げればGSIも同じように増えるか。",
+      "answer": "増えない。GSIのプロビジョンド容量とその調節はテーブルとは個別に設定する。",
+      "distinction": "元のデータを保存する容量と、別のキーで索引を書き換える容量は別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB のテーブルと GSI の Auto Scaling",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F14",
+      "prompt": "Aurora Standardから I/O-Optimized に切り替えた。検証のためStandardへ戻した後、すぐ同じクラスターを再びI/O-Optimizedへ切り替えられるか。",
+      "answer": "できない。StandardからI/O-Optimizedへの切り替えは30日に1回。",
+      "distinction": "どちらの方式が安いかの日次比較と、構成を毎日切り替えられるかは別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora クラスターのストレージ構成の変更",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F15",
+      "prompt": "Aurora StandardでReserved DB Instances（DBインスタンスの割引契約）を購入済み。同じインスタンスのままI/O-Optimizedへ変える場合、割引に使う標準化単位は変わるか。",
+      "answer": "増える。I/O-OptimizedはStandardより1時間当たり30%多くの標準化単位を消費する。",
+      "distinction": "既存の割引契約が利用できることと、その契約だけで構成全体をカバーできることは別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S29",
+        "S75"
+      ],
+      "sources": [
+        {
+          "title": "Aurora I/O-Optimized の RI 標準化単位",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_WorkingWithReservedDBInstances.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F16",
+      "prompt": "適用対象のAuroraインスタンスの料金を抑えるためDatabase Savings Plansを契約した。障害復旧のため指定のAZでインスタンスを起動する枠もその契約で確保できるか。",
+      "answer": "確保できない。Database Savings Plansは料金割引。起動枠は対応する構成でオンデマンド容量予約を別に検討する。",
+      "distinction": "容量予約の対応条件を満たせば、対象料金に既存割引を適用できる場合がある。容量確保と割引適用は別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S29",
+        "S76",
+        "S75"
+      ],
+      "sources": [
+        {
+          "title": "Aurora のオンデマンド容量予約と割引の扱い",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/capacity-reservations.getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F17",
+      "prompt": "CloudWatch Logsの既存のStandardロググループを、取り込み費用の異なるEssentials（旧 Infrequent Access）に切り替えたい。ロググループのクラスを後から変更できるか。",
+      "answer": "変更できない。必要なら新しいクラスのロググループを作り、新規ログの送信先を移す。",
+      "distinction": "2026年12月から順次APIの読み取り結果が ESSENTIALS 表記になるが、名称変更で既存グループの操作や料金は変わらない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch Logs クラスの変更可否と名称",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F18",
+      "prompt": "CloudWatch Logsで受け取ったログを監査用S3へ出し、その後すぐ捨てたい。エクスポートタスクは受信した直後のログも、その場で全件出力できる前提でよいか。",
+      "answer": "よくない。ログがエクスポート可能になるまで最大12時間かかる場合がある。",
+      "distinction": "保持期間に余裕を持たせ、S3に保管できたことを確認する。継続配送が必要なら定期エクスポートとは別の方式を選ぶ。",
+      "task": "3.4",
+      "serviceIds": [
+        "S57",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch Logs の S3 エクスポートの反映時間",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F19",
+      "prompt": "AWS Backupの対応する復旧ポイントを、作成から30日後に低頻度のコールドストレージへ移す。ライフサイクルで期限切れにできる最短の設定は作成から何日後か。",
+      "answer": "120日後。コールドストレージへ移ってから最低90日を確保する。",
+      "distinction": "90日は作成日からではなく、コールドストレージへ移した日から数える。",
+      "task": "3.4",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup ライフサイクルのコールドストレージ最低期間",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/APIReference/API_Lifecycle.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-F20",
+      "prompt": "毎日取るAWS Backupの復旧ポイントが、初回の完全バックアップとその後の増分で保存されている。保持期限で初回分が消えると、残した翌日分から全体を復元できなくなるか。",
+      "answer": "ならない。AWS Backupは、保持されている復旧ポイントの完全な復元に必要な参照データを維持する。",
+      "distinction": "増分は変更分だけを書き足して保管する方法。復元時に利用者が初回分を別途保存して手作業で組み合わせることとは異なる。",
+      "task": "3.4",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup の増分バックアップと復元",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/creating-a-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
