@@ -1,0 +1,360 @@
+{
+  "id": "32",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "32-F01",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "VPCのIPv4アドレスが足りなくなり、既存の範囲と重ならないIPv4範囲をVPCへ追加した。サブネット間の内部通信のため、追加した範囲を指す `local` ルートを既存のルートテーブルにすべて手動で足す必要があるか。",
+      "answer": "必要ない。範囲をVPCへ関連付けると、各VPCルートテーブルにその範囲宛ての `local` ルートが自動で入る。",
+      "distinction": "ルートの追加と、追加範囲からサブネットを切り出すことは別。通信にはセキュリティグループなどの条件も残る。",
+      "sources": [
+        {
+          "title": "Amazon VPCのCIDR追加時のlocalルート",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F02",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S07"
+      ],
+      "prompt": "VPCのサブネットのルートテーブルに、仮想プライベートゲートウェイ経由で伝播した `10.44.0.0/16` と、同じ宛先範囲に対する有効な静的ルートがある。どちらが選ばれるか。",
+      "answer": "同じ宛先範囲なら静的ルートが優先される。",
+      "distinction": "宛先範囲の長さが違う場合は先に最長一致を比較する。『静的ルートが常に勝つ』という意味ではない。",
+      "sources": [
+        {
+          "title": "Amazon VPCのルートの優先順位",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F03",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "VPCにアプリ用のカスタムルートテーブルを作成したが、新しいサブネットにはどのルートテーブルも明示的に関連付けていない。このサブネットはどのルートテーブルを使うか。",
+      "answer": "VPCのメインルートテーブルを暗黙に使う。",
+      "distinction": "カスタムルートテーブルを作っただけではサブネットに適用されない。必要なサブネットへ関連付ける。",
+      "sources": [
+        {
+          "title": "VPCのサブネットとルートテーブルの関連付け",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/WorkWithRouteTables.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F04",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S13"
+      ],
+      "prompt": "インターネットゲートウェイに向くIPv4の既定ルートを持つサブネットに、プライベートIPv4だけを持つEC2を配置した。EC2はそのゲートウェイを使って直接、公開のIPv4サイトへ出られるか。",
+      "answer": "出られない。直接接続するには、経路に加えてEC2側にパブリックIPv4アドレスが必要。",
+      "distinction": "公開サブネットとは外への経路の定義であり、そこにあるすべてのEC2に公開アドレスを付ける設定ではない。",
+      "sources": [
+        {
+          "title": "VPCインターネットゲートウェイと公開IPv4の条件",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F05",
+      "task": "1.3",
+      "serviceIds": [
+        "S01",
+        "S02"
+      ],
+      "prompt": "社内との通信の送信元を変えるために、VPCへプライベートNATゲートウェイを置いた。同じNATの先にインターネットゲートウェイを指定すれば、公開のIPv4サイトにも接続できるか。",
+      "answer": "接続できない。プライベートNATからインターネットゲートウェイへ送った通信は破棄される。",
+      "distinction": "プライベートNATは私設ネットワークとの通信用。インターネットへ出るパブリックNATでは、インターネットゲートウェイを使う経路でElastic IPを使う。",
+      "sources": [
+        {
+          "title": "Amazon VPCのパブリックNATとプライベートNAT",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F06",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "外から始まるIPv6通信を受け付けない出口（egress-onlyインターネットゲートウェイ）を設けた。ゲートウェイにセキュリティグループを関連付けて、出口自体に許可する通信を設定できるか。",
+      "answer": "できない。このゲートウェイにセキュリティグループは関連付けられない。",
+      "distinction": "サブネット単位の制御にはネットワークACL、インスタンスのネットワークインターフェイスの制御にはセキュリティグループを使う。",
+      "sources": [
+        {
+          "title": "外向き専用IPv6ゲートウェイのアクセス制御",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F07",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S13"
+      ],
+      "prompt": "EC2のセキュリティグループで狭い許可条件を設定して運用していた。その規則を削除すると、該当する追跡済みの接続も直ちに切断されるか。",
+      "answer": "直ちには切断されない。追跡済みの接続は、状態の記録が残っている間は継続し得る。",
+      "distinction": "新しい接続の許可を止める変更と、既存セッションの即時遮断は別。接続が追跡されない構成では動作が異なる。",
+      "sources": [
+        {
+          "title": "EC2のセキュリティグループの接続追跡",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F08",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "VPCサブネットの受信ネットワークACLに、番号100でTCP 443を全社から許可する規則があり、番号150でその中の検証用アドレス範囲を拒否した。検証用からTCP 443への通信にどちらを適用するか。",
+      "answer": "番号100の許可を適用する。ネットワークACLは番号の小さい方から評価し、最初の一致で決める。",
+      "distinction": "後に書いた狭い拒否条件が自動で優先するわけではなく、例外の拒否は広い許可より前に置く。",
+      "sources": [
+        {
+          "title": "VPCネットワークACLの評価順序",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nacl-rules.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F09",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S08"
+      ],
+      "prompt": "EC2がAmazon提供のVPC内DNSへ問い合わせた記録を調査する。対象EC2のVPC Flow Logsをすべての通信で記録すれば、このDNS問い合わせも記録されるか。",
+      "answer": "記録されない。Amazon提供DNSへの通信はVPC Flow Logsの記録対象外。",
+      "distinction": "VPCリゾルバーのDNS問い合わせ自体を調べるには、Resolverクエリログを検討する。通信の流れの記録とDNS問い合わせログは別。",
+      "sources": [
+        {
+          "title": "VPC Flow Logsの記録対象外トラフィック",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F10",
+      "task": "1.4",
+      "serviceIds": [
+        "S08"
+      ],
+      "prompt": "Route 53 Resolverクエリログを使って、同じ名前をアプリが10回引いたか数えたい。VPCリゾルバーがキャッシュから回答した分も、必ず10回すべて記録されるか。",
+      "answer": "記録されない。VPCリゾルバーがキャッシュから回答できる繰り返し問い合わせは、Resolverクエリログへ毎回は記録されない。",
+      "distinction": "ログ件数はクライアントの総リクエスト数とは限らない。DNS利用頻度を厳密に数える監査ではこの差を考慮する。",
+      "sources": [
+        {
+          "title": "Route 53 Resolverクエリログとキャッシュ",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F11",
+      "task": "1.4",
+      "serviceIds": [
+        "S03",
+        "S01"
+      ],
+      "prompt": "AWSサービスの通常のDNS名を変えずに、対応するインターフェイス型VPCエンドポイントの非公開IPへ解決させたい。エンドポイントのプライベートDNSに加え、VPC側で有効にするDNS設定は何か。",
+      "answer": "VPCのDNS解決とDNSホスト名を両方有効にする。",
+      "distinction": "プライベートDNSはサービスの通常名の解決結果を変える。通常名をそのまま使えることと、エンドポイントに接続できる権限は別。",
+      "sources": [
+        {
+          "title": "インターフェイスエンドポイントのプライベートDNS要件",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/interface-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F12",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S24"
+      ],
+      "prompt": "EC2があるサブネットのルートテーブルに、同一リージョンのS3用IPv4ゲートウェイエンドポイントを関連付けた。標準のS3リージョナル名を解決すると、S3の公開IPv4アドレスが返った。これだけでインターネット経由だと判定してよいか。",
+      "answer": "判定できない。サブネットのルートテーブルがS3の公開IP範囲をゲートウェイエンドポイントへ送るので、DNSが公開IPを返してもインターネットへ出ない。",
+      "distinction": "ゲートウェイ型は経路表で通信を捕まえる。インターフェイス型のように非公開IPへ名前解決を書き換える方式とは別。",
+      "sources": [
+        {
+          "title": "Amazon S3ゲートウェイエンドポイントの経路",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F13",
+      "task": "1.4",
+      "serviceIds": [
+        "S03",
+        "S01"
+      ],
+      "prompt": "別チームのアプリからインターフェイス型VPCエンドポイントの非公開IPにHTTPSでつなぎたい。アプリ側からの送信は許可済みで、名前も解決できる。エンドポイント側のセキュリティグループにはどちら向きの許可が必要か。",
+      "answer": "アプリを送信元とするTCP 443の受信を、エンドポイント側で許可する。",
+      "distinction": "プライベートDNSの成功は名前が引けたことを示すだけ。エンドポイントのネットワークインターフェイスで受信できるかは別に確認する。",
+      "sources": [
+        {
+          "title": "インターフェイスエンドポイントの受信許可",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F14",
+      "task": "1.4",
+      "serviceIds": [
+        "S103",
+        "S01"
+      ],
+      "prompt": "IPAM（IPアドレス管理）で、今後のVPCの割り当て範囲の長さを統一した。IPAMが管理している既存VPCが従来の異なる長さを使っていたら、そのVPCのアドレス範囲も規則に合わせて自動で変わるか。",
+      "answer": "自動では変わらない。現在の範囲はそのままで、IPAMが割り当て規則の非準拠として表示する。",
+      "distinction": "割り当ての規則と、すでに使っているアドレスを移し替える作業は別。",
+      "sources": [
+        {
+          "title": "VPC IPAMのCIDR準拠ルールの監視",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F15",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S103"
+      ],
+      "prompt": "VPCのアプリにIPAMで管理するプライベートIPv6アドレスを割り当てた。外向き専用インターネットゲートウェイへのIPv6既定ルートを足すだけで、公開のIPv6サイトへ直接出られるか。",
+      "answer": "出られない。AWSはプライベートIPv6アドレスからインターネットへの直接通信を許可しない。",
+      "distinction": "外から新しい接続を受け付けない出口の設定と、送信元がインターネットで使えるIPv6アドレスかどうかは別。",
+      "sources": [
+        {
+          "title": "Amazon VPCのプライベートIPv6の通信範囲",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-ip-addressing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F16",
+      "task": "1.4",
+      "serviceIds": [
+        "S02",
+        "S01"
+      ],
+      "prompt": "Transit Gatewayに既存VPCとIPv4範囲が重なるVPCを新たに接続した。接続を作成できれば、新VPCのIPv4範囲も既存と同じルートテーブルに自動伝播されるか。",
+      "answer": "伝播されない。既存VPCと同一または重複する範囲の新VPCでは、その経路は自動で広がらない。",
+      "distinction": "接続の作成とアドレスの到達性は別。相互接続するには、重複解消や適用可能な変換などを設計する。",
+      "sources": [
+        {
+          "title": "Transit GatewayのVPC接続でCIDRが重複するとき",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F17",
+      "task": "1.4",
+      "serviceIds": [
+        "S93",
+        "S01"
+      ],
+      "prompt": "AWS Network Firewallを置いたサブネットに業務アプリも配置し、同じサブネット内の業務アプリをそのファイアウォールで保護したい。その配置で保護できるか。",
+      "answer": "保護できない。ファイアウォールの接続口と同じサブネットにあるアプリはその口で保護できないため、専用のサブネットを分ける。",
+      "distinction": "ファイアウォールを置くだけでは通信は検査されない。アプリの送信と戻りが検査用の接続口を通る経路にする。",
+      "sources": [
+        {
+          "title": "AWS Network Firewallの専用サブネット要件",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-high-level-steps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F18",
+      "task": "1.4",
+      "serviceIds": [
+        "S93"
+      ],
+      "prompt": "AWS Network Firewallで最初のパケット単位の検査に一致しない通信を、通信の状態を追う検査へ回したい。ファイアウォールポリシーの既定のステートレス処理に何を指定するか。",
+      "answer": "`aws:forward_to_sfe` を指定して、状態を追う検査（ステートフルルール）に回す。",
+      "distinction": "ステートレスの `pass` はそのまま通す。後段のステートフル検査にも必ず掛けるという意味ではない。",
+      "sources": [
+        {
+          "title": "AWS Network Firewallの既定ステートレス処理",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/APIReference/API_FirewallPolicy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F19",
+      "task": "1.4",
+      "serviceIds": [
+        "S118",
+        "S11"
+      ],
+      "prompt": "Gateway Load Balancer (GWLB) 配下の装置で、検査対象の本体通信はパケットを包んで送るGENEVEを使う。装置の正常性検査もGENEVEだけを待ち受けていれば設定できるか。",
+      "answer": "できない。GWLBの正常性検査にはTCP、HTTP、HTTPSのいずれかを使う。",
+      "distinction": "検査対象のデータを運ぶ方式と、装置の状態を確かめる通信方式は別。",
+      "sources": [
+        {
+          "title": "Gateway Load Balancerのヘルスチェックプロトコル",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/health-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-F20",
+      "task": "1.4",
+      "serviceIds": [
+        "S118",
+        "S11"
+      ],
+      "prompt": "Gateway Load Balancerの検査装置を複数AZへ登録した。既定設定のままでは、あるAZのGWLBノードが別AZにある正常な検査装置にも分散するか。",
+      "answer": "分散しない。GWLBのAZ間負荷分散は既定で無効。",
+      "distinction": "複数AZへ装置を登録していても、既定でノードが全AZの装置を使えるわけではない。AZ間分散を変える場合は往復経路も確認する。",
+      "sources": [
+        {
+          "title": "Gateway Load BalancerのAZ間負荷分散の既定値",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/health-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
