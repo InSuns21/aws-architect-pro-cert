@@ -2384,6 +2384,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-14",
+      "task": "1.4",
+      "stem": "建設会社のVPCでは、Route 53 VPC Resolverが `corp.example.com` 配下の問い合わせをオンプレミスDNSへ転送している。新しいアプリの `jobs.corp.example.com` 配下は、アプリVPCに関連付け済みのプライベートホストゾーンにだけ登録済みだ。社内のDNSサーバーや既存の親ドメイン転送ルールは変更できない。VPC内のアプリには新ゾーンを使わせ、それ以外の社内名は今までどおり転送するにはどうするか。",
+      "options": [
+        "アプリVPCに `jobs.corp.example.com` のSYSTEMルールを関連付ける。既存の親ドメイン転送ルールは残す。",
+        "アプリVPCに `jobs.corp.example.com` のFORWARDルールを関連付ける。対象を既存のオンプレミスDNSにする。",
+        "アプリVPCに `example.com` のSYSTEMルールを関連付ける。既存の親ドメイン転送ルールは残す。",
+        "アプリVPCに別名を持つ2つ目のプライベートホストゾーンを関連付ける。子ドメインのレコードは複製する。"
+      ],
+      "rationales": [
+        "より具体的なSYSTEMルールが親ドメインのFORWARDより優先し、子ドメインをVPC Resolverが処理する。他の社内ドメインは親ルールで転送する。",
+        "子ドメインのルールが優先しても、その種類がFORWARDなら問い合わせはレコードを持たないオンプレミスDNSへ向かう。",
+        "既存の `corp.example.com` 転送ルールの方が具体的なので優先する。",
+        "別名のゾーンは既存アプリが問い合わせる名前に合致せず、転送先を変えない。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A construction company's VPC forwards queries under `corp.example.com` from Route 53 VPC Resolver to on-premises DNS. A new application registers records under `jobs.corp.example.com` only in a private hosted zone already associated with the application VPC. The team cannot change the on-premises DNS server or the existing parent forwarding rule. Queries from the VPC should resolve through the new zone for the child domain and still forward for other internal names. What should the team do?",
+        "options": [
+          "Associate a SYSTEM rule for `jobs.corp.example.com` with the application VPC. Retain the parent forwarding rule.",
+          "Associate a FORWARD rule for `jobs.corp.example.com` with the application VPC. Target the existing on-premises DNS server.",
+          "Associate a SYSTEM rule for `example.com` with the application VPC. Retain the parent forwarding rule.",
+          "Associate a second private hosted zone with a different name with the application VPC. Duplicate the child domain records."
+        ],
+        "rationales": [
+          "The more specific SYSTEM rule overrides the parent FORWARD rule for the child, which VPC Resolver resolves locally. Other internal names still follow the parent rule.",
+          "The child rule would win, but a FORWARD rule directs queries to the on-premises DNS server that has no records for the child.",
+          "The existing forwarding rule for `corp.example.com` is the more specific rule and still wins.",
+          "The second zone has a different name, so it does not match the application's existing queries or change where they are forwarded."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Route 53 VPC Resolverの転送ルールと例外",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-forward-vpc-to-network-using-rules.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Resolverルールが複数該当する場合の処理",
+          "url": "https://docs.aws.amazon.com/Route53/latest/APIReference/API_route53resolver_CreateResolverRule.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
