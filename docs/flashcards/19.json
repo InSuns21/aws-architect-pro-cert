@@ -73,7 +73,7 @@
     {
       "id": "19-F05",
       "prompt": "通常のリージョンで、十分な容量のEBS gp3を基本の3,000 IOPSのまま使う。2,000 MiB/sに設定したい場合、スループット欄だけを変更できるか。",
-      "answer": "できない。スループット上限は設定IOPSの0.25 MiB/s倍なので、2,000 MiB/sには最低8,000 IOPSが必要。",
+      "answer": "できない。設定できるスループットは1 IOPS当たり0.25 MiB/sまでなので、2,000 MiB/sには最低8,000 IOPSが必要。",
       "distinction": "容量、IOPS、スループットは個別に設定するが、それぞれの設定値に組み合わせの上限がある。EC2側の上限も別に確認する。",
       "task": "3.4",
       "serviceIds": [
@@ -175,9 +175,9 @@
     },
     {
       "id": "19-F11",
-      "prompt": "DynamoDBをオンデマンドにした。短時間に書き込みが急増する問題に備え、費用を抑えるためテーブルに最大書き込みスループットを設定した。上限超過の書き込みはどうなるか。",
-      "answer": "上限を超える書き込みは制限される（スロットリング）。",
-      "distinction": "オンデマンドで容量の手動管理を省けても、設定した最大処理量を無条件に超えて処理するわけではない。",
+      "prompt": "DynamoDBのオンデマンドテーブルで、費用を抑えるため最大書き込みスループットを設定した。短い急増も含め、この値を絶対に超えないとみなせるか。",
+      "answer": "みなせない。指定は上限の目安であり、DynamoDBが一時的な余剰容量を使って設定値を超える場合がある。",
+      "distinction": "高負荷時の制限にはなるが、瞬間的なリクエスト数や支出への絶対的な上限ではない。",
       "task": "3.4",
       "serviceIds": [
         "S30"
@@ -185,7 +185,7 @@
       "sources": [
         {
           "title": "DynamoDB オンデマンドの最大スループット",
-          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html",
           "checked": "2026-12-13"
         }
       ]
@@ -193,7 +193,7 @@
     {
       "id": "19-F12",
       "prompt": "DynamoDBのテーブルを販売開始に備えて事前増強する。Warm Throughput（直ちに処理できる量）を現在値より高く設定すると、各リクエストの料金とは別に何が発生するか。",
-      "answer": "事前増強したスループット分の一回限りの料金が発生する。",
+      "answer": "増やした単位数に応じた一回限りの料金が発生する。",
       "distinction": "自然な利用増に伴いDynamoDBが処理可能量を増やすことと、利用前に明示的に値を設定して増やすことは別。",
       "task": "3.4",
       "serviceIds": [
@@ -202,7 +202,7 @@
       "sources": [
         {
           "title": "DynamoDB Warm Throughput の事前増強料金",
-          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+          "url": "https://aws.amazon.com/dynamodb/pricing/",
           "checked": "2026-12-13"
         }
       ]
