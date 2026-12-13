@@ -670,12 +670,12 @@
     },
     {
       "id": "B2-42",
-      "stem": "工業会社は、同じリージョンの AWS 分析環境からオンプレミスへ毎月約30 TBの処理済みデータを返す。二つの異なる拠点のルーターのどちらかが停止しても転送を継続する必要がある。帯域試験では、どの候補でも経路が生きていれば必要速度を満たした。契約見積もりの月額は『二重 VPN: 固定 $200＋$85/TB』『別拠点に分けた二重 Direct Connect: 固定 $1,400＋$25/TB』。両者とも承認済みの暗号化を使い、共通費用は同じ。最小費用の構成はどれか。",
+      "stem": "工業会社は、同じリージョンの AWS 分析環境からオンプレミスへ毎月約30 TBの処理済みデータを返す。二つの異なる拠点のルーターのどちらかが停止しても転送を継続する必要がある。帯域試験では、どの候補でも経路が生きていれば必要速度を満たした。契約見積もりの月額は『二重 VPN: 固定 $200＋$85/TB』『別拠点に分けた二重 Direct Connect: 固定 $1,400＋$25/TB』。『別拠点に分けた VPN と Direct Connect の組合せ: 固定 $900＋$50/TB』も選べる。全案で送信料は月平均の内訳に含み、承認済みの暗号化を使い、共通費用は同じ。最小費用の構成はどれか。",
       "options": [
-        "拠点を分けた二重 VPN を使い、発生する費用は固定額の $200 だけと見積もる。",
+        "拠点を分けた二重 VPN を使い、二つの経路で停止時の転送を維持する。",
         "一つのルーターに Direct Connect の仮想インターフェイスを二つ作り、二つの経路の代わりにする。",
         "異なる拠点に分けた二重 Direct Connect を使い、固定費と AWS からの転送費を合わせて比較する。",
-        "ルーターを拠点ごとに用意したうえで、どちらの料金案でも同じ従量費になるとみなし、固定費だけで VPN を選ぶ。"
+        "片方の拠点で VPN、もう片方で Direct Connect を使い、いずれかの停止時は残る経路を使う。"
       ],
       "correct": [
         2
@@ -684,21 +684,21 @@
         "AWS から外へ流れる量の見積もりも比較する。二重 VPN はこの利用量では $200＋30×$85＝$2,750 となる。",
         "論理インターフェイスを分けても、同じルーターが停止すると両方を失う。費用比較の前に可用性制約を満たさない。",
         "合計は $1,400＋30×$25＝$2,150。VPN より固定費は高いが、この量では従量分が小さく合計が $600 低い。",
-        "見積もりでは転送の従量単価が違う。固定費だけの比較では継続的に送るデータ量の効果を取りこぼす。"
+        "冗長化と性能は満たすが、見積もりは $900＋30×$50＝$2,400。二重 Direct Connect より高い。"
       ],
       "en": {
-        "stem": "An industrial company sends about 30 TB of processed data per month from its single-Region AWS analytics environment to on premises. Transfers must continue if either of two routers at separate sites fails. Tests show all proposed paths meet throughput when available. Monthly contracted estimates are $200 fixed plus $85/TB for redundant VPN and $1,400 fixed plus $25/TB for two Direct Connect paths at separate sites. Both include approved encryption and have equal common costs. Which design is least expensive while meeting resilience requirements?",
+        "stem": "An industrial company sends about 30 TB of processed data per month from its single-Region AWS analytics environment to on premises. Transfers must continue if either of two routers at separate sites fails. Tests show all proposed paths meet throughput when available. Monthly contracted estimates are $200 fixed plus $85/TB for redundant VPN and $1,400 fixed plus $25/TB for two Direct Connect paths at separate sites. A third quote is $900 fixed plus $50/TB for one VPN and one Direct Connect path at different sites. All rates include the modeled outbound mix and approved encryption; common costs are equal. Which design is least expensive while meeting resilience requirements?",
         "options": [
-          "Use redundant VPN at separate sites and budget only the $200 fixed component.",
+          "Use redundant VPN at separate sites to preserve transfers if one path fails.",
           "Use two Direct Connect virtual interfaces on one router instead of maintaining two separate paths.",
           "Use redundant Direct Connect across separate sites and compare the total fixed and AWS outbound transfer costs.",
-          "Use routers at both sites but assume variable charges are identical and choose VPN on the fixed fee alone."
+          "Use VPN at one site and Direct Connect at the other so the survivor can carry traffic."
         ],
         "rationales": [
           "Include the measured outbound traffic. Redundant VPN costs $200 plus 30 × $85, or $2,750 in this case.",
           "Logical interfaces still share the router failure domain. The design fails resilience before price can be compared.",
           "The total is $1,400 plus 30 × $25, or $2,150. Lower variable charges outweigh the higher fixed charge at this volume, saving $600.",
-          "The estimates have different per-TB charges. Comparing fixed fees alone ignores ongoing outbound traffic."
+          "The design meets resilience and throughput, but the estimate is $900 plus 30 × $50, or $2,400. Redundant Direct Connect costs less."
         ]
       },
       "task": "3.2",
@@ -727,52 +727,67 @@
     },
     {
       "id": "B2-69",
-      "task": "5.3",
-      "stem": "保険会社の内部 API は、ログイン、申請一覧の取得、詳細の確認の順で使う。実利用がない夜間も異常を検知したい。API は VPC 内からのみ到達できる。二つの対応はどれか。",
+      "stem": "航空会社は二つのリージョンに予約サイトを置く。現在は API の平均応答時間しか見ておらず、利用者のブラウザーで決済遷移が失敗したことも、利用者がいない深夜に予約ができなかったことも検出できなかった。個人情報を含む実際の予約内容や認証情報は監視に保存せず、ブラウザーから見た症状・無人時の経路・バックエンドの遅延を別々に観測する。どの三つを組み合わせるか。",
       "options": [
-        "カナリアを一度起動してスケジュールを無効にする。",
-        "Synthetics スクリプトを定期起動し、一連の操作を検証する。",
-        "カナリアを VPC に置き、CloudWatch と S3 へ結果を送れるようにする。",
-        "ALB では静的な1エンドポイントだけを確認し、ログインと申請取得を検証済みとみなす。",
-        "実ユーザーのブラウザーからのみデータを集め、利用者がいない時間も試験が走ると見なす。"
+        "クライアント側で CloudWatch RUM の許可した計測だけを有効にし、ブラウザー由来の失敗や待ち時間を把握する。",
+        "API の平均 `Latency` アラームだけを上げ、ブラウザーや深夜の障害は API の値が悪化してから調べる。",
+        "リージョンごとの予約導線を試す Synthetics を、実データに触れない専用テストデータで定期実行する。",
+        "CloudTrail の管理イベントを集約し、ブラウザーのページエラーと予約導線の終了結果をそこから推定する。",
+        "バックエンドでサービスと依存先のメトリクスを収集し、リージョン別に応答時間や失敗を分析できるようにする。",
+        "すべての本物の予約要求を全文ログに保存し、後から失敗時刻を突き合わせることで各監視の代わりにする。"
       ],
       "correct": [
-        1,
-        2
+        0,
+        2,
+        4
       ],
       "rationales": [
-        "以降の継続的な夜間監視ができない。",
-        "実際の利用者がいなくても、複数手順の疑似操作を定期的に確認する。",
-        "内部の到達性に加え、検査結果を監視サービスへ返す通信も必要。",
-        "静的チェックで複数の業務手順の挙動は判定できない。",
-        "利用者の観測だけでは夜間の定期操作にならない。"
+        "実利用者のブラウザー環境でしか見えない症状を測る。必要な属性に絞り、URL・エラー等に個人情報や資格情報が入らないよう設計と計測項目を確認する。",
+        "API に届かないブラウザーの失敗もあり、無人時間の経路確認にもならない。平均値で一部の失敗が埋もれる場合もある。",
+        "利用者の有無にかかわらず導線を監視できる。認証情報は保護し、スクリーンショットやログに秘密を流さない設定を確認する。",
+        "AWS 管理操作の監査は、顧客ブラウザーの結果やアプリの予約シナリオの実行を測るものではない。",
+        "Application Signals などでサービスと依存先を分けて観測する。ブラウザーの症状やシナリオ監視は別の信号として扱う。",
+        "個人情報を監視に保存しない条件に違反し、利用者がいない時間には監視が何も実行されない。"
       ],
       "en": {
-        "stem": "An insurer's internal API is used in sequence: sign in, list claims, and view details. Detect failures overnight without real users. The API is reachable only inside a VPC. Which TWO actions fit?",
+        "stem": "An airline operates a booking site in two Regions. API averages previously hid checkout transitions failing in customers' browsers and a complete booking failure overnight when nobody was using the site. Monitoring must not retain personal reservation details or authentication credentials. It must observe browser symptoms, off-hours journey availability, and backend delays separately. Which THREE actions should be combined?",
         "options": [
-          "Run the canary once and disable its schedule.",
-          "Schedule a Synthetics script to check the full sequence of operations.",
-          "Run the canary in the VPC and allow delivery to CloudWatch and S3.",
-          "Check only one static ALB health endpoint and treat it as proof that signs-in and claim fetches work.",
-          "Collect only real-user browser telemetry and assume it runs synthetic tests when no users visit."
+          "Collect approved browser telemetry with CloudWatch RUM to measure user-side failures and waiting time.",
+          "Page from API average latency alone and investigate client and overnight failures only after it worsens.",
+          "Schedule Synthetics against each Region's booking journey with dedicated data that do not touch real reservations.",
+          "Aggregate CloudTrail management events and infer browser errors and completed booking journeys from them.",
+          "Collect backend metrics for services and dependencies so the team can analyze latency and failures by Region.",
+          "Retain the full text of every real reservation request and correlate failures afterward instead of using separate monitoring."
         ],
         "rationales": [
-          "This does not provide ongoing overnight monitoring.",
-          "Scheduled synthetic requests exercise multiple steps without real users.",
-          "Private reachability and a telemetry path are both needed.",
-          "A static health check does not exercise the business workflow.",
-          "Real-user monitoring alone does not execute periodic transactions at night."
+          "Measure symptoms specific to real browsers. Minimize collection and verify that URLs, errors, and other telemetry do not contain personal data or credentials.",
+          "Some client failures never reach the API, and averages are not an active check during quiet periods.",
+          "This exercises the journey without real users. Protect test credentials and verify that logs or screenshots do not reveal secrets.",
+          "Audit records of AWS management actions do not measure customer browser behavior or completed application journeys.",
+          "Application Signals can isolate services and dependencies. Keep browser symptoms and active journey checks as separate signals.",
+          "This violates data minimization and provides no active coverage when no users send requests."
         ]
       },
+      "task": "5.3",
       "sources": [
         {
-          "title": "CloudWatch Synthetics",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "VPC 探査の構成",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries_VPC.html",
+          "title": "CloudWatch RUM",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security considerations for canaries",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/servicelens_canaries_security.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Application Signals",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Application-Signals.html",
           "checked": "2026-12-13"
         }
       ]
@@ -836,45 +851,45 @@
     },
     {
       "id": "B2-57",
-      "stem": "請求基盤の RDS バックアップは、すでに復旧専用アカウントのボールトへコピーしている。監査では毎月、実際に復元したデータベースに接続し、月末締めの整合性を示す決められた SQL を実行して結果を残す必要がある。本番と同じ設定名の DB を置き換えず、復元処理の成功だけを監査合格と扱わない。検証後の一時環境も自動削除する。どの三つを組み合わせるか。",
+      "stem": "金融会社は復旧ポイントを、本番組織内の論理エアギャップボールト（削除から隔離するバックアップ保管庫）に保存している。本番側の管理者権限を失っても、別の Organizations にある復旧アカウントから復元したい。復旧担当者に常時すべての復旧ポイントを公開せず、障害時に複数の独立承認者が許可した場合だけアクセスを得る。対象リージョンは Multi-party approval に対応する。どの三つを組み合わせるか。",
       "options": [
-        "複製済み復旧ポイントを対象に、隔離された VPC・サブネットへ RDS を復元するテスト計画を定期実行する。",
-        "復旧ポイントのコピー完了イベントだけを監査に保存し、それを RDS 復元と SQL テストの成功に読み替える。",
-        "復元ジョブ完了のイベントから検証処理を起動し、復元先 DB を指して権限を絞った接続で SQL を実行する。",
-        "復元テストが完了したら本番 DB へ同じ SQL を実行し、テスト環境に対する接続や資格情報の設定を省く。",
-        "検証処理の実行時間に関係なく、復元直後に一時 DB を削除し、後でイベント履歴から SQL の成否を復元する。",
-        "検証結果を AWS Backup へ送信し、検証時間を含めたウィンドウの後に復元テストの自動削除へ任せる。"
+        "本番アカウントだけに復旧申請と承認の権限を残し、権限を失った場合は同じアカウントへ入って再設定する。",
+        "復旧組織で複数承認者のチームを設定し、AWS RAM で保管庫の所有側と復旧アカウントへチームを共有する。",
+        "すべての復旧ポイントを平常時から復旧アカウントへ直接共有し、承認依頼はメールで任意に残す。",
+        "本番側で利用前提を満たし、障害前に共有された承認チームを論理エアギャップボールトに関連付ける。",
+        "復旧アカウントに別ボールトを空で作り、障害時は承認チームでバックアップデータの再コピーを開始する。",
+        "障害時は復旧アカウントからアクセスを申請し、定足数の承認後に復元用アクセスボールトを経由して復元する。"
       ],
       "correct": [
-        0,
-        2,
+        1,
+        3,
         5
       ],
       "rationales": [
-        "データの復元先と復旧ポイントを先に定める。復元に必要なロールとテスト用の復元メタデータだけを使い、本番 DB を対象から外す。",
-        "コピーの成功では復元可能性やアプリデータの整合性は確認していない。",
-        "復元した DB を識別し、テストネットワークの接続とクエリ権限を与える。復元完了はデータ検証を開始できる目印である。",
-        "本番データが正常でも、実際に復元されたデータが正しいとは言えない。",
-        "復元のイベントには実施していない SQL の結果は含まれない。検証が終わるまで環境を残す必要がある。",
-        "`PutRestoreValidationResult` で成功・失敗を保持できる。AWS Backup が使用する復元テストタグと削除権限を維持する。"
+        "失われる前提の本番管理権限に依存するため、復旧経路にならない。",
+        "承認機能を本番側と分ける。チームの共有は、復旧ポイントを常時公開することとは異なる。",
+        "復旧しやすくなるが、必要な承認を得なければアクセスできない制約を強制しない。",
+        "承認の対象ボールトとチームを事前に登録する。本番アクセスを失った後にこの関連付けを開始する設計ではない。",
+        "復旧アクセスの承認は、復旧ポイントをコピーし直す処理ではない。保存済みのポイントへ安全にアクセスする経路が必要。",
+        "申請ロールには AWS Backup の権限に加えて `mpa:StartSession` が必要。承認されると復旧側から既存の復旧ポイントへアクセスできる。"
       ],
       "en": {
-        "stem": "A billing platform already copies RDS backups to a vault in a recovery account. Each month, auditors require a test database restoration and a prescribed SQL consistency check on the restored data. The workflow must never replace production, restoring a DB is not by itself a passing test, and temporary test resources must be cleaned up automatically. Which THREE actions should be combined?",
+        "stem": "A finance company stores recovery points in a logically air-gapped vault in its production organization. If production administrators lose access, a recovery account in a separate AWS organization must still be able to restore. Recovery operators should not have continuous access to every point: access must require approval from multiple independent people during an incident. The Region supports Multi-party approval. Which THREE actions should be combined?",
         "options": [
-          "Schedule an AWS Backup restore test selecting copied recovery points and restoring RDS into an isolated VPC and subnets.",
-          "Record backup copy completion for audit and treat it as a successful database restore and SQL test.",
-          "Trigger a validator on restore completion, and run the SQL on the restored DB using a narrowly scoped connection.",
-          "Run the same SQL on production after the restore test, avoiding connectivity and credentials for the test environment.",
-          "Delete the test DB immediately after restore and later reconstruct the SQL outcome from event history.",
-          "Submit the validation status to AWS Backup and let restore testing clean up after the configured validation window."
+          "Keep both requesting and approval permissions only in the production account and reconfigure access there after an incident.",
+          "Create the multi-party approval team in the recovery organization and share it with the vault owner and recovery accounts through AWS RAM.",
+          "Share every recovery point directly with the recovery account in advance and leave approvals as optional email records.",
+          "Enable the prerequisites in the production organization and associate the shared approval team with the vault before an incident.",
+          "Create an empty vault in the recovery account and have the approval team initiate a fresh backup copy after an incident.",
+          "Request access from the recovery account and restore through its restore access backup vault after the approval threshold is met."
         ],
         "rationales": [
-          "Define the restore target and selection ahead of time. Use the restore permissions and test metadata, and keep the restored database separate from production.",
-          "A successful copy does not demonstrate restorability or application-level data consistency.",
-          "Identify the restored DB and authorize only the necessary test connection and query. Restore completion is the start of data validation.",
-          "Valid production data does not prove that the restored data is correct.",
-          "Restore events do not contain unrun SQL results. The environment must last long enough for validation.",
-          "`PutRestoreValidationResult` records success or failure. Preserve the required restore testing tags and cleanup permissions."
+          "This depends on production administrator access precisely when that access may be unavailable.",
+          "This separates approval administration from production. Sharing the approval team is different from exposing the recovery points continuously.",
+          "This facilitates recovery but does not enforce access only after the required approval.",
+          "Associate the team with the protected vault in advance. The design cannot depend on making that association after losing production access.",
+          "Approving restore access is not starting another backup copy. The process needs a way to access points already stored.",
+          "The requester needs `mpa:StartSession` plus the appropriate AWS Backup permissions. Approval makes existing recovery points available to the recovery account."
         ]
       },
       "task": "4.2",
@@ -885,13 +900,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Backup restore testing",
-          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "title": "Multi-party approval for logically air-gapped vaults",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Restore testing validation",
-          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-validation.html",
+          "title": "Multi-party approval requester tasks",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval-tasks-requester.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1190,47 +1205,52 @@
     },
     {
       "id": "B2-68",
-      "task": "5.2",
-      "stem": "配布パイプラインが検証用と本番用を別々にビルドした結果、公開依存ライブラリが途中で更新され、承認済み ZIP と異なる ZIP を配布した。設定だけをデプロイ時に変更し、承認済みの実行物と本番の実行物を同じにしたい。どの設計が適切か。",
+      "stem": "金融機関の Lambda 関数には ZIP を使う。ステージング承認後に同じ S3 キーへ別の ZIP を上書きしたところ、本番には承認・試験していない版が入った。承認済みの署名者が後続版にも署名するため、署名チェックだけでは選び分けられない。キー名は既存の運用上変更せず、承認したバイト列と承認済み署名の両方を本番で確かめる。どのリリース方式が適切か。",
       "options": [
-        "検証後の ZIP は削除し、承認ログに基づいて本番用を再構成する。",
-        "CodePipeline の一度のビルド出力を、検証と本番の両方で使用する。",
-        "検証と本番で同じ ZIP のファイル名を使う。",
-        "本番で同じブランチから最新版の依存関係を取得して再ビルドする。"
+        "承認時は S3 のキー名を記録し、本番ではそのキーの最新オブジェクトを選ぶ。未署名と不一致は Lambda の署名設定で拒否する。",
+        "承認時は S3 バージョン ID を記録し、本番ではその版を選ぶ。署名の不一致は Lambda で警告だけにして記録する。",
+        "承認したコミット ID に戻って本番で再ビルドし、成果物を署名して本番の S3 キーへ置いてからデプロイする。",
+        "承認時の S3 バージョン ID を本番のコード更新に指定し、Lambda のコード署名を信頼済みの署名プロファイルに限定して強制する。"
       ],
       "correct": [
-        1
+        3
       ],
       "rationales": [
-        "承認の記録は実行物の保存ではない。",
-        "ビルドし直さないため外部の時間差に依存しない。",
-        "名前は内容の同一性を保証しない。",
-        "同じブランチ名でも同じ依存や内容になるとは限らない。"
+        "別の承認済み署名付き成果物が同じキーを上書きする場合を防げない。署名者の許可と今回の承認物は別。",
+        "承認物は固定できるが、警告では無効な署名を持つパッケージをブロックしない。",
+        "依存物やビルド環境が変わると同じコミットでも別のバイト列になる。署名してもステージングで承認したファイルとは限らない。",
+        "オブジェクト版で同じバイト列を参照し、コード署名の `Enforce` で承認された署名を検証する。権限も承認済みリリース工程だけに絞る。"
       ],
       "en": {
-        "stem": "Separate staging and production builds deployed a ZIP different from the approved ZIP after a public library changed. Inject environment settings at deployment, and ensure the tested artifact and production artifact are identical. Which design is appropriate?",
+        "stem": "A financial institution deploys ZIP archives to Lambda. A new ZIP overwritten at the same S3 key after staging approval reached production even though it was not the tested build. The same approved signer can sign later builds, so signature validity alone cannot select the approved package. Object key names must stay unchanged. Which release design enforces both the approved bytes and authorized signature at deployment?",
         "options": [
-          "Delete the tested ZIP and reconstruct production output from approval logs.",
-          "Use one CodePipeline build output for both staging and production.",
-          "Use the same ZIP filename for staging and production.",
-          "Rebuild from the same branch in production with the newest dependencies."
+          "Record the S3 key on approval and deploy the latest object under it. Use Lambda code signing to reject invalid or missing signatures.",
+          "Record the S3 version ID on approval and deploy that version, but configure Lambda to warn and log signature problems.",
+          "Rebuild the approved commit for production, sign its ZIP, upload it to the release key, and deploy.",
+          "Deploy the exact S3 version ID from approval and enforce Lambda code signing with the approved signing profiles."
         ],
         "rationales": [
-          "An approval record is not artifact storage.",
-          "Not rebuilding avoids differences introduced over time by external dependencies.",
-          "A filename does not establish content identity.",
-          "The same branch does not guarantee the same dependencies or resulting content."
+          "A different package signed by the authorized signer can overwrite the key. Trusting a signer does not pin the approved release.",
+          "This pins the artifact but does not prevent deploying it if the signature is invalid.",
+          "Rebuilding the same commit can produce different bytes when dependencies or the environment change. Signing the new build does not make it the tested ZIP.",
+          "The object version identifies the exact bytes, and code signing in `Enforce` mode verifies the authorized signature. Restrict deployments to the approved pipeline."
         ]
       },
+      "task": "5.2",
       "sources": [
         {
-          "title": "CodePipeline 成果物",
-          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome-introducing-artifacts.html",
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "アクションの入出力",
-          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/reference-action-artifacts.html",
+          "title": "Lambda code signing",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda UpdateFunctionCode and S3ObjectVersion",
+          "url": "https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionCode.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2054,47 +2074,57 @@
     },
     {
       "id": "B2-71",
-      "task": "5.3",
-      "stem": "アプリの遅延とエラー率の個別アラームは調査のため残したいが、当番への通知は両方が同時に異常のときだけにしたい。さらに保守中を表すアラームが有効なら、当番への通知アクションだけを抑止し、個々の状態は評価し続ける。適切なのはどれか。",
+      "stem": "会員サイトの運用では、CloudWatch に分ごとの `RequestCount` と `ErrorCount` を出している。低流量時の1件の失敗で担当者が起こされる一方、十分な流量があるときの持続的な異常にはすぐ対応が必要である。監視会議で『毎分100件以上の区間だけ評価対象とし、直近5つの1分区間のうち3つ以上で失敗率が2%を超えたら通知』と決めた。元の件数は調査に使い続ける。どの設定が適切か。",
       "options": [
-        "AND の複合アラームで通知する。保守はダッシュボード上で状態だけ示す。",
-        "OR の複合アラームで通知し、保守を示すアラームでアクションを抑止する。",
-        "個別アラームの通知を保守時だけ抑止し、両方の状態は組み合わせない。",
-        "AND の複合アラームに通知を付け、保守アラームでアクションを抑止する。"
+        "流量が100件以上なら失敗率、未満なら0を返すメトリクス計算を使い、1分の5評価中3つのしきい値超過で通知する。",
+        "5分間の失敗総数を全リクエストで割り、5分合計が100件以上で結果が2%を超えたら通知する。",
+        "失敗率と流量を別の 3-of-5 アラームにし、その二つが同時にアラームなら複合アラームで通知する。",
+        "失敗件数の異常検知アラームを5分平均にして、急な増加と低流量の誤報を学習によって区別する。"
       ],
       "correct": [
-        3
+        0
       ],
       "rationales": [
-        "AND は適切だが、表示だけでは保守時の通知アクションを抑止しない。",
-        "保守抑止は適切だが、OR では一方の異常だけでも通知する。",
-        "保守以外では片方の異常でも通知されるため、両方が異常のときだけの条件を満たさない。",
-        "個別監視を維持しつつ、通知時の組み合わせと抑止条件を分けられる。"
+        "分ごとに母数を確認し、5分を一括平均せずに 3-of-5 で判定する。元の2つのメトリクスを削除する必要はない。",
+        "5分で一度判定する方法では、基準を超えた1分区間の数が分からず、低流量の区間も混ざる。",
+        "両方のアラームが成立しても、超過した3区間が同じとは限らない。各区間の流量と失敗率を組み合わせてから期間判定する。",
+        "挙動の変化を見つける選択肢だが、明示の100件・2%・3-of-5という基準を保証しない。"
       ],
       "en": {
-        "stem": "An application must keep individual latency and error-rate alarms for investigation but page the on-call engineer only when both are in alarm. An active maintenance alarm must suppress paging actions without stopping state evaluation. Which design is appropriate?",
+        "stem": "A membership site publishes one-minute `RequestCount` and `ErrorCount` CloudWatch metrics. One failure at low volume wakes operators, while sustained problems at meaningful volume need prompt attention. The team agreed to page when the error rate exceeds 2% in at least three of the last five one-minute periods, counting only periods with at least 100 requests as eligible to breach. Keep the source counts for investigation. Which alarm configuration fits?",
         "options": [
-          "Page on an AND composite alarm and display maintenance status only on the dashboard.",
-          "Page from an OR composite alarm and suppress actions using the maintenance alarm.",
-          "Suppress paging on individual alarms during maintenance without combining alarm states.",
-          "Page on an AND composite alarm and suppress actions during maintenance."
+          "Use metric math that returns the error rate at 100 requests or more and zero otherwise, then alarm for three breaching one-minute points out of five.",
+          "Divide total errors by all requests over five minutes and page when that period has at least 100 requests and exceeds 2%.",
+          "Use separate three-of-five alarms for error ratio and traffic, and page only when both alarms are in alarm.",
+          "Use anomaly detection on five-minute average error counts to distinguish spikes from quiet-period false alarms."
         ],
         "rationales": [
-          "AND is appropriate, but a status display does not suppress paging actions.",
-          "Suppression is appropriate, but OR pages on just one underlying alarm.",
-          "Outside maintenance, either alarm could still page, violating the AND condition.",
-          "This separates individual evaluation from the combined notification and suppression behavior."
+          "Check the denominator each minute and apply three-of-five logic instead of averaging all five minutes. Keep both original metrics.",
+          "A five-minute aggregate cannot count breaching one-minute periods and includes low-volume periods.",
+          "Both alarms can breach in different subsets of minutes. Combine volume and error rate per minute before counting breaching periods.",
+          "Anomaly detection can flag unusual behavior, but does not enforce the explicit request minimum, rate threshold, and three-of-five rule."
         ]
       },
+      "task": "5.3",
       "sources": [
         {
-          "title": "CloudWatch 複合アラーム",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html",
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "CloudWatch 通知抑止",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-suppression.html",
+          "title": "CloudWatch metric math",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/using-metric-math.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create a metric math alarm",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Create-alarm-on-metric-math-expression.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Evaluate CloudWatch alarms",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-evaluation.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2586,47 +2616,52 @@
     },
     {
       "id": "B2-64",
-      "task": "5.1",
-      "stem": "多数の EC2 のログ収集設定が手作業で変わる。Systems Manager 管理下の承認済み EC2 に対し、タグで選択し、今後起動する対象にも標準設定を継続して適用したい。どの方法が適切か。",
+      "stem": "予約サイトは CloudFormation のカスタムリソースから、外部の許可リストにサービス専用の登録を作る。作成処理は前の試行で成功していても応答送信前にタイムアウトすることがあり、同じスタックで再試行されると二重登録が起きていた。外部側に無関係な登録もあるため、ロールバック・削除はそのスタックが所有する登録だけに限る。CloudFormation に完了を通知でき、外部 API は同じ処理を識別する安定したキーを受け付け、応答先にも到達可能である。どの処理設計が適切か。",
       "options": [
-        "タグ対象の State Manager 関連付けで SSM ドキュメントを定期実行する。",
-        "準拠状態を AWS Config で記録し、エージェントの設定を定期的に棚卸しする。",
-        "起動テンプレートのユーザーデータで初回起動時に標準設定を投入する。",
-        "タグを対象に Run Command を一回実行し、対象の設定を標準値に戻す。"
+        "要求ごとに新しい識別子で外部登録し、登録を開始したら成功を返す。削除時は最近作られた登録を選ぶ。",
+        "スタックの論理リソースと実体を対応付け、再試行時は同じ結果を返す。成功確認後に応答し、削除ではその実体だけを処理する。",
+        "外部の許可リスト全体をその都度テンプレートの値に上書きし、失敗時はリスト全体を空にする。",
+        "Lambda のログに外部 API の結果を保存し、CloudFormation への結果送信はせずに後続処理を続ける。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "望ましい構成を対象への継続的な適用と関連付けられる。",
-        "記録や検査だけでは対象ノードに望ましい設定を再適用しない。",
-        "新規起動直後には適用できるが、稼働中に上書きされた設定を定期的に戻さない。",
-        "一度の修正に使えるが、将来の対象への再適用にはスケジュール等が必要。"
+        "開始は完了ではなく、再試行で識別子を変更すると重複する。直近の登録が同じスタックの所有物とは限らない。",
+        "外部 API に安定した処理キーを渡し、応答が途切れても同じ操作を繰り返さない。`PhysicalResourceId` は実体に対応付け、失敗も応答として返す。",
+        "全体管理なら再現性を持たせられるが、別の所有者の登録も変更し、安全なロールバックの境界を越える。",
+        "Lambda のログや終了だけでは、CloudFormation がカスタムリソースの成功を認識しない。失敗タイムアウトも防げない。"
       ],
       "en": {
-        "stem": "Manual configuration changes can undo log collection on multiple EC2 instances. Apply the standard continually to approved Systems Manager managed nodes, including future instances, selected by tag. Which method is appropriate?",
+        "stem": "A booking system uses a CloudFormation custom resource to add a service-specific entry to an external allowlist. A prior operation sometimes succeeds before timing out while sending its response, so retrying can create duplicate entries. Other allowlist entries are unrelated, and rollback or delete must touch only the entry owned by that stack. The external API supports stable idempotency keys, and the provider can reach the CloudFormation response destination. Which design fits?",
         "options": [
-          "Schedule a tag-targeted State Manager association using an SSM document.",
-          "Use AWS Config to record compliance and periodically inventory agent settings.",
-          "Apply the agent configuration on first boot through launch-template user data.",
-          "Run a tag-targeted Run Command once to reset configuration to the baseline."
+          "Create a new uniquely identified entry for each request and report success once the call starts. On delete, choose the most recently created entry.",
+          "Reconcile the stack's logical resource to its physical entry, reuse the recorded result on retry, respond after verification, and delete only that entry.",
+          "Overwrite the entire external allowlist from template values on each request and clear the list on failure.",
+          "Log the external API result in Lambda and continue without sending the custom-resource response to CloudFormation."
         ],
         "rationales": [
-          "The association reapplies the desired configuration to the managed targets.",
-          "Recording and checking settings alone does not reapply the desired host configuration.",
-          "This prepares new instances, but does not regularly correct changes on running instances.",
-          "It fixes current targets once, without scheduled enforcement for future targets."
+          "Starting is not completing; new identifiers on retry cause duplicates, and the newest entry need not belong to the stack.",
+          "Pass a stable idempotency key to the external API so an interrupted response does not duplicate the write. Map `PhysicalResourceId` to the actual entry and explicitly report failures.",
+          "A full reconciliation can be repeatable for exclusive ownership, but here it modifies other owners' entries and crosses the rollback boundary.",
+          "Lambda logs and completion do not tell CloudFormation that the custom resource completed. CloudFormation can still time out."
         ]
       },
+      "task": "5.1",
       "sources": [
         {
-          "title": "State Manager の動作",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-about.html",
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "State Manager 関連付け",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-associations-creating.html",
+          "title": "Custom resource request and response reference",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/crpg-ref.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation custom resource responses",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/crpg-ref-responses.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2779,99 +2814,114 @@
     },
     {
       "id": "B2-74",
-      "task": "5.4",
-      "stem": "Auto Scaling グループの起動時に、登録前の EC2 でソフトウェア準備と自己検査を行う。準備中のインスタンスに通常トラフィックを渡さず、準備に時間が掛かるときは所定の上限内で待機を延長したい。二つの対策はどれか。",
+      "stem": "製品カタログの変換を SQS と EC2 Auto Scaling で処理する。スケールインが起きると、稼働中のワーカーが新しい処理を取り始める場合があり、途中まで生成したファイルが残る。終了時は新規の受け取りを止め、完了と永続化を確認できたメッセージだけ削除したい。処理が途中で止まったときは別のワーカーに再配送し、インスタンスの終了を無期限には延ばさない。どの二つか。",
       "options": [
-        "起動フックで待機し、準備完了時に CompleteLifecycleAction を送る。",
-        "ワーカー起動時の権限を全て削除し、フックへの成功通知が自動的に送られることを期待する。",
-        "終了ライフサイクルフックだけを設定し、起動前の待機を実施させる。",
-        "必要に応じてハートビートで待機を延長し、期限切れ時の結果を設定する。",
-        "ALB の接続解除遅延だけを変えて、新規インスタンスの準備を待たせる。"
+        "新しい EC2 に起動ライフサイクルフックを追加し、初期化が終わるまでターゲットグループに登録しない。",
+        "SQS メッセージを受け取ったら先に削除し、EC2 停止時に途中成果物が残っていれば後から再処理対象を推定する。",
+        "終了ライフサイクルフックで一時停止し、ワーカーは新規受信を止めて処理中の作業だけを安全に終える。",
+        "Auto Scaling のスケールイン保護だけをすべてのワーカーに設定し、処理中かどうかに関係なく解除しない。",
+        "成果の永続化を確認してから受信メッセージを削除し、未完了分は非表示期間の後に再配送できる状態にする。"
       ],
       "correct": [
-        0,
-        3
+        2,
+        4
       ],
       "rationales": [
-        "準備と検査を通した起動だけを通常状態へ進める制御を作れる。",
-        "成功通知を送る処理とその権限は設計が必要。",
-        "終了用の遷移は起動を対象にしない。",
-        "生存通知で待機を延長できるが、全体の上限と期限切れ時の処理も必要。",
-        "接続解除時の処理であり、起動前の制御は行わない。"
+        "起動時の条件には効くが、終了時にワーカーが新しい仕事を取らない制御にはならない。",
+        "キューから削除すると未完了のメッセージは再配信されない。途中ファイルだけに再処理を頼れない。",
+        "フックが終了前の猶予を与える。完了または上限到達で終了が進むので、無期限の延長ではなく時間制限付きの排出処理にする。",
+        "容量を減らせなくなり、終了を無期限に止めない要件に反する。他の停止事象に対する未完了メッセージ処理もない。",
+        "SQS は未削除のメッセージを再配送できる。処理は重複に備え、繰り返し実行しても完成済み成果を壊さないようにする。"
       ],
       "en": {
-        "stem": "An Auto Scaling group must prepare software and run self-tests on new EC2 instances before registration. Do not route normal traffic to instances while preparing. Extend the wait within allowed limits if startup takes longer. Which TWO actions meet the requirements?",
+        "stem": "A product catalog pipeline consumes SQS messages on EC2 Auto Scaling workers. During scale-in, a worker can take more work and leave partially produced files. Stop acquiring new work when shutdown begins. Delete a message only after durable completion; interrupted work must be retried by another worker, and termination cannot wait indefinitely. Which TWO actions should be combined?",
         "options": [
-          "Wait on a launch hook and send CompleteLifecycleAction when initialization succeeds.",
-          "Remove all worker startup permissions and assume completion will be signaled to the hook without configuration.",
-          "Configure only a termination lifecycle hook to wait before launch.",
-          "Extend the wait with heartbeats if needed and configure the timeout result.",
-          "Change only the ALB deregistration delay to hold a newly launched instance during preparation."
+          "Add a launch lifecycle hook and do not register new instances before initialization completes.",
+          "Delete messages immediately at receipt and infer later which jobs to retry from partial output after termination.",
+          "Use a termination lifecycle hook to pause scale-in and have the worker stop polling while it drains in-flight work.",
+          "Enable scale-in protection on every worker and never remove it, regardless of whether it is processing messages.",
+          "Delete a message only after durable output is verified, leaving incomplete messages eligible for redelivery after their visibility timeout."
         ],
         "rationales": [
-          "A launch hook gates the move toward normal service on the preparation and validation workflow.",
-          "A successful completion callback must be implemented and authorized.",
-          "A termination hook does not apply to launch.",
-          "Heartbeats can extend the wait, subject to global limits and the configured default result.",
-          "Deregistration delay applies when removing a target, not the launch preparation gate."
+          "This helps with initialization, not preventing new work during termination.",
+          "Deleting a message removes it from queue redelivery even if its work never completed.",
+          "The hook grants time before termination. Completion or timeout lets termination proceed, so make draining bounded.",
+          "Permanently protecting the fleet blocks scale-in and does not handle incomplete messages after other interruptions.",
+          "SQS can redeliver undeleted messages. Make processing idempotent so retries do not corrupt completed output."
         ]
       },
+      "task": "5.4",
       "sources": [
         {
-          "title": "Auto Scaling ライフサイクル",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html",
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "フックの完了とハートビート",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/completing-lifecycle-hooks.html",
+          "title": "EC2 Auto Scaling lifecycle hooks",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Graceful instance termination",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/gracefully-handle-instance-termination.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SQS visibility timeout",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "B2-63",
-      "task": "5.1",
-      "stem": "手作業で作られた既存の DynamoDB テーブルを、既存の CloudFormation スタックに取り込む。データも現在の物理名も変えない。テーブルは他のスタックの管理下になく、取り込み対象の種類としてサポートされている。どの手順が適切か。",
+      "stem": "小売会社は CloudFormation 管理の RDS インスタンスで、置き換えが必要な変更を計画している。新旧 DB は異なる物理名にできる。移行担当者は切り戻しのため旧 DB インスタンスをそのまま使える状態で残したい。また移行後にスタックが誤って削除されても現行 DB そのものを残したい。スナップショットからの復元はどちらの要件の代替にもならない。どの設定が適切か。",
       "options": [
-        "定義と DeletionPolicy を追加し、物理 ID を対応付けた IMPORT 変更セットを使う。",
-        "通常の更新変更セットで同じ物理名を指定した新規テーブルを追加し、既存テーブルが自動的に関連付けられるとみなす。",
-        "実物にスタック名のタグを書き込むだけで、CloudFormation の論理IDに登録されるとみなす。",
-        "実物を削除して同じ名前で作り直せば、元のテーブルが保持されると見なす。"
+        "`UpdateReplacePolicy: Retain` と `DeletionPolicy: Delete`。",
+        "`UpdateReplacePolicy: Snapshot` と `DeletionPolicy: Retain`。",
+        "`UpdateReplacePolicy: Retain` と `DeletionPolicy: Retain`。",
+        "`UpdateReplacePolicy: Snapshot` と `DeletionPolicy: Delete`。"
       ],
       "correct": [
-        0
+        2
       ],
       "rationales": [
-        "リソースの取り込みは、作り直さずに既存の物理リソースを論理IDの管理対象にできる。記載と実物の設定差は後で確認する。",
-        "通常の作成操作では既存の物理名と衝突し得る。明示した取り込みとは異なる。",
-        "タグだけでは CloudFormation の管理対象の登録にならない。",
-        "削除後の別リソースはデータや元の物理リソースを保持しない。"
+        "更新で置き換えられた旧 DB は残るが、スタック削除では管理中の現行 DB を削除する。",
+        "スタック削除時の現行 DB は残るが、置き換えで旧 DB をスナップショットにすると、物理 DB そのものは残らない。",
+        "片方は置き換えられる旧リソース、もう片方はスタック削除時の管理中のリソースに働く。残した DB は別途管理する。",
+        "旧 DB はスナップショットだけになり、スタック削除では現行 DB も残らない。"
       ],
       "en": {
-        "stem": "A manually created DynamoDB table must be brought into an existing CloudFormation stack without changing data or its physical name. It is not already managed by a stack, and its resource type supports import. Which steps are appropriate?",
+        "stem": "A retailer plans a change to a CloudFormation-managed RDS DB instance that requires replacement. The databases can have different physical names. Migration operators need the existing DB instance left available for rollback, and an accidental stack deletion after migration must leave the live DB instance in place. Restoring a snapshot is not an acceptable substitute for either requirement. Which configuration fits?",
         "options": [
-          "Add the declaration and DeletionPolicy; use an IMPORT change set mapped to the physical ID.",
-          "Add a new resource with the same physical name in a regular update change set and assume the current table is automatically attached.",
-          "Add the stack-name tag to the resource and assume this registers the CloudFormation logical ID.",
-          "Delete the table and create it again under the same name, assuming the original table is preserved."
+          "Use `UpdateReplacePolicy: Retain` and `DeletionPolicy: Delete`.",
+          "Use `UpdateReplacePolicy: Snapshot` and `DeletionPolicy: Retain`.",
+          "Use `UpdateReplacePolicy: Retain` and `DeletionPolicy: Retain`.",
+          "Use `UpdateReplacePolicy: Snapshot` and `DeletionPolicy: Delete`."
         ],
         "rationales": [
-          "Resource import brings an existing physical resource under a logical ID without recreating it. Check declared settings against the actual resource afterward.",
-          "A regular create can conflict with the existing name; explicit import is a different operation.",
-          "A tag does not register a managed resource in CloudFormation.",
-          "A separate resource after deletion does not retain the original table and data."
+          "This preserves the old DB on replacement but deletes the currently managed DB during stack deletion.",
+          "The live DB survives stack deletion, but the old physical DB is replaced by a snapshot during the update.",
+          "One governs the old resource on replacement; the other governs the managed resource at stack deletion. Manage retained DB instances separately.",
+          "This keeps only a snapshot of the old DB and does not preserve the live DB after stack deletion."
         ]
       },
+      "task": "5.1",
       "sources": [
         {
-          "title": "既存リソースの手動取り込み",
-          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html",
+          "title": "SAP-C03 Task 5.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "既存のスタックへの取り込み",
-          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-existing-stack.html",
+          "title": "CloudFormation UpdateReplacePolicy",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation DeletionPolicy",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html",
           "checked": "2026-12-13"
         }
       ]
