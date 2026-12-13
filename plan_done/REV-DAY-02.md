@@ -11,6 +11,7 @@
 - [x] 該当検証・CI・レビュー・plan_doneへの移動
 
 ## 完了監査（2026-12-13 JST）
+- 実装PR [#42](https://github.com/InSuns21/aws-architect-pro-cert/pull/42)。
 - claim [#38](https://github.com/InSuns21/aws-architect-pro-cert/pull/38) は Validate 49064980931 成功後にマージ。
 - Day 02 §0は発行・配送・処理の境界とキュー／トピック／バス／ストリームを説明。§1の比較は既定／Classicに限定。§4と図 cross-region.svg はスキル1.1.5の別アカウント、別リージョン、宛先条件、両側権限、再試行・障害時の判断を記録。拡張Customの保持・購読開始・条件付きFIFOと別リージョン宛event-busv2不可をAWS公式資料で照合。既存ID・status・既存図は保全。
 - 公式アイコンバイト一致、SVG XML、Pythonリポジトリ検証、Node構文、実Chromium 390/1280pxのDay 02ナビ、7節・7表・3図のデコード／alt、リンク、キーボード、横はみ出し・JSエラーなしを確認。AWSデプロイはしていない。公開Pagesの反映はマージ後に確認。
