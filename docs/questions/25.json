@@ -1,0 +1,313 @@
+{
+  "id": "25",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "25-01",
+      "stem": "データ連携処理は CloudWatch に独自メトリクスを二つ送る。生存確認は稼働中に毎分1点、異常件数はエラーが起きた期間だけ送る。生存確認が複数期間連続で欠けたら通知し、異常件数はエラーがない時の欠損で通知したくない。欠損時の扱いはどれか。",
+      "options": [
+        "生存確認も異常件数も欠損を正常扱いにし、複数期間続いたら既定の状態遷移に任せる。",
+        "生存確認も異常件数も欠損を異常扱いにし、通知の回数だけを制限する。",
+        "生存確認の欠損は `breaching`、異常件数の欠損は `notBreaching` とする。",
+        "両方で欠損を無視して前回のアラーム状態を維持し、異常件数だけ閾値を下げる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "定期的な生存確認の停止まで正常扱いにするので、稼働監視の目的を満たさない。",
+        "エラーを出さない正常期間も異常に判断し得る。通知頻度を抑えても判定は意図と違う。",
+        "必ず送る指標と事象発生時だけ送る指標を区別する。過去の実データも評価に使われ得るため、監視停止を模擬して遷移を確認する。 通知まで何点を必要とするかは評価期間と通知に必要な違反点数で調整する。",
+        "停止前の状態が正常なら、データが消えてもそのままになる可能性がある。"
+      ],
+      "en": {
+        "stem": "A data integration service submits two custom CloudWatch metrics: a heartbeat every minute while running, and an error count only in periods with errors. Alert on consecutive missing heartbeats without alerting on missing error counts during healthy periods. How should it handle missing data?",
+        "options": [
+          "Treat missing data as not breaching on both alarms and rely on their default behavior after several periods.",
+          "Treat all missing data as breaching on both alarms and rate-limit notifications.",
+          "Treat missing heartbeats as breaching and missing error counts as notBreaching.",
+          "Ignore missing data on both metrics to retain the previous state, and lower the error-count threshold."
+        ],
+        "rationales": [
+          "Treating absent heartbeats as healthy misses the liveness failure.",
+          "Healthy periods without error datapoints can trigger the alarm. Rate limiting does not fix incorrect classification.",
+          "Distinguish continuous telemetry from sparse events. Test publisher loss because real points in the evaluation range can influence state transitions. Tune evaluation periods and datapoints-to-alarm for the required response time.",
+          "A healthy state can remain unchanged after telemetry loss."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch alarm treatment of missing data",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-02",
+      "stem": "社内の API、処理サービス、DB は異なるアカウントにあるが、同じ AWS リージョンで動く。中央の監視担当が承認済みのメトリクス、ログ、トレースを一つのアカウントから関連付けて調べる。別バケットへのログのコピーや、製品アカウントへの管理権限付与を避けたい。最適な構成はどれか。",
+      "options": [
+        "各アカウントのログを中央 S3 に複製し、メトリクスとトレースは別の画面から調べる。",
+        "OAM の監視アカウントへ送信元をリンクし、共有するメトリクス・ログ・トレースと閲覧権限を絞る。",
+        "中央担当者が送信元の管理者ロールを随時引き受け、各アカウントの同じ時間帯を手作業で比較する。",
+        "CloudWatch ダッシュボードにアカウント別の指標名を記載し、送信元のログやトレースへの共有は行わない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "コピー不要と監視の相関調査を満たさない。",
+        "OAM は同じリージョンの監視アカウントと送信元を結ぶ。監視の共有が製品環境の管理権限を与えるわけではない。",
+        "必要以上の権限を付け、単一アカウントからの相関調査を満たさない。",
+        "グラフだけでは、要求の経路とログの調査を同じ権限・場所で行えない。"
+      ],
+      "en": {
+        "stem": "An API, worker service, and database run in separate AWS accounts in one Region. Central operators must correlate approved metrics, logs, and traces in one monitoring account without copying logs into another bucket or receiving production admin permissions. Which design is BEST?",
+        "options": [
+          "Copy each account's logs to a central S3 bucket and investigate metrics and traces separately.",
+          "Link sources to an OAM monitoring account and scope the shared metrics, logs, traces, and viewer permissions.",
+          "Have central operators assume source administrator roles and manually compare the same period in each account.",
+          "List metric names by account in a dashboard without enabling access to the source logs or traces."
+        ],
+        "rationales": [
+          "This copies logs and does not provide integrated investigation.",
+          "OAM links sources and a monitoring account within a Region. Observability access is separate from production administration.",
+          "This grants excessive access and does not provide one cross-account investigation space.",
+          "Metrics alone do not provide the required log and trace correlation."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch cross-account observability",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Configure CloudWatch source links",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account-Setup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-03",
+      "stem": "注文 API が内部の在庫・配送サービスを HTTP で連鎖呼び出しする。遅れや失敗がどの区間で起きたかを、同じ要求の一つの流れとして X-Ray で確認したい。新規の計測は OpenTelemetry を使う。必要な二つの対策はどれか。",
+      "options": [
+        "各サービスの HTTP の受信・送信を OpenTelemetry で計測し、同じトレースの識別情報を呼び出し先へ伝える。",
+        "各サービスで独立のトレース ID を発行し、X-Ray が時刻の近い要求を自動的に同一要求へまとめるとみなす。",
+        "インフラの CPU とメモリだけを CloudWatch に送信し、サービス間の一つの要求に掛かった時間を特定する。",
+        "API の入口だけを計測し、内部サービスは計測もトレース情報の伝搬も行わない。",
+        "ADOT コレクター等でトレースを X-Ray へ送信し、送信権限と抽出率を調整する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "同じ要求で発生した処理区間を親子関係で結べる。各サービスが別々の新規トレースを始めるだけではつながらない。",
+        "時刻が近い別要求を区別できない。要求ごとの文脈の受け渡しが必要。",
+        "集計メトリクスは個々の要求を流れとしてつなげない。",
+        "入口の遅延は観察できるが、内部のどの処理で遅れたかを同じトレースに残さない。",
+        "計測と送信先を接続することで、サービス横断の区間を X-Ray で検索できる。機微情報をトレースの属性へむやみに保存しない。"
+      ],
+      "en": {
+        "stem": "An order API calls inventory and shipping services over HTTP. Use X-Ray to identify slow or failing operations within one distributed request. New instrumentation must use OpenTelemetry. Which TWO actions are required?",
+        "options": [
+          "Instrument receiving and sending HTTP requests with OpenTelemetry and propagate trace context to downstream services.",
+          "Generate separate trace IDs per service and expect X-Ray to merge requests automatically by timestamp.",
+          "Send only CPU and memory metrics to CloudWatch and use them to identify individual cross-service timing.",
+          "Trace only the API entry point and do not instrument or propagate context in downstream services.",
+          "Export through an ADOT-compatible collector to X-Ray, with scoped permissions and suitable sampling."
+        ],
+        "rationales": [
+          "Propagated context links spans in a parent-child trace instead of independent traces.",
+          "Timestamps do not identify a single request across concurrent calls.",
+          "Aggregate infrastructure metrics do not reconstruct individual request paths.",
+          "This shows the entry latency but does not capture the internal chain needed to isolate a slow segment.",
+          "Export makes the linked spans available in X-Ray. Avoid recording sensitive values just to improve correlation."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Distro for OpenTelemetry and X-Ray migration",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-04",
+      "stem": "運用担当は CloudWatch Logs Insights で、多数のロググループから特定の依頼 ID を何度も探す。対象は Standard クラスの構造化ログで、検索範囲は通常、直近数十分と分かる。ログそのものを間引かず、スキャン量と調査費用を減らしたい。どの変更が最適か。",
+      "options": [
+        "検索のたびに過去1か月のロググループ全体を対象にし、SQL 検索結果の出力行だけ `limit` で減らす。",
+        "ログを全件保持する代わりに新規ログの一部を無作為に落とし、残った分だけを検索する。",
+        "新しいログだけ索引を作り、既存の未索引ログもすべて `filterIndex` で検索できるとみなす。",
+        "対象の時間帯・ロググループを絞る。依頼 ID のフィールド索引を用意し、索引対象の検索には等値条件を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "返す行数と読むログ量は別。対象外のグループや時間まで読み込めば不要なスキャンが残る。",
+        "スキャンは減るが、必要な依頼 ID が消える可能性があり、ログを間引かない条件に反する。",
+        "索引は過去の全データにさかのぼって適用されない。未索引の期間を調べるときは通常の検索が必要。",
+        "検索対象を先に抑え、対応する条件で索引の恩恵を受ける。長期保管と日々の検索範囲は別に設計する。"
+      ],
+      "en": {
+        "stem": "Operators repeatedly look up specific request IDs across many CloudWatch Logs groups. Target data is in structured Standard-class logs, and the time range is usually known within tens of minutes. Reduce scanned volume and query cost without dropping log events. Which change is BEST?",
+        "options": [
+          "Query the full month across all log groups and use limit only to reduce returned rows.",
+          "Drop a random fraction of newly arriving logs and query only the remainder.",
+          "Add a field index for newly ingested logs and assume filterIndex also finds all pre-index events.",
+          "Narrow time and log groups, index the request ID field, and use equality queries against indexed data."
+        ],
+        "rationales": [
+          "Output row limits are not the same as selecting a smaller scan input.",
+          "Sampling can discard the request being investigated and violates full retention.",
+          "Indexes do not cover all pre-index events retroactively. Search unindexed periods without relying on the index.",
+          "Reduce the scan scope and use a supported lookup condition to take advantage of indexing."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs field indexing",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs-Field-Indexing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Logs Insights query scope and commands",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-05",
+      "stem": "予約 API の契約は、月間で一定割合の利用者リクエストが期限内に成功することを求める。いまは EC2 の CPU 使用率だけを監視している。普段は目標を満たすが、一時障害で失敗許容量を急速に使い切りそうなときは、月末を待たずに通知したい。どの方法が最適か。",
+      "options": [
+        "CPU 使用率を契約の SLI とし、月内に平均が閾値以下なら目標を満たしたと判断する。",
+        "期限内の成功割合を月間 SLO にし、失敗許容量の消費速度を監視する。",
+        "成功の割合は調べず、エラーログが1行でも出たら、月間の契約違反として通知する。",
+        "月末だけに成功率の定期レポートを作り、月の途中での失敗の増え方は監視しない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "CPU は原因調査の指標であって、利用者の成功や所要時間とは一致しない。",
+        "成功・時間という利用者体験に合わせて目標を設定し、エラーバジェット（許容できる失敗）の消費が速い場合を早く検知できる。",
+        "契約が許す失敗量を無視し、結果とアラームが一致しない。",
+        "正式な実績確認には使えるが、消費速度が速い時点の通知を満たさない。"
+      ],
+      "en": {
+        "stem": "A booking API commits to a target monthly fraction of user requests succeeding within a time limit. Current alerts use EC2 CPU only. The team wants early warning if a temporary incident is rapidly consuming the allowed failures. Which design is BEST?",
+        "options": [
+          "Use CPU utilization as the contract SLI and judge success from its monthly mean.",
+          "Set a monthly SLO for on-time success and alarm on error-budget burn rate.",
+          "Declare a monthly contract breach whenever a single error log appears, without evaluating eligible request success.",
+          "Report the success rate at month end without alerting on rapidly accumulating failures during the month."
+        ],
+        "rationales": [
+          "CPU is diagnostic telemetry, not a measure of user-visible success and latency.",
+          "This aligns the target with user outcomes and alerts when permitted failures are consumed too quickly.",
+          "It ignores the allowed failure budget and conflates an individual event with an objective breach.",
+          "This provides retrospective reporting but no advance warning."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch SLO and burn-rate concepts",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-06",
+      "stem": "社内の生成 AI アプリは Bedrock の推論を使う。呼び出しが増えたのか、モデル側で呼び出し上限に達したのか、応答時間が悪化したのかを切り分けたい。曜日や時刻による通常の負荷変動もある。入力文の原文は保管できない。必要な二つの対策はどれか。",
+      "options": [
+        "Bedrock のトークン・遅延・スロットルを使い、アプリ側の試行数と待ち時間も原文なしで測る。",
+        "原文と応答をすべて保存し、受付時間やスロットル情報を保存せず、文章の長さだけで障害原因を推定する。",
+        "総呼び出し件数をモデル別に分けて監視し、件数の減少をスロットル改善の判定に使う。",
+        "負荷の通常パターンには異常検出を使い、障害時に守る応答時間・拒否の上限は別に監視する。",
+        "曜日ごとの負荷差を無視し、どの時間帯も同じ呼び出し数の上限から外れた場合だけ監視する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "上限に達して拒否された呼び出しは通常の呼び出し件数に含まれないことがある。利用者側の計測と組み合わせると、サービス内の処理だけでなく再試行や待ちも見える。",
+        "原文の保存禁止に反し、要求拒否と待ち時間の差も観測できない。",
+        "呼び出し数と拒否された要求は別指標。低い回数だけでは健全と判断できない。",
+        "季節性から外れる変化と、契約の絶対的な基準の超過を分ける。原文を保存せず集計指標を使える。",
+        "負荷に季節性がある場合の逸脱を捉えにくく、応答時間やスロットルも確認できない。"
+      ],
+      "en": {
+        "stem": "An employee AI app uses Bedrock inference. Operators need to distinguish higher request volume, model throttling, and worsening response latency. Normal usage varies by day and hour, and raw prompts cannot be retained. Which TWO measures meet the requirements?",
+        "options": [
+          "Monitor Bedrock tokens, latency, and throttles plus application attempts and latency without prompt bodies.",
+          "Store every prompt and response and infer failures from text lengths without retaining latency or throttling signals.",
+          "Monitor total invocations by model and use a decline in these counts as evidence that throttling has improved.",
+          "Use anomaly detection for load patterns and separate fixed alarms for latency and throttling limits.",
+          "Ignore weekly variation and alert only when the same request-count threshold is crossed at any time."
+        ],
+        "rationales": [
+          "Throttled calls are not counted in standard invocation counts. Combine service metrics with client telemetry to see attempted calls and user-visible delays.",
+          "This violates the raw-content restriction and fails to observe throttling or latency directly.",
+          "Completed invocation counts and rejected requests are distinct; a lower count does not rule out throttling.",
+          "This distinguishes deviations from expected patterns from absolute service limits without preserving prompt content.",
+          "A uniform request threshold does not distinguish expected seasonal changes, latency, and throttling."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock runtime metrics",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch metric anomaly detection",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
