@@ -555,7 +555,7 @@
     {
       "id": "A3-05",
       "task": "1.2",
-      "stem": "図面を参照する社内チャットは同じ Bedrock モデルを各部門で使用している。システム指示と共通の技術用語集は数分間に多数の要求で一致するが、図面の抜粋と利用者の質問は毎回変わる。応答には毎回その質問に対応した図面を使う必要があり、以前生成した回答は共有できない。モデルは利用するAPIのプロンプトキャッシュに対応し、共通部分はモデルの最小サイズを満たしている。共通の前処理を再利用しつつ、変動する入力を毎回処理する配置はどれか。",
+      "stem": "図面を参照する社内チャットは同じAWSアカウント・リージョンのBedrockを経由して各部門を処理している。システム指示と共通の技術用語集は数分間に多数の要求で一致するが、図面の抜粋と利用者の質問は毎回変わる。応答には毎回その質問に対応した図面を使う必要があり、以前生成した回答は共有できない。モデルは利用するAPIの明示的なプロンプトキャッシュに対応し、共通部分はモデルの最小サイズを満たしている。共通の前処理を再利用しつつ、変動する入力を毎回処理する配置はどれか。",
       "options": [
         "共通部分を先頭に置き、その直後をキャッシュ境界にする。その後に今回の図面抜粋と質問を続ける。",
         "共通部分の後ろに図面と質問を続け、その後ろにキャッシュ境界を置く。図面が変わっても共通部分の再利用を期待する。",
@@ -572,7 +572,7 @@
         "プロンプト前半の処理の再利用とは異なる。出力共有は異なる入力への再回答や利用者別の安全な文脈に反する。"
       ],
       "en": {
-        "stem": "An internal drawing assistant uses the same Bedrock model across departments. Its system instructions and glossary are identical across many requests over several minutes, but the drawing excerpts and the user question vary every time. Each answer must use the drawings for the current request; the application cannot reuse previously generated responses. The chosen model supports prompt caching on the API in use, and the common content meets the model's minimum size. Which layout reuses processing of the common inputs but still processes the changing inputs for each request?",
+        "stem": "An internal drawing assistant serves departments using one Bedrock model from the same AWS account and Region. Its system instructions and glossary are identical across many requests over several minutes, but the drawing excerpts and the user question vary every time. Each answer must use the drawings for the current request; the application cannot reuse previously generated responses. The chosen model supports explicit prompt caching on the API in use, and the common content meets the model's minimum size. Which layout reuses processing of the common inputs but still processes the changing inputs for each request?",
         "options": [
           "Place the common content first and put a cache checkpoint immediately after it, followed by the current excerpts and question.",
           "Put the excerpts and question after the common content, then place a cache checkpoint and expect reuse across different drawings.",
@@ -654,7 +654,7 @@
     {
       "id": "A3-45",
       "task": "3.3",
-      "stem": "中堅企業の経理は、研究部門の二つのメンバーアカウントと製品部門の三つのアカウントに異なる社内料金を適用する。経理自身はAWSからの請求を従来の金額のまま決済する。各部門担当者には既存の請求画面で自部門の社内料金を見せ、監査時には同じ社内料金の利用明細を出力したい。部門とアカウントの対応は固定されており、独自の料金計算プログラムを運用しない。表示・出力のためにAWSの実請求やタグ構成を変更する必要もない。どの組み合わせが適切か。",
+      "stem": "中堅企業の経理は、研究部門の二つのメンバーアカウントと製品部門の三つのアカウントに異なる社内料金を適用する。経理自身はAWSからの請求を従来の金額のまま決済する。各部門担当者には既存の請求画面で自部門の社内料金を見せ、監査時には同じ社内料金の利用明細を出力したい。各部門には請求の参照用に指定可能な代表アカウントがあり、部門とアカウントの対応は固定されており、独自の料金計算プログラムを運用しない。表示・出力のためにAWSの実請求やタグ構成を変更する必要もない。どの組み合わせが適切か。",
       "options": [
         "Cost Categoriesで二部門を分類し、各部門に異なる表示名を設定する。標準明細の料金を社内料金として使用する。",
         "Billing Conductorで二つの請求グループと料金プランを構成し、部門の表示と明細出力はその社内料金のビューに揃える。",
@@ -666,12 +666,12 @@
       ],
       "rationales": [
         "Cost Categoriesはすでに発生した費用を分類できるが、部門ごとの料金を設定して表示・出力する仕組みではない。",
-        "料金プランを請求グループに関連付け、社内表示用の料金を請求コンソールと対応した利用明細出力で使える。実際にAWSへ支払う額は変わらない。",
+        "料金プランを請求グループに関連付け、代表に指定したプライマリアカウントで社内表示用の料金を請求コンソールと対応した利用明細出力で使える。実際にAWSへ支払う額は変わらない。",
         "Billing Conductor の社内表示用の料金はAWSからの実請求を変更しない。標準明細を使っても社内料率と一致しない。",
         "タグは分類に使えても部門ごとの料金を計算しない。共通プランでは異なる部門料金を表せない。"
       ],
       "en": {
-        "stem": "Finance applies one internal schedule of rates to two research member accounts and a different one to three product accounts. It still pays AWS the unchanged actual invoice. Each department needs its internal rates visible in the billing console and exportable as matching usage line items for audits. Account-to-department mappings are stable. The company will not run custom price calculation jobs or alter its actual AWS charges or resource tags. Which design meets these requirements?",
+        "stem": "Finance applies one internal schedule of rates to two research member accounts and a different one to three product accounts. It still pays AWS the unchanged actual invoice. Each department needs its internal rates visible in the billing console and exportable as matching usage line items for audits. Each department can designate a representative account for billing access, and account-to-department mappings are stable. The company will not run custom price calculation jobs or alter its actual AWS charges or resource tags. Which design meets these requirements?",
         "options": [
           "Classify the departments with Cost Categories and give each a separate display label. Treat the rates from standard line items as internal rates.",
           "Create two Billing Conductor billing groups and pricing plans, and align the department console and line-item exports to the pro forma rates.",
@@ -680,7 +680,7 @@
         ],
         "rationales": [
           "Cost Categories groups incurred costs; it does not set independent internal prices across console and export.",
-          "Associate pricing plans with the appropriate billing groups, then use pro forma billing views and exports for internal reporting. The amount paid to AWS is unchanged.",
+          "Associate pricing plans with the appropriate billing groups, then use the group's primary account for pro forma billing views and exports for internal reporting. The amount paid to AWS is unchanged.",
           "Billing Conductor pro forma rates do not alter the actual AWS bill. Standard exports do not acquire those internal rates.",
           "Tags can classify costs but do not calculate internal rates. A single common plan does not represent separate department rates."
         ]
@@ -699,6 +699,11 @@
         {
           "title": "Billing Conductorの明細出力",
           "url": "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-view.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Billing Conductorの請求グループとプライマリアカウント",
+          "url": "https://docs.aws.amazon.com/billingconductor/latest/userguide/create-billing-group.html",
           "checked": "2026-12-13"
         }
       ]
