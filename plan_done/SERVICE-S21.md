@@ -15,10 +15,17 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
 
 ## Claim
 - 担当: Dot / SERVICE-S21
 - 実装ブランチ予定: `dot/service-s21-sns`
 - 着手: 2026-12-13 12:56 JST
+
+## 完了記録
+- 着手: 2026-12-13 12:56 JST。claim PR: [#15](https://github.com/InSuns21/aws-architect-pro-cert/pull/15)（Validate 成功・squash merge済み）。成果物PR: `dot/service-s21-sns`。
+- SNS解説1件。理解4項目、暗記10項目、比較4項目、設計例3件、落とし穴6項目。SAP-C03の主対応1.1。AWS一次資料24本。学習設計は REFERENCES.md 記載の Brains4Cloud 公開ガイドの要件ベース比較も参照し、仕様の根拠から分離。
+- 技術監査：クロスアカウント購読と配信権限を分離。SNS購読DLQとSQS消費DLQ、FIFO→Standardの保証、Raw Deliveryの属性数制限、フィルタ反映待ちを確認。設計例の購読フィルタでは一致、不一致、型違い、キー欠落など5ケースをローカル論理検証（実AWSの動作試験ではない）。FLASH-02連携候補：FilterPolicyScope、購読DLQと消費DLQ、FIFOの重複排除スコープ、Raw Delivery。カードの変更なし。
+- 図：2026-07-31公式AWS Architecture IconsのSNS/SQS原本を使用。ZIP原本とのバイト一致とSVG構文確認。ローカルChromium 1440×920・390×844でサービス別→SNS検索、全5節、24出典、図の表示と横スクロールなしを検証。モバイルで判明した図中文字枠と矢印位置を修正。実AWS環境の構築・公開Pagesは未検証。
+- `python3 scripts/validate.py`、`node --check docs/app.js`、`git diff --check` 成功。最終CIは成果物PRのValidateを参照。
