@@ -1019,6 +1019,120 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-42",
+      "task": "3.2",
+      "stem": "大学の二拠点は異なるAWSリージョンでVPCを持ち、それぞれのTransit Gatewayをピアリングしている。画像解析を始めると、第一区域から第二区域への画像転送だけが大幅に増える。逆方向は小さな受領確認だけで、経路にAWS Network Firewallなどの追加処理はない。ピアリングでMultipath Resilienceを有効にしておらず、課金配分のカスタムメータリングポリシーもない。経理は既存接続の時間料金を別枠で扱い、画像が一方向に送られる分だけの従量費を見積もりたい。何を足すべきか。",
+      "options": [
+        "送信側のTransit Gatewayデータ処理料金と、送信元リージョンからのリージョン間転送料金を計上する。",
+        "送信側と受信側の両方でTransit Gatewayデータ処理料金を計上し、リージョン間転送料金も足す。",
+        "送信側のTransit Gatewayデータ処理料金だけを計上し、ピアリング内のリージョン間転送は無料とする。",
+        "標準のリージョン間転送料金とMultipath Resilienceの従量費だけを計上し、Transit Gateway処理料金は計上しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "送信元VPCからTransit Gatewayへ入る処理と、送信元からの標準リージョン間転送が別に課金される。時間料金と逆方向はここでは集計対象外。",
+        "受信側でピアリングのアタッチメントから入る通信には通常のTransit Gateway処理料金が加わらない。",
+        "ピアリングで受信側の処理費用が発生しないことと、リージョン間の転送料金がないことは別である。",
+        "Multipath Resilienceは有効にしていない。送信側でVPCアタッチメントから入る処理の料金は残る。"
+      ],
+      "en": {
+        "stem": "A university peers Transit Gateways that serve VPCs in two AWS Regions. A new analytics job will substantially increase image transfers from Region 1 to Region 2. Reverse traffic consists only of small acknowledgments. The path has no network functions such as AWS Network Firewall, and the peering does not use Multipath Resilience. Both gateways use default metering. Finance treats existing attachment hourly charges separately and wants to estimate the variable cost of the one-way image transfer alone. Which charges should it include?",
+        "options": [
+          "Include sending-side Transit Gateway processing and outbound inter-Region data transfer from the source Region.",
+          "Include Transit Gateway processing on both sides, in addition to inter-Region data transfer.",
+          "Include sending-side Transit Gateway processing only, treating inter-Region traffic on the peering as free.",
+          "Include inter-Region data transfer and Multipath Resilience usage only, excluding Transit Gateway processing."
+        ],
+        "rationales": [
+          "Processing on entry from the source VPC and standard inter-Region data transfer from the source are separate charges. Exclude hourly attachments and reverse traffic from this estimate.",
+          "Traffic entering a Transit Gateway from a peering attachment does not incur ordinary Transit Gateway processing on that side.",
+          "Not charging processing at the receiving peering attachment does not make the inter-Region transfer free.",
+          "Multipath Resilience is not enabled. Sending-side Transit Gateway processing from the VPC attachment still applies."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transit Gatewayの料金とピアリング例",
+          "url": "https://aws.amazon.com/transit-gateway/pricing/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gatewayの課金配分",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/metering-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-47",
+      "task": "3.4",
+      "stem": "報道社は更新量が少ない数TBの EBS ボリュームを日次で保護している。運用チームは最近30日の任意の日次スナップショットから当日中にボリュームを作りたい。監査のため長期保管する四半期末の記録は改変せず、取得から少なくとも1年保管し、復元要求には5日以内で応じればよい。日次は増分が小さく、四半期末の保管物はほとんど使わない。実データの再アップロードを運用に追加せず、復元要件を守って長期費用を検討する二つの方針はどれか。",
+      "options": [
+        "日次を全件アーカイブし、90日未満で削除しても標準層より常に安いと見なす。",
+        "直近30日の復元対象を標準層に残し、すぐに利用可能なスナップショットとして維持する。",
+        "四半期末の記録はアーカイブ候補とし、復元要求時は標準層へ戻す時間と料金を見込む。",
+        "四半期末のスナップショットをアーカイブし、標準層に戻すことなく、そこから直接新しいEBSボリュームを作る。",
+        "アーカイブした四半期末の費用を、日次と同様に直前のスナップショットからの増分だけとして見積もる。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "アーカイブは最低保管期間があり、戻す時間も必要である。日次の当日復旧を満たさず、小さな増分を前提に安くなるわけでもない。",
+        "標準層ではアーカイブからの復帰が要らず、短期に直接復元する要件と合う。",
+        "四半期末は長期・低頻度で、アーカイブから戻す時間を許容できる。変換後の全量と保管・復元費を見積もる。",
+        "アーカイブ中のスナップショットからボリュームを直接作れない。一時的または恒久的に標準層へ戻す必要がある。",
+        "アーカイブへ移すと独立した全量スナップショットになる。元の増分サイズだけを基準にすると費用を過小評価する。"
+      ],
+      "en": {
+        "stem": "A news organization takes daily snapshots of several-terabyte EBS volumes whose data changes little. Operators must be able to create a volume on the same day from any daily snapshot in the last 30 days. Quarterly audit snapshots are kept for at least a year, are rarely accessed, and can take up to five days to recover. Daily changes are small. The team will not introduce an external re-upload or rehydration pipeline. Which TWO policies preserve recovery requirements while reducing long-term costs where supported by the access patterns?",
+        "options": [
+          "Archive every daily snapshot and assume deleting them before 90 days always costs less than Standard.",
+          "Keep the daily recovery window in the Standard tier so those snapshots remain directly usable.",
+          "Consider archiving quarterly snapshots and account for time and charges to restore one to Standard on demand.",
+          "Archive quarterly snapshots and create volumes directly from them without restoring to Standard first.",
+          "Estimate archive storage using only the blocks changed since the prior snapshot, as if the quarterly archives remained incremental."
+        ],
+        "rationales": [
+          "Archive has a minimum billing period and restoration time. It does not meet the same-day target, nor is it always cheaper for small increments.",
+          "Standard snapshots need no archive restoration and fit the directly usable short-term recovery requirement.",
+          "Quarterly retention is long and rarely accessed, so it can tolerate restoration. Estimate full archived size and both storage and restoration cost.",
+          "Volumes cannot be created directly from an archived snapshot. Restore it temporarily or permanently to Standard first.",
+          "Archiving converts a snapshot to a full independent snapshot. Estimating only the incremental change understates costs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS Snapshot Archiveの動作",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "最低保管期間と復元時間",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "アーカイブの復元",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/restore-archived-snapshot.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
