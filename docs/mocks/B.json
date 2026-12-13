@@ -2309,46 +2309,46 @@
     {
       "id": "B-52",
       "task": "4.1",
-      "stem": "研究会社が数年前から蓄積した S3 オブジェクトを同じリージョンの分離された S3 バケットへ移す。新しいデータは既存の S3 レプリケーションルールで既に届いているが、ルール作成より前の既存対象が未転送である。アプリでオブジェクトを読み書きする独自バッチを作らず、失敗分を追跡したい。適切な方法はどれか。",
+      "stem": "事業分離で、SSE-S3 の送信元バケットから別 AWS アカウントの S3 汎用バケットへ一度だけ DataSync で移行する。移行ロールは送信元アカウントのロールを利用する。転送後のオブジェクトは移行先が所有し、移行先のカスタマー管理 KMS キーで暗号化する。どの組み合わせが適切か。",
       "options": [
-        "S3 バージョニングを停止し、古いバージョンを削除して複製を起動する。",
-        "既存対象を S3 Batch Replication に追加し、完了レポートで追跡する。",
-        "既存ルールを無効化と有効化し、作成前の全対象オブジェクトへ自動的に再適用されると見なす。",
-        "新規書き込みをすべて停止し、CloudFront のキャッシュ無効化ジョブを使って移動する。"
+        "先のバケットで ACL を無効にし、移行ロールの KMS 権限を先のキーの別名 ARN に限定する。",
+        "先のバケットで ACL を無効にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
+        "先のバケットは Object Writer にし、移行ロールに書き込みと対象 KMS キー ARN の権限を付ける。",
+        "先のバケットで ACL を無効にし、移行ロールにはバケットアクセスだけを許し、KMS はバケットの既定の暗号化に任せる。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "複製元・先の要件を損ない、既存データの保持条件も満たせない。",
-        "既存ルールの対象だった過去分を指定でき、完了レポートで成功・失敗を追跡できる。",
-        "通常の S3 レプリケーションを有効にしただけでは、過去の対象を遡って複製する処理は開始されない。",
-        "キャッシュ無効化はS3オブジェクト複製ではない。"
+        "オブジェクト所有条件は満たせるが、別アカウントのキーを DataSync に許可するには完全なキー ARN が必要。",
+        "先のアカウントがオブジェクトを所有する。先のバケットとキーポリシーでロールを許し、ロール側も必要なキー操作を完全な ARN に絞る。",
+        "暗号鍵の指定は合っていても、Object Writer ではコピーを書き込む側が所有し、移行先の所有条件を満たさない。",
+        "バケットポリシーと既定の暗号化だけでは、クロスアカウントロールの暗号操作は許可されない。"
       ],
       "en": {
-        "stem": "A research company is moving years of S3 objects to an isolated bucket in the same Region. New objects already reach the destination through an existing S3 replication rule, but matching older objects remain unreplicated. Avoid custom code that reads and writes each object and track failures. Which approach is appropriate?",
+        "stem": "A divestiture requires a one-time DataSync migration from an SSE-S3 bucket to a general purpose S3 bucket in another AWS account. Use a migration role from the source account. The destination account must own the resulting objects, encrypted under its customer managed KMS key. Which combination is appropriate?",
         "options": [
-          "Disable S3 Versioning and delete old versions to start replication.",
-          "Run S3 Batch Replication for existing objects and track the completion report.",
-          "Disable and re-enable live replication and assume it automatically applies to all previous objects.",
-          "Stop all writes and use a CloudFront invalidation job to move objects."
+          "Disable destination ACLs and scope the migration role's KMS permissions to the destination key's alias ARN.",
+          "Disable destination ACLs and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
+          "Use Object Writer at the destination and grant the migration role write access and permissions scoped to the destination KMS key ARN.",
+          "Disable destination ACLs and grant only bucket access, relying on the default bucket encryption without KMS permissions."
         ],
         "rationales": [
-          "This violates replication prerequisites and does not preserve historical objects.",
-          "A batch job can target matching historical objects and report successes and failures.",
-          "Enabling live replication does not start retrospective copying of existing objects.",
-          "Cache invalidation does not replicate S3 objects."
+          "Ownership is correct, but permissions for the cross-account KMS key must use the full key ARN.",
+          "The destination account owns the objects. Authorize the role in destination bucket and key policies, and scope the role's necessary key actions to the full ARN.",
+          "The key reference can be correct, but Object Writer assigns ownership to the writer rather than the destination bucket owner.",
+          "Bucket permissions and default encryption do not authorize the role's cross-account KMS operations."
         ]
       },
       "sources": [
         {
-          "title": "既存ルールの S3 Batch Replication",
-          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-existing-config.html",
+          "title": "DataSync の S3 クロスアカウント転送",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/tutorial_s3-s3-cross-account-transfer.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Batch Replication の IAM",
-          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-policies.html",
+          "title": "DataSync の S3 転送・SSE-KMS 権限",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-s3-location.html",
           "checked": "2026-12-13"
         }
       ]
