@@ -22,7 +22,7 @@
 
 ## 完了記録（2026-12-13）
 
-- クレーム: [#3](https://github.com/InSuns21/aws-architect-pro-cert/pull/3)（`6c5831885`）。実装: [content/quiz-01](https://github.com/InSuns21/aws-architect-pro-cert/compare/main...content/quiz-01)。
+- クレーム: [#3](https://github.com/InSuns21/aws-architect-pro-cert/pull/3)（`6c5831885`）。実装: [#16](https://github.com/InSuns21/aws-architect-pro-cert/pull/16)。
 - 6問（択一4、2肢選択2）新規作問。五分野をカバーし、各設問の日英の選択数、制約、選択肢順、採点、全肢解説を照合。正答位置は A/B/C/D/E に 2/2/1/2/1 回。目安は75問180分に合わせ約14分（診断用で、換算スコアへの換算は不可）。
 - AWS一次資料を確認し、確認日と根拠を各設問に収録。FAQを参照するだけでは出力検査にならない、クロスリージョン複製は非同期である、コスト異常通知は請求データ反映後である、といった条件を明記。AWSが公開する択一・複数選択の形式説明を参照し、実試験・復元問題・外部教材の問題文は使っていない。
 - 構造・選択数・日英対応の静的確認、`node --check docs/app.js` 実施。Chromium の 390 px 幅で、リポジトリのサイト実装と本 JSON を組み合わせたブラウザテストを実行。Day 01 に6問表示、キーボード入力、日英切替後の選択・採点維持、択一正答、部分選択の不正解と完全一致の正解、横スクロール・ページエラーなしを確認。公開サイトでの反映はマージ後に別途確認。
