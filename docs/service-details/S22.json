@@ -1,0 +1,178 @@
+{
+  "id": "S22",
+  "status": "complete",
+  "overview": "Amazon EventBridge は、注文確定やファイル作成など「起きた事実」を表すイベントを、送信元と受信先が直接依存しないように振り分けるサービス。イベントは種類・送信元・発生時刻・業務データなどを持つ。まず複数宛先へ振り分けるイベントバス、既存キューやストリームを一つの宛先につなぐ Pipes、時刻で起動する Scheduler を区別する。SAP-C03の主対応は1.1（イベント駆動・統合）。",
+  "understanding": [
+    "基本用語：プロデューサーはイベントの送信元、コンシューマーはイベントで動く業務処理。バスはイベントを受け取る入口、パターンは「どのイベントか」を判定する条件、ターゲットは処理先。注文確定という事実はイベント、在庫を今すぐ引き当てろという要求はコマンドであり、後者がその場の応答を要するなら同期APIなどを検討する。",
+    "基本の流れ（既定バス・Classic）：AWSサービスからの標準イベントは各アカウントの既定バスで受けられる。自社イベントを分離したいならカスタムバス、SaaS連携では対応するパートナーバスも候補。バスのルールがイベントパターンで判定し、一致したターゲットへ配送する。例えば source=example.orders かつ detail-type=OrderPlaced のイベントだけを請求キューへ送る。JSON本文のキー形状も消費側との契約に含め、適合・不適合の入力で検証する。",
+    "運用上の責任境界：AWSは条件照合とターゲットへの配送を担う。利用者は送信結果、バス・ルールの正しさ、宛先ポリシー、失敗時の再試行・隔離・監視、業務側の重複防止を設計する。受け取り成功、ルールに一致、ターゲットへ配送成功、業務処理成功は4つの別の状態。監視や復旧手順もこの境界で分ける。",
+    "新旧の名前を分ける（図）：2026-09-24発表の拡張 Custom Event Bus は Subscriber、保持期間、購読ごとの開始位置、FIFO購読、JSONata等を備える。既定バスおよび Custom Event Bus - Classic の Rule／Target と設定方法が異なる。既存構成を前提にした問題ではClassicの仕様を、新しい機能を要求する問題では新バスの利用条件を、明示された前提に合わせて使う。",
+    "時計とデータは別の起点：新規の日次起動や一度限りの予約は Scheduler。既存SQSやDynamoDB Streamsのデータを1つの宛先へ渡し、必要ならフィルタ・付加処理を入れるなら Pipes。イベントを複数部門が異なる条件で受けるならバスが自然で、失敗の帰属を起点・配送・処理で切り分ける。"
+  ],
+  "memorization": [
+    "Classicのイベントパターンはイベント構造を参照する。source、detail-type、detail配下などの区別を保ち、指定フィールドが存在し条件を満たす入力だけを通す。",
+    "ClassicのPutEventsはバッチ内の成否を個別に返す。HTTP 200だけでは判断せず、FailedEntryCountと各EntriesのErrorCodeを確認し、再試行可能な失敗だけ送る。存在しないバスへの発行では200でもイベントを失い得るため、IaCや環境チェックで正しい宛先を確保する。",
+    "Classicのターゲットに配送できないときはターゲットごとの再試行と、必要ならSQS StandardのターゲットDLQを使う。一致するルールがないイベントを自動的に入れる機能ではない。",
+    "Classicのアーカイブは元バスごとにイベントを保持し、再生は元のイベントバスへ戻す。選択したルールに絞れるが元順序は保証されない。受信先の処理結果を巻き戻す機能ではない。",
+    "拡張Custom Event Busの API/CLI は Classic と区別する（CLIは eventsv2）。PutEventsは互換のJSON形式、PutRawEventsは独自メタデータや非JSONを含むデータ向け。",
+    "拡張バスの保持済みイベントから購読するには、SubscriberのStartingPositionをPOINT_IN_TIME等にして保持範囲内を指定。Classicのアーカイブ再生とは別方式。",
+    "拡張バスのFIFOは購読のType=FIFOと発行時のEventGroupIdを組み合わせる。順序は発行アカウントごとのグループ内。同じ文字列のEventGroupIdを別アカウントが指定しても共通グループではない。",
+    "拡張バスの発行重複排除は業務イベントに基づくDeduplicationIdまたは対応するコンテンツベース設定で行う。重複防止の範囲・期限があるため、コンシューマー側の冪等性の代わりにならない。",
+    "拡張バスを組織内の別アカウントに共有する場合はAWS RAMの許可タイプ（発行、購読、ソース接続等）およびIAM権限を確認する。受信チームが自分のSubscriberを管理できる。",
+    "Schedulerはcron／rate／一回限りのatをサポートし、タイムゾーンを指定できる。実行ロールで対象APIを許可し、必要に応じて実行時間帯の許容幅、再試行、SQS DLQを設定する。",
+    "Pipesはソース→フィルタ→任意のエンリッチメント→ターゲット。SQSやストリームのバッチ処理エラーはソース・呼び出し方式・部分バッチ応答の条件に従い、Classicバスの配信ポリシーと混同しない。"
+  ],
+  "comparisons": [
+    "Classicバス vs 拡張バス：既定バスのAWSイベントや既存Rule/Targetを活かすならClassic。保持済みイベントを購読者別に開始し、発行元ごとのキー内FIFO配送やクロスアカウントの購読管理を重視するなら拡張型。対応リージョン・宛先・料金を確認し、既存ルールから段階移行できるかを確かめる。",
+    "EventBridge vs SNS：イベント種別に応じたルール／購読と多数のAWS・SaaS連携先が主ならEventBridge。トピックへの発行と宛先別の同報が主ならSNS、長期停止や消化速度の差は専用SQSで吸収する。双方のフィルタ・再生・順序は構成によって異なるため、名前だけでは選ばない。",
+    "EventBridge vs SQS：イベントを分類し複数の処理先へ知らせるならバス。少数のワーカーが同じ仕事を競合して引き取り、受信・可視性・削除で完了管理するならSQS。組み合わせる場合、配送失敗と消費滞留を独立計測し、バス側とキュー側の費用も別々に見積もる。",
+    "Pipes vs バス vs Scheduler：既存のデータ流を1宛先へつなぐときはPipes、複数購読へのルーティングはバス、時刻予約や毎日の起動はScheduler。既存資産・変換の自由度・呼び出し方向の違いから、同じイベントに不要な中間資源を重ねない。"
+  ],
+  "cases": [
+    "設計例1：自社注文イベントを請求と監査に別々の条件で振り分ける。Classicルールは source=[\"example.orders\"]、detail-type=[\"OrderPlaced\"]、detail.billable=[true] のJSONパターンで請求用SQSへ渡す。監査側は別ルール。ターゲットがSQSならルールを限定するキューポリシーを用い、暗号化時は鍵の利用権限も検証する。再試行後の配信不能はターゲットDLQ、SQSで業務処理に失敗したものは消費DLQ。既存ルールを利用しつつ、要件に応じて保持・再生、最古滞留時間、重複対策を設計する。",
+    "設計例2：一つの発行アカウントから来る倉庫単位の在庫イベントを別アカウントの新しいチームが過去分から購読する。拡張バスをAWS RAMで購読を許可して共有し、発行時に倉庫IDをEventGroupId、各イベントIDをDeduplicationIdにする。FIFO SubscriberからSQS FIFOへ同じグループと安定した重複排除IDを渡す。保持期間と購読開始点、配信失敗時の隔離、再生の副作用を確認する。複数の発行アカウントから同じ倉庫IDが来るなら別グループになるので、全体順序が必要なら順序を与える送信元を設計し直す。",
+    "設計例3：東京時間の午前6時にレポートを生成する。バスへのダミーイベント投入に依存せず、Asia/Tokyo の繰り返しを Scheduler に定義する。実行ロールに対象ジョブだけの呼び出し権限を付与し、呼び出せない状態は再試行・DLQで監視する。呼び出しが受理された後のレポート作成失敗はジョブ側で監視し、業務日付を冪等キーにする。"
+  ],
+  "pitfalls": [
+    "「イベントが受理されればすべての処理先で成功」ではない。送信レスポンス、照合、配送、消費を分けて測る。照合しないイベントをDLQに期待しない。",
+    "「EventBridgeは常に順序を保証しない」ではない。Classicでは順序を前提にできないが、拡張バスには条件付きのFIFO Subscriberがある。同期処理が必要なLambda宛先は非同期引き渡しまでの順序と区別する。",
+    "「FIFOなら遅れて再送しても外部処理は重複しない」ではない。発行の重複排除、FIFO配送、キュー消費、外部副作用は別の層。後続を進めると欠落になる事例では処理順序も検証する。",
+    "「Classicのarchive replayと拡張バスのSubscriber再生は同じ設定」ではない。Classicは元バスへ再投入、拡張版は保持範囲で購読開始する。無関係の購読へ復旧イベントを送らないよう範囲を絞る。",
+    "「東京の朝6時ならUTCの6時をscheduled ruleに指定」ではない。新規スケジュールはSchedulerでローカル時刻とタイムゾーンを明示する。ジョブが完了しているかは別状態。",
+    "「重い業務ワークフローをステップ単位で管理できる」ではない。バスは疎結合な振り分けに使い、依存した複数ステップの状態・分岐・再試行の明示的管理はStep Functions等を比較する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S22/classic-v2.svg",
+      "alt": "上段はClassicのイベントからルールを経てSQSへ配信し、任意のアーカイブから元バスへ戻す。下段は拡張バスがイベントを保持し、購読者の開始点とフィルタでSubscriberがSQSへ配信する。",
+      "caption": "図：ClassicではRule／Targetが配信を定義し、再生はアーカイブから元バスへ。拡張バスでは保持済みイベントからSubscriberごとに開始点を指定する。説明用に両方式を同一アカウント・リージョンの別構成として表示。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS SAP-C03 — 対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeの構成要素の概観",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "既定バスとCustom Event Bus - Classic",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicイベントパターン",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicイベント投入と部分失敗",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevents.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicルールからターゲットへの再試行ポリシー",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ClassicルールのターゲットDLQ",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicイベントバスのクロスアカウント配信",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicバスのアーカイブと再生",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Custom Event Busの拡張を発表（2026-09-24）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/09/eventbridge-relaunches-custom-event-buses/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event BusとClassicの比較",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event Busのイベント発行",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-publish.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event BusのSubscriber：フィルタ・変換・配信先",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-subscribers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event Busの順序と重複排除",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-ordering.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event Busの保持済みイベントの再配信",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-replay.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張Custom Event Busのアクセス制御とAWS RAM",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Classicと拡張Custom Event Busの並行移行",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-migrate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge Pipesの構成要素",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge Pipesのエラー処理と部分バッチ応答",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge Schedulerの時間式・タイムゾーン",
+      "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge Schedulerの実行ロール",
+      "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/setting-up.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridge Schedulerの失敗隔離とDLQ",
+      "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/configuring-schedule-dlq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSのアプリケーション統合サービス選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/application-integration-on-aws-how-to-choose.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeの料金",
+      "url": "https://aws.amazon.com/eventbridge/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons — 2026-07-31 公式パッケージ",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
