@@ -1,0 +1,406 @@
+{
+  "id": "S14",
+  "status": "complete",
+  "overview": "Amazon EC2 Auto Scaling は、複数のEC2を一つのグループとして管理し、希望する容量への補充、需要に応じた増減、インスタンスの交換を行う。負荷分散、容量予約、アプリの準備完了とは役割が違う。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "希望台数と提供できる容量は別",
+      "body": "Auto Scalingグループ（ASG）はEC2の起動・終了を制御する。AWSは制御機能を運用し、利用者は起動設定、準備完了条件と指標、AZ分散、十分な予備容量を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "最小・最大・希望容量",
+              "最小と最大は容量の範囲、希望容量はグループが目指す量。通常は台数で、混合インスタンスでは重み付き単位を選ぶ構成もある。"
+            ],
+            [
+              "起動テンプレート",
+              "AMI（起動イメージ）、インスタンス型、権限、ディスク等を定義。新しい版を指定しても既存のEC2が自動で全部入れ替わるとは限らない。"
+            ],
+            [
+              "ヘルスチェック",
+              "EC2の状態等により異常を判断。アプリの異常も交換につなげるなら、ロードバランサーを連携し、対応する追加のヘルスチェックを有効にする。"
+            ],
+            [
+              "ロードバランサー",
+              "健全な転送先に通信を振り分ける役割。ASGによる補充・削減とは別。"
+            ],
+            [
+              "CloudWatch指標",
+              "要求数やCPU使用率など。台数を変える条件に使う。何を測るか、計測遅れや欠測も影響する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "交換は容量の利用可能性に依存",
+          "text": "ASGが補充を開始しても、AZの容量不足やアプリ初期化で有効な台数の回復は遅れ得る。希望値を復旧時間の保証としない。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "どの増減方式を選ぶか",
+      "body": "『今の指標』『予測される反復』『開始時刻が分かる予定』のうち、どれが決定に使えるかで選ぶ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "スケーリング方式の選択",
+          "rows": [
+            [
+              "方式",
+              "適する要件",
+              "制約・運用"
+            ],
+            [
+              "ターゲット追跡（Target tracking）",
+              "一台当たりの要求数やCPU等を目標値に近づけたい。",
+              "台数に応じて値が変わる指標を選ぶ。合計要求数をそのまま平均利用率の代用にしない。CloudWatchアラームはASGが管理。"
+            ],
+            [
+              "ステップ（Step scaling）",
+              "超過量によって増やす台数を段階的に明示したい。",
+              "利用者がアラームと増減量を設計。誤検知や頻繁な増減、起動待ちを確認。"
+            ],
+            [
+              "予測（Predictive scaling）",
+              "日ごと・週ごとに反復する負荷に、事前の起動時間を取りたい。",
+              "まず予測のみで確認。需要の減少に合わせる動的ポリシーと併用。突然の負荷を事前に読む機能ではない。"
+            ],
+            [
+              "スケジュール（Scheduled scaling）",
+              "発売や集計開始など、時刻が先に分かる。",
+              "指定した時刻に最小・希望・最大などを調整。需要が予定と違うときは動的な補正を組み合わせる。"
+            ],
+            [
+              "Warm Pool",
+              "毎回の準備が長いなら、初期化した予備EC2をあらかじめ用意する。",
+              "状態（停止・休止・稼働等）と構成条件で費用が異なる。別AZで新規起動できる物理容量の予約ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：判断の時間と倍率",
+      "body": "初期化待ち、異常判定の猶予、負荷を測れるようになるまでの時間は、別の設定である。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "間違えやすい仕様",
+          "rows": [
+            [
+              "機能",
+              "具体的な違い"
+            ],
+            [
+              "ターゲット追跡が複数",
+              "有効な方針のどれかが増加を求めれば増やす。減らす方向は、減少を有効にしたすべてのターゲット追跡方針が準備できた場合。"
+            ],
+            [
+              "予測による増減",
+              "既定は予測だけ。予測に基づく増加を有効にしても、予測スケーリング単独では減らさない。動的方針で減らす。"
+            ],
+            [
+              "起動時フック",
+              "自作の処理が終わるまでPending:Waitに置ける。準備成功ならCONTINUE、起動側でABANDONならそのインスタンスを利用しない。"
+            ],
+            [
+              "ヘルスチェック猶予時間",
+              "InServiceに入ったばかりのインスタンスを準備中に誤って異常扱いしないための猶予。EC2が実際に稼働状態でなくなれば猶予中も交換され得る。"
+            ],
+            [
+              "ウォームアップ",
+              "増えたインスタンスの指標が安定するまでの時間。動的スケーリングの計算とInstance Refreshの進行に関係する。"
+            ],
+            [
+              "クールダウン",
+              "古い単純スケーリングなどで頻繁な増減を避ける待ち時間。異常交換やすべての増加を止めるものではない。"
+            ],
+            [
+              "終了時フック",
+              "終了前にログ転送や作業の引継ぎを行う。タイムアウトや強制終了もあるので、全終了を無期限に止める手段ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ライフサイクルフックの完了",
+          "text": "起動と終了でCONTINUE/ABANDONの意味が異なる。通常の終了側でABANDONは他のフックを打ち切って終了へ進むが、対応する保持ポリシーでは別扱いになる。"
+        }
+      ]
+    },
+    {
+      "key": "replacement",
+      "title": "異常交換とAMI更新、Spot中断",
+      "body": "過負荷で増やす場合と、台数は同じまま故障したものを交換する場合で、監視条件と失敗時の対応が異なる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目的別の制御",
+          "rows": [
+            [
+              "目的",
+              "設定"
+            ],
+            [
+              "異常を認識して交換",
+              "EC2の状態に加え必要ならELB正常性チェック。インスタンスが入替中でも実処理容量が足りるかをALBとアプリ両側で観測。"
+            ],
+            [
+              "先に起動してから終了",
+              "グループのInstance Maintenance Policyなどで可用性を優先。2026年10月にアカウント既定を設定可能になり、個別の保守方針や更新設定がない場合に適用できる。"
+            ],
+            [
+              "新しい起動設定への段階交換",
+              "Instance Refreshで置換。最小/最大の正常容量、途中の確認点、最後の観測待ち、適用できる条件での切戻しを設計。"
+            ],
+            [
+              "Spotの途中中断に備える",
+              "Capacity Rebalancingは中断の危険が高い通知に対して早めに代替起動を試す。空き容量や事前通知を保証しないので、再開可能な処理も必要。"
+            ],
+            [
+              "予約の利用を優先",
+              "2026年6月追加のReservations then balancedでは、指定した予約を先に使い、その後の容量をAZに分散。予約を作る機能ではなく、利用条件と分散結果を確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "先に起動する設定にも限界",
+          "text": "AZ容量不足、突然の強制終了、予備台数の不足があれば、最小の正常台数を常に保てるわけではない。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：Webの急増と保守時の入替",
+      "body": "需要に合わせて台数を変える手段と、安全に版を入れ替える手段は別に選ぶ。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "公開注文サービスの平常変動と突発増",
+          "ordered": true,
+          "items": [
+            "複数AZでApplication Load BalancerとASGを組み、インスタンスに状態を閉じ込めない。",
+            "一台当たりの要求数などでターゲット追跡し、既知のイベントは事前に最小容量を上げる。平常の反復が明確なら予測も検証する。",
+            "ELBヘルスチェックで処理できる先へ配分し、異常交換も連携。増加が追いつくかは起動時間、制限、負荷試験で確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "OS更新を台数維持しながら配布",
+          "ordered": true,
+          "items": [
+            "起動テンプレートの版を固定し、Instance Refreshの確認点を使って少数から置換する。",
+            "起動時フックで準備が終わってからグループへ。健全性とアプリのエラーを観測して進め、条件を満たさなければ切り戻す。",
+            "入替中の予備容量、ログ保存、既存接続の終了待ち、強制終了時に残る仕事を事前に試験する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "目標に届かないときの切り分け",
+      "body": "希望容量、実際に稼働するインスタンス、ロードバランサーで健康と判定された台数は一致しないことがある。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "先に原因箇所を狭める",
+          "ordered": true,
+          "items": [
+            "Scaling activities（増減の履歴）で、最大値到達、AZ容量不足、起動テンプレートや権限のエラーを確認する。",
+            "起動済みで提供できない場合は、フックの待機、ヘルスチェック、初期設定とロードバランサーの登録状態を確認する。",
+            "ターゲット追跡の指標が欠けていないか、台数に対して適切か調べ、減らす前に障害時の容量を見積もる。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "使う設定名を覚えるだけでなく、どの時間と障害に効くか確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "ASGの希望容量は障害時でも動く台数の保証",
+              "起動・暖機・AZ容量によって遅れる。処理能力を別の指標で検証する。"
+            ],
+            [
+              "EC2だけのヘルスチェックでHTTPのアプリ異常も交換",
+              "対応するELBのチェックをASGで有効にするなど、アプリの準備・正常性をつなぐ。"
+            ],
+            [
+              "定期的な負荷が減れば予測だけで縮小",
+              "動的な減少方針も併用。"
+            ],
+            [
+              "終了フックでSpotの強制終了を延期できる",
+              "フックは片付けの機会で、中断時刻の保証はない。"
+            ],
+            [
+              "AMIを選び直せば既存インスタンスのOSも切り替わる",
+              "Instance Refresh等で交換を計画する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "ASGは希望容量を目指し、需要に応じ増減し異常を交換する。ロードバランサーは通信を配分。",
+    "予約や実際のアプリ容量は希望値・ヘルスチェックと別に検証。"
+  ],
+  "memorization": [
+    "ターゲット追跡が複数：有効な方針のどれかが増加を求めれば増やす。減らす方向は、減少を有効にしたすべてのターゲット追跡方針が準備できた場合。",
+    "予測による増減：既定は予測だけ。予測に基づく増加を有効にしても、予測スケーリング単独では減らさない。動的方針で減らす。",
+    "起動時フック：自作の処理が終わるまでPending:Waitに置ける。準備成功ならCONTINUE、起動側でABANDONならそのインスタンスを利用しない。",
+    "ヘルスチェック猶予時間：InServiceに入ったばかりのインスタンスを準備中に誤って異常扱いしないための猶予。EC2が実際に稼働状態でなくなれば猶予中も交換され得る。",
+    "ウォームアップ：増えたインスタンスの指標が安定するまでの時間。動的スケーリングの計算とInstance Refreshの進行に関係する。",
+    "クールダウン：古い単純スケーリングなどで頻繁な増減を避ける待ち時間。異常交換やすべての増加を止めるものではない。",
+    "終了時フック：終了前にログ転送や作業の引継ぎを行う。タイムアウトや強制終了もあるので、全終了を無期限に止める手段ではない。"
+  ],
+  "comparisons": [
+    "ターゲット追跡（Target tracking）：一台当たりの要求数やCPU等を目標値に近づけたい。：台数に応じて値が変わる指標を選ぶ。合計要求数をそのまま平均利用率の代用にしない。CloudWatchアラームはASGが管理。",
+    "ステップ（Step scaling）：超過量によって増やす台数を段階的に明示したい。：利用者がアラームと増減量を設計。誤検知や頻繁な増減、起動待ちを確認。",
+    "予測（Predictive scaling）：日ごと・週ごとに反復する負荷に、事前の起動時間を取りたい。：まず予測のみで確認。需要の減少に合わせる動的ポリシーと併用。突然の負荷を事前に読む機能ではない。",
+    "スケジュール（Scheduled scaling）：発売や集計開始など、時刻が先に分かる。：指定した時刻に最小・希望・最大などを調整。需要が予定と違うときは動的な補正を組み合わせる。",
+    "Warm Pool：毎回の準備が長いなら、初期化した予備EC2をあらかじめ用意する。：状態（停止・休止・稼働等）と構成条件で費用が異なる。別AZで新規起動できる物理容量の予約ではない。"
+  ],
+  "cases": [
+    "公開注文サービスで複数AZのASG＋ALB、ターゲット追跡と予定時の最小容量調整を併用。",
+    "OS更新は起動版を固定し、フックと段階的なInstance Refresh、監視と切戻し条件。"
+  ],
+  "pitfalls": [
+    "ASGの希望容量は障害時でも動く台数の保証：起動・暖機・AZ容量によって遅れる。処理能力を別の指標で検証する。",
+    "EC2だけのヘルスチェックでHTTPのアプリ異常も交換：対応するELBのチェックをASGで有効にするなど、アプリの準備・正常性をつなぐ。",
+    "定期的な負荷が減れば予測だけで縮小：動的な減少方針も併用。",
+    "終了フックでSpotの強制終了を延期できる：フックは片付けの機会で、中断時刻の保証はない。",
+    "AMIを選び直せば既存インスタンスのOSも切り替わる：Instance Refresh等で交換を計画する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S14/scale-vs-health.svg",
+      "alt": "CloudWatch指標からAuto Scalingへ容量調整の判断が渡る。ALBの正常性確認は対応設定で異常交換に使われ、ASGが二つのAZのEC2を補充する。",
+      "caption": "負荷に応じた容量変更と、正常性による交換は別の流れ。実際の容量は起動の成功とアプリの準備完了後に回復する。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2 Auto Scaling",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ターゲット追跡",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ステップ",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "予測スケーリング",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "スケジュール",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Warm Pool",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "フック",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "フックの待機・結果",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/adding-lifecycle-hooks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "終了時の保持",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-lifecycle-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ヘルスチェック",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "猶予",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ウォームアップ",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クールダウン",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "インスタンス保守ポリシー",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-maintenance-policy-overview-and-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "先行起動のアカウント既定",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-launch-before-terminate-account-setting.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Instance Refresh",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SpotとCapacity Rebalancing",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AZ分布と予約",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-availability-zone-balanced.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
