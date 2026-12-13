@@ -1,0 +1,398 @@
+{
+  "id": "S24",
+  "status": "complete",
+  "overview": "Amazon S3は写真、配布物、監査記録などを、名前と属性を持つオブジェクトとして保存する。AWSは保存基盤を、利用者は公開範囲・保持・費用を管理する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "オブジェクトと責任分界",
+      "body": "Amazon S3は写真、配布物、監査記録などを、名前と属性を持つオブジェクトとして保存する。AWSは保存基盤を、利用者は公開範囲・保持・費用を管理する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要点と判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "バケット",
+              "オブジェクトの容器。アクセス制御・暗号化・世代管理を設定する。"
+            ],
+            [
+              "キーとプレフィックス",
+              "キーはオブジェクトの名前。プレフィックスは名前の先頭部分で、一般用途バケットのフォルダそのものではない。"
+            ],
+            [
+              "強い整合性",
+              "成功した書込・上書き・削除は同じバケットへの後続の読取と一覧に反映。別バケットへの非同期複製とは別。"
+            ],
+            [
+              "公開を防ぐ",
+              "Block Public Accessを維持し、必要な権限だけをIAMやバケットポリシーで与える。"
+            ],
+            [
+              "保存時暗号化",
+              "すべての新規アップロードは既定で暗号化。AWS KMSを採用すると鍵の権限と暗号操作を管理できる。公開防止とは別。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "頻度・障害範囲・料金で保存先を選ぶ",
+      "body": "保存単価だけでなく、取得費、最小保持期間、移行回数、復元待ちを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要点と判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "頻繁に取り出す",
+              "S3 Standard。複数のAZ（独立した障害区画）に保存する。"
+            ],
+            [
+              "頻度を予測できない",
+              "S3 Intelligent-Tiering。利用状況に応じて層を変える。監視・自動化料、小さいオブジェクト、任意のアーカイブ層を確認。"
+            ],
+            [
+              "低頻度の即時取得",
+              "Standard-IAは複数AZ。One Zone-IAは1AZなので、再生成できない唯一の写しを置かない。"
+            ],
+            [
+              "長期保管",
+              "Glacier Instant Retrievalは即時取得。Glacier Flexible RetrievalとDeep Archiveは取得前に復元を要求。"
+            ],
+            [
+              "同一AZで非常に低遅延",
+              "S3 Express One Zoneは対応AZのディレクトリバケット用。一般用途と同じ障害範囲・対応APIとはみなさない。"
+            ],
+            [
+              "共有と起動",
+              "複数のLinuxホストでファイルを共有するならAmazon EFS。EC2のブロックディスクならAmazon EBS。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "保存クラス未指定時の設定",
+          "text": "2026年11月以降、対応する一般用途バケットでは、保存クラス未指定の新規PUTの既定をIntelligent-Tieringへ設定できる。明示した保存クラスや既存分はその設定だけでは変わらない。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "世代と削除を制御する",
+      "body": "世代管理だけでは削除を強制防止できない。保護したい版・期限・例外を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要点と判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "Versioning（世代管理）",
+              "版IDを指定しない通常の削除は、現在版を隠す削除マーカーを置く。版ID指定での完全削除と異なり、過去版には保存料がかかる。"
+            ],
+            [
+              "Object Lock：ガバナンス",
+              "専用権限と回避指定を備えた管理者が保持を回避できる。例外を残し、誤操作から守る用途。"
+            ],
+            [
+              "Object Lock：コンプライアンス",
+              "期限まで、ルートユーザーを含め保持版を削除・上書きできず、期間を短くできない。保護対象は版単位。"
+            ],
+            [
+              "Legal Hold（法的保留）",
+              "期限なし。権限を持つ利用者が解除するまで版を保護する。保持期間とは独立。"
+            ],
+            [
+              "Lifecycle（自動移行と期限）",
+              "現行版、過去版、未完了の分割アップロードを別に扱う。保護中の版は消えず、既定では128 KB未満を保存クラス間で移行しない。"
+            ],
+            [
+              "大きなオブジェクト",
+              "分割アップロードの上限は50,000 GiB（約48.8 TiB、AWSの案内表記は50 TB）。旧来の5 TB上限と混同しない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "replication",
+      "title": "複製とアクセス先切替を分ける",
+      "body": "同じリージョン内の複製（SRR）とリージョン間複製（CRR）は、いずれも非同期。コピーと、クライアントの行き先は別設定。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要点と判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "履歴と設定",
+              "一般用途バケットの両側で世代管理を有効にし、専用ロールと宛先許可を設定。将来分は継続複製、既存分や失敗分はS3 Batch Replication。"
+            ],
+            [
+              "削除マーカー",
+              "複製は条件を満たすルールで明示設定。タグで対象を絞るルールやLifecycle起因のマーカーには適用されず、版ID指定の完全削除は宛先へ伝わらない。"
+            ],
+            [
+              "保持と鍵",
+              "Object Lockなら宛先でも有効化し、元の保持・法的保留を読む権限を追加。KMS暗号化の複製は対象設定と鍵権限を追加。"
+            ],
+            [
+              "除外と鍵解決",
+              "対象外のプレフィックスやタグを指定可能だが、別ルールに一致すれば複製される。対応するKMSマルチリージョン鍵の選択は明示設定と鍵権限が必要。単一リージョンの鍵には宛先鍵を指定。"
+            ],
+            [
+              "複製時間",
+              "S3 Replication Time Control（RTC）の契約上の月次基準は対象の99.9%が15分以内。FAQの設計目標99.99%とは別。Batch Replicationは対象外。"
+            ],
+            [
+              "経路切替",
+              "Multi-Region Access Pointは複数リージョン向けの単一アクセス先。複製は別設定で、切替先でも書き込むなら逆方向の複製や競合防止を設計。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "KMSの権限を操作別に確認",
+          "text": "対応鍵の選択を自動化しても権限は自動付与されない。元の復号、宛先の暗号化、利用者による宛先からの復号を分けて試す。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：監査記録と災害復旧",
+      "body": "データが保護され、実際に読め、利用者が業務を再開できるかを別々に確かめる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "監査記録の別アカウント保管",
+          "ordered": true,
+          "items": [
+            "両側の世代管理とObject Lockを有効にし、保持設定を操作できる担当を業務利用者から分ける。",
+            "新規分は対象を限定したCRR、既存分はBatch Replication。元の保持・鍵への権限、宛先のバケットと鍵の許可を付ける。",
+            "宛先の特定版を復号できるか、保持版の削除が拒否されるか、複製失敗を検出できるかを確認。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "公開素材のリージョン切替",
+          "ordered": true,
+          "items": [
+            "2リージョンの一般用途バケットとCRR、Multi-Region Access Pointの稼働/待機経路を用意する。",
+            "複製の遅れ・API権限・対応署名方式を確認して切り替える。待機に書き込むなら逆向きの複製とキー競合の対策を用意。",
+            "切替先で最新の必要版が読めるか、失敗した要求の再試行、通常経路への復帰を検証する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "複製・鍵・費用を観測",
+      "body": "複製を止める原因は通信だけではない。鍵の無効化や宛先許可変更も検知する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "問題を切り分ける順序",
+          "ordered": true,
+          "items": [
+            "S3 Inventory（オブジェクト一覧報告）と複製メトリクスで未完了件数、遅延、失敗を確認。",
+            "対象版、ロール、宛先の書込許可、KMS鍵の状態・権限を確認。復旧後は失敗済みの版をBatch Replicationで再処理する。",
+            "過去版、宛先コピー、リージョン間転送、取得、監視の請求を分けて見る。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "直前に誤認を解く",
+      "body": "要件が履歴、強制保持、別の場所へのコピー、アクセス先切替のどれかを判断する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要点と判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "世代管理なら削除不可",
+              "版ID指定で完全削除できる。期限付きの強制保持ならObject Lock。"
+            ],
+            [
+              "暗号化すれば非公開",
+              "公開権限と暗号化は別。"
+            ],
+            [
+              "非同期複製は成功後すぐ読める",
+              "強い整合性は同じバケット。複製先では遅れを観測する。"
+            ],
+            [
+              "経路切替でコピーもできる",
+              "経路とデータの設定は独立。切替先で必要な版が読めるか試す。"
+            ],
+            [
+              "最安の保存クラスなら最安の運用",
+              "取得、取り出し待ち、移行、最低保持期間によって逆転する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "オブジェクトを名前で保存し、公開・鍵・履歴・複製は利用者が設計する。",
+    "同じバケットの強い整合性と、複製先が非同期に追い付くことを分ける。"
+  ],
+  "memorization": [
+    "世代管理では版IDを指定しない削除が現在版を削除マーカーで隠す。",
+    "ガバナンスの例外と、コンプライアンスの強制保持と、期限なしの法的保留を分ける。",
+    "Lifecycle移行は既定で128 KB未満を移行しない。",
+    "SRR/CRRは一般用途バケットの世代管理が両側に必要。",
+    "既存分・失敗分はBatch Replication。",
+    "S3 RTCは対象の月次基準が99.9%・15分以内でBatchは対象外。"
+  ],
+  "comparisons": [
+    "保存クラスは頻度・復元待ち・障害領域で比較する。",
+    "共有ファイルはAmazon EFS、ブロックはAmazon EBS。"
+  ],
+  "cases": [
+    "監査記録を変更できない状態で別アカウントへ複製する。",
+    "公開素材を別リージョンへ切り替え、復帰時にデータ差分を確認する。"
+  ],
+  "pitfalls": [
+    "強い整合性と非同期複製は別。",
+    "強制保持と世代管理は別。",
+    "複製とアクセス先経路は別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S24/replication-routing.svg",
+      "alt": "利用者の通常時要求は稼働リージョンのS3へ。別の流れで待機へ非同期複製し、切替後の要求は待機へ向ける。",
+      "caption": "複製（下向き矢印）とMulti-Region Access Pointによる要求先の切替（破線）は別。切替先に必要な版があるか確認する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "Amazon S3の整合性",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "世代管理",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公開防止",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "保存時暗号化",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オブジェクトサイズ",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingObjects.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "保存クラス",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lifecycle移行",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "複製対象",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "削除マーカー複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-marker-replication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "暗号鍵の複製設定",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "レプリケーション除外",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-add-config.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Batch Replication",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RTC適用条件",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "双方向の複製と切替",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingFailover.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式FAQ",
+      "url": "https://aws.amazon.com/s3/faqs/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "新しいレプリケーション設定",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-replication-exclusions-multi-region-key-resolution/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Intelligent-Tieringの既定化",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-intelligent-tiering-default-storage-class/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "料金",
+      "url": "https://aws.amazon.com/s3/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
