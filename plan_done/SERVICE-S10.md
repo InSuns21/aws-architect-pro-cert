@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- SAP-C03 1.4。標準/カスタム型、二つのネットワークゾーン、ダイヤル/重みと異常時経路、正常性確認の責任、プライベート側への通信、2026-11-23のNLB TLS送信元IP保持をAWS一次資料23件で全文照合。7節、判断表6、設計例2。FLASH-07 連携候補: ダイヤル0%でも切替対象、TCP/UDPとキャッシュの違い、カスタム型に自動切替がないこと（既存カードは変更なし）。
+- 図 standard-regions.svg: AWS Architecture Icons 2026-07-31。AWS Global Accelerator `d7fd96d854893b29f4e9d9a00f9167ed0dc2ebb0997afb4f51441dbab27872d5`、Network Load Balancer `f7a5062131e9764ddc98c571cbffa5670c56d3020024408707614ce15f2cfcef`（SHA-256）。未加工公式SVGを埋め込み、利用条件・配布元は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check` 成功。実Chromium 1280px/360pxでサービス直接リンク、7節/6表、図の配置・読み込み、キーボード目次、カテゴリ往復、関連CloudFrontリンク、横はみ出し/JS例外なしを確認。注記と矢印の重なりを修正。実AWS構築と公開Pages確認はこのPRの対象外。
+- claim #225。公開の一般教材はREFERENCES.mdの学習設計を参照し、仕様はAWS公式のみ。本文と図は独自作成。
