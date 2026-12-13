@@ -1,0 +1,353 @@
+{
+  "id": "17",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "17-01",
+      "stem": "画像処理用 EC2 は VPC のプライベートサブネットにあり、同じリージョンの一般用途 S3 バケットに画像を大量に送り、外部の契約先 API にも少量の問い合わせを行う。今は両方が NAT Gateway を通る。画像の経路費を下げつつ、外部への通信は今までどおり保つ。どの構成が最適か。",
+      "options": [
+        "S3 のインターフェイスエンドポイントを処理用 AZ に配置し、S3 の通信はこの接続口に、外部 API は NAT Gateway に流す。",
+        "S3 のゲートウェイエンドポイントを処理サブネットの経路表に関連付け、外部 API への既定経路は NAT Gateway に残す。",
+        "処理ごとに同じ AZ の NAT Gateway を使い、S3 と外部 API の両方をその経路に統一する。",
+        "S3 の宛先だけにプライベート NAT Gateway を追加し、外部 API は既存のパブリック NAT Gateway に残す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "VPC 内からの同リージョン S3 通信には、時間・処理量の料金がないゲートウェイ型で足りる。インターフェイス型では余分な費用が残る。",
+        "S3 宛の経路が NAT を通らなくなるため、大量画像の NAT 処理料金を避けられる。外部 API の経路は変えない。",
+        "AZ 間の迂回は減らせても、すべての画像転送が NAT 処理を通るため問題の費用は残る。",
+        "NAT の種類を変えても S3 用の無料のゲートウェイ経路にはならず、新たな NAT の処理費も増える。"
+      ],
+      "en": {
+        "stem": "Image-processing EC2 instances in private subnets send a large volume of data to a general purpose S3 bucket in the same Region and make a small number of requests to an external vendor API. Both paths currently use NAT Gateway. Reduce the image-path cost without changing vendor connectivity. Which design is BEST?",
+        "options": [
+          "Deploy S3 interface endpoints in the processing AZs, route S3 access through them, and retain NAT Gateway for the vendor API.",
+          "Associate an S3 gateway endpoint with the processing subnet route tables and retain the NAT Gateway default route for the vendor API.",
+          "Use a NAT Gateway in each workload AZ and route both S3 and vendor API traffic through the local gateway.",
+          "Add a private NAT Gateway for S3 traffic and retain the existing public NAT Gateway for the external API."
+        ],
+        "rationales": [
+          "The no-additional-charge gateway endpoint is sufficient for same-Region S3 access from this VPC. Interface endpoints introduce additional costs.",
+          "The S3 path no longer incurs NAT processing for the large transfers, while vendor connectivity is unchanged.",
+          "This can avoid cross-AZ NAT traversal but retains NAT processing charges for all image traffic.",
+          "A private NAT Gateway is not a no-charge S3 gateway endpoint and would add NAT processing costs."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS VPC NAT pricing and gateway endpoint comparison",
+          "url": "https://aws.amazon.com/vpc/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-02",
+      "stem": "地図会社は同じリージョンの三つの AZ に処理ノードとキャッシュを置く。各 AZ のキャッシュには同じ再生成可能なデータを独立に入れられ、固有の永続データはない。現在、処理ノードの問い合わせが日常的に他 AZ のキャッシュに届き、転送費と待ち時間が増えている。AZ 障害で利用可能なキャッシュが一か所もなくなる構成にはしたくない。最適な改修はどれか。",
+      "options": [
+        "最も利用量の多い AZ に全キャッシュを置き、残りの AZ からも同じキャッシュへ問い合わせる。",
+        "キャッシュを別リージョンで一つにまとめ、処理元 AZ の違いが転送先に影響しない構成にする。",
+        "独立キャッシュは残し、常に別 AZ のキャッシュに送るよう分散させてキャッシュ負荷を均等化する。",
+        "正常時は同じ AZ のキャッシュを優先し、その AZ のキャッシュが使えないときだけ他 AZ に送る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "一部の経路は短くなるが、別 AZ からの転送が残り、キャッシュ全体が単一 AZ に依存する。",
+        "AZ 間の通信をより広いリージョン間の通信に置き換え、転送費や待ち時間を増やし得る。",
+        "複数 AZ の配置は保てるが、正常時の AZ 間通信を減らす目的と逆。",
+        "普段は同一 AZ で転送費と待ち時間を減らせる。障害時だけ他 AZ を使う経路と、そこに必要な容量は残す。"
+      ],
+      "en": {
+        "stem": "A mapping company runs workers and caches in three AZs in a Region. Each cache can independently hold identical reproducible data; none owns unique state. Workers routinely query caches in other AZs, increasing transfer costs and latency. The loss of one AZ must not make every cache unavailable. Which redesign is BEST?",
+        "options": [
+          "Consolidate caches in the busiest AZ and route workers in the other AZs to those caches.",
+          "Use one centralized cache in another Region so the worker AZ does not affect cache placement.",
+          "Retain the separate caches and deliberately route to another AZ to balance their load.",
+          "Prefer a healthy same-AZ cache and send requests across AZs only when the local cache is unavailable."
+        ],
+        "rationales": [
+          "Some paths shorten, but cross-AZ traffic remains and the cache tier depends on one AZ.",
+          "It replaces ordinary cross-AZ queries with inter-Region traffic, adding potential cost and latency.",
+          "The AZ diversity remains, but deliberate cross-AZ routing conflicts with the cost and latency goal.",
+          "Locality reduces routine transfer and latency. Cross-AZ routing and capacity remain available for failure cases."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network cost reduction and AZ locality",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/eks-cost-optimization/network-cost-reduction.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS networking cost optimization",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-networking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-03",
+      "stem": "動画会社は、CloudFront を通して同じ公開動画ファイルを世界の利用者へ配信する。ファイルは同じ URL パスなら同じ内容で、広告識別子が付いても変わらない。各配信拠点でコピーが見つからず、同時に元サーバーへ読み込みが集中する。元サーバーへの要求を減らし、費用対効果も検証する二つの対応はどれか。",
+      "options": [
+        "配信元への待ち時間が小さい利用可能リージョンで Origin Shield を有効にし、元サーバーへの要求数と Shield の追加費用を比較する。",
+        "大半の視聴者に近いリージョンの Origin Shield を選び、視聴者からそのリージョンへの遅延だけを基準にする。",
+        "すべての広告識別子をキャッシュキー（保存したコピーを区別する値）に含め、広告ごとに別の動画コピーを保持する。",
+        "動画は内容が変わらなくても、古いコピーの可能性を下げるためキャッシュの保持時間を短くして再取得を増やす。",
+        "同じ動画本体を広告ごとに区別しないよう、動画内容を変えない広告識別子はキャッシュキーから除外する。同一パスのヒット率を試験する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Origin Shield は配信拠点と元サーバーの間に共通のキャッシュを置き、同じ対象への取り出しを集約できる。費用が常に下がるわけではない。",
+        "Origin Shield は視聴者の入口とは別の層。元サーバーへの接続時間を短くするには、元サーバーとの待ち時間も基準にする。",
+        "同じ動画を不要に分けると再利用率が落ち、元の読み込みが増え得る。",
+        "今回は同じパスの内容が変わらず、短い保持時間は元への再取得を増やす。更新の反映速度を優先する別の要件向け。",
+        "同じ実体を同じキャッシュで使い回せる。内容や認可が変わる別の識別子まで一律に除外しない。"
+      ],
+      "en": {
+        "stem": "A video company serves the same public video files worldwide through CloudFront. Content is identical for the same URL path, regardless of an ad identifier. Simultaneous cache misses from different edge locations overload the origin. Which TWO steps reduce origin requests while checking the cost tradeoff?",
+        "options": [
+          "Enable Origin Shield in an available Region with low latency to the origin and compare origin requests with the extra Shield cost.",
+          "Choose an Origin Shield Region near most viewers using viewer-to-Region latency as the only criterion.",
+          "Include all ad identifiers in the cache key so each ad uses a separate stored copy.",
+          "Shorten the cache TTL to reduce the chance of serving older copies, accepting more revalidation even for unchanged videos.",
+          "Exclude ad identifiers that do not affect video bytes from cache keys and test hit rates for requests to the same path."
+        ],
+        "rationales": [
+          "Origin Shield is a shared cache layer that can consolidate origin fetches. Its fee means savings are not guaranteed.",
+          "Origin Shield is not the viewer entry point. Choose it with latency to the origin in mind, not only viewer proximity.",
+          "Splitting identical objects lowers cache reuse and can increase origin fetches.",
+          "Content does not change for this path, so a shorter TTL increases origin operations. That trade-off addresses freshness, not the stated demand problem.",
+          "Identical content can reuse the same cached object. Do not generalize this to request fields that change content or authorization."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront Origin Shield",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront cache key",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront pricing",
+          "url": "https://aws.amazon.com/cloudfront/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-04",
+      "stem": "分析会社は別アカウントの数個の VPC と同じリージョンで通信する。新たに公開する必要があるのは既存 NLB の背後にある一つの内部 API だけで、相手と VPC 全体の経路を交換する必要はない。どちらのサービスも使ったことがなく、経理から月額比較を求められた。要件に合う構成と費用見積もりはどれか。",
+      "options": [
+        "Transit Gateway の経路表で API 用に範囲を絞り、接続時間だけを見積もる。データ処理費は同一リージョンなので発生しないとする。",
+        "PrivateLink で API 用の接続口を置く。同一リージョンなのでデータ処理と配置時間は無料とし、NLB の費用だけ見積もる。",
+        "PrivateLink で API を公開する。利用側 AZ ごとの接続口の時間・データ量と、Transit Gateway の接続時間・データ量を比較する。",
+        "Transit Gateway で全 VPC の経路を交換し、別 VPC 側の接続費はすべてサービス提供者が必ず負担すると見積もる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Transit Gateway は接続の時間料金に加え、対象の通信にデータ処理料金がある。比較として不完全。",
+        "同一リージョンでもインターフェイス接続口の配置とデータ処理は課金対象。ゲートウェイ型の扱いと混同している。",
+        "対象サービスだけを提供でき、両仕組みの固定費と変動費を比較できる。PrivateLink がどの組合せでも安いと決め付けない。",
+        "必要以上に接続範囲を広げる。実際にはリソースやトラフィックの所有者ごとの課金の帰属を確認する必要がある。"
+      ],
+      "en": {
+        "stem": "An analytics company connects a few VPCs in separate accounts in the same Region. Only one internal API behind an existing NLB needs to be exposed; full VPC routing is unnecessary. Finance asks for a monthly cost comparison before using either service. Which design and costing approach fit?",
+        "options": [
+          "Use Transit Gateway route tables to constrain routing to the API. Estimate attachment hours and assume there is no throughput charge within the Region.",
+          "Create PrivateLink endpoints for the API, estimate the NLB cost, and treat endpoint hours and processing as free because all traffic stays in one Region.",
+          "Expose the API via PrivateLink and compare endpoint-hours by AZ and processed volume against Transit Gateway attachment-hours and processed volume.",
+          "Exchange full routes through Transit Gateway and assume the service producer always pays every consumer attachment charge."
+        ],
+        "rationales": [
+          "Transit Gateway pricing includes attachment-hours and applicable processing charges, so the estimate is incomplete.",
+          "Same-Region interface endpoints still incur endpoint-hours and processing. This is not a free gateway endpoint.",
+          "This exposes only the needed service and evaluates fixed and variable charges in both designs. PrivateLink is not universally cheaper.",
+          "Full route exchange exceeds the access requirement. Cost ownership must be checked by resource and traffic owner."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS PrivateLink pricing",
+          "url": "https://aws.amazon.com/privatelink/pricing/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transit Gateway pricing",
+          "url": "https://aws.amazon.com/transit-gateway/pricing/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "PrivateLink endpoint services",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-05",
+      "stem": "放送局の S3 バケットには確定済みの素材があり、更新時には新しい版が追加される。現在は毎晩、変わらないファイルも含め全素材を別リージョンへ再コピーしている。必要な既存素材は一度移し、その後は新しい版だけを自動で移す。復旧時に複製済みか確認できる運用を保ち、転送を抑える構成はどれか。",
+      "options": [
+        "毎晩の全コピーを続け、復旧に合う安価な保管クラスを複製先に使う。最後にコピー完了を記録する。",
+        "S3 Batch Replication で既存素材を一度移し、以後は担当者が新しい素材を見つけて個別に送る。",
+        "ライブ複製を有効にし、既存版も自動で移る前提で全コピーを停止する。新規版の複製状態だけを確認する。",
+        "既存版を Batch Replication で移し、新規版はライブ複製で送る。使用前に複製状態を確認する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "保管単価は下がり得るが、変わらない素材を毎日送る転送量は減らない。",
+        "既存素材の移行は可能だが、その後の自動化を満たさない。",
+        "ライブ複製は設定後に条件を満たして書き込まれた版が対象。必要な既存版の移行は別途設定する。",
+        "不要な全量転送を繰り返さずに済むが、複製の転送・要求・保管の料金や、非同期の複製遅れは考慮する。"
+      ],
+      "en": {
+        "stem": "A broadcaster keeps finalized media in a versioned S3 bucket and writes new versions when content changes. It currently recopies every file to a second Region every night, including unchanged files. Backfill required existing versions once, then automatically replicate new versions. Preserve the ability to verify replication before using the recovery copy. Which approach reduces transfer?",
+        "options": [
+          "Continue the nightly full copy, choose a less expensive destination storage class compatible with recovery, and record completion.",
+          "Backfill once with S3 Batch Replication, then have an operator identify and copy new versions manually.",
+          "Enable live replication and stop full copies, assuming old versions backfill automatically. Monitor replication status of newly written versions.",
+          "Backfill with Batch Replication, use live replication for new versions, and verify replica status before recovery."
+        ],
+        "rationales": [
+          "This can reduce storage rates but does not reduce repeated transfer of unchanged versions.",
+          "The backfill works, but ongoing replication is not automated.",
+          "Live replication applies to eligible writes after configuration. Explicitly backfill required existing versions.",
+          "This avoids repeated full transfers while preserving replication monitoring. Transfer, requests, replica storage, and asynchronous lag still matter."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 live replication setup",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-how-setup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Replication for existing objects",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 replication status",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-status.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-06",
+      "stem": "出版社は利用量のピークに備え、地理範囲を指定する Bedrock のクロスリージョン推論を検討する。契約では一つのリージョンに限らないが、処理先は社内リストのリージョンだけに限る。既存の通常推論との費用差を見積もり、呼び出しの記録も確認したい。要件を満たす二つの検討はどれか。",
+      "options": [
+        "グローバル推論プロファイルを採用し、非公開経路と暗号化を使う。呼び出し元が承認済みなら、処理先も承認済みとみなす。",
+        "候補がすべて承認済みの地理範囲プロファイルを選び、必要な権限と CloudTrail の記録を確認する。",
+        "呼び出し元のモデル単価を使って試算し、Bedrock がリージョン間で送るデータにも通常の VPC 転送費を加える。",
+        "すべての候補リージョンを確認し、その中で最も安い宛先のモデル単価を各リクエストの料金として見積もる。",
+        "呼び出し元のモデル単価と入出力の実績で試算し、ルーティング費は加算しない。アプリのログ費用は別に取る。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "グローバルプロファイルの候補は呼び出し元のリージョンだけでは決まらない。契約の範囲外で実行され得る。",
+        "地理範囲の名称だけでなく、実際にルーティング可能な全リージョンを対象に判断する。一部候補を拒否すれば必ず残りに流れるとはみなさない。",
+        "サービス内部のクロスリージョン推論ルーティングは通常の自前転送と費用構造が異なる。対象モデルと推論方式の現行料金を確認する。",
+        "宛先最安の単価を選ぶ設計ではない。呼び出し元と対象モデル・方式の料金を確認し、負荷試験の数量で計算する。",
+        "マネージドの推論経路に独立したルーティングの加算はない。トークン等の利用料金や周辺処理まで無料になるわけではない。"
+      ],
+      "en": {
+        "stem": "A publisher is evaluating Bedrock Geographic cross-Region inference for traffic peaks. Its contract permits processing in several Regions, but only those on an internal allowlist. It needs a cost comparison versus ordinary inference and invocation records for verification. Which TWO evaluations meet these requirements?",
+        "options": [
+          "Use a global inference profile with private connectivity and encryption. Treat approval of its source Region as approval of all processing destinations.",
+          "Choose a Geographic profile whose candidate Regions are all approved, then verify the required permissions and CloudTrail records.",
+          "Estimate inference from source-Region pricing, then add standard VPC data-transfer rates for every inter-Region trip within Bedrock.",
+          "Review all candidate Regions for compliance and base the cost of every request on the cheapest model rate among its possible destinations.",
+          "Use source-Region model pricing and measured input/output without a routing surcharge. Estimate application logging costs separately."
+        ],
+        "rationales": [
+          "A global profile is not limited by the caller's Region and may execute outside the allowed set.",
+          "Check the full eligible destination set, not just the geography label. Blocking a candidate is not a reliable way to force routing to the others.",
+          "Managed inference routing is not equivalent to a self-managed transfer. Use current pricing for the chosen model and inference mode.",
+          "Destination arbitrage is not the basis for billing. Use the applicable source Region and model/inference pricing with measured usage.",
+          "There is no separate routing surcharge for managed cross-Region inference. Model usage and any surrounding architecture still incur their applicable charges."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock cross-Region routing",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Geography cross-Region inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock cross-Region cost guidance",
+          "url": "https://docs.aws.amazon.com/solutions/latest/generative-ai-application-builder-on-aws/cost.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock pricing",
+          "url": "https://aws.amazon.com/bedrock/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
