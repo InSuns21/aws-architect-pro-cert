@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- SAP-C03 1.3/1.4。権威DNS・再帰、TTLとAlias/CNAME、地域選択、2026年追加のPrivate Endpoint Health ChecksとAZ-affinity、VPC ResolverとGlobal Resolver・Cloud WAN対応を公式24件で全文照合。7節、判断表6、設計例2。FLASH-07連携候補: Aliasとゾーン頂点、Inbound/Outbound、TTLと切替、プライベート監視元の要件。
+- 図 hybrid-resolver.svg: AWS Architecture Icons 2026-07-31。Amazon Route 53の未加工SVG（SHA-256 `24c50725731048a342c329ad400a08e820b5832af04e5890a7b93d7f39e7fc56`）。利用条件・配布元は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check` 成功。実Chromium 1280px/360pxでサービス直接リンク、7節/6表、図の配置と描画、キーボード目次、カテゴリ往復、Global Acceleratorへの関連リンク、横はみ出し・JS例外なし。実AWS構築・公開Pages確認はこのPRの対象外。
+- claim #235。公開の一般教材はREFERENCES.mdの学習設計を参照し、仕様根拠はAWS公式のみ。本文と図を独自作成。
