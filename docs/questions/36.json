@@ -1,0 +1,328 @@
+{
+  "id": "36",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "36-01",
+      "stem": "設備会社は ServiceNow の作業チケットを社内 S3 へ連携する。初回は2年分を移し、翌日以降は新規・更新分だけを取り込みたい。対象テーブルは作成時刻と更新時刻を持ち、使うフィールドも限定する。接続と日時フィールドは Amazon AppFlow で利用できることを確認済み。独自の定期実行と差分管理のコードを増やさずに実施するにはどれか。",
+      "options": [
+        "開始当日から AppFlow の日次差分を作成時刻で実行し、初回に2年分も更新分もすべて取得できるとみなす。",
+        "AppFlow の日次全件転送で2年分を取り込み、翌日以降も続けて全履歴を毎回コピーする。",
+        "初回は期間フィルター付きのオンデマンドフローで取り込み、後続は最終更新時刻で日次差分を実行する。",
+        "EC2 で API 抽出を定期実行し、S3 の出力結果を見ながら更新時刻と失敗した実行を独自管理する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "作成時刻だけでは既存チケットの後からの更新が対象にならない。初回の差分開始だけで2年分の取得も保証しない。",
+        "構成は簡単だが、翌日以降は差分だけを取り込む条件に合わない。",
+        "AppFlow で必要フィールドだけを対応付け、初回の範囲指定と以後の差分を分ける。差分は直近の成功した実行からの変更を追う。",
+        "実装は可能だが、管理型フローで済む問題に自前のスケジュールや差分管理を追加する。"
+      ],
+      "en": {
+        "stem": "An equipment company must import ServiceNow work tickets into an internal S3 bucket. Load two years of history first, then collect only new or modified tickets daily. The source has distinct creation and modification timestamps, and only selected fields can be copied. The required connection and timestamp fields work with Amazon AppFlow. Which design minimizes custom scheduling and change tracking?",
+        "options": [
+          "Start a daily AppFlow incremental flow on the creation timestamp and assume it gets both the two-year baseline and subsequent updates.",
+          "Use a daily full-transfer AppFlow for the two-year load and keep copying the whole history every day.",
+          "Run an on-demand backfill for the required time range, then use daily incremental transfers based on the modification timestamp.",
+          "Schedule API extraction on EC2 and track update timestamps and failed runs in custom code using its S3 outputs."
+        ],
+        "rationales": [
+          "Creation time does not pick up subsequent updates to older tickets, and default incremental start does not guarantee a two-year backfill.",
+          "This is manageable but does not meet the requirement to move only changes after the initial load.",
+          "Map only approved fields and separate the initial range from ongoing change tracking. Incremental transfer follows changes since the last successful run.",
+          "It can work, but adds custom scheduling and change bookkeeping that a managed flow can handle."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon AppFlow ServiceNow connector",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/servicenow.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon AppFlow flow triggers",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-02",
+      "stem": "小売グループは QuickSight（現 AWS Quick の BI 機能）の一つのデータセットから店舗ダッシュボードを配布する。全員を閲覧者とし、各店舗の担当者には自店舗の行だけを見せる。原価列は承認済みの経理グループだけが見られるようにする。店舗ごとのデータセットは複製せず、ダッシュボードの画面設定だけに認可を頼らない。どれが適切か。",
+      "options": [
+        "データセットに店舗グループの行レベルセキュリティを設定し、原価列には経理向けの列レベルセキュリティを設定する。",
+        "店舗別の画面フィルターをダッシュボードに追加し、原価列をチャートから隠す。データセットの権限は変えない。",
+        "一つのデータセットのままダッシュボードを店舗別に共有し、原価列の権限には行レベルセキュリティだけを使用する。",
+        "経理用の列レベルセキュリティだけを設定し、店舗ではダッシュボードを共有したグループ名が自店舗行を決めるとみなす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "行と列を別々に保護できる。対象者をデータセット所有者にすると行の制限を回避できるので、指定どおり閲覧者として共有する。",
+        "表示を調整していても、データセットの権限として行や列を制限しない。",
+        "行レベルセキュリティは行を選ぶ機能で、同じ行にある特定列だけを隠すものではない。",
+        "共有対象を決めても行ごとの店舗条件を定義しない限り、他店舗の行をデータ層で分離できない。"
+      ],
+      "en": {
+        "stem": "A retailer distributes dashboards from one dataset in QuickSight, the BI capability now documented under AWS Quick. All consumers are viewers. Store staff may see only rows for their store, while only the authorized finance group may see the cost column. Do not duplicate datasets for stores or rely on visual settings for authorization. Which approach fits?",
+        "options": [
+          "Use dataset row-level security for store groups and column-level security on cost for the finance group.",
+          "Add a store filter to the dashboard and hide the cost column in charts without changing dataset security.",
+          "Share separate store dashboards backed by one dataset and use only row-level security to protect the cost column.",
+          "Apply column-level security for finance and assume that dashboard sharing by store determines which dataset rows a viewer can read."
+        ],
+        "rationales": [
+          "Enforce row and column access separately. Dataset owners can still see all rows, so keep consumers as viewers as required.",
+          "Presentation settings are not row or column access controls on the dataset.",
+          "Row-level security selects rows; it does not hide just the cost column of otherwise authorized rows.",
+          "Sharing controls who can open the dashboard, not which dataset rows are available without a row access rule."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Quick row-level security",
+          "url": "https://docs.aws.amazon.com/quick/latest/userguide/restrict-access-to-a-data-set-using-row-level-security.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Quick column-level security",
+          "url": "https://docs.aws.amazon.com/quick/latest/userguide/restrict-access-to-a-data-set-using-column-level-security.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-03",
+      "stem": "メディア会社はパートナーと AWS Clean Rooms で視聴傾向を集計している。一定人数未満の出力を隠しているが、似た条件の問い合わせを繰り返すと1人の影響を推測できることが懸念された。今回は許可した集計 SQL のみを使い、個人の影響を抑えるために雑音と問い合わせ予算を使いたい。生データは共有せず、集計値に多少の誤差が入ってよい。どの二つか。",
+      "options": [
+        "最少人数のしきい値だけを上げ、毎回同じ条件を使わなければ個人の影響は推測できないとみなす。",
+        "差分プライバシー付きのカスタム分析ルールで、利用者の識別列と許可する分析を定める。",
+        "元データをパートナー側 S3 に複製し、パートナーの集計コードだけに雑音の追加を任せる。",
+        "リスト分析ルールで重複した利用者 ID を出した後、その行数だけをレポートに表示する。",
+        "コラボレーションに差分プライバシーポリシーを設定し、予算と雑音の設定で問い合わせ回数と精度のバランスを取る。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "異なる条件を組み合わせた推測はしきい値だけで防ぎきれない。雑音や問合せ量の制御にならない。",
+        "利用者単位の影響を制御するため、どの列が1人を表すかを定める。許可する分析テンプレートも制限する。",
+        "出力に雑音を足しても、相手が元データにアクセスできるためデータ非共有の要件を満たさない。",
+        "分析自体は個別の利用者を返す。画面が件数しか出さなくても、許可した集計だけに限定していない。",
+        "許容するプライバシー損失の予算を設け、結果へ雑音を加える。精度・問い合わせ回数とのトレードオフを検証する。"
+      ],
+      "en": {
+        "stem": "A media company aggregates viewing trends with a partner in AWS Clean Rooms. It already suppresses small groups, but similar repeated queries can reveal an individual's contribution. The new design must allow only approved aggregate SQL and limit privacy exposure with noise and a query budget. Raw data stays private, and some statistical error is acceptable. Which two actions fit?",
+        "options": [
+          "Raise only the minimum group size and assume varying predicates cannot reveal an individual contribution.",
+          "Enable differential privacy in the table's custom rule and set the user identifier and allowed analyses.",
+          "Copy the source data into the partner's S3 bucket and rely on the partner's aggregation code to add noise.",
+          "Use a list analysis rule to return matching user IDs and display only their count in a report.",
+          "Set the collaboration's differential privacy policy with an appropriate privacy budget and noise level."
+        ],
+        "rationales": [
+          "A group threshold alone does not address inference across related queries and provides neither noise nor a query budget.",
+          "Define the identifier representing a user and scope the permitted analysis templates.",
+          "Adding noise to outputs does not undo sharing the underlying records.",
+          "The query still returns individual IDs. Hiding them in the report is not an aggregate-only query boundary.",
+          "Use a privacy budget and injected noise. Verify the tradeoff between accuracy and available analyses."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Custom analysis rule with differential privacy",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/custom-diff-privacy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Differential privacy policy",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/dp-settings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-04",
+      "stem": "卸売グループは、複数の事業から S3 に届く売上明細と商品マスターを SQL で結合して、同時利用者の多い取締役向けダッシュボードに提供したい。原本の S3 保存は維持するが、分析用に整えた表は別に保持してよい。実測では、同じ原本を毎回走査する方式では目標を外れ、準備済みの結合用テーブルを使った Redshift Serverless の試験は満たせた。クラスター台数は個別運用しない。どれが適切か。",
+      "options": [
+        "Athena から現在の原本オブジェクトを毎回同じ SQL で走査し、同時利用者が増えても準備済みテーブルを作らない。",
+        "すべてを OpenSearch のテキスト索引へ取り込み、複数の事業の SQL 結合も文書の関連度検索に置き換える。",
+        "S3 を原本に保ち、結合と集計に使う分析用の表を Redshift Serverless で定期更新して配信する。",
+        "Redshift の固定ノード構成を使い、需要変動にあわせて稼働台数を運用者が手動で変更する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "S3 へのアドホック SQL には適するが、この試験で目標を外した方式をそのまま使う。",
+        "テキスト検索には適するが、要求された表の結合や集計を同じ意味で提供しない。",
+        "読み込み・整形を問い合わせのたびに繰り返さない。検証済みの分析構成を使い、手動でクラスターの台数を運用しない。",
+        "SQL 要件は満たせても、クラスターの台数を手動で管理しない方針に合わない。"
+      ],
+      "en": {
+        "stem": "A wholesaler wants heavily used executive dashboards to run SQL joins over S3 sales details and shared product dimensions. It must retain the raw S3 data but may keep curated analytics tables separately. Measurements show repeated scans of raw objects miss the target; a Redshift Serverless test using prepared join tables meets it. The team will not manage cluster node counts. Which design fits?",
+        "options": [
+          "Use Athena to run the same scans of raw objects for each dashboard without preparing curated tables.",
+          "Index all records as text in OpenSearch and replace cross-division SQL joins with document relevance searches.",
+          "Keep S3 as the source and refresh curated join and aggregation tables in Redshift Serverless for the dashboards.",
+          "Use a provisioned Redshift cluster and have operators add or remove nodes as dashboard demand changes."
+        ],
+        "rationales": [
+          "Athena fits ad hoc SQL on S3, but this retains the measured raw-scan design that missed the objective.",
+          "This supports text search but does not preserve the required relational joins and aggregations.",
+          "Prepare the data once per refresh rather than transforming it for every query. Use the tested warehouse configuration without managing node counts.",
+          "This can meet SQL requirements, but it requires the manual capacity management the team rejected."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is Amazon Redshift Serverless?",
+          "url": "https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-whatis.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is Amazon Athena?",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-05",
+      "stem": "放送会社は Amazon MSK に接続する既存の Kafka プロデューサーで視聴イベントを送信している。イベントは連続的に集計・変換して S3 に保存したい。送信先を変えず、途中でジョブを再起動したときは処理済み位置を記録して再開し、独自の常駐クラスターは運用しない。どれが適切か。",
+      "options": [
+        "Kinesis Data Streams に変更し、送信元は Kafka のプロトコルのまま使用する。",
+        "MSK のスナップショットを日次で Glue のバッチジョブに入力し、夜間にすべての視聴イベントをまとめる。",
+        "MSK のストリームを常設の EMR クラスターのコンシューマーで読み、処理位置や稼働ノードを自社で運用する。",
+        "Glue のストリーミング ETL で MSK を入力、S3 を出力にし、S3 のチェックポイントで処理位置を保持する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "Kinesis Data Streams の API は Kafka と別。既存のプロデューサーと送信先をそのまま維持できない。",
+        "夜間のバッチでは処理できても、連続的に変換・集計を反映する要件にはならない。",
+        "Spark のストリーム処理は可能だが、常設クラスターを追加で運用しない制約に反する。",
+        "既存の Kafka 送信を維持でき、Glue が処理を担う。チェックポイントは再開位置に使い、書き込みの重複対策は必要に応じて別に行う。"
+      ],
+      "en": {
+        "stem": "A broadcaster sends viewing events from existing Kafka producers to Amazon MSK. It needs continuous transformation and aggregation into S3, must keep the producers' destination, and needs checkpoints for resuming jobs after a restart. It does not want to operate a dedicated persistent compute cluster. Which design fits?",
+        "options": [
+          "Change the destination to Kinesis Data Streams and assume existing Kafka producers can still use the same protocol without changes.",
+          "Feed a daily snapshot of MSK records to a Glue batch job and aggregate all viewing events overnight.",
+          "Consume MSK from a permanent EMR cluster and have the team operate the processing checkpoints and cluster nodes.",
+          "Use Glue streaming ETL from MSK to S3 and store progress in an S3 checkpoint."
+        ],
+        "rationales": [
+          "Kinesis Data Streams does not implement the existing Kafka endpoint. This does not preserve the producer configuration or destination.",
+          "Batch processing can process the data later but does not deliver continuously updated transformation and aggregation.",
+          "Spark can process streams, but operating a persistent cluster violates the stated requirement.",
+          "Keep Kafka ingestion while Glue runs the transforms. Checkpoints retain progress; address duplicate output writes as needed."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Glue streaming ETL jobs",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/add-job-streaming.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Glue streaming sources",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/edit-jobs-source-streaming.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "36-06",
+      "stem": "中央データチームは S3 上の Apache Iceberg テーブルを Lake Formation で保護し、別アカウントの分析者へ Athena 用リソースリンクを共有済みである。分析者は特定の行と列だけを読める。調査で `$files` や `$snapshots` を参照しようとすると拒否された。分析者の閲覧範囲は広げず、テーブルの保守担当だけがメタデータを調査し、必要なら承認済み結果を共有したい。どの二つを選ぶか。",
+      "options": [
+        "分析者には既存の行・列フィルター付きの `SELECT` を維持し、別の集計結果が必要なら承認済みの内容だけを共有する。",
+        "受取側のリソースリンクだけに全列の許可を設定し、分析者が所有アカウントのメタデータ制限を上書きできるようにする。",
+        "Lake Formation は `$files` と `$snapshots` に対しても行フィルターを適用するので、分析者へ両メタデータ表だけを追加する。",
+        "分析者に S3 のファイル全体の読み取りを許可し、メタデータだけ扱うよう運用文書に記載する。",
+        "所有アカウントに保守ロールを分け、フィルターなしの全列参照でメタデータを調べる。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "フィルター適用後のデータ問い合わせと、全テーブルの基盤ファイルやスナップショットを調査する操作を分離する。",
+        "リソースリンクは参照先のテーブルを示す。リンクに付けた権限だけでは元テーブルの制約を解除できない。",
+        "該当するメタデータ表には行フィルターなどを適用して安全に絞る仕組みがなく、元表が制限される場合はアクセスが禁止される。",
+        "直接読めば Lake Formation の分析者向け制限を迂回できる。文書で禁止しても技術的な分離を保てない。",
+        "制限された分析者にはメタデータを解禁せず、必要な専用アクセスだけを中央で管理・監査する。"
+      ],
+      "en": {
+        "stem": "A central data team uses Lake Formation to protect an Apache Iceberg table in S3 and has shared an Athena resource link with analysts in another account. Analysts receive only approved rows and columns. Investigation queries against `$files` and `$snapshots` are denied. Keep analyst permissions unchanged while letting only dedicated maintainers inspect metadata and share approved findings. Which two actions should be chosen?",
+        "options": [
+          "Keep filtered `SELECT` access for analysts and share only approved findings if separate metadata analysis is needed.",
+          "Grant all-column access only on the recipient resource link and use it to override metadata restrictions from the owner.",
+          "Grant analysts just `$files` and `$snapshots`, assuming Lake Formation applies the base-table row filter to them.",
+          "Give analysts direct access to all underlying S3 files and document that they should inspect only metadata.",
+          "In the owning account, use a separate maintainer role with unfiltered access to all columns for metadata work."
+        ],
+        "rationales": [
+          "Separate filtered data queries from inspection of table-wide files or snapshots.",
+          "A resource link points to the original table; permissions on the link alone cannot override owner-side restrictions.",
+          "These metadata tables are not filtered like the base table. Access is restricted if the caller has filtered base-table permissions.",
+          "Direct file access can bypass the analyst data filter. A written restriction does not preserve technical separation.",
+          "Keep metadata unavailable to filtered analysts and audit narrowly assigned maintenance access centrally."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena Iceberg metadata table limitations",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How Lake Formation resource links work",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
