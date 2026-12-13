@@ -3089,6 +3089,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-12",
+      "task": "1.5",
+      "stem": "在庫サービスのLambda関数はAmazon Aurora PostgreSQLへRDS Proxy経由で接続する。データベースのCPUは余裕があるのに、負荷試験では接続待ちが増えた。各実行環境は接続時に `SET` で設定を変え、トランザクションが終わっても同じ接続を再利用する。調査の結果、設定が必要なのは明示したトランザクションの内部だけだった。データベースの台数を増やさず、設定が他の処理に漏れない解決策はどれか。",
+      "options": [
+        "設定をRDS Proxyの外で行うためLambdaをAuroraのライターへ直接接続させ、現在の `SET` を維持する。",
+        "現在の `SET` を `BEGIN` と `COMMIT` の間の `SET LOCAL` に置き換え、セッション固定の指標と待ち時間を負荷試験で確認する。",
+        "トランザクションの開始前に `SET LOCAL` を1回実行し、その設定が以後の複数トランザクションで持続することを前提に接続を共用する。",
+        "Auroraの読み取り用インスタンスを増やし、設定を使う書き込み処理も読み取り用の接続先に向ける。"
+      ],
+      "rationales": [
+        "直接接続はプロキシの多重利用をなくし、問題の接続数を抑えられない。",
+        "セッションの設定を維持するために固定されると、プロキシはデータベース接続を他のクライアントへ渡せない。明示トランザクション内の `SET LOCAL` はその範囲だけに作用し、RDS Proxyのこの固定を避けられる。",
+        "トランザクション外の `SET LOCAL` では期待した有効範囲にならず、後続トランザクションへの設定保持を前提にできない。",
+        "読み取りインスタンスは書き込み処理の代替先ではなく、台数を増やさない条件にも反する。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "Inventory Lambda functions connect through RDS Proxy to Amazon Aurora PostgreSQL. The database has spare CPU, but connection waits climb in load tests. Each execution environment changes one setting with SET at connection time and reuses the same connection after transactions end. The application team finds that the setting is needed only inside explicit transactions. Which change improves reuse without adding database instances or letting settings leak between operations?",
+        "options": [
+          "Connect Lambda directly to the Aurora writer instead of RDS Proxy, and keep the existing SET.",
+          "Replace SET with SET LOCAL between BEGIN and COMMIT, and retest the connection-pinning metric and wait times under load.",
+          "Run SET LOCAL once outside a transaction and share the connection on the assumption that the setting persists across later transactions.",
+          "Add Aurora reader instances and send writes requiring the setting through the read-only endpoint."
+        ],
+        "rationales": [
+          "A direct connection removes proxy multiplexing and does not address the number of connections.",
+          "When a session is pinned for its settings, the proxy cannot lend that database connection to another client. SET LOCAL inside an explicit transaction acts only in that transaction, avoiding this source of pinning.",
+          "SET LOCAL outside an explicit transaction does not have the desired effect, and its setting does not persist across transactions.",
+          "Reader instances are not alternative destinations for writes, and adding them violates the instance-count constraint."
+        ]
+      },
+      "sources": [
+        {
+          "title": "PostgreSQLでRDS Proxyのセッション固定を避ける方法",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/rds-proxy-pinning.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Proxyの接続貸出とトランザクションの関係",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/rds-proxy.howitworks.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
