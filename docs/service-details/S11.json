@@ -1,0 +1,465 @@
+{
+  "id": "S11",
+  "status": "complete",
+  "overview": "Elastic Load Balancing（ELB）は、通信を複数の処理先に振り分けるAWSのサービス群。HTTP要求で分けるならALB、接続やデータの流れで分けるならNLB、通過するIP通信を検査装置に渡すならGWLBを起点に考える。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "入口、振り分けルール、転送先",
+      "body": "AWSは負荷分散装置を管理する。利用者はネットワーク公開範囲、許可する通信、転送先の健全性と容量を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "リスナー",
+              "接続を受け付けるプロトコルとポート。例: HTTPSの443番。"
+            ],
+            [
+              "ターゲットグループ",
+              "同じ役割の処理先を束ねた登録単位。転送と正常性確認の設定を持つ。"
+            ],
+            [
+              "ヘルスチェック",
+              "処理先の正常性を定期的に確認する通信。ポートが開くことと、アプリが要求を処理できることは別。"
+            ],
+            [
+              "アベイラビリティーゾーン（AZ）",
+              "リージョン内で障害を分離する領域。処理先を複数AZに置くことと、AZをまたいで転送することは別。"
+            ],
+            [
+              "TLS終端",
+              "暗号化された接続を入口で復号すること。処理先まで暗号化したいなら内部側の方式も設定する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "公開範囲と認可を分ける",
+          "text": "インターネット向けか内部向けかは到達経路の問題。許可元・ポートはセキュリティグループで絞り、利用者がどのデータを操作できるかは別に判断する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ALB・NLB・GWLBを選ぶ",
+      "body": "HTTPの内容を読む必要があるのか、IP通信をそのまま届けるのか、転送途中に検査を入れるのかを最初に分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を見て振り分けるか",
+          "rows": [
+            [
+              "方式",
+              "識別する情報・対応例",
+              "費用・運用の判断"
+            ],
+            [
+              "Application Load Balancer（ALB）",
+              "アプリケーション層（L7）。HTTP/HTTPSを受け、ホスト名やURLパスで分岐。WebSocketはHTTPから切替、gRPCは設定されたHTTP/2系ターゲットへ。",
+              "HTTPの分岐と証明書をまとめる。生のUDPやHTTP以外のTCPを振り分けない。"
+            ],
+            [
+              "Network Load Balancer（NLB）",
+              "主にトランスポート層（L4）。TCP・TLS・UDP・TCP_UDP・QUIC・TCP_QUIC。固定の入口IPが必要な単一リージョン構成でも候補。",
+              "接続単位の設計。プロトコルごとに対応するターゲット、アドレス種別、正常性確認を確認。"
+            ],
+            [
+              "Gateway Load Balancer（GWLB）",
+              "ネットワーク層（L3）のIP通信を受け、GENEVEという外側の包みを付けてUDP 6081で検査装置とやり取りする。",
+              "第三者製品等の検査装置を並べる。検査装置の容量・ライセンス・保守と経路設計は残る。"
+            ],
+            [
+              "Classic Load Balancer（CLB）",
+              "既存向けの旧タイプ。HTTP/HTTPS・TCP/SSL。ALB/NLBのターゲットグループを使う方式ではない。",
+              "既存の互換性を確認し、置換できるなら要件に合う次世代型へ。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "単体ELBを選ばない場合",
+          "text": "世界に固定の入口IPを出して複数リージョンへ振り分けるなら AWS Global Accelerator を比較。キャッシュで配信元負荷を減らすなら Amazon CloudFront、API単位の制御や利用量管理なら Amazon API Gateway を比較する。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚えておくべき設定と制約",
+      "body": "入口側のプロトコル名が同じでも、TLS終端、ターゲットの型、保護設定は変わる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "仕様と設計のセット",
+          "rows": [
+            [
+              "仕様",
+              "試験での判断"
+            ],
+            [
+              "ALBのターゲット種別",
+              "インスタンス・IP・Lambda。HTTP系サービス用。LambdaをNLB/GWLBの直接ターゲットにはできない。"
+            ],
+            [
+              "AZをまたぐ分散",
+              "ALBは本体で常時有効、対象グループで無効化可。NLBとGWLBは本体の既定が無効。"
+            ],
+            [
+              "NLBのセキュリティグループ",
+              "作成時に1つも関連付けなかったNLBには後から追加できない。QUIC系にはIPv4かつ関連付けなしという別の要件がある。"
+            ],
+            [
+              "NLBのQUIC",
+              "QUICはUDP上で動く通信方式。NLBはQUIC v1のみ。TCP_QUICは同一ポートでTCPとQUICを受け、対応するグループ種別が必要。"
+            ],
+            [
+              "NLBの固定IP",
+              "有効なAZのサブネットごとに入口IP。インターネット向けではAZごとにElastic IP（固定の公開IPv4アドレス）を指定できる。"
+            ],
+            [
+              "GWLBのターゲット種別",
+              "検査装置をインスタンスまたはIPで登録。装置はGENEVEに対応し、受け取った通信をGWLBに返す。"
+            ],
+            [
+              "NLBで相互TLS（mTLS）",
+              "2026年11月からTLSリスナーで検証モード（verify）のみ対応。クライアントの証明書を信頼する認証局で検証できる。復号せず処理先に検証を任せるならTCPリスナー。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "クライアントIPに依存するなら",
+          "text": "NLBで送信元IPが見えるかはターゲット種別・プロトコル・経路等で異なる。HTTPアプリならALBが付ける X-Forwarded-For ヘッダーと、信頼する入口を明示する。"
+        }
+      ]
+    },
+    {
+      "key": "health",
+      "title": "正常性判定と異常時の転送",
+      "body": "正常性判定は、故障した処理先を通常時に外す仕組み。全滅時に通信を遮断する仕組みではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "障害時に変わるもの",
+          "rows": [
+            [
+              "状況",
+              "判断"
+            ],
+            [
+              "DNSのフェイルオーバー",
+              "一定数の正常な処理先を確保できないAZを、名前解決（DNS）が返すアドレス候補から外す設定。既に名前解決済みの接続やアドレスを直接指定した通信までは移せない。"
+            ],
+            [
+              "ルーティングのフェイルオープン",
+              "正常先が不足する条件で異常判定先も含めて転送する。ALB/NLBでは正常先の数・割合に応じて、DNSのしきい値と転送のしきい値を用途別に設定できる。"
+            ],
+            [
+              "GWLBですべての処理先が異常",
+              "ランダムに1台を選び、通信の流れがリセットまたは時間切れになるまでその装置へ転送する。検査装置を迂回する機能ではない。"
+            ],
+            [
+              "GWLBで既存の通信の流れを再配分",
+              "既定では異常・登録解除で既存の流れを振り直さない。振り直す設定もあるが、装置間で通信状態を共有しなければ既存通信の継続は保証できない。"
+            ],
+            [
+              "NLBでUDPの処理先を監視",
+              "TCP、HTTPまたはHTTPSで別途確認する。UDP処理が止まったときも検知できるよう、確認用の応答をアプリの状態と連動させる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "異常判定と閉鎖要件は別",
+          "text": "検査不能時に必ず遮断する設計なら、異常先に転送される可能性も含め、経路と装置の遮断動作を検証する。"
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "重み付け、段階リリース、切り戻し",
+      "body": "重み付けは版ごとに到達する比率を変える手段。個々の処理先の異常対応や、接続を移し替える手段とは異なる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの制御",
+          "rows": [
+            [
+              "目的",
+              "対応"
+            ],
+            [
+              "ALBで新旧版へ分割",
+              "同じルールの転送先グループに重みを与える。片方に登録先がない、または正常先がない場合に、正常なもう片方へ自動で比率を振り替えない。"
+            ],
+            [
+              "NLBで接続を段階移行",
+              "既定動作でも転送先グループの重み付けができる。新規接続の比率を変え、既存接続を即時に新しい版へ移す機能とはみなさない。"
+            ],
+            [
+              "NLBでIPv4とIPv6を別グループへ",
+              "IPv4とIPv6の両方を受ける構成（dualstack）で、送信元のIPアドレスがIPv4かIPv6かに基づくリスナールールが使える。HTTPパスやヘッダー条件ではない。"
+            ],
+            [
+              "ALBで障害気味の個体を減速",
+              "Automatic Target Weights（ATW）の異常緩和を有効にした重み付きランダム方式は、同じグループで異常傾向の個体への要求を減らす。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "切り替え前に確かめる",
+          "ordered": true,
+          "items": [
+            "処理先を複数AZに置き、新旧を別に監視する。",
+            "新しい版のエラー・遅延を観測してから配分を増やし、悪化したときは重みを戻す。",
+            "接続が長く続く場合は、接続の終了やクライアント再接続を含めて旧版の退役を判断する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：固定IP付きWeb入口と集中検査",
+      "body": "固定IPを求める利用者と、通過通信を検査したい管理者では、同じ『入口』でも必要な構成が異なる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "取引先の許可リストとHTTPの分岐を両立",
+          "ordered": true,
+          "items": [
+            "同一アカウント・同一 VPC にインターネット向け NLB と内部向け ALB を設ける。",
+            "NLBの各AZにElastic IPを指定。TCPリスナーから ALB 型のターゲットグループへ転送し、ポート番号をALBのHTTPSリスナーに合わせる。",
+            "ALBでTLSを終端し、注文と照会をパスで別々のターゲットグループへ送る。NLBから到達するヘルスチェック経路と、ALBからアプリへの確認経路を検証する。",
+            "固定IPが不要ならALB単体と比較する。二段構成では負荷分散装置両方の料金と観測点が加わる。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "複数VPCで同じ検査装置を使う",
+          "ordered": true,
+          "items": [
+            "通常の構成では利用側にGateway Load Balancerエンドポイントを置き、ルートテーブルで検査経路を選ぶ。提供側のGWLBが検査装置へ配分する。",
+            "状態を覚えるファイアウォールでは往路・復路が対称になるように設計し、再配分時の通信断も確認する。",
+            "AWS Transit Gateway を使う設計では2026年11月追加のGWLB型ネットワーク機能アタッチメントも比較する。結合先はGWLBのVPCエンドポイントサービス。既存の検査VPCを手動で経由させる方式だけとは限らない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "どの装置が何を判断し、どの設定にその判断があるかを結び付けて覚える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認から正しい設計へ",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "NLBはmTLS検証できない",
+              "現在はTLSリスナーでverify可能。アプリに検証を残す場合と分ける。"
+            ],
+            [
+              "加重転送を使えば障害時も自動で健全な版に切り戻る",
+              "ALBの別グループへの自動切替はない。版別の観測と重み変更を設計する。"
+            ],
+            [
+              "インターネット向けELBではアプリも公開アドレスが必須",
+              "入口の公開方式と処理先の公開方式は別。ELBから到達するプライベート側の処理先を使える。"
+            ],
+            [
+              "GWLBは通信を検査するファイアウォール製品",
+              "GWLBは配分と通信の包み直しを担い、許可・遮断は検査装置のポリシーが担う。AWS Network Firewall も要件次第で別候補。"
+            ],
+            [
+              "ALBで再暗号化すれば処理先証明書も検証される",
+              "ALBはHTTPSターゲットへの接続で証明書を検証しない。暗号化と証明書での本人確認を混同しない。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "リスナーは入口のプロトコルとポート、ターゲットグループは同じ役割の処理先、ヘルスチェックは正常性判定。",
+    "ALBはHTTP、NLBは主に接続、GWLBはIP通信の検査経路を扱う。利用者は許可・正常性・容量を設計。"
+  ],
+  "memorization": [
+    "ALBのターゲット種別：インスタンス・IP・Lambda。HTTP系サービス用。LambdaをNLB/GWLBの直接ターゲットにはできない。",
+    "AZをまたぐ分散：ALBは本体で常時有効、対象グループで無効化可。NLBとGWLBは本体の既定が無効。",
+    "NLBのセキュリティグループ：作成時に1つも関連付けなかったNLBには後から追加できない。QUIC系にはIPv4かつ関連付けなしという別の要件がある。",
+    "NLBのQUIC：QUICはUDP上で動く通信方式。NLBはQUIC v1のみ。TCP_QUICは同一ポートでTCPとQUICを受け、対応するグループ種別が必要。",
+    "NLBの固定IP：有効なAZのサブネットごとに入口IP。インターネット向けではAZごとにElastic IP（固定の公開IPv4アドレス）を指定できる。",
+    "GWLBのターゲット種別：検査装置をインスタンスまたはIPで登録。装置はGENEVEに対応し、受け取った通信をGWLBに返す。",
+    "NLBで相互TLS（mTLS）：2026年11月からTLSリスナーで検証モード（verify）のみ対応。クライアントの証明書を信頼する認証局で検証できる。復号せず処理先に検証を任せるならTCPリスナー。"
+  ],
+  "comparisons": [
+    "ALB vs NLB：HTTPの内容で分岐するならALB。固定の入口IPやTCP/UDP等ならNLBも選択肢。",
+    "GWLB vs ALB/NLB：検査装置への透過配分はGWLB。検査ポリシー、装置運用は別で費用評価。"
+  ],
+  "cases": [
+    "取引先固定IPとHTTPパス分岐：同じVPC・アカウントのNLB→ALB。固定IP不要ならALB単体。",
+    "集中検査：GWLBとエンドポイントを配置し、経路を対称に構成。Transit Gateway 直接のネットワーク機能アタッチメントも比較。"
+  ],
+  "pitfalls": [
+    "NLBはmTLS検証できない：現在はTLSリスナーでverify可能。アプリに検証を残す場合と分ける。",
+    "加重転送を使えば障害時も自動で健全な版に切り戻る：ALBの別グループへの自動切替はない。版別の観測と重み変更を設計する。",
+    "インターネット向けELBではアプリも公開アドレスが必須：入口の公開方式と処理先の公開方式は別。ELBから到達するプライベート側の処理先を使える。",
+    "GWLBは通信を検査するファイアウォール製品：GWLBは配分と通信の包み直しを担い、許可・遮断は検査装置のポリシーが担う。AWS Network Firewall も要件次第で別候補。",
+    "ALBで再暗号化すれば処理先証明書も検証される：ALBはHTTPSターゲットへの接続で証明書を検証しない。暗号化と証明書での本人確認を混同しない。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S11/nlb-alb.svg",
+      "alt": "取引先がNLBの固定公開IPに接続。NLBはTCPで同じVPCのALBに転送し、ALBがTLSを終端して注文と照会の処理先に分ける。",
+      "caption": "NLBは到達用の固定IP、ALBはHTTPの経路選択。AZをまたぐ構成の論理図で、個々のAZのノードは省略。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ELBの仕組み",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "製品比較・CLB",
+      "url": "https://aws.amazon.com/elasticloadbalancing/features/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBのリスナー",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBのターゲット",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBのルール",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBのヘルスチェック",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBのターゲットグループ属性・ATW",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのリスナー・加重転送・ルール",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBの作成・QUICとIPの要件",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/create-network-load-balancer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのターゲットグループ",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-target-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのヘルスチェック",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのAZと固定アドレス",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのセキュリティグループ",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-security-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBのmTLS",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/mutual-authentication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBの変更履歴",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/doc-history.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBの転送先としてALBを登録",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/application-load-balancer-target.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBのターゲットグループ",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBのヘルスチェック",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/health-checks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBのフロー再配分",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit GatewayとGWLBの接続",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Global Accelerator",
+      "url": "https://aws.amazon.com/global-accelerator/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon CloudFront",
+      "url": "https://aws.amazon.com/cloudfront/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon API Gateway",
+      "url": "https://aws.amazon.com/api-gateway/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Network Firewall",
+      "url": "https://aws.amazon.com/network-firewall/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Elastic Load Balancing 料金",
+      "url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
