@@ -1,0 +1,419 @@
+{
+  "id": "42",
+  "status": "complete",
+  "summary": "公式ガイドの領域を棚卸しし、ネットワークと権限、AIの更新点、費用、復旧、運用を設計条件から選び直す。説明できない技能を公式資料と練習の見直しにつなげる。",
+  "sections": [
+    {
+      "title": "1. 21タスク・115技能を、設計を説明できるかで棚卸し",
+      "body": "例：移行とネットワークの経験がある一方、AIと請求の設問は消去法で答えてしまう。受験前に得意分野だけを繰り返さず、公式ガイドに沿って説明できない技能を探す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "公式ガイドのチェック範囲（2026-12-13確認）",
+          "rows": [
+            [
+              "分野・技能数",
+              "先に確認するタスク"
+            ],
+            [
+              "1 設計・実装：34",
+              "1.1 クラウド設計、1.2 AI/ML統合、1.3 ハイブリッド、1.4 ネットワーク、1.5 データ・ストレージ・DB"
+            ],
+            [
+              "2 セキュリティ・統制：24",
+              "2.1 ID、2.2 暗号化・鍵、2.3 複数アカウント統制、2.4 コンプライアンス、2.5 責任あるAI"
+            ],
+            [
+              "3 費用最適化：19",
+              "3.1 購入方式、3.2 転送・ネットワーク、3.3 配分・可視化、3.4 保存とDB"
+            ],
+            [
+              "4 回復・移行：17",
+              "4.1 移行、4.2 災害復旧、4.3 事業継続・耐障害性"
+            ],
+            [
+              "5 運用・自動化：21",
+              "5.1 コードによる基盤管理、5.2 安全な配布、5.3 観測・監視、5.4 運用自動化"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "公式の技能行ごとに判定",
+          "items": [
+            "講義末の公式領域リンクを開き、各タスク内のSkill番号ごとに「条件を説明できる」「正答理由だけ言える」「根拠または代替理由が欠ける」を付ける。同じ技術が別タスクに現れたら、問われる責任や評価軸が違うか確認する。",
+            "説明できない技能について、業務条件・採る構成・採らない理由・変えてよい条件を一文ずつ手元に書く。例：操作主体の制約と資源の制約を、別アカウントからのアクセスで説明する。",
+            "見直し時間が足りなければ、領域の名前を暗記するより、複数の判断に共通する権限・データの所在・経路・復旧を先に説明し直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "棚卸しの数字は達成率ではない",
+          "text": "五つの公式領域に掲載されるタスク・Skillを数えたもの。本サイトの教材の完成・網羅性、個人の得点や合否を表さない。"
+        }
+      ]
+    },
+    {
+      "title": "2. ネットワーク・権限・データを三段で確認する（1.4・1.5・2.1・2.2）",
+      "body": "例：分析アプリが別アカウントのデータを読む。URLが引け、ネットワークで届いても、元データや鍵の許可がなければ読み取りには失敗する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "復習の三つの境界",
+          "rows": [
+            [
+              "段階",
+              "説明し直すこと"
+            ],
+            [
+              "到達性",
+              "名前解決→経路→接続ルール。単一APIを私設公開する案と、複数のネットワークを接続する案では、相手に開く範囲が違う。"
+            ],
+            [
+              "リソースに対する操作権限",
+              "IAMの主体と操作、対象側ポリシー、組織の上限を確認。SCPはメンバーの主体側、RCPは対応資源側を制約し、いずれも許可の付与ではない。"
+            ],
+            [
+              "データと鍵",
+              "Amazon S3の読取りと、SSE-KMSで暗号化されたデータの復号許可は別。別アカウントなら呼び出し側と鍵側をそれぞれ確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "障害の症状から候補を絞る",
+          "items": [
+            "名前が引けない、接続できない、拒否になる、復号できない、のどこで止まるかを確認する。つながらないからといってアプリや鍵に広い許可を加えない。",
+            "相手が一つのAPIを呼ぶならPrivateLink等で公開を絞る。複数ホストの双方向接続なら、1:1 NAT等の対応範囲と経路を見直す。重複アドレスをそのまま配る提案と、変換して別名にする提案を混同しない。",
+            "データの行・列も絞る必要が出たら、生のオブジェクトを直接読ませず、対応する分析基盤と許可の境界を設計する。入口の私設化だけでデータ範囲は制御しない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. AIの新旧仕様と責任共有（1.2・2.5・5.2）",
+      "body": "例：社内のエージェントが規程を読み、重要な変更案を作る。導入時の古い記事に似た機能があっても、今の提供条件と組織で決める責任を確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "変わりやすい仕様を分ける",
+          "rows": [
+            [
+              "比較対象",
+              "確認する判断"
+            ],
+            [
+              "Agents ClassicとAgentCore",
+              "Agents Classicは2026-07-30から新規顧客に提供されない。同様の機能はAmazon Bedrock AgentCoreを比較。Bedrock本体やKnowledge Bases等まで停止したわけではない。"
+            ],
+            [
+              "検索と出力検査",
+              "Amazon Bedrock Knowledge Basesの対象APIで設定したGuardrailsは入力と生成応答を検査し、取得資料そのものには適用されない。引用の提示は別に検査する。"
+            ],
+            [
+              "モデル保持と自社ログ",
+              "Bedrockの保持条件はモデル・モードとアカウント／プロジェクト・リージョンの設定を確認。Responses APIのstore=falseだけで保持なしとは言えない。自社側ログを残す設定とは別。"
+            ],
+            [
+              "Lambdaの実行上限",
+              "現行のオンデマンドEvent Functionsには最大30分対応がある。全Lambdaが一律の上限とせず、実行方式や対応条件を確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "人に残す責任",
+          "items": [
+            "AIがアクセスできる資料を最初に絞る。外部の文書に書かれた命令が正当とは限らず、外部ツールに渡す権限はモデルの表示・出力検査とは別に制限する。",
+            "不可逆な書込みは独立した承認経路、申請内容の固定、承認者の確認を組み合わせる。読み取りのみなら権限を変えず、検索対象と出力の確認に集中する。",
+            "運用中にモデル・ツール・利用者層が変わったら、正常系に加え、資料に答えがないとき、拒否の条件、誤った引用がないかを評価する。公開可否は自社が決める。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. 最小コストと最小運用負荷が逆転する条件（3.1〜3.4）",
+      "body": "例：安定稼働するアプリと、イベント時だけ増える処理を一緒に見積もる。いちばん安い単価が一番安い請求に、常に直結するわけではない。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "比べる量を一つずつ変える",
+          "items": [
+            "要件が同じ範囲で、利用時間・転送経路・保管期間・人が対応する工数を揃えて比べる。例えば安定基礎分だけの契約と、ピークまで含めた契約の使用率を時間単位で見る。",
+            "管理費が最小でも、待ち時間・所在・復旧目標が未達なら採らない。読み取りが頻繁で非同期を許容するならローカル複製、即時の原本を要するなら毎回転送の費用を比較する。",
+            "AZをまたぐ経路、ログ保管と検索、DBのI/Oを別に測る。費用削減後に監査記録・復元・正常性の監視が欠落しないことを確認する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "安定使用を契約割引",
+          "実行方式と基礎負荷が安定",
+          "契約は容量予約と別",
+          "使用しない時間も費用",
+          "一時期の起動確保だけが必要"
+        ],
+        [
+          "従量課金で変動を吸収",
+          "需要やモデルが読めない",
+          "ピーク時の上限と費用を監視",
+          "未使用の長期契約なし",
+          "安定部分だけの割引余地を無視"
+        ],
+        [
+          "対応する管理サービス",
+          "人の保守・パッチ負担を減らす",
+          "互換性・機能・移行を検証",
+          "利用と運用工数の合計で判断",
+          "機能・復旧・所在の条件を満たせない"
+        ]
+      ]
+    },
+    {
+      "title": "5. 復旧、移行、運用を同時に判断する（4.1〜4.3・5.4）",
+      "body": "例：拠点の契約終了が迫るが、移行後も障害時に注文を止められない。移行成功とサービス障害からの復旧成功は同じ試験ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何に備えるか",
+          "rows": [
+            [
+              "場面",
+              "先に決めること"
+            ],
+            [
+              "1回の移行",
+              "依存を移行波にまとめ、最終同期、データ照合、切戻しの期限を決める。AWS Transform MGN等を方式に合わせる。"
+            ],
+            [
+              "継続する災害復旧（DR）",
+              "許容するデータ損失の時間幅（RPO）と業務再開までの目標時間（RTO）を定める。AWS Elastic Disaster Recovery等と、過去版バックアップを使う目的は別。"
+            ],
+            [
+              "日々の故障",
+              "負荷で台数を変える自動調整と、異常な個体を置換する正常性検査を分ける。安全な実験で止める条件と実測を記録する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "切替に必要な事実を揃える",
+          "items": [
+            "書込みの最新位置、読取り、権限と鍵、名前の解決、依存先の接続を順に確認する。切替の判断者と、書込みを再開してよい基準を事前に決める。",
+            "通信を戻しても新環境の確定データは旧環境へ自動で戻らない。両版が互換のある状態を使うか、逆方向の移行と業務照合を準備し、同じ取引が二重に処理されないかを検証する。",
+            "本番に戻すまでの時刻と、最も新しく確認できた更新時刻を測る。推定値やジョブの完了だけで業務要件達成としない。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "短期移行",
+          "設備を廃止しサービスを移す",
+          "切替後の書込み・戻しを設計",
+          "試験期間の複製と再開確認",
+          "元環境を恒常運用する"
+        ],
+        [
+          "災害復旧構成",
+          "主環境を維持し障害時に復旧",
+          "必要なRPO・RTO、過去版を確認",
+          "平常費用と定期演習",
+          "一回移せば元の保護は不要"
+        ]
+      ]
+    },
+    {
+      "title": "6. 受験直前：版差分と誤答から事実を更新",
+      "body": "例：練習で選んだ答えをなぜ選んだか説明できない。また、設問で古いサービス名と新しい機能が似ている。暗記の追加と設計判断の修正を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "見直しメモに残す三点",
+          "rows": [
+            [
+              "誤答の原因",
+              "直す方法"
+            ],
+            [
+              "要件を読み違えた",
+              "最小停止、単一リージョン、運用負荷、書込み保全など、正答を変えた条件を先に抜き出す。"
+            ],
+            [
+              "サービス・版の事実を違えた",
+              "公式試験ガイドの対象版、公式C02/C03差分、対象サービスの現行一次資料を照合。ブログの公開時点の制約と現在を区別する。"
+            ],
+            [
+              "選択理由を説明できない",
+              "どの条件を一つ外すと別案が正しくなるか答える。両言語で条件と意味が同じかも確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "最後の学習順序",
+          "items": [
+            "直前は公式対象版と技能を見直し、説明できていない技能へ戻る。AI、暗号、ネットワークなど更新されやすい仕様は、対象リージョン、API、版、一般提供かどうかを明記する。",
+            "利用できる練習問題・模試は、問題に答えるための条件と時間配分を振り返る材料にする。利用できる版や未公開の教材を完了扱いしない。",
+            "サイト内の正答率や点数は学習用であり、AWSの尺度化スコア（異なる試験形式間で調整した得点）や本試験と同じ難易度・合格を保証しない。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/42/access-three-boundaries.svg",
+      "alt": "分析側からS3インターフェイス型入口に到達しても、S3の読み取りと復号の許可をそれぞれ確認する。",
+      "caption": "ネットワークの到達、S3への操作、KMSの使用は別の判定。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/42/recovery-goals.svg",
+      "alt": "主環境のデータをDRSで連続複製する経路とAWS Backupで過去版を守る経路を別に持ち、どちらも業務再開と復旧時点を計測する。",
+      "caption": "再起動を急ぐ経路と、過去版を選ぶ経路の目的は違う。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式領域1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式領域2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式領域3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式領域4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式領域5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式試験概要",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "C02/C03公式差分",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkの提供範囲",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TGWの1:1 NAT",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "別アカウントのKMS利用",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock Agents Classic提供",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-classic-maintenance-mode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock検索取得と生成の境界",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockデータ保持",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LambdaオンデマンドEvent Functions最大30分",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Step Functionsの人間承認",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/tutorial-human-approval.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock評価",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Savings Plansの適用",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Transform MGN",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Elastic Disaster Recovery",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "バックアップ復元テスト",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto Scalingの正常性確認",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
