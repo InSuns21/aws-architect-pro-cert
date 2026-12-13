@@ -38,6 +38,13 @@
 
 ## 学習時間・完了条件
 - 要点20分、設計比較25分、QUIZ-02 6問15分＋解説20分、FLASH-02 10〜15分（模試日は追加180分）。講義に問題・カード・サービス詳細を混在させない。
-- [ ] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
-- [ ] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
-- [ ] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+- [x] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
+- [x] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
+- [x] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+
+## 完了監査
+
+- 2026-12-13 12:56 JST 着手。claim [#14](https://github.com/InSuns21/aws-architect-pro-cert/pull/14) は Validate 49064055170 成功後にマージ。
+- 6節・比較表6件・構成図2枚。SAP-C03スキル1.1.1との対応を再確認。配送と処理の重複、FIFOの順序範囲、DLQと再試行、EventBridgeの両側の許可、Kinesis保有区間、Lambda部分失敗・外部副作用を公式資料と照合して全節を再読。一般公開教材は分野別学習構成のみ参考にし、説明・問題は転載なし。
+- Day 02 fanout図はINFRA-ICONS #8で監査済みの版をそのまま使用。追加のEventBridge図はAWS Architecture Icons公式2026-07-31版の64px SVGを無改変で埋め込み、アカウント境界とイベントの方向を表示。
+- python3 scripts/validate.py と node --check docs/app.js 成功。実Chromium 390/1280pxでホームからDay 02、6節と表、図2枚のデコード、参考リンク、フォーカスを確認。横はみ出しとJavaScript例外なし。公開反映はマージ後に確認。
