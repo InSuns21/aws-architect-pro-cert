@@ -278,7 +278,7 @@
     const q = paper.questions[s.position], t = languageOf(q);
     const selected = () => s.answers[q.id] || [];
     const fs = make(panel,'fieldset');
-    const stem = make(fs,'legend',(s.position+1) + '. ' + t.stem,{lang:languageCode(),tabindex:'-1'});
+    const stem = make(fs,'legend',(s.position+1) + '. ' + t.stem,{lang:languageCode(),tabindex:'-1',class:'mock-stem'});
     make(fs,'p', languageCode() === 'en' ? 'Select ' + q.correct.length : q.correct.length + 'つ選択',
       {lang:languageCode()});
     const msg = make(fs,'p','',{role:'status'});
@@ -288,7 +288,7 @@
         name:'mock-' + q.id,type:q.correct.length === 1 ? 'radio' : 'checkbox',value:String(i),
       });
       input.checked = selected().includes(i);
-      make(label,'span',String.fromCharCode(65+i) + '. ' + x,{lang:languageCode()});
+      make(label,'span',String.fromCharCode(65+i) + '. ' + x,{lang:languageCode(),class:'mock-option-text'});
       input.onchange = () => {
         if (!active()) return;
         const already = selected();
@@ -360,11 +360,11 @@
       const t = languageOf(q), lang = languageCode();
       const details = make(panel,'details',undefined,{class:'mock-result'});
       make(details,'summary','設問 ' + (i+1) + ' · ' + (isCorrect(q,s.answers) ? '正解' : '不正解'));
-      make(details,'p',t.stem,{lang});
+      make(details,'p',t.stem,{lang,class:'mock-stem'});
       const letters = values => values.map(n => String.fromCharCode(65+n)).join(', ');
       make(details,'p','回答：' + (letters(s.answers[q.id] || []) || '未回答') + ' ／ 正答：' + letters(q.correct));
       t.options.forEach((v,j) => {
-        make(details,'h4',String.fromCharCode(65+j) + '. ' + v,{lang});
+        make(details,'h4',String.fromCharCode(65+j) + '. ' + v,{lang,class:'mock-option-text'});
         make(details,'p',t.rationales[j],{lang});
       });
       const list = make(details,'ul');

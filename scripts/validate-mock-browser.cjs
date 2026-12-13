@@ -183,6 +183,12 @@ const makeFixture = () => ({
       pages.A2.publicReview = true;
       const multi = pages.A3.questions[0];
       multi.correct = [0,2,4];
+      multi.stem += '\n\n変更できない条件。\n監査の要件。';
+      multi.en.stem += '\n\nA constraint that cannot change.\nAn audit requirement.';
+      const longToken = 'serviceControlPolicyExplanatoryToken'.repeat(6);
+      multi.options[0] += ' ' + longToken;
+      multi.en.options[0] += ' ' + longToken;
+
       for (const c of [multi,multi.en]) {
         c.options.push('Option 5','Option 6');
         c.rationales.push('Rationale 5','Rationale 6');
@@ -213,11 +219,31 @@ const makeFixture = () => ({
       await panel.getByRole('link',{name:'模試 A（新版）',exact:true}).click();
       await click('開始'); assert.equal(await panel.locator('input:checked').count(),0);
       assert.equal(await panel.locator('input').count(),6);
+      const stem = panel.locator('legend.mock-stem');
+      const visibleLineBreak = node => {
+        const text = node.firstChild;
+        const i = text.data.indexOf('\n\n');
+        if (i < 0 || getComputedStyle(node).whiteSpace !== 'pre-line') return false;
+        const first = new Range(), second = new Range();
+        first.setStart(text,0); first.setEnd(text,1);
+        second.setStart(text,i+2); second.setEnd(text,i+3);
+        return second.getBoundingClientRect().top-first.getBoundingClientRect().top >= parseFloat(getComputedStyle(node).fontSize)*2;
+      };
+      assert(await stem.evaluate(visibleLineBreak));
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.locator('#question-lang').selectOption('en');
+      assert((await stem.textContent()).includes(multi.en.stem));
+      assert(await stem.evaluate(visibleLineBreak));
+
       for(const i of [0,2,4]) await panel.locator('input').nth(i).check();
       await page.reload();await panel.locator('input:checked').last().waitFor();
       assert.deepEqual(await panel.locator('input:checked').evaluateAll(inputs=>inputs.map(e=>+e.value)),[0,2,4]);
       await click('提出'); await click('提出を確定');
       await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      const firstResult = panel.locator('details.mock-result').first();
+      await firstResult.locator('summary').click();
+      assert(await firstResult.locator('.mock-stem').evaluate(visibleLineBreak));
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       pages.B2.status='complete';
       await go(''); await page.reload();
       await panel.getByRole('link',{name:'模試 B（新版）',exact:true}).click();
