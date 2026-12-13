@@ -175,52 +175,62 @@
     },
     {
       "id": "02-04",
-      "stem": "医療機器会社には同じリージョンに製品 A、製品 B、監査の三つの AWS アカウントがある。各製品は既存の EventBridge カスタムバスに処理完了イベントを発行する。監査では製品 A の完了イベントだけを監査アカウントのカスタムバスで受け取る。製品 B には送信を許可せず、監査アカウントの既存ルールはバスを使い続ける。中継コンピューティングを追加しない構成はどれか。",
+      "stem": "医療機器会社には同じ AWS Organizations に属する製品 A・製品 B・監査の三つのアカウントがある。製品 A はオレゴン（us-west-2）の EventBridge バスに検査完了イベントを発行する。監査チームはバージニア北部（us-east-1）の既存カスタムイベントバス（Classic）と既存ルールを使い続けたい。監査バスへの送信は製品 A の所定の転送ルール経由に限り、製品 B や製品 A からの直接 PutEvents は新たに許可しない。中継用コンピューティングを追加せず、これを満たす構成はどれか。",
       "options": [
-        "監査バスから製品 A バスをポーリングする受信ルールを作り、監査バスのポリシーは変更しない。",
-        "監査バスを組織全体に開放し、製品 A と製品 B の両方が送れるようにする。監査ルールで製品 B を無視する。",
-        "製品 A の送信規則は完了イベントを選び、監査バス ARN をターゲットにする。製品 A の送信ロールにその ARN への events:PutEvents を与え、監査バスのリソースポリシーも製品 A の送信元に限定して許可する。",
-        "製品 A の EC2 上にポーリングプロセスを置き、管理者権限で監査アカウントへ転送する。"
+        "製品 A のルールから、バージニア北部に新設した強化版 Custom Event Bus（ARN に event-busv2 を含む）を直接ターゲットにする。送受信の権限は送信元ルールと宛先バスに絞る。",
+        "製品 A のルールのターゲットを監査側の Classic バスにする。送信ロールに宛先への events:PutEvents を与え、受信バスの許可条件は events:eventBusInvocation が true の場合だけにする。",
+        "製品 A で検査完了イベントに一致する転送ルールを作り、別リージョンの Classic バス ARN をターゲットとする。送信ロールの events:PutEvents は宛先 ARN に限定し、受信バスのポリシーは製品 A アカウントと転送ルールの aws:SourceArn に限定する。",
+        "監査側の Classic バスに組織全体からの events:PutEvents を許可し、受信後の監査ルールで製品 A 以外のイベントを除外する。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "受信側ルールは自身のバス上のイベントをマッチする。別バスをポーリングして取り込む仕組みではない。",
-        "受信後のフィルターは権限境界ではない。製品 B に監査バスへの送信を許可する時点で条件に反する。",
-        "送信元の認可と受信バスの認可を両方そろえ、バス間転送をマネージド構成で実現する。監査側ルールで account を照合するのは追加の防御で、認可の代用ではない。",
-        "中継コンピューティングと過剰な権限が増える。専用バス間ターゲットで満たせる要件に不要である。"
+        "拡張された Custom Event Bus の ARN は event-busv2。EventBridge のルールはこれを別リージョンの直接ターゲットにできず、今回は既存 Classic バスを使う条件にも反する。IAM 権限でターゲットの機能制約は変わらない。",
+        "宛先の種類と送信ロールは適切でも、events:eventBusInvocation は別リージョンへの転送では false になる。true を要求すると、許可したい正規の転送まで受信側で拒否される。",
+        "イベントバスはイベントの受け口、ルールは選別・転送設定、ARN はリージョンやアカウントも含む AWS リソースの識別子。対応するリージョンの Classic 宛なら別アカウントにも直接転送できる。送信側は EventBridge が使うロールで宛先だけを許可し、受信側は製品 A とオレゴンの正規ルール ARN の両方で制限する。直接 PutEvents には送信ルールの aws:SourceArn がないため、この許可条件と一致しない。",
+        "イベントパターンは受信したイベントを選別するもので、バスへの書き込み権限とは別。組織全体に許可すると、製品 B や正規ルールを通らない呼び出しも受信ポリシーで排除できない。"
       ],
       "en": {
-        "stem": "A medical device company has Product A, Product B, and Audit AWS accounts in the same Region. Each product publishes completion events to its existing EventBridge custom bus. Audit must receive only Product A completion events on its own custom bus. Product B must not be authorized to send, and existing Audit rules must continue to use the bus. Which configuration does not add relay compute?",
+        "stem": "A medical device company runs Product A, Product B, and Audit accounts within one AWS Organizations organization. Product A publishes inspection-completed events to an EventBridge bus in Oregon (us-west-2). Audit must keep its existing custom event bus (Classic) and rules in N. Virginia (us-east-1). Allow writes to the Audit bus only through Product A's designated forwarding rule. Do not grant Product B access or allow direct PutEvents calls from Product A. Which design meets the requirements without adding relay compute?",
         "options": [
-          "Configure an inbound rule on the Audit bus to poll Product A's bus, without changing the Audit bus policy.",
-          "Authorize the entire organization on the Audit bus so both Product A and Product B can send, and ignore Product B in the Audit rule.",
-          "Match completion events in a Product A rule and target the Audit bus ARN. Give Product A's sender role events:PutEvents on that ARN, and also limit the Audit bus resource policy to the authorized Product A sender.",
-          "Run a polling process on EC2 in Product A and have it forward events with administrative privileges in the Audit account."
+          "Target a new enhanced Custom Event Bus (with event-busv2 in the ARN) in N. Virginia directly from the Product A rule. Scope sender and receiver permissions to the source rule and destination bus.",
+          "Target the Audit Classic bus from the Product A rule. Give the sender role events:PutEvents on the destination and use an Audit bus policy that allows access only if events:eventBusInvocation is true.",
+          "Create a forwarding rule in Product A that matches inspection-completed events and targets the Classic bus ARN in the other Region. Scope the sender role's events:PutEvents to that ARN and restrict the Audit bus policy to Product A and the forwarding rule's aws:SourceArn.",
+          "Allow events:PutEvents on the Audit Classic bus from the entire organization, and filter out non-Product A events in the Audit rule after receipt."
         ],
         "rationales": [
-          "Inbound rules match events on their own bus; they do not poll another bus to import events.",
-          "Filtering after receipt is not an authorization boundary. Authorizing Product B on the Audit bus violates the requirement.",
-          "Both sender and receiver authorization are present, and managed bus-to-bus forwarding needs no relay. Checking the account again in the Audit rule adds defense in depth but is not a substitute for authorization.",
-          "It adds relay compute and excessive permissions for a requirement supported by native bus-to-bus targets."
+          "The enhanced Custom Event Bus ARN contains event-busv2. An EventBridge rule cannot target it directly from another Region, and this would not retain the required Classic bus. IAM permissions do not change the target's functional limits.",
+          "Although the bus type and sender role are appropriate, events:eventBusInvocation is false for cross-Region routing. Requiring true rejects the intended forwarding traffic at the destination.",
+          "An event bus receives events, a rule selects and forwards them, and an ARN identifies an AWS resource including its Region and account. Direct routing to a Classic bus works across accounts in supported destination Regions. Restrict the role EventBridge assumes to the destination, and constrain the destination policy by both Product A and the exact Oregon rule ARN. A direct PutEvents request lacks the forwarding rule's aws:SourceArn and does not match this allow condition.",
+          "An event pattern filters events after receipt; it is not write authorization on the bus. An organization-wide grant does not exclude Product B or callers that bypass the authorized rule."
         ]
       },
       "task": "1.1",
       "sources": [
         {
-          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "title": "分野1：クラウド向けのアーキテクチャ設計",
           "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EventBridge のクロスアカウント送受信",
+          "title": "EventBridge のリージョン間ルーティング",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-region.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EventBridge のアカウント間ルーティング",
           "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EventBridge クロスアカウントのバスポリシー例",
-          "url": "https://docs.aws.amazon.com/us_en/eventbridge/latest/userguide/eb-event-bus-example-policy-cross-account-custom-bus-source.html",
+          "title": "EventBridge の IAM 条件キー",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-use-conditions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "別リージョンで送信ルールを限定する EventBridge ポリシー例",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus-example-policy-restrict-rule.html",
           "checked": "2026-12-13"
         }
       ]
