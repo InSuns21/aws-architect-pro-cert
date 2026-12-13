@@ -1,0 +1,338 @@
+{
+  "id": "29",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "29-01",
+      "stem": "通販会社は SQS の標準キューから画像変換を行う既存の ECS/Fargate サービスを運用している。タスクは同じ処理能力で、メッセージの再処理に対応する。常時1タスク以上を維持し、キューでの待ち時間を抑えながら負荷に応じて自動で台数を増減したい。最も管理が少ない構成はどれか。",
+      "options": [
+        "SQS の可視メッセージ総数だけを目標にターゲット追跡を設定し、バックログを常に同じ件数に保つ。",
+        "サービスの CPU 使用率だけでターゲット追跡を設定し、キューでの待機時間は通知による手動対応にする。",
+        "キューの可視メッセージ数を稼働中タスク数で割り、許容待ち時間と処理時間から決めた値を目標にする。",
+        "スケジュールで前日のピーク時刻にタスクを追加し、残りの時間は固定の 1 タスクで処理する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "総数は処理能力で割っていない。例えばタスクが 2 倍になったとき、許容できるキュー件数も変わるので、目標には 1 タスクあたりの負荷を使う。",
+        "CPU はキューの待ち行列を直接示さない。キューが長くなっても CPU だけから必要台数を求められない処理がある。",
+        "CloudWatch のメトリクス計算と ECS のターゲット追跡で 1 タスクあたりの負荷を制御できる。このサービスでは定常時の最小タスク数を 1 に保つ。",
+        "既知の時刻に増やせるが、キューの実際の増減に追従しない。突発的な注文には対応が遅れる。"
+      ],
+      "en": {
+        "stem": "A retailer operates an ECS service on Fargate that transforms images from an SQS standard queue. Tasks have equal processing capacity and tolerate reprocessing. The company must keep at least one task running and scale the task count automatically to limit queue wait time. Which design has the least operational overhead?",
+        "options": [
+          "Use total visible messages as a target tracking metric and maintain the same total backlog regardless of task count.",
+          "Set target tracking on service CPU alone and treat queue wait time as a manual alert.",
+          "Divide visible messages by running tasks and target a value derived from acceptable queue wait and processing time.",
+          "Schedule extra tasks for yesterday's peak time and run a fixed single task at all other times."
+        ],
+        "rationales": [
+          "The total is not normalized by processing capacity. Twice as many workers can handle a larger backlog at the same wait objective, so track load per task.",
+          "CPU does not directly reflect the queue backlog. Some workloads build a queue without showing the needed task count in CPU alone.",
+          "CloudWatch metric math and ECS target tracking manage backlog per task. This service keeps a steady-state minimum of one task.",
+          "This adds capacity at a known time but does not respond to the queue itself, so it can miss unscheduled bursts."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Scale ECS based on an SQS queue",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-autoscaling-queue.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Application Auto Scaling metric math",
+          "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/application-auto-scaling-target-tracking-metric-math.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-02",
+      "stem": "研究会社の複数の AWS アカウントから、アプリが S3 ゲートウェイエンドポイント経由で組織内の共有バケットを利用する。これらの環境には他の S3 経路がない。この S3 経路では組織の IAM 主体だけが組織所有のバケットにアクセスでき、将来組織に参加するメンバーアカウントを個別登録しない設計にしたい。どれが適切か。",
+      "options": [
+        "共有バケットのポリシーで `aws:PrincipalOrgID` を確認し、エンドポイントの既定フルアクセスは変更しない。",
+        "S3 エンドポイントに `aws:PrincipalOrgID` と `aws:ResourceOrgID` の条件を設定する。",
+        "エンドポイントポリシーで現時点のバケット ARN を列挙し、アクセスする IAM 主体をすべて許可する。",
+        "組織 ID による主体の条件と通信先リージョンの条件を設け、許可リージョンにある S3 バケットに絞る。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "共有バケット自体は保護できるが、エンドポイント経由で外部バケットを利用できるかは制限しない。",
+        "両方が自組織の場合にだけ許可し、主体と対象をそれぞれ限定する。エンドポイントポリシーは追加の制約で、IAM やバケットの許可も必要。",
+        "現在の対象には絞れるが、新規アカウントのバケットを追加するたびに更新が必要で、主体が組織内かも確認しない。",
+        "リージョンが同じであることは所有組織が同じことを意味しない。組織外のバケットにも条件が当てはまり得る。"
+      ],
+      "en": {
+        "stem": "Applications in several research accounts access shared S3 buckets through gateway endpoints. These environments have no other S3 path. Over these endpoints, only IAM principals from the organization may access buckets owned by the organization, without individually registering future member accounts. Which design meets the requirements?",
+        "options": [
+          "Check `aws:PrincipalOrgID` in shared bucket policies and leave full access on the endpoints.",
+          "Check both `aws:PrincipalOrgID` and `aws:ResourceOrgID` in the endpoint policy.",
+          "List the current bucket ARNs in endpoint policies and allow any requesting IAM principal.",
+          "Restrict caller organization and requested Region, allowing S3 buckets in the approved Region."
+        ],
+        "rationales": [
+          "This protects the shared buckets, but does not constrain use of external buckets through the endpoints.",
+          "Allow only when both keys match the organization. The endpoint policy restricts the principal and resource, and IAM and bucket permissions remain necessary.",
+          "This restricts present resources, but needs updates for future buckets and does not check the caller's organization.",
+          "Being in the same Region does not establish ownership by the organization; external buckets can satisfy the Region condition."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM data perimeters",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-03",
+      "stem": "文書の索引づくりを行う EC2 は gp2 ボリュームを使う。データは停止後も保持する。計測では容量は十分だが、連続読み込みに 180 MiB/s が必要で、ボリュームと EC2 の EBS 帯域の両方で現在の上限を超えると判明した。候補の新世代 EC2 は現行機と同じ時間単価で必要な EBS 帯域・CPU・メモリを満たし、見積もり上 gp3 は gp2 の増量より安い。どの二つを組み合わせるか。",
+      "options": [
+        "必要な容量を維持して gp3 に変更し、求めるスループットと IOPS を個別に設定する。",
+        "gp2 の容量だけを増やしてボリューム性能を上げ、現在の EC2 インスタンスを継続利用する。",
+        "現在の EC2 を維持して EBS 最適化を確認し、上限を超える処理はバースト性能に任せる。",
+        "必要な EBS 帯域を継続して出せる、見積もり済みの新世代インスタンスタイプに変更する。",
+        "EBS の代わりに EC2 のインスタンスストアを本番データの唯一の保存先にして、帯域料金を減らす。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "gp3 は容量と性能を分けて設定できる。基準性能を超える必要量だけを追加し、容量を性能のために増やさずに済む。",
+        "容量の余りが発生するうえ、ボリュームが速くなっても現在の EC2 側の帯域上限は解消できない。",
+        "バーストは持続的な性能の保証ではない。連続的に必要な帯域は持続利用できる性能で比較する。",
+        "EBS の実効性能にはボリューム側と EC2 側の両方の制約がある。同じ時間単価で EC2 側の上限を解消できる。",
+        "インスタンスストアは一時的なストレージ。停止などでデータが失われるため永続ボリュームの代替にはならない。"
+      ],
+      "en": {
+        "stem": "An EC2 document indexing service uses gp2 volumes. Persistent storage is required and measurements show capacity is sufficient, but sustained reads need 180 MiB/s, exceeding both the current volume limit and the instance's EBS limit. A newer instance at the same hourly rate meets EBS bandwidth, CPU, and memory requirements. The estimate puts gp3 below the cost of growing gp2. Which two actions should be combined?",
+        "options": [
+          "Switch to gp3 at the capacity needed and configure throughput and IOPS separately.",
+          "Grow the gp2 volume to raise volume performance and retain the current EC2 instance.",
+          "Keep the existing EC2 type, verify EBS optimization, and rely on burst capacity for throughput above the limit.",
+          "Move to the quoted newer instance type that can sustain the required EBS bandwidth.",
+          "Use EC2 instance store in place of EBS as the only copy of production data to improve the throughput cost."
+        ],
+        "rationales": [
+          "gp3 decouples storage capacity and performance. Provision only the performance needed above baseline instead of increasing storage for performance.",
+          "It adds unneeded storage and leaves the existing EC2 bandwidth ceiling in place even if the volume can go faster.",
+          "Burst capacity does not guarantee sustained performance. Compare sustained limits for a continuous bandwidth requirement.",
+          "Effective EBS performance is constrained by both the volume and instance. This removes the instance limit at the same hourly rate.",
+          "Instance store is ephemeral. It cannot replace a persistent volume as the sole copy because data is lost on events such as stop."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS General Purpose SSD volumes",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS volume performance",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-performance.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 instance store lifetime",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-04",
+      "stem": "患者予約システムは RDS for PostgreSQL の単一 DB インスタンスを使う。AZ 障害は同じリージョン内で自動復旧させたい。リージョン障害では、別リージョンでバックアップから手動復元できればよく、障害時以外にそこで稼働する DB は用意しない。利用中のエンジンと両リージョンは RDS のバックアップ複製に対応している。どの構成が適切か。",
+      "options": [
+        "プライマリを単一 AZ のままにして別リージョンへ自動バックアップを複製し、どちらの障害でも復元する。",
+        "RDS をマルチ AZ インスタンスに変更し、同じリージョンのバックアップ保持期間だけを延ばす。",
+        "マルチ AZ インスタンスを使い、別リージョンでリードレプリカを稼働させ、障害時は昇格する。",
+        "マルチ AZ インスタンスに変更し、自動バックアップを別リージョンへ複製して復元手順を確認する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "別リージョンで復元できるが、AZ 障害に対する同一リージョンの自動フェイルオーバーは提供しない。",
+        "AZ 障害には対応できるが、リージョン障害のときに別リージョンの復元元がない。",
+        "リージョン復旧は速められるが、平常時から別リージョンで DB を稼働させるため指定の費用・運用条件に合わない。",
+        "マルチ AZ はリージョン内のスタンバイへ自動切替する。別リージョンはバックアップ保管だけとし、障害時に新しい DB を復元する。"
+      ],
+      "en": {
+        "stem": "A patient scheduling system runs on one RDS for PostgreSQL DB instance. An AZ failure must trigger automatic recovery within the Region. For a Regional outage, manual restoration from a backup in another Region is acceptable, without a running database there in normal operation. The engine and both Regions support RDS backup replication. Which design meets the requirements?",
+        "options": [
+          "Keep the primary Single-AZ and replicate automated backups to another Region for use after either failure.",
+          "Convert RDS to a Multi-AZ DB instance and extend retention for backups in the same Region.",
+          "Use a Multi-AZ DB instance and run a cross-Region read replica that can be promoted during an outage.",
+          "Convert to a Multi-AZ DB instance, replicate automated backups to the other Region, and test restoration."
+        ],
+        "rationales": [
+          "It supports restoration in another Region but does not provide automatic in-Region failover for an AZ failure.",
+          "This handles an AZ failure but provides no recovery copy in another Region.",
+          "This can speed up Regional recovery but runs a database in the second Region during normal operation.",
+          "Multi-AZ fails over automatically to an in-Region standby. The other Region stores backups without running a DB until recovery."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Multi-AZ DB instances",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Replicating automated backups across Regions",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-05",
+      "stem": "配信会社は ALB の後ろで ECS のローリングデプロイ（タスクを少しずつ入れ替える方式）を採用している。新しい版の基本ヘルスチェックは通ったが、本物の要求は大量の HTTP 5xx エラーを返した。既存のデプロイ方式を維持し、入れ替え中の異常を検知して最後に成功した版へ自動で戻したい。どれが適切か。",
+      "options": [
+        "ECS のデプロイサーキットブレーカーだけを有効にし、現在の基本ヘルスチェックを基準にロールバックする。",
+        "ALB のターゲット 5xx の CloudWatch アラームを ECS デプロイに関連付け、異常時のロールバックを有効にする。",
+        "ALB のターゲット 5xx を CloudWatch から SNS へ通知し、担当者が手動で前回のタスク定義を選ぶ。",
+        "別のターゲットグループを作り、CodeDeploy のブルー/グリーン方式で 5xx の警報とトラフィック切替を設定する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "起動失敗やヘルスチェック異常には効くが、ヘルスチェックを通った実トラフィックの 5xx 増加はそのままでは判定できない。",
+        "タスクの基本ヘルスチェックとは別に、実トラフィックの異常を測れる。ECS は監視中にそのアラームが作動すると失敗とみなし、設定どおりロールバックする。",
+        "異常は検知できるが、最後に成功した版へ自動復旧する要件を満たさない。",
+        "自動復旧を設計できるが、既存方式を維持する条件に反し、ローリングから別の方式へ移行する必要がある。"
+      ],
+      "en": {
+        "stem": "A streaming company uses ECS rolling deployments, replacing tasks gradually behind an ALB. A release passed basic health checks but returned many HTTP 5xx errors to real requests. The team must keep its deployment method, detect such failures during rollout, and automatically restore the last successful deployment. Which approach meets the requirements?",
+        "options": [
+          "Enable only the ECS deployment circuit breaker and keep the current basic checks as the rollback signal.",
+          "Associate a CloudWatch alarm on ALB target 5xx with ECS deployment failure detection and enable rollback.",
+          "Send CloudWatch alarms on ALB target 5xx to SNS and let an operator select the previous task definition.",
+          "Add another target group and use CodeDeploy blue/green deployment with a 5xx alarm and traffic switching."
+        ],
+        "rationales": [
+          "This detects startup or health check failures, but does not by itself assess a real-traffic 5xx spike that leaves checks healthy.",
+          "This monitors real request failures separately from basic task health. ECS can declare failure and roll back when the monitored alarm activates during deployment.",
+          "This detects the problem but does not automatically restore the last successful deployment.",
+          "This can implement automatic rollback but requires changing the existing rolling deployment method."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS deployment failure detection",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-failure-detection.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch alarms for ECS deployments",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch metrics for Application Load Balancers",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-06",
+      "stem": "社内相談チャットは、Amazon Bedrock の `ApplyGuardrail` を使ってテキストを検査している。安全設定を変える際、禁止する例だけでなく、業務上必要な質問まで遮断してしまわないかをリリース前に判定したい。公開後は本文を新たに保存せず、版ごとの介入の偏りを追う。どの二つを組み合わせるか。",
+      "options": [
+        "許可・遮断の期待結果を付けたテスト例で両方の版を実行し、見逃しと過剰遮断を別々に比較する。",
+        "禁止例に対する遮断数だけをリリース条件にし、業務上必要な質問は公開後の問い合わせで確認する。",
+        "すべての相談本文をモデル呼び出しログに出し、公開後に担当者が無作為に取り出して判定する。",
+        "Guardrails の版と無関係なモデルの `InvocationLatency` だけを監視し、時間が延びたら過剰遮断と判断する。",
+        "CloudWatch の Guardrails メトリクスで版ごとの呼び出し数と介入件数を追い、異常な変化を通知する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "禁止例だけでは誤って遮断した割合を測れない。両方の種類を使えば安全性と使い勝手を同時に点検できる。",
+        "禁止例で高い遮断率を得ても、許可すべき質問を遮断していないか公開前に評価できない。",
+        "新しい本文の保存は明示された制約に違反する。テストの代わりに公開後に調べることにもなる。",
+        "モデル応答時間は介入の有無を示さない。版の変更による差を特定することもできない。",
+        "`Invocations` と `InvocationsIntervened` は `ApplyGuardrail` を本文なしで監視できる。割合の変化は調査の手掛かりであり、それだけで過剰遮断とは断定できない。"
+      ],
+      "en": {
+        "stem": "An internal help chat checks text with Amazon Bedrock `ApplyGuardrail`. Before a policy update, the team must verify both that prohibited examples are blocked and that legitimate work questions are not overblocked. After release, it must monitor intervention patterns by version without newly retaining message text. Which two actions should it combine?",
+        "options": [
+          "Run both versions against labeled allow and block examples and compare missed blocks separately from overblocking.",
+          "Gate the release only on blocking prohibited examples, and check legitimate requests through support tickets after launch.",
+          "Store all chat text in model invocation logs and review a random sample after release.",
+          "Monitor only model `InvocationLatency`, independent of the guardrail version, and treat slower responses as overblocking.",
+          "Track invocation and intervention counts per guardrail version in CloudWatch and alert on unusual shifts."
+        ],
+        "rationales": [
+          "Prohibited examples alone cannot measure overblocking. Using both types checks safety and usability together.",
+          "A high block rate on prohibited examples does not evaluate before release whether legitimate questions are incorrectly blocked.",
+          "Storing new text violates the retention constraint, and the review would occur after release rather than acting as a test.",
+          "Model latency does not show whether a guardrail intervened, and cannot isolate changes between guardrail versions.",
+          "`Invocations` and `InvocationsIntervened` monitor `ApplyGuardrail` without storing message text. A change in rate is a signal to investigate, not proof of overblocking."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Use the ApplyGuardrail API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Monitor Guardrails using CloudWatch metrics",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-guardrails-cw-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
