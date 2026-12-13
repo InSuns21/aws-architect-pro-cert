@@ -428,7 +428,7 @@
       "task": "3.3",
       "stem": "多部門企業がアカウントを共用しており、費用の集計上は既存の登録済み Cost Category（費用を社内の分類へ対応付ける仕組み）の `BusinessUnit` で部門を判別している。部門の月予算を超えていなくても、平常と異なる増加を検出したら該当担当者に知らせたい。既存分類を再利用する。最も適切な方法はどれか。",
       "options": [
-        "AWS Cost Explorer でグラフを一度表示し、担当者のアラート購読は作らない。",
+        "AWS 全サービスの異常検知モニターを一つ作り、全担当者に同じ全サービスアラートを送る。",
         "各部門で AWS Budgets に月額予算だけを設定し、超過予測をいつも平常からの逸脱と同一とみなす。",
         "管理アカウントで、BusinessUnit 別の Cost Anomaly Detection の監視と通知を設定する。",
         "EC2 CPU 使用率の CloudWatch アラームを使い、全サービスの分類別費用の異常を判定する。"
@@ -437,7 +437,7 @@
         2
       ],
       "rationales": [
-        "集計結果は見られるが、自動の異常判定と通知は設定されない。",
+        "サービス単位の異常は見られるが、既存の事業部門分類を使って担当者ごとに通知しない。",
         "予算未達での急増と予算超過予測は別の条件であり、前者を直接判定しない。",
         "モニターは費用の傾向から異常を検出し、分類単位で平常からの逸脱を通知できる。月間予算の到達とは別の判定。",
         "EC2 の資源指標は、分類内で利用される全サービスの費用を代理しない。"
@@ -445,13 +445,13 @@
       "en": {
         "stem": "Several departments share AWS accounts. The existing BusinessUnit cost category maps expenses to the departments' internal structure. Notify the responsible team if spending deviates from its normal pattern, even below the monthly department budget. Reuse the existing classification. What is MOST appropriate?",
         "options": [
-          "View an AWS Cost Explorer chart once and do not configure alert subscriptions.",
+          "Use a single AWS services anomaly monitor and send the same service-level alerts to every department.",
           "Create only monthly budgets and treat a forecast overrun as equivalent to unusual spend in every case.",
           "Configure Cost Anomaly Detection and alerts by BusinessUnit in the management account.",
           "Use CloudWatch alarms on EC2 CPU utilization to represent anomalous category-level spending across all services."
         ],
         "rationales": [
-          "A chart does not set up automatic anomaly detection and notifications.",
+          "This detects service-level anomalies, not alerts scoped and routed by the existing department classification.",
           "Budget overruns and unusual increases below budget are different conditions.",
           "This detects deviations from normal patterns using the existing cost category. It does not depend on exceeding a monthly budget.",
           "An EC2 resource metric is not a proxy for total classified service spend."
@@ -924,7 +924,7 @@
         "年間を通じて予測される最高値のプロビジョンド容量を固定し、未使用分は課金されないと見なす。",
         "オンデマンドを使い、広告前にウォームスループットを確保する。",
         "DynamoDB TTL を有効にして保存項目を削除すれば、広告による書き込みを全量処理できるとみなす。",
-        "オンデマンドへ変更すれば実績ピークに関係なく、直後にあらゆる負荷を瞬時に受けられると見なす。"
+        "オンデマンドに変更し、最大オンデマンドスループットの上限値を高めれば、急増分の即時処理容量も増えたとみなす。"
       ],
       "correct": [
         1
@@ -933,7 +933,7 @@
         "プロビジョンド方式は実際に使わない容量の時間にも設定値に応じて支払う。",
         "オンデマンドの従量制は閑散期のプロビジョンド容量払いを避ける。直前の実績ピークの2倍を急激に超える場合に備えて容量の準備を行う。",
         "TTL は項目の有効期限処理であり、瞬間的な書き込み処理能力の事前準備ではない。",
-        "直近の実績ピークを大幅に超える急上昇では、テーブルにスロットリングが起こり得る。"
+        "最大値はスロットリングの上限。直ちに扱える Warm Throughput を上げることとは別。"
       ],
       "en": {
         "stem": "A DynamoDB ingestion table has long quiet periods and unpredictable peaks. Avoid paying for idle provisioned capacity in normal operation, but a scheduled promotion will suddenly raise traffic to three times the established peak. Applicable quotas have been verified and requests are not concentrated on a hot key. Which combination addresses pricing and the surge?",
@@ -941,13 +941,13 @@
           "Set fixed provisioned capacity at the highest expected load for the whole year, assuming unused capacity is free.",
           "Use on-demand, with warm throughput in place before the promotion.",
           "Enable DynamoDB TTL to delete older items and assume this handles all promotional writes.",
-          "Switch to on-demand and assume any load immediately after the change works independently of previous peaks."
+          "Switch to on-demand and raise its maximum-throughput cap, then assume that sets capacity immediately available for the spike."
         ],
         "rationales": [
           "Provisioned capacity charges are based on configured capacity even when unused.",
           "Usage-based on-demand avoids the baseline provisioned capacity charge. Prepare capacity because a sudden increase past twice the preceding peak can throttle.",
           "TTL expires items; it does not prewarm write capacity for a sudden surge.",
-          "A sudden increase well beyond the recent peak can still throttle."
+          "A maximum is a throttling ceiling; it does not prewarm throughput available immediately."
         ]
       },
       "sources": [
@@ -959,6 +959,11 @@
         {
           "title": "DynamoDB ウォームスループット",
           "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Maximum throughput for on-demand tables",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1661,33 +1666,33 @@
       "task": "3.2",
       "stem": "工場の高頻度 TCP 収集アプリを Network Load Balancer（NLB）で2つのAZに配置している。両AZのターゲットに十分な台数があり、クライアントが入る NLB ノードから別AZのターゲットへ送る通信が、AZ間転送費の大きな部分を占める。別AZのNLBノードに接続するクライアントも存在する。データ転送費を評価し、対象の通信を減らすにはどの施策が適切か。",
       "options": [
-        "一方のAZのターゲットをすべて削除すれば、残るNLBノードとクライアントの通信は常に同一AZになるとみなす。",
+        "クライアント側の DNS で同一 AZ を優先し、NLB からターゲットへのクロスゾーン設定は維持する。",
         "クロスゾーン負荷分散を有効にし続ける。Application Load Balancer と同じように、NLBと対象間のクロスゾーン転送が無償になるとみなす。",
         "対象グループのクロスゾーン負荷分散を停止し、各 AZ の処理容量を確認する。",
-        "NLB のアイドルタイムアウトだけを長くし、通信のAZ境界が変わったとみなす。"
+        "クロスゾーンを維持して各 AZ のターゲット台数をそろえ、NLB が常に同一 AZ を選ぶと見込む。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "NLBノードまでのクライアント経路を変えるものではなく、複数AZの稼働も損なう。",
+        "クライアントと NLB ノード間の経路を変えても、NLB からターゲットへの別 AZ 転送は止めない。",
         "NLB におけるAZ間経路の料金は ALB と同じ前提ではない。",
         "ターゲットへの経路は同一AZに寄るが、クライアントからNLBノードの経路まで自動で変えるわけではない。AZ単位の処理余力を確認する。",
-        "接続時間の設定は、どのAZのターゲットを選ぶかを決めない。"
+        "各 AZ の容量を均等にしても、クロスゾーン有効時の別 AZ 転送は残る。"
       ],
       "en": {
         "stem": "A high-throughput TCP data collector uses a Network Load Balancer (NLB) in two AZs. Each AZ has sufficient targets. Traffic from the NLB node to targets in the other AZ makes up a large part of inter-AZ transfer charges. Some clients also connect to NLB nodes in a different AZ. Which action evaluates and reduces the targeted transfer cost?",
         "options": [
-          "Delete all targets in one AZ and assume the remaining client-to-NLB connections will always be local to each client.",
+          "Prefer client-side same-AZ DNS routing but keep cross-zone load balancing from the NLB to its targets.",
           "Leave cross-zone load balancing on and assume the NLB target path is free across AZs, as with an Application Load Balancer.",
           "Disable target-group cross-zone balancing and confirm capacity in each AZ.",
-          "Increase only the NLB idle timeout and treat it as a change to AZ routing."
+          "Keep cross-zone balancing enabled and equalize target counts, assuming the NLB will always pick a target in its own AZ."
         ],
         "rationales": [
-          "This cannot ensure local client-to-node flows and reduces multi-AZ operation.",
+          "This can affect client-to-node traffic but does not remove cross-zone forwarding from the NLB to targets.",
           "NLB inter-AZ traffic should not be costed using ALB assumptions.",
           "Targets are selected locally, but this does not automatically change which load balancer nodes clients reach. Validate capacity per AZ.",
-          "Connection timeout does not determine a target's AZ."
+          "Equal target capacity does not prevent cross-zone traffic while the feature is enabled."
         ]
       },
       "sources": [
@@ -1699,6 +1704,11 @@
         {
           "title": "AWS NLB の転送費最適化",
           "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/optimizing-data-transfer-costs-when-using-aws-network-load-balancer/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NLB DNS routing attributes",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-load-balancer-attributes.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1828,7 +1838,7 @@
       "stem": "経理部は Savings Plans 購入後もオンデマンド費用が残ると気付いた。追加契約を検討する前に、契約の一時間あたりの約束額が使い切られているかと、割引を適用できる使用量のうちどの部分が対象になったかを分けて確認したい。確認すべき二つの値はどれか。",
       "options": [
         "カバレッジレポートで、適用可能な費用のうち割引を受けた割合を確認する。",
-        "CloudWatch の CPU 利用率から契約費が使用された割合を計算する。",
+        "利用率レポートだけを見て、そこから対象使用のうち割引を受けた割合も直接読み取る。",
         "カバレッジが低いため、適用可能な使用の内訳や契約利用率を調べずに新しい契約を購入する。",
         "利用率レポートで、購入済みの約束額のうち実際の使用へ適用された割合を確認する。",
         "利用率レポートの分母を、オンデマンドを含む全使用コストと見なす。"
@@ -1839,7 +1849,7 @@
       ],
       "rationales": [
         "カバレッジは既存の使用にどこまで適用されたかを測る。購入済み契約が使い切られたことを直接示さない。",
-        "CPU 指標は契約の消化実績を示さない。",
+        "利用率は購入したコミット額の消化を見る。対象使用の割引適用は別のカバレッジに表れる。",
         "契約と使用の種類や時間が合わない場合もあり、カバレッジだけで追加購入を決めない。",
         "利用率の分母は購入済みコミットメント。既存の約束額のうち利用されていない部分を見分ける。",
         "約束額をどれだけ使用したかと、対象使用コストのどれだけをカバーしたかは別の比率。"
@@ -1848,14 +1858,14 @@
         "stem": "Finance still sees On-Demand charges after purchasing Savings Plans. Before adding a commitment, it needs to distinguish whether it uses the hourly amount already committed and what portion of eligible usage costs receives the discount. Which TWO values should it review?",
         "options": [
           "Check the coverage report for the eligible usage cost receiving the discount.",
-          "Derive the portion of commitment used from CloudWatch CPU utilization.",
+          "Use the utilization report alone and read it as the share of eligible usage receiving a discount.",
           "Buy a new commitment on low coverage without checking eligible usage or utilization.",
           "Check the utilization report for the share of purchased commitment applied to usage.",
           "Treat total usage cost including On-Demand as the denominator of utilization."
         ],
         "rationales": [
           "Coverage measures how much eligible usage receives the discount, not how much of the purchased commitment was consumed.",
-          "CPU usage does not measure financial commitment consumption.",
+          "Utilization measures use of the commitment, not the proportion of eligible usage that received a discount.",
           "Mismatch by time or type can matter; coverage alone does not justify buying more.",
           "The denominator is purchased commitment, revealing the unused portion of existing commitments.",
           "Commitment consumed and eligible spend covered are different ratios."
@@ -2141,35 +2151,35 @@
     },
     {
       "id": "B2-16",
-      "stem": "交通情報会社は IPv6 専用サブネットへデータ収集サービスを移す。通常の配信先は IPv6 に対応するが、監督機関の認証 API は IPv4 の A レコードしか返さない。サービスの接続先の名前は変えられず、ネイティブ IPv6 のインターネット接続は、セキュリティグループの設定だけに頼らず、ゲートウェイで内部から開始したものだけを通す。既設の公開 NAT ゲートウェイと VPC 内蔵リゾルバーを使い、IPv4 のためだけに IPv6 ネイティブ通信まで NAT に通さない構成はどれか。",
+      "stem": "物流会社は Network Load Balancer（NLB）で取引先からの IPv4 の TLS 接続を受け、Transit Gateway の先にある既存の TCP ターゲットへ転送する。規定上、取引先のクライアント証明書はバックエンドが同じ TLS 接続で検証しなければならず、NLB で TLS を終了してはいけない。監査には元の接続元 IP も必要で、バックエンドは TLS の手前で Proxy Protocol v2 のメタデータを読める。どの構成が適切か。",
       "options": [
-        "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は通常のインターネットゲートウェイへ送る。",
-        "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は送信専用ゲートウェイへ送る。",
-        "DNS64 を無効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は送信専用ゲートウェイへ送る。",
-        "DNS64 を無効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は通常のインターネットゲートウェイへ送る。"
+        "NLB の TLS リスナーで接続を受け、ターゲットグループの Proxy Protocol v2 を有効にする。",
+        "NLB の TCP リスナーで接続を受け、ターゲットグループの Proxy Protocol v2 を有効にする。",
+        "NLB の TCP リスナーで接続を受け、ターゲットグループの Proxy Protocol v2 を無効にする。",
+        "NLB の TLS リスナーで接続を受け、ターゲットグループの Proxy Protocol v2 を無効にする。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "IPv4 専用 API には合成アドレス経由で届くが、通常のインターネットゲートウェイは IPv6 接続を送信専用にしない。",
-        "DNS64 は IPv4 しかない名前に合成 IPv6 を返す。その範囲だけをより具体的なルートで NAT64 に送り、通常の IPv6 は別経路を通す。",
-        "IPv6 の送信経路としては適切だが、IPv4 専用名への問い合わせに合成 IPv6 を返さない。変更できないアプリは NAT64 用の宛先を得られない。",
-        "DNS64 が無いため IPv4 専用名へ到達できず、IPv6 の出口も外部発信を経路の段階で遮断しない。"
+        "プロキシのメタデータを使う経路でも、TLS リスナーはクライアント TLS を NLB で終了する。バックエンドに元の TLS 接続を渡さない。",
+        "TCP リスナーでクライアント TLS をバックエンドまで通す。Transit Gateway 越しはクライアント IP 保存に対応しないため、追加の接続メタデータで元 IP を取得する。",
+        "バックエンドでクライアント証明書を検証できるが、Transit Gateway 越しの通信で監査用の元 IP が届かない。",
+        "元の TLS を NLB で終了し、元 IP も監査用メタデータとして渡さない。"
       ],
       "en": {
-        "stem": "A transport service is moving its data collector to an IPv6-only subnet. Most destinations support IPv6, but a regulator's authentication API publishes only an IPv4 A record. The application cannot change destination hostnames and must use a gateway that permits only internally initiated native IPv6 connections, without relying on security group rules alone. It should use the existing public NAT gateway and VPC resolver, without sending native IPv6 traffic through translation just to reach IPv4. Which design fits?",
+        "stem": "A logistics firm receives IPv4 TLS connections from partners through a Network Load Balancer (NLB) and forwards them to existing TCP targets reached via Transit Gateway. The backend must verify each partner certificate on the original TLS connection, so TLS cannot terminate on the NLB. Audit logs also need the original client IP. Backends can read Proxy Protocol v2 metadata before TLS. Which configuration meets both requirements?",
         "options": [
-          "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to a regular internet gateway.",
-          "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to an egress-only internet gateway.",
-          "Disable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to an egress-only internet gateway.",
-          "Disable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to a regular internet gateway."
+          "Use an NLB TLS listener and enable Proxy Protocol v2 on the target group.",
+          "Use an NLB TCP listener and enable Proxy Protocol v2 on the target group.",
+          "Use an NLB TCP listener and leave Proxy Protocol v2 disabled on the target group.",
+          "Use an NLB TLS listener and leave Proxy Protocol v2 disabled on the target group."
         ],
         "rationales": [
-          "The synthesized address reaches the IPv4-only API, but a regular internet gateway does not enforce outbound-only IPv6.",
-          "DNS64 synthesizes IPv6 addresses for IPv4-only names. The more specific route sends those destinations to NAT64, while native IPv6 uses the default route.",
-          "The IPv6 egress route fits, but without DNS synthesis the unchanged app does not get an IPv6 destination for the IPv4-only hostname.",
-          "There is no synthesized address for the IPv4-only name, and the IPv6 gateway does not block internet-initiated traffic."
+          "Even with proxy metadata, the TLS listener terminates the original client TLS connection at the NLB.",
+          "The TCP listener passes original TLS through to the backend. Since client IP preservation does not work through Transit Gateway, obtain the client IP from connection metadata.",
+          "The backend can verify the certificate, but it does not receive the original client IP through this Transit Gateway path.",
+          "This ends original TLS on the NLB and supplies no proxy metadata carrying the original IP."
         ]
       },
       "task": "1.4",
@@ -2180,60 +2190,60 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "DNS64 and NAT64",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+          "title": "NLB listeners and TLS pass-through",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Egress-only internet gateway",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "title": "NLB target group attributes",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "B2-50",
-      "task": "4.1",
-      "stem": "小売の会計処理を Oracle から Amazon RDS for PostgreSQL へ移す。移行期限を決める前に、ストアドプロシージャ、型、組み込み機能のうち自動変換できないものを特定する。DMS で表の明細を転送する工程は別途計画済みである。適切な進め方はどれか。",
+      "stem": "人材管理サービスは RDS の一つのテーブルに姓名を一つの列で保存している。新バージョンは名前情報を複数列に分けるが、旧バージョンも新バージョンも、段階配信の数日間は同じ DB に接続する。切り戻しでデータベース全体を以前の時点に戻せず、移行中に受け付けた変更も失ってはいけない。混在期間・移行完了後の両方を考慮すると、どの順序が適切か。",
       "options": [
-        "DMS の全件ロードだけを行えば、すべてのプロシージャも同時に等価な PostgreSQL へ変換されると仮定する。",
-        "PostgreSQL を空で始め、Oracle のソースコードは変換せず、ストアドプロシージャを初回実行時に自動生成させる。",
-        "表の行数が一致すれば、ストアドプロシージャの動作も同じと判断する。",
-        "DMS Schema Conversion の評価を行い、変換できない定義を特定する。"
+        "新列を加えたらただちに旧列を削除し、新アプリへ切り替える。失敗時は旧バイナリだけを戻す。",
+        "先に新列への一回限りのコピーを行い、旧バージョンは移行期間中も旧列だけへ書き続ける。",
+        "DB のスナップショットで旧スキーマを残し、切り戻し時はそれを復元して、新版の期間に加わった更新は後で調査する。",
+        "新列を先に追加し、混在中は互換書き込みと検証付きのバックフィルで両方を維持する。旧版と切り戻し期間を終えてから旧列を廃止する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "データ転送は異種エンジンのプログラム部品の移植や検証の代わりではない。",
-        "対象エンジンはソース固有のコードの意味を自動的に移植しない。",
-        "行数の照合はデータ転送の補助であり、処理の意味やトランザクションの違いを確かめない。",
-        "異種エンジンの変換をレポートで把握できる。自動変換結果と手動対応の両方をレビューし、データ転送とは別に検証する。"
+        "旧版が必要とする列を移行途中に削除するため、混在もアプリだけでの切り戻しもできない。",
+        "バックフィル後の変更が新列へ届かず、切替時に古い値を読む。また逆方向を維持しなければ切り戻しで新版の更新が見えない。",
+        "変更があった後にスナップショットへ戻ると、その後の更新を失う可能性がある。不可逆なデータ切戻しに頼る設計である。",
+        "追加→移行→廃止を分けて、同じ更新が両版から読める状態にする。同期の失敗や再実行も扱い、旧版を戻しても移行中に受けた変更を失わない。"
       ],
       "en": {
-        "stem": "A retailer is migrating accounting from Oracle to Amazon RDS for PostgreSQL. Before committing to a deadline, identify the stored procedures, data types, and built-ins that cannot be converted automatically. A DMS task to transfer table data is already planned separately. Which approach is appropriate?",
+        "stem": "A workforce app stores a person's name in one column on RDS. Its replacement breaks names into several columns, but both versions must use the same DB for several days during rollout. Rollback cannot restore the entire database to an older point, and changes accepted during migration must survive it. Which rollout order handles both the mixed-version period and the final cleanup?",
         "options": [
-          "Use DMS full load alone and assume it also converts every stored procedure to equivalent PostgreSQL code.",
-          "Start with an empty PostgreSQL database and have the first procedure calls generate procedures from unchanged Oracle code automatically.",
-          "Treat matching row counts as proof that the stored procedures behave identically.",
-          "Run a DMS Schema Conversion assessment and identify objects requiring manual conversion."
+          "Add the new columns, immediately drop the old column, and switch apps. Roll back only the old binary if needed.",
+          "Backfill the new columns once and let the old version keep writing only to the old column during rollout.",
+          "Keep a snapshot with the old schema, restore it on rollback, and investigate updates accepted during the newer release afterward.",
+          "Add new columns first; keep representations synchronized during coexistence with compatible writes and a validated backfill. Remove old columns only after the old app and rollback window are retired."
         ],
         "rationales": [
-          "Moving table data is not equivalent to translating and testing program objects.",
-          "The target engine does not automatically preserve the semantics of source-specific code.",
-          "Row counts help assess data movement, not behavior or transaction differences.",
-          "The report identifies heterogeneous conversion work. Review the automated and manual changes independently of data transfer."
+          "Removing the old column during rollout prevents coexistence and an application-only rollback.",
+          "Writes after the one-time backfill can become invisible to the new version; rollback also needs compatible visibility of new writes.",
+          "A snapshot rollback risks losing writes after that point and depends on the prohibited whole-database rollback.",
+          "Separate expansion, migration, and contraction so updates remain available to both versions. Handle retries and reconciliation so application rollback preserves accepted changes."
         ]
       },
+      "task": "4.1",
       "sources": [
         {
-          "title": "DMS の変換評価レポート",
-          "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "DMS Schema Conversion",
-          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+          "title": "Backwards-compatible data-store and schema changes",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/dl.ads.5-ensure-backwards-compatibility-for-data-store-and-schema-changes.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2344,8 +2354,8 @@
       "options": [
         "CPU だけを固定する設定を変え、メモリはそのままにする。",
         "割り当てメモリと課金時間から、一回当たり費用を比較する。",
-        "予約済み同時実行数を増やすだけで、一回の実行に使える CPU の配分を増やす。",
-        "メモリ使用率が低いので、CPU には影響しないと仮定してメモリを最小まで下げる。",
+        "予約済み同時実行数を増やして並列処理量だけを上げ、1呼び出しの CPU 時間や費用は再測定しない。",
+        "Lambda のメモリを最小にして GB 秒単価の効果だけを見積もり、実行時間の変化は無視する。",
         "同じ入力でメモリ設定を変え、実行時間を測る。"
       ],
       "correct": [
@@ -2355,8 +2365,8 @@
       "rationales": [
         "オンデマンド Event Function の CPU は設定メモリに比例し、独立の CPU 設定で指定する方式ではない。",
         "単位時間当たりの費用が上がっても、実行時間の短縮幅によって総額が減ることがある。",
-        "同時実行の枠は並列に実行できる件数を制御し、単体実行環境の CPU を増やさない。",
-        "メモリ不足がなくても、メモリ削減によって CPU が減り、処理時間が悪化し得る。",
+        "並列処理量を変えても、ひとつの処理に配分される CPU や処理時間の改善にはならない。",
+        "メモリ設定は CPU 資源にも影響し、処理時間が伸びると安くなるとは限らない。",
         "CPU は設定メモリに比例するため、割り当て量を増やして時間が短縮される可能性を測る。"
       ],
       "en": {
@@ -2364,15 +2374,15 @@
         "options": [
           "Change the independently configured CPU setting while leaving memory unchanged.",
           "Compare cost per invocation using allocated memory and billed duration.",
-          "Increase reserved concurrency only to give each individual invocation more CPU.",
-          "Because memory use is low, set memory to its minimum and assume CPU is unaffected.",
+          "Increase reserved concurrency to improve overall parallel throughput and do not remeasure CPU time or cost per call.",
+          "Lower Lambda memory to the minimum and estimate cost from memory without measuring changes in execution duration.",
           "Measure runtime at several memory settings using the same inputs."
         ],
         "rationales": [
           "On-demand Event Functions allocate CPU in proportion to memory rather than by a separate CPU setting.",
           "A higher cost per unit of time can be offset by enough reduction in billed duration.",
-          "The concurrency limit governs how many invocations run in parallel, not an invocation's CPU allocation.",
-          "Even if memory is not exhausted, a reduction can lower CPU capacity and slow processing.",
+          "Changing parallelism does not improve CPU allocation or execution time for an individual invocation.",
+          "Memory allocation affects compute, and slower execution can offset any savings from the smaller allocation.",
           "CPU scales with configured memory, so measure whether extra allocation shortens execution."
         ]
       },
@@ -2485,94 +2495,104 @@
     },
     {
       "id": "B2-43",
-      "task": "3.2",
-      "stem": "調査会社は、3つのアベイラビリティーゾーン（AZ）の EC2 からインターネット上のデータ提供元へ継続的に大容量の接続を行う。現在は全AZが1つのゾーン型 NAT ゲートウェイを経由し、AWS請求ではAZ間転送費が大きい。外部接続とAZ障害時の他AZの継続を維持する。増やす時間料金よりAZ間転送費の削減が大きいことは確認済み。どの設計が適切か。",
+      "stem": "映像配信会社は、AWS 外の配信元から同じ動画を CloudFront で配信している。視聴者は各地域にいて、キャッシュの配信元への出力が重複し、外部事業者が A/B テストで月額ネットワーク費を測った。Origin Shield を使わない場合は配信元転送費が $2,600、使う場合は転送費が $700 で Shield 料金が $400 追加される。視聴者配信費などの共通費用は同じ。動画と動的 API は別の配信元を使う。キャッシュ可能な動画は同一のキーで管理し、動的 API の転送条件は変えられない。どの構成が最も費用を抑えるか。",
       "options": [
-        "各プライベートサブネットを同じ AZ の NAT ゲートウェイに向ける。",
-        "すべての既定経路を S3 ゲートウェイエンドポイントへ送り、一般インターネットの提供元にも接続する。",
-        "NAT ゲートウェイを今の AZ の別サブネットへ移し、全 AZ が引き続き同じゲートウェイを使う。",
-        "パブリックIPのない EC2 の既定経路だけをインターネットゲートウェイに変更する。"
+        "既存のリージョン別キャッシュだけにし、Origin Shield の追加料金を避けながら動画の配信元への取得経路を維持する。",
+        "動画の配信元に Origin Shield を使い、動的 API の設定は変えず、配信元転送費と Shield の料金を合わせて比較する。",
+        "動的 API にだけ Origin Shield を有効にして、キャッシュ可能な動画は今のまま別々の配信元取得を続ける。",
+        "動画キャッシュを停止し、すべての視聴者リクエストを直接同じ配信元へ転送して、キャッシュ階層の運用をやめる。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "各AZの通信が別AZのNATを経由しなくなり、ゲートウェイ単位の時間料金と引き換えにAZ間転送と単一AZ依存を抑える。",
-        "S3 のエンドポイントは任意の提供元へ出る経路にならない。",
-        "同じAZに残るなら他AZからの転送と単一AZ依存を解消しない。",
-        "プライベート IPv4 の EC2 のインターネット接続を確立するには他の設定が必要。既定経路だけで NAT の代わりにはならない。"
+        "追加料金は避けられるが、見積もった配信元転送費は $2,600。二つを合わせた Shield 利用案より高い。",
+        "測定値の合計は $700＋$400＝$1,100。動画に対する重複取得をまとめられ、共通費用を除いた差は月 $1,500。",
+        "測定された削減の対象は動画の重複取得。動的 API の設定を変える条件にも合わない。",
+        "キャッシュがヒットしていた動画まで配信元に取りに行く。重複取得を抑える目的に反する。"
       ],
       "en": {
-        "stem": "A research company continuously transfers large amounts of data from EC2 in three Availability Zones (AZs) to internet data providers. All zones currently route through one zonal NAT gateway, and inter-AZ transfer charges are significant. Preserve external access and continued service in other AZs during a zonal outage. The team has confirmed inter-AZ savings exceed the extra hourly charges. Which design is appropriate?",
+        "stem": "A media company serves the same cacheable video objects from a non-AWS origin through CloudFront. Viewers are geographically distributed, and separate regional caches generate duplicate origin fetches. An A/B trial measured monthly origin egress at $2,600 without Origin Shield versus $700 with Shield, plus $400 for Shield. Viewer delivery and other common charges are unchanged. Video and API use separate origins. Cache keys for the videos are already consistent, and the dynamic API's forwarding cannot change. Which design minimizes cost?",
         "options": [
-          "Route each private subnet through a NAT gateway in its own AZ.",
-          "Send all default traffic to an S3 gateway endpoint, including requests to arbitrary internet providers.",
-          "Move the single NAT gateway to another subnet in its current AZ and continue sharing it across all zones.",
-          "Change only the default route for EC2 instances without public IP addresses to point to an internet gateway."
+          "Keep only the existing regional caches and preserve the origin fetch path without paying for Origin Shield.",
+          "Use Origin Shield for the video origin, preserve the dynamic API settings, and compare combined origin egress and Shield fees.",
+          "Enable Origin Shield only for the dynamic API and leave the cacheable videos on separate origin fetch paths.",
+          "Disable video caching and forward each viewer request to the same origin to simplify the cache hierarchy."
         ],
         "rationales": [
-          "Traffic avoids crossing zones to reach NAT, reducing cross-zone transfer and zonal dependency in exchange for gateway hourly charges.",
-          "The S3 endpoint is not a general internet egress path.",
-          "Keeping one gateway in one AZ does not eliminate other AZs' data transfer or single-zone dependency.",
-          "A default route alone is not a replacement for NAT for IPv4 instances without public addressing."
+          "This avoids the Shield charge but leaves $2,600 of measured origin egress, above the combined Shield design.",
+          "Measured total is $700 plus $400, or $1,100. Consolidating video cache misses saves $1,500 per month before common costs.",
+          "The measured savings came from duplicate video fetches, and this changes forwarding for the API instead.",
+          "This fetches even previously cached objects from the origin and works against the goal of avoiding duplicate transfers."
         ]
       },
+      "task": "3.2",
       "sources": [
         {
-          "title": "NAT ゲートウェイの課金",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "NAT とアベイラビリティーゾーン",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+          "title": "CloudFront Origin Shield",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront pricing",
+          "url": "https://aws.amazon.com/cloudfront/pricing/",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "B2-56",
-      "task": "4.2",
-      "stem": "入札システムは二つの対応 AWS リージョンで読み書きしている。片方のリージョンが停止しても、もう片方では成功応答済みの単一項目書き込みを強整合読み取りで確認したい。利用できる別の対応リージョンにはクライアントからアクセスするテーブルを置かず、合意に必要な役割だけを置きたい。アプリは DynamoDB のトランザクションAPIや TTL を使わない。どの方式か。",
+      "stem": "行政の監査ログを保存する S3 バケットは、別リージョンへのオブジェクト複製を開始済みである。新たにログを受け付けたからといって他リージョンに届いたと見なしてはいけない。特に重要なプレフィックスでは15分以内の複製を目標にし、時間内に届かなかった対象を個別に検知したい。他のプレフィックスに追加料金はかけず、全オブジェクトの15分以内の成功を保証するような説明もしない。どれが適切か。",
       "options": [
-        "二つの DynamoDB テーブルのリージョン間へ定期バックアップをコピーし、アプリに常に最新と扱わせる。",
-        "対象リージョンに独立した二つの DynamoDB テーブルを作り、同じ名前を付ける。",
-        "MRSC グローバルテーブルに二つのレプリカと別リージョンのウィットネスを置く。",
-        "二つのリージョンだけに DynamoDB の結果整合性グローバルテーブルを構成し、ローカルの強整合読み取りを指定して別リージョンの最新書き込みも強制する。"
+        "通常のリージョン間レプリケーションはそのままにし、ソースの S3 Object Created イベントを複製完了の通知として使う。",
+        "全プレフィックスのレプリケーションに RTC を有効にし、その設定がある限りどのオブジェクトも15分以内に完了すると説明する。",
+        "重要なプレフィックスのルールに S3 Replication Time Control とメトリクスを設定し、しきい時間を超えたイベントを監視する。",
+        "S3 Inventory を毎日出力し、複製先の件数が一致していれば15分の目標を満たしたとみなす。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "定期コピーには復旧時点の隔たりがあり、成功済み書き込みの強整合性を保証しない。",
-        "同名でも整合性や複製は有効にならない。",
-        "ウィットネスは複製合意に参加するが読み書きを提供しない。対応するリージョン構成で強整合性を提供する。",
-        "MREC の各リージョンへの伝播は非同期で、ローカルの強整合読み取りは伝播前の更新を可視にしない。"
+        "元バケットに新規作成されたことだけを示す。複製が遅れている場合も完了としてしまう。",
+        "対象を広げるため追加費用を抑える制約に反する。個々のオブジェクトの成功を保証する機能でもない。",
+        "`OperationMissedThreshold` を使って遅れたオブジェクトを特定できる。RTC の時間目標と個別オブジェクトの状態を分けて確認する。",
+        "日次の件数比較では、どのオブジェクトが15分を越えたか、何時に遅れたかの検知はできない。"
       ],
       "en": {
-        "stem": "A bidding system reads and writes in two supported AWS Regions. If one Region becomes unavailable, the other must support strongly consistent reads of acknowledged single-item writes. A third supported Region can participate in agreement, but must not host a client-accessible table replica. The app does not use DynamoDB transactions or TTL. Which design is appropriate?",
+        "stem": "An audit S3 bucket already replicates logs to another Region. Accepting a new object must not be mistaken for completing its replication. For one critical prefix, the team targets replication within 15 minutes and needs to identify individual objects that miss that target. It must not add the feature's charges to other prefixes or promise 15-minute completion for every object. Which design is appropriate?",
         "options": [
-          "Periodically copy DynamoDB backups and treat restored data as always current.",
-          "Create two independent DynamoDB tables and use the same name in each Region.",
-          "Use an MRSC global table with two replicas and a witness in a third Region.",
-          "Set up a two-Region eventual consistency global table and assume a locally strongly consistent read forces the most recent write from the other Region to be visible."
+          "Keep regular Cross-Region Replication and use source Object Created events as proof of completed replication.",
+          "Enable S3 Replication Time Control for every prefix and interpret it as guaranteeing every object's replication within 15 minutes.",
+          "Enable S3 Replication Time Control and metrics on the critical prefix's rule, and monitor events that report missed thresholds.",
+          "Compare daily S3 Inventory reports and infer that the time target was met whenever source and destination counts agree."
         ],
         "rationales": [
-          "Periodic backups introduce a recovery-point gap and do not provide strong reads of acknowledged writes.",
-          "A shared name does not enable replication or a consistency guarantee.",
-          "A witness participates in replication agreement but does not serve reads or writes. A supported configuration provides strong consistency.",
-          "Asynchronous MREC propagation means a local strong read does not make an unreplicated remote write visible."
+          "Object creation proves only that the source accepted the object, not that the replica exists.",
+          "This pays for the feature on more data than needed and overstates it as a per-object time guarantee.",
+          "`OperationMissedThreshold` identifies late objects. Treat the RTC target and each object's replication status separately.",
+          "Daily counts do not reveal which object missed the 15-minute target or when it occurred."
         ]
       },
+      "task": "4.2",
       "sources": [
         {
-          "title": "DynamoDB グローバルテーブルの仕組み",
-          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "DynamoDB MRSC の設計",
-          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/overview.html",
+          "title": "S3 Replication Time Control",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 replication metrics and events",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/repl-metrics.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2677,7 +2697,7 @@
       "stem": "大量の手数料照会を扱う Aurora クラスターで、直近3か月はストレージ I/O が総費用の45%を占める。読み取りと書き込みを減らせず、ノードの実行時間も変えない。予測可能な構成変更として、月間費用を比較する。適切な対応はどれか。",
       "options": [
         "I/O-Optimized の計算・保存費を Standard の I/O 込み費と比較する。",
-        "ストレージの実測量を考慮せず、I/O-Optimized の追加費用は常にゼロと見なす。",
+        "I/O-Optimized の操作単位料金がないことだけを確認し、保存容量とコンピュートの単価の差を比較しない。",
         "Standard を維持し、I/O-Optimized は I/O 操作ごとの追加単価が高い方式だと見なす。",
         "RDS Proxy を追加すれば既存のストレージの全I/O課金がなくなると見なす。"
       ],
@@ -2686,7 +2706,7 @@
       ],
       "rationales": [
         "I/O-Optimized に個別 I/O 課金はないが、インスタンスと保存の単価が高くなる場合がある。I/O 比率が高い本件で有効か比較できる。",
-        "I/O 課金がないことと、コンピューティング・保存の料金が増えないことは別である。",
+        "1操作の追加料金がなくても、DB インスタンスやストレージの料金が違う。合計で比較する必要がある。",
         "I/O-Optimized は個別 I/O 課金をしない方式であり、前提が異なる。",
         "Proxy は接続管理の機能であり、ストレージ方式の料金を無効にしない。"
       ],
@@ -2694,13 +2714,13 @@
         "stem": "Storage I/O made up 45% of an Aurora cluster's charges over three months. The application cannot reduce reads or writes, and node hours will stay the same. The team wants to compare monthly costs for a predictable configuration change. Which action is appropriate?",
         "options": [
           "Compare I/O-Optimized compute and storage against Standard including I/O.",
-          "Ignore actual storage usage and assume I/O-Optimized can have no additional costs.",
+          "Check only that I/O-Optimized has no per-operation charge, without comparing its storage and compute prices.",
           "Keep Standard because I/O-Optimized charges a higher additional amount per operation.",
           "Add RDS Proxy and assume it eliminates all existing storage I/O charges."
         ],
         "rationales": [
           "I/O-Optimized has no separate I/O charges but may have higher compute and storage rates. Comparing them tests the benefit for this I/O-heavy workload.",
-          "No I/O charge does not mean equal compute and storage rates.",
+          "No per-operation charge does not make compute and storage costs identical. Compare full monthly totals.",
           "I/O-Optimized does not bill individual I/O operations.",
           "A proxy manages connections; it does not disable storage pricing."
         ]
@@ -2999,7 +3019,7 @@
       "stem": "工場の品質検査ソフトを EC2 に移す。既存契約はクラウドでの持ち込みを許可するが、物理プロセッサーのソケット単位でライセンスを数え、どのサーバーにソフトを配置したか記録することを求める。OS の更新でインスタンスを停止・起動するとき、指定の物理サーバーを再利用したい。要件を満たす設計はどれか。",
       "options": [
         "EC2 Dedicated Instances を使い、AWS Config に記録したインスタンス ID を物理サーバーの証跡にする。",
-        "EC2 のクラスター配置グループを使い、そのグループ内のインスタンス ID でライセンスを集計する。",
+        "Dedicated Hosts を使ってサーバーを記録するが、自動配置を有効のままにして再起動時のホストは指定しない。",
         "EC2 Dedicated Hosts で配置先のホストを指定し、停止・起動時も同じホストを使うよう設定する。",
         "EC2 Dedicated Instances を対象とする容量予約を作成し、予約 ID を物理サーバーの証跡にする。"
       ],
@@ -3008,7 +3028,7 @@
       ],
       "rationales": [
         "専有されるが、物理ホストを指定したり停止・起動をまたいで再利用したりできない。インスタンス ID は物理ホストの識別子ではない。",
-        "クラスター配置グループは、通信の遅延を抑えるため近接した配置を行う仕組みであり、物理サーバー単位の配置・ソケットの情報を提供しない。",
+        "ライセンスの物理単位は把握できるが、同じホストを再利用する条件にはホストの指定とアフィニティが必要。",
         "Dedicated Hosts ではホストの ID とソケット構成が分かる。配置先を指定でき、ホストアフィニティー（停止・起動時に同じホストを再利用する設定）を使える。AWS Config はホストの構成履歴を記録できる。",
         "専有テナンシーの容量を予約できても、予約 ID は特定の物理サーバーの ID ではない。再起動時に同じホストを指定する手段にもならない。"
       ],
@@ -3016,13 +3036,13 @@
         "stem": "A factory is moving quality-inspection software to EC2. The existing license permits deployment in the cloud, but licenses are counted by physical processor socket and the factory must record which servers run the software. It also wants to use the same designated physical server when it stops and starts an instance for OS updates. Which design meets these requirements?",
         "options": [
           "Use EC2 Dedicated Instances and treat instance IDs recorded by AWS Config as evidence of physical server placement.",
-          "Use an EC2 cluster placement group and count licenses from the instance IDs in that group.",
+          "Use Dedicated Hosts to inventory servers, but leave placement automatic and do not specify affinity for restarts.",
           "Use EC2 Dedicated Hosts, target a specific host, and configure instances to reuse that host after a stop and start.",
           "Create a Capacity Reservation for EC2 Dedicated Instances and use the reservation ID as evidence of physical server placement."
         ],
         "rationales": [
           "Hardware is dedicated, but you cannot target a physical host or reuse a specified host after a stop and start. An instance ID is not a physical host identifier.",
-          "A cluster placement group places instances close to each other for lower network latency. It does not expose physical host placement or socket inventory.",
+          "This helps measure physical licensing but does not ensure reuse of the designated host after stop and start.",
           "Dedicated Hosts provide host IDs and socket information. Use targeted placement and host affinity to reuse a host after a stop and start. AWS Config can record host configuration history.",
           "Capacity can be reserved for dedicated tenancy, but a reservation ID is not a physical server ID and does not bind the instance to one host on restart."
         ]
@@ -3151,35 +3171,35 @@
     },
     {
       "id": "B2-28",
-      "stem": "企業のセキュリティ部門は、AWS Organizations 内の複数アカウントで暗号化の例外を調べている。各アカウントには AWS Config レコーダーがすでに稼働するが、評価ルールの有無はそろっていない。対象リージョンで同じルール群を配布し、新しいメンバーも対象にする。中央チームは結果を一か所で見たいが、今回は修復を自動で実行しない。最も少ない個別運用で要件を満たす構成はどれか。",
+      "stem": "製造グループは、対象 OU にあるメンバーアカウントの 開発ロールが行う EBS ボリュームの `CreateVolume`（IaC を経由しない要求も含む）で、タグ `ProjectTier` の入力を必須にする。値と大文字小文字も中央が承認済みの一覧に揃えたい。現在のタグポリシーを準拠確認に使っており、EBS の該当リソースタイプが強制対象に対応することは検証済みである。他の API や承認された作成を一律に禁止しない。何を組み合わせるか。",
       "options": [
-        "組織の Config アグリゲーターだけを設定し、中央で定義した評価ルールが各メンバーに自動配布されると見なす。",
-        "各アカウントに同じ評価ルールを個別配布し、新しいアカウントを作るたびに運用者が手順で追加し、中央で集計する。",
-        "組織向け Config コンフォーマンスパックで評価ルールを対象リージョンに配布し、組織のアグリゲーターで結果を集約する。",
-        "SCP で暗号化されていない新規作成だけを拒否し、既存設定の調査にも拒否ログだけを使う。"
+        "タグポリシーで `ProjectTier` の書式を報告だけにし、SCP でタグの欠落を拒否する。",
+        "タグポリシーの EBS 強制だけを設定し、タグが無いボリュームも同じポリシーが作成時に拒否するとみなす。",
+        "EBS でタグポリシーの値と表記を強制し、対象のボリューム作成に必要タグが無い場合だけ SCP で拒否する。",
+        "すべての EBS 操作を SCP で拒否して、タグ付けと作成の両方を中央の別アカウントに移す。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "アグリゲーターはソースの構成や評価データを集約するが、メンバーで未配布のルールを作成しない。",
-        "既存アカウントを評価できても、加入時の反映が手作業なので自動化と運用負荷の目標に劣る。",
-        "パックで各アカウントにルール群を揃え、集約は別機能として使う。修復定義は含めず、新規加入のレコーダー準備と展開結果も確認する。",
-        "新規操作の予防と、既存リソースに繰り返し評価をかけることは別。拒否ログに未評価の構成は現れない。"
+        "タグが無い作成は防げるが、存在するタグの値や大文字小文字の不一致は報告だけで、作成を止めない。",
+        "基本ルールは入力済みのタグを検査する。必須タグ設定を IaC のフックと組み合わせても、ここではフックを通らない直接 API 要求が残る。",
+        "書式と有無を別々に強制する。関連する `ec2:CreateVolume` を対象に、要求タグがないときだけ拒否し、両方の条件を個別にテストする。",
+        "違反は防げるが、承認された作成や他の操作も止めてしまう。"
       ],
       "en": {
-        "stem": "A security team audits encryption exceptions across AWS Organizations member accounts. The target accounts run AWS Config recorders, but their evaluation rules differ. The same set of rules must reach the target Regions and future members, with centralized findings and no automatic remediation in this phase. Which design meets the requirements with the least per-account administration?",
+        "stem": "A manufacturing group must require the `ProjectTier` tag on direct developer-role `CreateVolume` requests in member accounts in selected OUs, including requests outside IaC. Values and capitalization must follow a central approved list. Tag policies are already used for compliance reporting, and the EBS resource type supports enforcement. Do not block unrelated APIs or approved volume creation. Which design meets both requirements?",
         "options": [
-          "Configure only an organization Config aggregator and assume that its central evaluation rules are installed in every member.",
-          "Deploy the same rules account by account, add new accounts by runbook, and aggregate centrally.",
-          "Deploy evaluation-only organization Config conformance packs in the target Regions and collect results in an organization aggregator.",
-          "Use an SCP to deny new unencrypted creation and use only denied-request logs to audit existing settings."
+          "Use tag policy reporting for `ProjectTier` formatting and an SCP to deny creation when the tag is missing.",
+          "Enable tag policy enforcement for EBS only and assume it also rejects creation of wholly untagged volumes.",
+          "Enforce tag spelling and values for EBS and use an SCP to deny target volume creation requests missing the required tag.",
+          "Deny all EBS operations by SCP and move both tagging and creation into a central account."
         ],
         "rationales": [
-          "An aggregator collects configuration and compliance data from sources; it does not create missing rules in member accounts.",
-          "This can evaluate existing members, but newly added accounts depend on manual setup.",
-          "The conformance pack deploys the rules and aggregation collects their results separately. Omit remediation and verify that new members have recorders and successful deployments.",
-          "Preventing new operations is different from evaluating existing resources. Denied calls do not show noncompliant resources that were never evaluated."
+          "This blocks missing tags but reports, rather than blocks, incorrectly formatted values.",
+          "Basic rules validate supplied tags. Required-tag reporting combined with an IaC hook still misses the direct API calls in this case.",
+          "Enforce formatting and presence separately. Scope the SCP to relevant `ec2:CreateVolume` requests lacking the tag and test both conditions independently.",
+          "It stops violations by also preventing approved creation and unrelated operations."
         ]
       },
       "task": "2.3",
@@ -3190,13 +3210,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Organization Conformance Packs",
-          "url": "https://docs.aws.amazon.com/config/latest/developerguide/conformance-pack-organization-apis.html",
+          "title": "Tag policy scope and enforcement",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Multi-account multi-Region aggregation",
-          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "title": "Enforcing tags at creation",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples_tagging.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3666,47 +3686,52 @@
     },
     {
       "id": "B2-70",
-      "task": "5.3",
-      "stem": "同一 AWS リージョンで20個の業務アカウントにまたがるサービスを監視する。運用チームが中央アカウントで、選定済みロググループ、メトリクス、トレースをアカウント切替なしに調査したい。元ログをすべて独自の再配信基盤へ複製することは望まない。どの方式か。",
+      "stem": "企業の本番は複数の AWS アカウントとリージョンにあり、ログは CloudWatch Logs に入る。中央運用者は見るだけではなく、新たに取り込む承認済みロググループのデータを監査用リージョンの別アカウントへ複製し、そのコピーに独立した保持期間を適用したい。規制対象外のグループは転送せず、過去ログのコピーは別案件とする。アプリや各グループに個別の転送処理を導入しない構成はどれか。",
       "options": [
-        "中央に CloudWatch のシンクを作り、同じリージョンの業務側からリンクする。",
-        "各アカウントのログだけを S3 へ送って、CloudWatch のメトリクスとトレースも自動で共同調査できると見なす。",
-        "CloudTrail の証跡を作り、サービスのログ・メトリクス・トレースのすべてを置き換える。",
-        "全業務アカウントへ管理者として手動で切り替えて画面を確認する。"
+        "組織の CloudWatch Logs 集約ルールで対象アカウント・リージョン・ロググループを絞り、宛先の独立した保持を設定する。",
+        "CloudWatch の OAM リンクを使い、元リージョンのログを中央から表示し、中央画面の設定でコピーの保持を指定する。",
+        "許可した各ロググループにサブスクリプションフィルターとカスタム転送関数を配布し、各所有者が保守する。",
+        "組織トレイルを監査アカウントで作成し、アプリケーションのログも管理イベントとして保管されるようにする。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "シンクは共有先、リンクは観測データの共有設定。選択したログ、メトリクス、トレースへ中央からアクセスできる。",
-        "ログの保管だけでは別の観測データは共有できない。",
-        "操作監査とアプリの観測データは同じではない。",
-        "切替不要の中央調査にならず、不要に広い権限も与える。"
+        "ログの新規取り込みを宛先に複製し、選択条件を組織で管理する。対象サービスや暗号アクセスを確認し、宛先ロググループの保持を別途管理する。",
+        "閲覧の共有は別の保管コピーを作らない。中央の保持期間を元ログから独立させる目的を満たさない。",
+        "同様の複製を実装できるが、ロググループごとに自作の転送手順を導入しないという制約に反する。",
+        "組織トレイルは AWS API 等の監査用。任意の CloudWatch Logs グループの内容をコピーしない。"
       ],
       "en": {
-        "stem": "Operations monitors a service across 20 workload accounts in one AWS Region. From the central account, the team needs to investigate selected log groups, metrics, and traces without switching accounts. It does not want to copy all source logs through a custom forwarding system. Which design fits?",
+        "stem": "Production spans AWS accounts and Regions and writes to CloudWatch Logs. The audit team needs more than remote viewing: newly ingested events from approved groups must be copied into a separate audit account and Region with independent retention on the copies. Exclude unapproved groups, handle historical backfill separately, and avoid custom forwarding on every application or log group. Which design fits?",
         "options": [
-          "Create a central CloudWatch sink and link source accounts in the same Region.",
-          "Send only logs to S3 and assume metrics and traces will automatically be available for joint CloudWatch investigation.",
-          "Create a CloudTrail trail to replace application logs, metrics, and traces.",
-          "Manually switch into every source account as an administrator to view its console."
+          "Use an organization log centralization rule scoped to source accounts, Regions, and log groups, and set independent destination retention.",
+          "Use CloudWatch OAM links to view source logs centrally and set retention on the supposed copies from the central console.",
+          "Deploy a subscription filter and custom forwarder per approved log group, leaving individual owners to maintain them.",
+          "Create an organization trail in the audit account and use its management events to store application logs."
         ],
         "rationales": [
-          "The sink is the sharing destination; the links define shared telemetry. The central account can access selected logs, metrics, and traces.",
-          "Log storage alone does not share the other telemetry types.",
-          "API auditing is not the same as application telemetry.",
-          "This requires switching and grants unnecessary broad privileges."
+          "Replicate newly ingested events to the destination using centrally managed selections. Verify encryption access and manage retention independently on destination log groups.",
+          "Shared visibility does not create a separate retained copy of the data.",
+          "It can implement a copy but requires the per-group custom forwarding the team wants to avoid.",
+          "An organization trail audits AWS activity. It does not replicate arbitrary CloudWatch log events."
         ]
       },
+      "task": "5.3",
       "sources": [
         {
-          "title": "CloudWatch クロスアカウント観測",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "CloudWatch ソースアカウントのリンク",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account-Setup.html",
+          "title": "CloudWatch Logs cross-account cross-Region centralization",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch cross-account observability",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
           "checked": "2026-12-13"
         }
       ]
