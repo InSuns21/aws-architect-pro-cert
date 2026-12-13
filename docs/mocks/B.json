@@ -2836,46 +2836,56 @@
     {
       "id": "B-39",
       "task": "3.1",
-      "stem": "製造業の月次締めは、指定したアベイラビリティーゾーンの低遅延なデータ処理装置の近くに、特定型の EC2 を20台、必ず起動できる必要がある。計算期間外は同じ型の予約を上限まで開放したい。年単位の約束はできず、利用していない確保枠にも料金が発生することは受け入れられる。最も適切なのはどれか。",
+      "stem": "工場の品質検査ソフトを EC2 に移す。既存契約はクラウドでの持ち込みを許可するが、物理プロセッサーのソケット単位でライセンスを数え、どのサーバーにソフトを配置したか記録することを求める。OS の更新でインスタンスを停止・起動するとき、指定の物理サーバーを再利用したい。要件を満たす設計はどれか。",
       "options": [
-        "リージョン範囲の Reserved Instances だけを購入し、指定 AZ の容量確保として使う。",
-        "Compute Savings Plans だけを購入し、対象 AZ で必ず20台を起動できるとみなす。",
-        "対象 AZ と型を指定して On-Demand Capacity Reservation を取る。",
-        "Spot で価格とキャパシティーの配分を設定し、締め期間中20台の確保を保証する。"
+        "EC2 Dedicated Instances を使い、AWS Config に記録したインスタンス ID を物理サーバーの証跡にする。",
+        "EC2 のクラスター配置グループを使い、そのグループ内のインスタンス ID でライセンスを集計する。",
+        "EC2 Dedicated Hosts で配置先のホストを指定し、停止・起動時も同じホストを使うよう設定する。",
+        "EC2 Dedicated Instances を対象とする容量予約を作成し、予約 ID を物理サーバーの証跡にする。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "リージョン RI は特定 AZ の容量確保ではなく、期間の契約も必要。",
-        "利用料金の割引は、指定 AZ の物理的な起動枠の確保ではない。",
-        "容量の確保と単価の割引を分けて考える。未使用枠にも料金がかかり得るので、処理期間外は予約を維持しない運用を検討する。",
-        "Spot は余剰容量に依存し、中断され得るため厳格な確保条件に合わない。"
+        "専有されるが、物理ホストを指定したり停止・起動をまたいで再利用したりできない。インスタンス ID は物理ホストの識別子ではない。",
+        "クラスター配置グループは、通信の遅延を抑えるため近接した配置を行う仕組みであり、物理サーバー単位の配置・ソケットの情報を提供しない。",
+        "Dedicated Hosts ではホストの ID とソケット構成が分かる。配置先を指定でき、ホストアフィニティー（停止・起動時に同じホストを再利用する設定）を使える。AWS Config はホストの構成履歴を記録できる。",
+        "専有テナンシーの容量を予約できても、予約 ID は特定の物理サーバーの ID ではない。再起動時に同じホストを指定する手段にもならない。"
       ],
       "en": {
-        "stem": "A manufacturer's month-end run must be able to launch 20 instances of a specific EC2 type in the designated Availability Zone close to low-latency data equipment. It wants to release the reservation outside the processing window. It cannot make a year-long commitment and accepts charges for unused reserved capacity. Which choice is MOST appropriate?",
+        "stem": "A factory is moving quality-inspection software to EC2. The existing license permits deployment in the cloud, but licenses are counted by physical processor socket and the factory must record which servers run the software. It also wants to use the same designated physical server when it stops and starts an instance for OS updates. Which design meets these requirements?",
         "options": [
-          "Purchase only Regional Reserved Instances and use them to reserve capacity in the designated AZ.",
-          "Buy Compute Savings Plans only and assume this guarantees 20 launches in the designated AZ.",
-          "Use an On-Demand Capacity Reservation for the required AZ and instance type.",
-          "Use a price-and-capacity-based allocation for Spot and treat it as a guarantee for 20 instances during the run."
+          "Use EC2 Dedicated Instances and treat instance IDs recorded by AWS Config as evidence of physical server placement.",
+          "Use an EC2 cluster placement group and count licenses from the instance IDs in that group.",
+          "Use EC2 Dedicated Hosts, target a specific host, and configure instances to reuse that host after a stop and start.",
+          "Create a Capacity Reservation for EC2 Dedicated Instances and use the reservation ID as evidence of physical server placement."
         ],
         "rationales": [
-          "Regional RIs do not reserve specific AZ capacity and require a term commitment.",
-          "Usage discounts do not reserve physical launch capacity in a particular AZ.",
-          "Capacity guarantees are distinct from discounts. Unused capacity can be billed, so use an operating plan that does not keep it unnecessarily outside the processing window.",
-          "Spot depends on spare capacity and can be interrupted."
+          "Hardware is dedicated, but you cannot target a physical host or reuse a specified host after a stop and start. An instance ID is not a physical host identifier.",
+          "A cluster placement group places instances close to each other for lower network latency. It does not expose physical host placement or socket inventory.",
+          "Dedicated Hosts provide host IDs and socket information. Use targeted placement and host affinity to reuse a host after a stop and start. AWS Config can record host configuration history.",
+          "Capacity can be reserved for dedicated tenancy, but a reservation ID is not a physical server ID and does not bind the instance to one host on restart."
         ]
       },
       "sources": [
         {
-          "title": "EC2 On-Demand Capacity Reservations",
-          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "title": "EC2 Dedicated Hosts でのライセンス持ち込み",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-BYOL.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "容量予約の課金",
-          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html",
+          "title": "EC2 Dedicated Instances と Dedicated Hosts",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 配置グループ",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-groups.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 オンデマンドキャパシティー予約",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3133,51 +3143,56 @@
     {
       "id": "B-41",
       "task": "3.1",
-      "stem": "翻訳会社が x86 の EC2 フリートを AWS Graviton に変えて費用を抑えたい。AWS Compute Optimizer の費用見積もりでは削減が期待できるが、一部の処理はネイティブライブラリとベンダー配布のバイナリを利用する。標準の処理時間を悪化させず、差し戻せるようにする二つの対策はどれか。",
+      "stem": "映像配信会社の EC2 は、今後3年間、同一リージョンの同一インスタンスファミリー（同系統のインスタンス型の集まり）を使う。サイズと OS は変更する可能性がある。常時稼働分は安定している一方、特番時の増加分は予測できない。需要が少ない時間帯に使い切れない契約を避けつつ、常時稼働分に深い割引を得るには、どの二つを組み合わせるべきか。",
       "options": [
-        "CPU 利用率の割合だけが同じなら、処理時間も一件当たりの費用も同じだと見なす。",
-        "x86 用 AMI とベンダーバイナリを維持したまま Graviton に切り替える。",
-        "x86 用 AMI のまま全台のインスタンスタイプだけを Graviton に変える。",
-        "一部の処理を Graviton に移し、単位費用と所要時間を比較する。",
-        "推奨候補の OS とライブラリの arm64 対応を確認する。"
+        "増加分を含む最大時間帯の利用額を基準にし、全時間帯で同じ金額を契約する。",
+        "仮に他リージョンや AWS Fargate へ移す場合に備え、全常時稼働分を Compute Savings Plans で契約する。",
+        "平常時より使用量が多いイベント開催日の平均時間額で契約し、未使用分は次のイベント日まで保持する。",
+        "対象リージョンとファミリーを指定した EC2 Instance Savings Plans を選ぶ。",
+        "時刻ごとの過去の利用額から安定した常時稼働分を見積もり、予測不能な増加分には契約を付けない。"
       ],
       "correct": [
         3,
         4
       ],
       "rationales": [
-        "プロセッサ性能や持続時間、単価を測定しないと単位処理当たりの比較ができない。",
-        "契約を先に確定しても互換性は確保できず、失敗時の費用リスクを増やす。",
-        "命令セットが異なるため、対応した AMI と依存関係の確認が必要。",
-        "同じジョブで価格性能を評価し、互換性や性能の問題を限定できる。",
-        "推奨は検討材料であり、ライブラリの対応やアプリの動作を保証しない。"
+        "最大時間帯に合わせると、需要が低い時間帯で契約を消化できない可能性が高い。",
+        "Compute Savings Plans は条件変更への柔軟性が高い一方、提示されたリージョン・ファミリー固定の条件では一般に EC2 Instance Savings Plans の方が深い割引を得られる。",
+        "Savings Plans は1時間あたりの利用額を契約する。使わなかった枠を後の時間帯に繰り越せない。",
+        "リージョンとファミリーを固定する代わりに深い割引を得られる。同じ条件内でのサイズや OS の変更には引き続き適用される。",
+        "時間別に利用額を見て契約の基準を決める。不定期の上振れはオンデマンド料金などで扱えば、需要が低い時間の過剰な契約を避けやすい。"
       ],
       "en": {
-        "stem": "A translation company wants to lower EC2 fleet costs by migrating from x86 to AWS Graviton. AWS Compute Optimizer estimates savings, but some jobs depend on native libraries and vendor binaries. Preserve typical processing time and keep rollback possible. Which TWO actions are appropriate?",
+        "stem": "A video streaming company will use the same EC2 instance family in one Region for the next three years, but it might change instance sizes and operating systems. Its always-on usage is stable, while demand spikes for special events are unpredictable. Which TWO actions together obtain a deep discount for always-on usage without leaving it with unused commitments in quiet hours?",
         "options": [
-          "Assume equal CPU utilization percentage proves equal processing time and cost per job.",
-          "Switch instance types to Graviton while retaining the x86 AMI and vendor binaries.",
-          "Leave the x86 AMI unchanged and change only the instance type on every node.",
-          "Trial Graviton on a subset and measure unit cost and processing time.",
-          "Check arm64 compatibility of the OS and libraries for recommended candidates."
+          "Set the commitment for every hour at the peak hourly usage cost, including event-driven spikes.",
+          "Cover all always-on usage with a Compute Savings Plan in case the company moves Regions or migrates to AWS Fargate.",
+          "Use the average hourly spend on busy event days for the commitment and carry unused amounts to the next event day.",
+          "Choose an EC2 Instance Savings Plan for the identified Region and instance family.",
+          "Estimate the stable baseline from historical hourly usage and leave unpredictable spikes outside the commitment."
         ],
         "rationales": [
-          "Comparison requires actual throughput, duration, and pricing, not utilization percentage alone.",
-          "Buying first does not improve compatibility and increases financial exposure if migration fails.",
-          "The instruction sets differ, so a compatible AMI and application dependencies are necessary.",
-          "Testing the same jobs measures price/performance and limits the blast radius if compatibility or performance issues arise.",
-          "Recommendations inform the decision but do not guarantee application or library compatibility."
+          "A peak-based amount is likely to leave commitments unused in quieter hours.",
+          "Compute Savings Plans offer more flexibility. For the stated fixed Region and family, EC2 Instance Savings Plans generally offer a deeper discount.",
+          "Savings Plans are hourly spending commitments. Unused commitment does not roll forward to a later hour.",
+          "Fixing the Region and family secures a deeper discount. Eligible usage remains covered if the size or operating system changes within that scope.",
+          "Use hourly usage to size the commitment. Leaving unpredictable usage to On-Demand rates or other suitable purchasing options reduces the risk of overcommitment in quiet hours."
         ]
       },
       "sources": [
         {
-          "title": "Compute Optimizer の EC2 推奨",
-          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html",
+          "title": "Savings Plans の種類",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Compute Optimizer の Graviton 推奨",
-          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/graviton-recommendations.html",
+          "title": "Savings Plans の利用への適用",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 購入方法の判断ガイド",
+          "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ec2-purchasing-options-aws-how-to-choose.html",
           "checked": "2026-12-13"
         }
       ]
