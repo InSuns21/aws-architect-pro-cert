@@ -1,0 +1,563 @@
+{
+  "id": "27",
+  "status": "complete",
+  "summary": "模試Aの前後に、六つの要件パターンから候補を絞る手順を復習します。試験の換算点と練習の正答率、承認と実行、回復目標と検証を混同しないようにします。",
+  "sections": [
+    {
+      "title": "1. 複合要件から決める入口の設計",
+      "body": "最初に、満たせなければ失格になる条件と、候補間の優先順位を分けます。接続先が固定IPかDNS名か、通信が任意のTCPかHTTPかを答えに先立って確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "確認項目",
+              "判断に使う情報"
+            ],
+            [
+              "入口と接続",
+              "入口は利用者が指定する宛先。固定IPを直接使う端末にDNS応答の変更は届かない。TCPを受けるNLBは接続先の負荷を分散する。"
+            ],
+            [
+              "新規接続と既存接続",
+              "AWS Global Acceleratorの標準型は複数リージョンの対応先に新規接続を振り分ける。確立済み接続の状態を別リージョンへ移せるという意味ではない。"
+            ],
+            [
+              "見直し順",
+              "先に通信と障害範囲を確定し、その後で運用負荷と費用を比較。サービス名を覚えているかだけで決めない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "ヒントを開く前に要件だけを分類する",
+          "items": [
+            "外部の工場端末は固定IPv4宛の非HTTP通信のみ可能で、既存端末の設定変更はできない。入口のIPと各リージョンの受信先を別に扱う。",
+            "リージョン切替で新規TCP接続を続けるなら、固定入口と両リージョンの対象ヘルスを持つ方式を選ぶ。接続再試行とバックエンドデータの継続性は別途試す。",
+            "端末がDNSの応答を使えるならRoute 53も候補。DNSをキャッシュする時間、利用者側の再解決と障害検知を評価する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "模試の時間配分は学習用の目安",
+          "text": "模試Aでは最初の135分で一巡し、35分を保留問題、10分を見直しに回す例を試せます。公式の試験時間180分、75問のうち65問が採点対象という仕様と、この練習配分は別です。練習の正答率をAWSの換算点750に置き換えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Global Accelerator＋地域NLB",
+          "固定IPv4、任意TCP、リージョン切替",
+          "既存接続の自動移行ではない",
+          "入口とヘルスチェックの維持",
+          "DNS名のみで十分"
+        ],
+        [
+          "Route 53のフェイルオーバー",
+          "端末がDNSを再解決",
+          "固定IP接続には効かない",
+          "ヘルス確認とTTL管理",
+          "DNS未使用"
+        ]
+      ]
+    },
+    {
+      "title": "2. マルチアカウント：権限と通信経路を別に許可",
+      "body": "VPCはAWS内の論理ネットワークです。IAMロールは誰がAPIを使うかを表し、VPCエンドポイントはどの経路からサービスへ達するかを制御します。両方を求める要件では一方の条件だけでは足りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "境界",
+              "設計上の確認"
+            ],
+            [
+              "S3ゲートウェイエンドポイント",
+              "対象VPCの選んだルートテーブルで同一リージョンのS3へ向ける。別VPCからTransit Gateway越しにこのエンドポイントは共有できない。"
+            ],
+            [
+              "クロスアカウントの書込",
+              "書き手側のIAMロールとS3バケット側に必要な許可を設定する。バケットポリシーで対象ロールとaws:SourceVpceを確認する。"
+            ],
+            [
+              "AWS Organizations",
+              "組織IDは所属を示す条件。指定ロールや承認経路を代用しない。SCPは権限の上限で許可を付与しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "別部門のVPCから中央帳票バケットへ",
+          "items": [
+            "個々の業務VPCで承認済みのルートテーブルにS3ゲートウェイエンドポイントを関連付け、必要なロールとエンドポイントの組み合わせを許可する。",
+            "ポリシーが想定外の運用ロールやAWSサービス連携まで遮断しないか確認する。SSE-KMSを選んだ場合は、必要なキー利用権限も別に点検する。",
+            "オンプレミスからも私設経路で接続する要件が加われば、インターフェイスエンドポイントの配置、DNS、権限および料金を別途比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "経路が通ることと書込を許可されることは別",
+          "text": "既存ロールで承認経路から成功し、同じロールで未承認経路から失敗し、別ロールで同じ経路からも失敗する三つの検証を設計します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "VPCごとのゲートウェイエンドポイント",
+          "同一リージョンのVPC内ワークロード",
+          "関連ルートテーブルとクロスアカウント許可が必要",
+          "対象VPCごとに管理",
+          "オンプレミスなどから直接利用"
+        ],
+        [
+          "S3インターフェイスエンドポイント",
+          "オンプレミス等からの私設アクセスも要件",
+          "DNSと通信経路の設計が必要",
+          "エンドポイント料金とデータ処理",
+          "VPC内S3通信だけでよい"
+        ]
+      ]
+    },
+    {
+      "title": "3. コスト最小化：継続利用と中断可能なピーク",
+      "body": "割引の契約は価格の選択で、実行資源の確保ではありません。毎時間続く使い方と、その時間だけ増えて中断しても再実行できる処理を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "用語",
+              "設計上の判断"
+            ],
+            [
+              "Compute Savings Plans",
+              "対象使用に対する時間当たり金額のコミット。対象のEC2、Fargate、Lambdaなどに適用可能で、未使用分もコミットに伴う負担になる。"
+            ],
+            [
+              "EC2 Instance Savings Plans",
+              "EC2の特定ファミリーとリージョンが軸。LambdaやFargateの利用量をこのプランで割引しようとしない。"
+            ],
+            [
+              "Fargate Spot",
+              "余剰容量を活用するECSの実行選択肢。中断・容量不足があり得る。再実行可能な設計が必要で、許容時間を満たす代替容量を計画する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "日常処理と繁忙時のPDF再作成を分ける",
+          "items": [
+            "実績と今後の計画を突き合わせ、継続が見込める対象利用分だけを割引契約候補にする。",
+            "再開できる追加処理はキューから起動し、中断時の再実行で二重登録しない仕組みを作る。起動実績、中断の発生、滞留を観測する。",
+            "締切を守るために追加分も必ず動かす要件なら、オンデマンドのタスク配置と必要な容量も設計する。Spot不足時の自動切替を無条件には期待しない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "最大時間の利用量をそのままコミットしない",
+          "text": "全ての時間帯で同じ割引額を使い切るとは限りません。繁忙期のピークではなく、負荷の分布と余る固定費を見て決めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Compute Savings Plans",
+          "長期継続する対象支出",
+          "価格契約で容量予約ではない",
+          "使用率とカバレッジを監視",
+          "継続利用が読めない"
+        ],
+        [
+          "Fargate Spot",
+          "キューからやり直せるピーク処理",
+          "中断・不足が起き得る",
+          "再試行と不足時対応",
+          "遅延も中断も許容しない"
+        ]
+      ]
+    },
+    {
+      "title": "4. 移行と災害復旧：データ損失と再開時間を別に評価",
+      "body": "移行は計画して切り替える作業で、災害復旧（DR）は障害下で再開する仕組みです。RTOは許容停止時間、RPOは許容するデータ損失を時間で表した目標です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "評価軸",
+              "確認すること"
+            ],
+            [
+              "RPO",
+              "最後に反映されたデータの時刻と、復旧対象の時刻との差。非同期のコピーでは複製遅延や停止を見込む。"
+            ],
+            [
+              "RTO",
+              "検知、判断、復旧操作、アプリ再接続、整合性確認にかかる時間をあわせる。コピーしただけでは達成しない。"
+            ],
+            [
+              "AWSの機能と利用者の責任",
+              "FSx for NetApp ONTAPとSnapMirrorで別ファイルシステムへ複製できる。昇格、接続切替、書込停止、戻し方と復旧訓練は設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "数十TBのNASをリージョン障害から復旧する",
+          "items": [
+            "利用者が許容する遅れと停止時間を数値にし、最新の復旧点と復旧手順を対にする。",
+            "非同期複製で先に待機先へデータを持たせ、障害時に待機先の書き込みとアプリのNFS接続を切り替える。二重書込みを防ぎ、複製遅延を平常時から測る。",
+            "復元が十分速く許容されるなら低コストのバックアップ復元も検討する。障害時に読めるデータと権限まで実際の訓練で確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "レプリカは独立した履歴バックアップと同じではない",
+          "text": "誤削除や破損が複製される可能性があります。切替を速める複製と、過去に戻れる保持・改変防止を分けて検討します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SnapMirrorによる事前複製",
+          "大容量で障害後の全量復元が間に合わない",
+          "非同期で遅延あり、昇格と接続再設定",
+          "待機資源と回線を維持",
+          "復元時間を十分確保できる"
+        ],
+        [
+          "バックアップとオンデマンド復元",
+          "停止を許容、待機費用を抑える",
+          "復元・再接続時間の実測が要る",
+          "保管とリストア試験",
+          "短いRTOが必須"
+        ]
+      ]
+    },
+    {
+      "title": "5. 運用自動化：変更内容の審査と実行を結び付ける",
+      "body": "IaCはインフラ構成をコードで表します。CloudFormationの変更セットは予定される追加・更新・置換・削除を、本番に反映する前に確認する仕組みです。CI/CDは変更を繰り返し構築・検証し、配備に運ぶ流れです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "段階",
+              "守ること"
+            ],
+            [
+              "計画と審査",
+              "対象リージョンとアカウント、スタック、テンプレート、パラメータ、変更セットを特定し、データを持つ資源の置換や削除を見る。"
+            ],
+            [
+              "承認後の実行",
+              "承認した変更セットを同じ対象へ実行する。別の変更セットを再生成したら、古い承認を流用しない。"
+            ],
+            [
+              "反映後",
+              "リソースの作成成功だけでなく、トラフィックとデータの正常性を検証する。必要に応じて直前の健全な構成へ戻す。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "置換事故を防ぎたい店舗プラットフォーム",
+          "items": [
+            "パイプラインで変更セットを作成し、危険な置換と削除、許容できる停止を確認する。",
+            "明示的な承認後、専用の実行権限で同一の変更セットを適用し、ログから承認・実行を追跡できるようにする。",
+            "承認後の別変更で対象が変わった場合は停止して評価をやり直す。表示だけでは実行時の上限、権限、外部依存の成功を保証しない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "「承認ボタンがある」だけでは不十分",
+          "text": "レビュー対象と実行対象を識別できなければ、別成果物が適用され得ます。反映後の利用可否とロールバックの実行条件も別に定義します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "変更セット作成→承認→同じセット実行",
+          "本番で変更の影響を事前に確認",
+          "実行成功・本番健全性は別",
+          "権限分離と履歴管理",
+          "本番変更を即時に無審査で行う要件"
+        ],
+        [
+          "担当者がテンプレートだけ承認して別手順で適用",
+          "軽量な相談と予備検討",
+          "採用設定や置換見込みが異なる恐れ",
+          "手動作業と証跡の確認",
+          "同一の変更だけを適用したい"
+        ]
+      ]
+    },
+    {
+      "title": "6. AI統合：接続、権限、入力・出力の検査",
+      "body": "生成AIの推論はモデルに入力を与えて出力を得る処理です。Amazon Bedrock Guardrailsは設定した方針で入力や出力を評価します。接続経路を私設にする仕組みや利用権限と分けて判断します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "制御の層",
+              "解決する問題"
+            ],
+            [
+              "Bedrockのランタイム用VPCエンドポイント",
+              "PrivateLinkのインターフェイスエンドポイントを通して対応するランタイムAPIに接続する。対象API、Private DNS、セキュリティグループを確認。"
+            ],
+            [
+              "ガードレールの強制",
+              "対象推論アクションを、承認版を指定しないと明示的に拒否するIAM条件で制御する。公式のbedrock:GuardrailIdentifierは版を含めて指定できる。"
+            ],
+            [
+              "出力の品質とデータ保護",
+              "ガードレールは完全対策ではない。ログへの保存、許可されたデータ範囲、回答品質を別に評価する。モデルや経路の対応差も確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "人事アプリの依頼はインターネットに出さず検査する",
+          "items": [
+            "外への経路を持たないサブネットに、必要なランタイム用の私設経路を設定する。制御プレーン用のエンドポイントだけでは代用しない。",
+            "アプリのロールに対象モデルと必要アクションを許可し、承認済み版の指定を欠く、または別の版を使う呼出しを拒否する。正常と拒否の両経路を確認する。",
+            "入力の機密値やモデル出力をどのログにも無条件に残さない。他の推論経路を追加する際は同等の制御が適用できるか検証する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "模試後は間違えた要件を分類する",
+          "text": "採点後は「私設通信と権限を混同」「必須制約の読み落とし」「設計候補の比較不足」のように誤りを分類し、解説を見ずに要件と棄却理由を言い直します。模試Aと公開レビュー版A2は別教材で、正答率や学習成果が実試験と等価とは言えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "私設ランタイム＋IAMの版強制",
+          "推論経路と内容検査の両方が必須",
+          "対応するアクション・APIと権限を確認",
+          "エンドポイント管理、版と拒否検証",
+          "権限を変えられない既存経路"
+        ],
+        [
+          "アプリ内の指定だけ",
+          "試作で動作を見る",
+          "省略時の強制拒否にならない",
+          "改修ごとに漏れを確認",
+          "全件に版強制が必要"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/27/fixed-ip-regions.svg",
+      "alt": "端末から固定IPv4のGlobal AcceleratorにTCP接続する。Acceleratorの状態判定と設定に基づき、新規接続が地域AまたはBのNLBへ向かう。",
+      "caption": "利用者が接続する固定IPと、リージョンごとのNLBを分けます。新規接続と既存接続の復旧は別です。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/27/approved-s3-path.svg",
+      "alt": "業務AとBはそれぞれのVPCにあるゲートウェイエンドポイントから中央アカウントのS3へ書き込みを行う。中央S3では許可したロールと経路の両方を確認する。",
+      "caption": "各VPCのエンドポイントを関連付け、中央側で実行主体と経路の両方を制約します。",
+      "section": 2
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド：出題形式・採点",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "試験案内：時間・設問数",
+      "url": "https://aws.amazon.com/certification/certified-solutions-architect-professional/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "SAP-C02とSAP-C03の比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "SAP-C03 Task 1.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "Standard accelerators",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "Elastic IP addresses",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html",
+      "checked": "2026-12-13",
+      "task": "1.4"
+    },
+    {
+      "title": "SAP-C03 Task 2.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Gateway endpoints for Amazon S3",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "Controlling access from VPC endpoints with bucket policies",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "SAP-C03 Task 3.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "Compute Savings Plans and Reserved Instances",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "Fargate capacity providers",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "SAP-C03 Task 4.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "FSx for ONTAP FAQ",
+      "url": "https://aws.amazon.com/fsx/netapp-ontap/faqs/",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Replicating data using SnapMirror",
+      "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/scheduled-replication.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "SAP-C03 Task 5.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "Update stacks using change sets",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "View change sets",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets-view.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "SAP-C03 Task 2.5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "Amazon Bedrock VPC interface endpoints",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "Enforcing a specific guardrail during inference",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "組織のSCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "DRの計画",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    }
+  ]
+}
