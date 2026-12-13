@@ -1,0 +1,585 @@
+{
+  "id": "15",
+  "status": "complete",
+  "summary": "複数の分野が混じる問題では、最初に譲れない条件を書き、経路、権限、障害時、費用を一度に判断しないことが大切です。六つの業務例を使って、既習の設計をつなげます。",
+  "sections": [
+    {
+      "title": "1. 共通サービスだけに到達するマルチアカウントネットワーク",
+      "body": "VPCはAWS上の論理ネットワークです。Transit Gateway（TGW）は複数のVPCを接続できますが、すべてのVPCを相互に通す必要はありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続・経路・許可を分ける",
+          "rows": [
+            [
+              "部品",
+              "決めるもの"
+            ],
+            [
+              "AWS RAM（Resource Access Manager）",
+              "別アカウントが共有されたTGWへ自身のVPCを接続する権限。経路を全部許可する設定ではない。"
+            ],
+            [
+              "関連付け（Association）",
+              "TGWへ入ってきた通信がどのTGWルートテーブルで転送判断するか。"
+            ],
+            [
+              "伝播（Propagation）",
+              "各接続からの経路をどのTGWルートテーブルへ載せるか。関連付けとは別。"
+            ],
+            [
+              "VPC側のルートと許可",
+              "VPC内のルートテーブル、セキュリティグループ等で、対象経路とサービスの接続条件を揃える。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：製品A/Bは共通監視・DNSにだけ接続する",
+          "items": [
+            "A/Bの接続は製品用のTGWルート表へ関連付け、共通VPCに向かう経路だけを持たせる。A/Bへの経路を相互に掲載しない。",
+            "共通VPC側の接続を別ルート表へ関連付け、製品A/Bへの戻り経路を入れる。VPC側ルートに戻りも設定。共通VPCが代理ルーターにならないこと、集約デフォルト経路で抜け道を作らないことを確認する。",
+            "A/B→共通は成功、A→BとB→Aは失敗することを試す。名前解決や監視接続に必要なポートだけを許可する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "接続共有が経路の共有を意味するわけではない",
+          "text": "VPC接続を作っても他のすべての経路を許可しません。逆にデフォルト関連付け・伝播を無条件に使うと、分離意図を崩し得ます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "TGWの複数ルート表＋RAM",
+          "多数アカウントで集約・分離・戻りが必要",
+          "表とVPC側ルートの両方",
+          "接続・転送費用と経路検査",
+          "接続したいサービスが1つだけ"
+        ],
+        [
+          "AWS PrivateLink",
+          "特定の対応サービスだけを別VPCから利用",
+          "ネットワーク全体の経路共有ではない",
+          "エンドポイントとDNS",
+          "共通機能が汎用接続を必要"
+        ]
+      ]
+    },
+    {
+      "title": "2. Secrets Manager：一つのシークレットを別アカウントから読む",
+      "body": "シークレットはパスワード等の機密値です。Secrets Managerに保存した値を別アカウントのロールから直接読むには、値の権限と復号する鍵の権限を両方そろえます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこで権限を確認するか",
+          "rows": [
+            [
+              "対象",
+              "必要な許可"
+            ],
+            [
+              "Aのシークレット",
+              "資源ポリシーでBの特定ロールに`secretsmanager:GetSecretValue`を許可し、対象シークレットを限定する。"
+            ],
+            [
+              "AのカスタマーマネージドKMSキー",
+              "キーポリシー側もBのロールに必要な復号操作を許す。クロスアカウントアクセスには既定のAWS管理キーを使用しない。"
+            ],
+            [
+              "Bの専用ロール",
+              "IAMで対象シークレットのGetSecretValueと対象キーのDecryptを許可する。"
+            ],
+            [
+              "通信と更新",
+              "到達できるAPI経路と監査、更新時のアプリ再取得を確認。ポリシーや鍵運用は一つの値だけに絞る。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：AのDB接続情報を、Bのアプリがコピーせず取得",
+          "items": [
+            "Aでカスタマーマネージドキーによる暗号化へ移す。変更に必要な鍵アクセスを確認し、アプリが使うシークレット版を読めることを検証。",
+            "Aの資源ポリシー・キーポリシーとBのIAMを整え、Bのロールのまま対象値だけ取得できることをテスト。付与先のロール識別子を確定する。",
+            "承認外のシークレット・鍵への要求を拒み、ローテーション後もアプリが値を再取得できるか確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "資格の引受け、直接参照、複製は違う",
+          "text": "自分のロールのまま読む要件ではAのロールを引き受ける方式を採りません。別アカウントへ複製する方式は所有とローテーションの責任まで変えます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "資源ポリシー＋別アカウントIAM＋利用者管理鍵",
+          "同一の値を別アカウントから直接取得",
+          "鍵・値の両方を個別許可",
+          "監査とローテーション試験",
+          "部門間の直接参照が禁止"
+        ],
+        [
+          "Aの仲介API／別の値を配布",
+          "直接の資源共有を避ける",
+          "利用側のインターフェースや管理が増える",
+          "仲介の可用性・更新運用",
+          "直接参照以外を採れない"
+        ]
+      ]
+    },
+    {
+      "title": "3. 非同期処理とDR：キューが失われても、入力から再投入",
+      "body": "災害復旧（DR）では、処理を渡すキューの状態が失われても業務を続けられるかを確認します。受付の記録、原本、変換済みの結果は別に残します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "再開時に必要なもの",
+          "rows": [
+            [
+              "情報",
+              "設計の意味"
+            ],
+            [
+              "原本と複製",
+              "S3の元画像と二次リージョンへの非同期複製。複製前の障害で失い得る範囲をRPO（戻せるデータ時点の目標）と照らす。"
+            ],
+            [
+              "処理要求",
+              "SQSキューは同じリージョンの処理連携に使う。元リージョンの未処理キューに依存せず、複製済み原本・処理目録から復旧先キューへ再投入する。"
+            ],
+            [
+              "処理結果と冪等性",
+              "冪等性は同じ作業を繰り返しても成果が重複しない性質。業務ID・原本の論理版で、同じ結果の作業と再実行する作業を識別する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：画像変換を二次リージョンで再開する",
+          "items": [
+            "平時から原本を複製し、どの画像版が復旧先にあるか把握できる目録・照合手順を用意する。S3の通知とキューへの配信は通常側の経路として扱う。",
+            "切替時は複製済み原本と完了記録を照合し、必要な作業を復旧先のSQSに再投入。完了記録が失われた場合も、同じキーに同じ成果を作る、または条件付き書込みで確定させる。",
+            "別リージョンでの開始から受付再開までの時間を測る。通知の再発行や複製のみでキューが自動復旧すると想定せず、再投入の試験と未反映の通知を設ける。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "実行中マーカーを永久に残さない",
+          "text": "処理の取得で実行権を記録する場合は、作業途中で停止した再取得や、成果を書いた直後・完了記録の直前の障害に備えます。完了済みと再実行すべき作業を区別します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "複製済み原本＋復旧先で再投入",
+          "再処理可能で、許容RPOがある",
+          "再投入・冪等性・処理結果の照合",
+          "復旧試験と滞留計算",
+          "未複製の原本損失も一切不可"
+        ],
+        [
+          "複数リージョンで継続受付を設計",
+          "さらに厳しい継続・損失許容量",
+          "台帳の整合・重複排除が必要",
+          "事前容量、経路、費用",
+          "一定時間の復旧を許容し原本から再作成可能"
+        ]
+      ]
+    },
+    {
+      "title": "4. データレイク：行と列を制限し、S3への直接取得を止める",
+      "body": "データレイクは複数のデータを集めて活用する仕組みです。クエリで見える行と列を制限しても、同じファイルを直接読めるなら制限が無効になります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Lake FormationとAthenaで分ける権限",
+          "rows": [
+            [
+              "要素",
+              "何を制御するか"
+            ],
+            [
+              "Lake Formationデータフィルター",
+              "データカタログのテーブルに対し、取得できる行・列を絞る。担当リージョンの行だけ、連絡先の列を除く等。"
+            ],
+            [
+              "Athena",
+              "対応するエンジンでLake Formationの権限を使い、S3上のデータをSQL検索する。機能とエンジン、書込み系操作などの制約を確認。"
+            ],
+            [
+              "元のS3とクエリ結果",
+              "利用者へ元データのS3直接読取や広いKMS権限を渡さない。出力先を利用者・ワークグループ（クエリ実行の管理単位）で分け、共有範囲を検証する。"
+            ],
+            [
+              "既存の広い権限",
+              "Lake Formationの広いSELECT権限やIAM・バケットポリシーで、設計した制約を迂回して直接取得できないか点検する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：地域担当者へ、担当の取引だけ共通表から表示",
+          "items": [
+            "S3の保管先をLake Formationへ登録し、Athenaの対応エンジンで使う。担当ごとに行の地域条件を指定し、表示を許す列を選んだデータフィルターを付ける。",
+            "利用者にはS3原本を直接読む権限を渡さない。地域AではAの対象行だけ、地域BではBの対象行だけが見え、連絡先列や直接ダウンロードは拒否されるか試す。",
+            "クエリ結果にもアクセス制御と保存期間を設定する。抽出や共有を許す場合、誰にどこまで公開するかを別に扱う。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "暗号化だけでは、同じ権限の利用者を行単位で分けられない",
+          "text": "KMSは復号操作の権限を制御します。担当行や列の選択には、クエリ側の一貫した認可と原本への経路の遮断が必要です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "単一表＋データフィルター",
+          "部署別の行・列制限と原本の一元管理",
+          "対応エンジンと広い権限・結果出力を確認",
+          "確認対象とアクセス監査",
+          "物理的なデータ分離が契約条件"
+        ],
+        [
+          "テナント別データを物理分離",
+          "データ保管・鍵・運用も独立",
+          "コピー・更新整合と費用",
+          "データ工程、監査の独立管理",
+          "表コピー禁止・統合検索が要件"
+        ]
+      ]
+    },
+    {
+      "title": "5. Bedrock Guardrails：承認された検査の指定をIAMでも強制",
+      "body": "Guardrailsは生成AIの入出力に対して設定した検査を行う仕組みです。アプリの設定だけで必ず使われるとは限らないため、承認済みの設定を通る条件を権限でも保証します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "許可する経路を限定する",
+          "rows": [
+            [
+              "仕組み",
+              "使う条件"
+            ],
+            [
+              "Guardrailの設定と数値バージョン",
+              "承認した検査を固定する。編集途中のDRAFTや別バージョンを本番で使わせない。"
+            ],
+            [
+              "`bedrock:GuardrailIdentifier`",
+              "公式の条件例に沿って、承認したGuardrailのバージョン付きARNと一致しない場合を明示的Denyにする。指定がない要求も拒否されることを試す。"
+            ],
+            [
+              "ConverseとConverseStream",
+              "対応する推論権限`bedrock:InvokeModel`と`bedrock:InvokeModelWithResponseStream`の両方を制約。通常/ストリーミングの応答と変更時の拒否を別に検証。"
+            ],
+            [
+              "文書・ツールと利用者の権限",
+              "Guardrailsは権限判定や意味の正しさを保証しない。検索前の利用者の認可、利用可能なツール、失敗時の引継ぎも設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：アプリ更新でGuardrail指定が消えても推論を許可しない",
+          "items": [
+            "承認した数値バージョンを選び、対象ロールに許可範囲と、不一致に対する明示的拒否を設定する。アプリから両APIで承認済みバージョンを指定する。",
+            "承認済みなら成功、指定なし・別ID・別の数値版・DRAFTなら失敗と、隔離環境で確認する。別のAllowがあっても拒否が優先する。",
+            "検査設定を更新するときは評価→承認→IAMとアプリを切替し、変更前の版に戻せる手順を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "承認済みのGuardrailだけで情報の取扱いは完結しない",
+          "text": "検査は資料のアクセス制御を代替しません。ベースのモデル権限、データの取得・保管、監査ログを制約し、運用時の例外も管理します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "アプリ指定＋IAMの明示的Deny",
+          "指定漏れや誤った版の推論を拒否",
+          "対象モデル・権限・版の運用",
+          "両API・誤設定の回帰試験",
+          "個別に承認した独立検証だけの環境"
+        ],
+        [
+          "アプリ指定のみ",
+          "簡易な試作や検査の評価",
+          "指定がなくてもIAMが許せば実行可",
+          "コードのテストだけでは不十分",
+          "本番で未承認推論を拒否したい"
+        ]
+      ]
+    },
+    {
+      "title": "6. 運用負荷と費用：応答時間・成果物を変えず2つの費用を下げる",
+      "body": "よい費用削減は、安い構成へ変える前に絶対条件を守ります。画像の保存費用と変換処理の費用は、利用量と料金の発生箇所が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "費用を生む単位",
+          "rows": [
+            [
+              "箇所",
+              "選択と検証"
+            ],
+            [
+              "S3保管",
+              "アクセス時期が不定かつ復元待ち不可なら、S3 Intelligent-Tieringを比較する。即時アクセス層（Frequent、Infrequent、Archive Instant）で運用できるが、待ち時間の出る任意のアーカイブ層は有効にしない。"
+            ],
+            [
+              "Lambda変換",
+              "Arm版の依存ライブラリと実行環境がそろうなら、arm64へ切替を試す。メモリ、実行時間、料金、エラー率、成果ファイルが同等かを測る。"
+            ],
+            [
+              "間接コスト",
+              "再試行、S3要求と転送、監視の費用も測る。処理単価が下がっても総費用が減るとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：大量画像をすぐ読めるまま、保管と変換を安くする",
+          "items": [
+            "ライフサイクル条件と読取の分布を確認。復元待ちが認められないため、必要なときに取得できる層の中で保管費用と監視料金を比較する。",
+            "変換ライブラリ・Lambda Layers・コンテナや拡張のArm対応を調べ、同じ画像組でx86_64とarm64の実行時間、失敗・再試行、変換結果を測る。",
+            "新構成へ一部を段階移行し、成果物・遅延・費用が合格したら拡張する。復元を待つクラスや互換性のない実行環境は採らない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "分野横断の解き方",
+          "text": "最初に絶対条件を一つ書き、候補を消した後、残りに対して権限・障害時・運用費用を比較します。Day 15では特定サービスの暗記ではなく、別々の制約を同じケースで扱います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Intelligent-Tiering＋arm64の実測",
+          "アクセスが不規則で即時、依存関係が対応",
+          "任意アーカイブ・性能・互換性",
+          "試験・監視・請求の継続比較",
+          "x86_64限定のライブラリが必要"
+        ],
+        [
+          "固定クラス＋x86_64最適化",
+          "利用が予測可能またはArm移行不可",
+          "保管と処理の最適化を別に行う",
+          "頻度・メモリ・再試行の確認",
+          "不規則な利用を一律に高費用で保持"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/15/tgw-shared-services.svg",
+      "alt": "製品VPC AとBがTransit Gateway経由で共通VPCへ接続。製品側の経路表に共通VPCへの経路を載せ、共通側には両製品への戻り経路を載せる。製品間ルートは載せない。",
+      "caption": "中央のTGWを共有しても全VPCの相互接続にはしません。両方向のルート表と、共通VPCが中継しないことを確認します。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/15/async-recovery.svg",
+      "alt": "主リージョンのS3原本を二次リージョンのS3へ非同期に複製する。災害時は二次リージョンの原本を照合し、復旧先SQSへ再投入し、変換を重複確定しないように処理する。",
+      "caption": "元キューを取得できなくても、複製済みの原本から作業を再現します。未複製の原本や二重処理は別のリスクです。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "Transit Gatewayの仕組み",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "checked": "2026-12-13",
+      "task": "1.4.1"
+    },
+    {
+      "title": "TGWの分離VPCと共有サービス例",
+      "url": "https://docs.aws.amazon.com/solutions/latest/network-orchestration-aws-transit-gateway/using-and-customizing-route-tables.html",
+      "checked": "2026-12-13",
+      "task": "1.4.1"
+    },
+    {
+      "title": "AWS RAMによるTransit Gateway共有",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html",
+      "checked": "2026-12-13",
+      "task": "2.3.3"
+    },
+    {
+      "title": "AWS PrivateLink",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html",
+      "checked": "2026-12-13",
+      "task": "1.4.1"
+    },
+    {
+      "title": "Secrets Managerのクロスアカウントアクセス",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "Secrets Managerの暗号化",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "Secrets Managerのキー変更",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/manage_update-encryption-key.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMSクロスアカウント許可",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "Amazon S3 レプリケーション",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "S3 イベント通知の宛先",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html",
+      "checked": "2026-12-13",
+      "task": "1.1.1"
+    },
+    {
+      "title": "S3 Inventory",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "SQS Standardの配送保証",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
+      "checked": "2026-12-13",
+      "task": "1.1.1"
+    },
+    {
+      "title": "DynamoDB 条件付き式",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-13",
+      "task": "1.1.1"
+    },
+    {
+      "title": "Lake Formationのデータフィルター",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "Lake Formationのフィルター制約",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering-notes.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "AthenaとLake Formation",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/athena-lf.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "Athenaワークグループ",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/creating-workgroups.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "Bedrock Guardrailsの版指定を強制",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+      "checked": "2026-12-13",
+      "task": "1.2 / 2.5"
+    },
+    {
+      "title": "Bedrock Converse APIでGuardrailを使う",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-converse-api.html",
+      "checked": "2026-12-13",
+      "task": "1.2 / 2.5"
+    },
+    {
+      "title": "S3 Intelligent-Tieringの層",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "S3料金",
+      "url": "https://aws.amazon.com/s3/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "Lambda命令セットの選択",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "Lambda料金",
+      "url": "https://aws.amazon.com/lambda/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.1"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
