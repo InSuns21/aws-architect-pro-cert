@@ -1,0 +1,323 @@
+{
+  "id": "16",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "16-01",
+      "stem": "映像配信会社は障害対応用の EC2 を、指定した AZ とインスタンス種別で確実に起動できるようにしたい。それとは別に、今後リージョンや構成を変える通常の EC2・Fargate 利用について、安定する基礎分の費用を下げたい。緊急用容量は長期購入に固定せず、必要な時期だけ確保する。どの組合せが最適か。",
+      "options": [
+        "Compute Savings Plans だけを購入し、価格割引によって指定 AZ の起動枠も自動的に確保されるとみなす。",
+        "指定リージョン向けのリージョナル Reserved Instances だけを購入し、Fargate と指定 AZ の容量にも適用する。",
+        "障害対応用は必要な AZ・種別の On-Demand Capacity Reservation（起動枠の予約）で確保する。安定した通常利用には保守的な Compute Savings Plans を検討する。",
+        "すべてを Spot で購入し、使えない場合だけ指定 AZ の Spot が空くまで待つ。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Savings Plans は利用料の割引で、EC2 の起動枠を予約しない。",
+        "地域単位の EC2 予約割引は Fargate に適用されず、指定 AZ の起動枠も予約しない。",
+        "必要な容量と支払い上の割引は別々に設計する。費用試算には、未使用の起動枠にも料金が生じ得ることを含める。",
+        "Spot は空き容量を使う仕組みで、障害時に指定条件の起動枠を保証しない。"
+      ],
+      "en": {
+        "stem": "A media company needs assured launch capacity for recovery EC2 instances of a specified type and AZ. Separately, it wants discounts on a steady baseline of ordinary EC2 and Fargate usage that may change Regions and configurations. Reserve recovery capacity only for the period needed rather than buying a long-term commitment for it. Which combination is BEST?",
+        "options": [
+          "Buy only Compute Savings Plans and assume the discount also reserves launch capacity in the specified AZ.",
+          "Buy only Regional Reserved Instances and rely on them for Fargate discounts and capacity in the fixed AZ.",
+          "Reserve recovery capacity in the required AZ and instance type with an On-Demand Capacity Reservation. Use a conservative Compute Savings Plans commitment for the stable ordinary workload.",
+          "Use Spot for all capacity and wait for Spot to be available in the specified AZ."
+        ],
+        "rationales": [
+          "Savings Plans provide a usage discount, not a capacity reservation.",
+          "Regional EC2 RIs do not discount Fargate or reserve physical capacity in an AZ.",
+          "Design capacity assurance independently of billing discounts. Include the cost of any unused reserved capacity in the estimate.",
+          "Spot uses spare capacity and does not assure recovery launches in the required AZ."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans compared with RIs",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "On-Demand capacity reservations",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-02",
+      "stem": "地図変換の EC2 ワーカーは数分ごとに処理位置を保存でき、異なる種別と AZ のインスタンスで動く。常に一定の処理能力を確保しつつ、作業が増えた時間の追加分を安く処理したい。Spot の中断が続いても最小の処理能力とやり直しが保たれる設計はどれか。",
+      "options": [
+        "複数 AZ の Auto Scaling グループで必要最小の On-Demand を確保し、追加分は複数の種類・AZ の Spot 候補から価格と容量を考慮して選ぶ。容量の再調整を有効にし、外部に処理位置を保存して再開する。",
+        "最安の Spot を一種類・一つの AZ に固定し、処理位置はローカルメモリに置く。",
+        "全ワーカーを Spot にし、容量の再調整を有効にすれば基礎分も必ず確保できるとみなす。",
+        "平常時も最大ピーク分を On-Demand で常時確保し、追加分は使わない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "Spot 回収の対象にならない基礎分を保ち、追加分の候補を増やす。再調整は代替起動を試みる機能で、中断や通知の余裕を保証しないため、日頃から復旧可能にする。",
+        "Spot 不足と中断で処理能力を失い、別インスタンスで状態を復元できない。",
+        "再調整は Spot の中断影響を減らすが、処理能力の下限を確約しない。",
+        "中断しない容量は作れるが、追加分を安く使う要件に対して過剰な常時費用になる。"
+      ],
+      "en": {
+        "stem": "EC2 map-processing workers can checkpoint progress every few minutes and run on several instance types and AZs. Keep a stable minimum processing capacity, and handle bursts more cheaply. Which design protects baseline throughput and enables recovery during repeated Spot interruptions?",
+        "options": [
+          "Keep an On-Demand baseline in a multi-AZ Auto Scaling group. Select additional Spot from diverse types and AZs using a price and capacity optimized strategy. Enable Capacity Rebalancing and resume from durable external checkpoints.",
+          "Use the cheapest single Spot type in one AZ and keep checkpoints in process memory.",
+          "Use only Spot and assume Capacity Rebalancing guarantees baseline capacity.",
+          "Maintain peak On-Demand capacity continuously even outside bursts."
+        ],
+        "rationales": [
+          "A baseline protects minimum processing while diversified pools broaden burst capacity. Rebalancing attempts replacement but does not guarantee uninterrupted work or warning time, so keep recoverable checkpoints.",
+          "Spot shortages or interruptions can remove capacity, and an in-memory checkpoint does not survive replacement.",
+          "Rebalancing can mitigate interruption impact but does not guarantee a minimum Spot capacity.",
+          "It avoids Spot interruption but pays for peak capacity continuously instead of optimizing burst costs."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling Capacity Rebalancing",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling price and capacity optimized strategy",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/APIReference/API_InstancesDistribution.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-03",
+      "stem": "会計サービスの EC2 は平日の CPU 使用率が低いが、月末にメモリ使用量が急増する。Compute Optimizer の通常の観測期間は今回の月末負荷を含まない。推奨機種を比較し、処理期限を守りながら適正な機種に変更したい。まず行う二つの対応はどれか。",
+      "options": [
+        "CPU の平均だけを見て最小のインスタンスに直ちに変更する。",
+        "CloudWatch エージェント等の対応方法で EC2 のメモリ指標を収集する。観測期間が月末負荷を含むよう、必要なら Compute Optimizer の拡張インフラストラクチャメトリクスを有効にする。",
+        "EC2 ではメモリ指標が標準で常に取得できると仮定し、追加計測を省く。",
+        "拡張観測を有効にしたらその結果を自動適用し、本番での事前比較は不要とする。",
+        "候補機種で月末相当の負荷を試し、メモリ、待ち時間、処理完了までの時間を現行と比較する。問題がなければ段階的に変更し、戻せるようにする。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "月末のメモリ不足を見逃す。平均値ではピークや締め処理の負荷を評価できない。",
+        "メモリを測り、月末のデータが十分にたまってから推奨を見る。拡張観測は有料であり、存在しない過去データを作らない。",
+        "OS 内のメモリ利用状況は、標準 EC2 指標だけでは取得しない。対応する計測が必要。",
+        "推奨は候補であり、締め処理の時間やアプリのメモリ要件に合うことを保証しない。",
+        "指標から提案された候補が実際の締め処理を支えられるかを確認してから適正化できる。"
+      ],
+      "en": {
+        "stem": "An accounting service runs on EC2 with low weekday CPU utilization and sharp memory spikes at month end. Compute Optimizer's standard lookback does not include the relevant month-end workload. Compare recommendations and rightsize without missing processing deadlines. Which TWO actions should the team take first?",
+        "options": [
+          "Immediately switch to the smallest instance based only on average CPU.",
+          "Collect EC2 memory metrics through a supported path such as the CloudWatch agent. Use enhanced infrastructure metrics if needed so the lookback can include month-end activity.",
+          "Assume EC2 always supplies built-in memory metrics and skip additional instrumentation.",
+          "Automatically apply extended-lookback recommendations without testing.",
+          "Test candidate types with a month-end workload and compare memory, latency, and time to completion with the baseline. Roll out in stages with a rollback path."
+        ],
+        "rationales": [
+          "This misses peak memory use. An average cannot represent the closing workload.",
+          "Collect representative memory data before interpreting recommendations. Enhanced lookback is paid and does not create historical data that was never recorded.",
+          "Guest memory utilization is not included by default in standard EC2 metrics and needs instrumentation.",
+          "Recommendations are candidates, not proof that the sizing meets the workload deadline or memory constraints.",
+          "This validates that metric-based recommendations actually meet the closing workload's requirements before rightsizing."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 metrics analyzed by Compute Optimizer",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enhanced infrastructure metrics",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/enhanced-infrastructure-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-04",
+      "stem": "予約システムは EC2 で二種類のコンポーネントを動かす。HTTP 処理は Arm64 に対応するが、出力を加工するベンダー製バイナリには x86_64 版しかない。サポート対象外のエミュレーションは使えない。既存の応答要件を守りながら、移せる部分から Graviton を使いたい。最適な改修はどれか。",
+      "options": [
+        "実行イメージを変更せず、すべての EC2 を Graviton に置き換える。",
+        "ベンダーの x86_64 バイナリだけを非対応エミュレーターで起動する。",
+        "Graviton へ移行できるコンポーネントも、ベンダーが Arm64 版を出すまで全て移行しない。",
+        "対応する HTTP 処理を Arm64 用の起動イメージと依存物で別に構築し、実負荷を比較して段階的に切り替える。非対応のベンダー処理は x86_64 に残す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "x86_64 用の起動イメージやバイナリを、そのまま Arm64 で起動できない。",
+        "エミュレーションを禁止する条件に反し、性能やサポートも保証できない。",
+        "非対応コンポーネントを分けられる前提で、対応済み部分から費用対効果を改善する要件に合わない。",
+        "マシンの命令セット（CPU が実行できる命令の種類）とソフトウェアをそろえ、移せる部分にだけ Graviton を適用できる。"
+      ],
+      "en": {
+        "stem": "An EC2 booking system has two components. Its HTTP tier supports arm64, but a vendor output-processing binary is available only for x86_64. Unsupported emulation is prohibited. To preserve response requirements while adopting Graviton where possible, which approach is BEST?",
+        "options": [
+          "Replace all instances with Graviton without changing their machine images.",
+          "Run the vendor x86_64 binary under unsupported emulation.",
+          "Defer moving any component until the vendor provides an arm64 build.",
+          "Build the compatible HTTP component with an arm64 machine image and dependencies. Compare real workloads and cut over gradually. Keep the unsupported vendor component on x86_64."
+        ],
+        "rationales": [
+          "An x86_64 machine image or binary does not run unchanged on arm64.",
+          "This violates the emulation restriction and undermines predictable performance or support.",
+          "It fails to pursue improvements in the already compatible component.",
+          "This matches binaries and machine images to their CPU instruction sets and only migrates compatible work."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Troubleshoot EC2 Auto Scaling AMI architecture",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ts-as-ami.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Graviton migration guidance",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/net-graviton.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-05",
+      "stem": "ECS の Fargate サービスは、決まった数のタスクでキューの基礎処理を続ける必要がある。追加タスクは遅れてもよく、停止した作業を再試行できる。基礎分は Spot 不足の影響を受けない構成とし、追加分の費用を抑える。どのキャパシティプロバイダー戦略が最適か。",
+      "options": [
+        "`FARGATE_SPOT` だけを設定し、Spot 不足時は自動的に通常 Fargate へ切り替わるとみなす。",
+        "通常の `FARGATE` の `base` に必要な基礎タスク数を設定し、追加分を `weight` で `FARGATE_SPOT` に割り当てる。中断時の安全な停止と処理の再試行も用意する。",
+        "基礎分を Spot の `base` に指定し、追加分だけを通常 Fargate にする。",
+        "ピーク時に必要なすべてのタスクを常時通常 Fargate で稼働させる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "ECS は Spot 容量を通常 Fargate で自動的に置き換えない。基礎分の配置まで不足し得る。",
+        "`base` は指定の最小分を通常 Fargate に割り当て、`weight` はその後の配分を決める。Spot の追加分は未配置や中断を許容する。",
+        "安くはなるが、守る必要がある基礎分が Spot の不足と中断に依存する。",
+        "基礎分は保てるが、遅延・中断を許容する追加分の費用を抑えない。"
+      ],
+      "en": {
+        "stem": "An ECS Fargate service needs a fixed minimum number of tasks to keep processing its queue. Additional tasks can be delayed and interrupted jobs are retryable. Protect the baseline from Spot scarcity while reducing burst cost. Which capacity provider strategy is BEST?",
+        "options": [
+          "Use only FARGATE_SPOT and assume automatic fallback to regular Fargate during Spot scarcity.",
+          "Set the required base task count on regular FARGATE and assign additional tasks to FARGATE_SPOT through weights. Handle safe shutdown and job reprocessing.",
+          "Set the base on Fargate Spot and use regular Fargate only for extras.",
+          "Keep all peak tasks on regular Fargate at all times."
+        ],
+        "rationales": [
+          "ECS does not automatically replace scarce Fargate Spot with regular Fargate, so even baseline tasks can be unavailable.",
+          "Base assigns the minimum to regular Fargate; weights determine remaining placement. Spot additions must tolerate unavailable capacity or interruption.",
+          "The protected baseline becomes dependent on Spot availability and interruptions.",
+          "It protects the baseline but does not reduce costs for the delay-tolerant burst workload."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Fargate capacity provider strategies",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "16-06",
+      "stem": "保険会社は Amazon Bedrock を二つの用途で使う。毎晩の集計文書は、対応モデルで翌朝までに大量生成できればよい。日中の社内 FAQ は対話中に返す必要があり、公開済みの同じ FAQ と同じ設定版なら全社員に同じ回答を返してよい。個人向けの質問は結果を使い回さない。応答時間と費用を改善する二つの策はどれか。",
+      "options": [
+        "夜間の大量生成を Bedrock バッチ推論へ移す。入出力を S3 に置き、完了時刻と失敗分を監視する。対話処理はその枠に入れない。",
+        "すべての対話要求も夜間バッチに入れる。",
+        "個人向けの回答も、質問文の冒頭だけが同じなら全員の端末へ使い回す。",
+        "FAQ の参照資料や設定版が変わっても、期限なしの同じキャッシュを利用する。",
+        "対話のうち共通化が承認された FAQ だけを対象に、公開資料とモデル・設定の版を含むキーで回答をキャッシュする。未登録・個人向け要求は同期で処理する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "バッチは非同期のため夜間処理に合う。容量や所要時間を試験して締め時刻を確認するが、対話の即時応答は扱わない。",
+        "大量処理はまとめられるが、日中の利用者を待たせるため要件に反する。",
+        "質問の違いと利用者の権限を無視し、個人向け結果を使い回さない条件に反する。",
+        "設定や資料変更後も古い回答を返してしまう。",
+        "共通回答だけを再利用するため、再推論の回数と待ち時間を減らせる。資料や設定変更時は別キーになり、古い結果を誤って返しにくい。"
+      ],
+      "en": {
+        "stem": "An insurer uses Amazon Bedrock for two workloads. Large overnight report generation can use a supported model and finish by morning. Daytime internal FAQ answers must return interactively; all employees may share the same answer for the same published FAQ and configuration version. Do not reuse personalized answers. Which TWO changes improve cost or response time while preserving these constraints?",
+        "options": [
+          "Move overnight generation to Bedrock batch inference with S3 inputs and outputs, and monitor completion time and failures. Keep interactive work separate.",
+          "Queue every interactive request for the nightly batch.",
+          "Share personalized answers across all users whenever the beginning of their question matches.",
+          "Keep the same cache entries forever even when source material or configuration versions change.",
+          "Cache answers only for approved shared FAQs, using keys that include the published source and model/configuration versions. Process misses and personalized requests synchronously."
+        ],
+        "rationales": [
+          "Asynchronous batches suit the overnight workload. Test throughput and completion deadlines; do not use this path for immediate interactive replies.",
+          "Grouping every request violates the daytime latency requirement.",
+          "This ignores differences in question and authorization and violates the restriction on personalized results.",
+          "This can return stale answers after the source or configuration changes.",
+          "Reusing approved shared answers reduces request latency and repeated inference. Changes to source or configuration produce a new key rather than retrieving a stale answer."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock batch inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache caching strategies",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
