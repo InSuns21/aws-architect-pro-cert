@@ -1,0 +1,395 @@
+{
+  "id": "12",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "12-F01",
+      "prompt": "AWS OrganizationsでSCP（メンバーの利用権限の上限）を許可リスト方式で管理する。OU（アカウントのグループ）と対象アカウントがあるAPIを許可していても、組織最上位のルートにそのAPIを許すSCPがなければ使えるか。",
+      "answer": "使えない。最上位のルートから各OUを経て対象アカウントまで、それぞれの階層でSCPの許可が必要。",
+      "distinction": "ある階層で拒否していなくても、許可リストにその操作がない階層があれば通らない。IAMの操作許可も別に必要。",
+      "task": "2.3",
+      "serviceIds": [
+        "S52",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Organizations の SCP 評価",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F02",
+      "prompt": "AWS Organizationsのメンバーアカウントを、CloudTrailの委任管理者（特定サービスの組織管理を任されたアカウント）にした。委任しただけで、そのアカウントのIAM主体に対するSCPの制限は消えるか。",
+      "answer": "消えない。委任管理者にしてもメンバーアカウントであり、適用されるSCPの対象。",
+      "distinction": "Organizationsの管理アカウントそのものと、特定サービスの管理を任されたメンバーアカウントは別。",
+      "task": "2.3",
+      "serviceIds": [
+        "S52",
+        "S55",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Organizations の SCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail の委任管理者",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delegated-administrator.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F03",
+      "prompt": "AWS OrganizationsのRCP（資源への操作を制限するポリシー）で、組織の管理アカウント自身が所有するS3バケットへのアクセスも制限できるか。",
+      "answer": "できない。RCPは管理アカウント内の資源には適用されない。",
+      "distinction": "メンバーアカウント内の対応資源への操作を制限する仕組み。管理アカウントのバケットは、必要なバケットポリシーなどで別に保護する。",
+      "task": "2.3",
+      "serviceIds": [
+        "S52",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Organizations の RCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F04",
+      "prompt": "AWS Control Towerのランディングゾーン4.0（複数アカウントの共通運用基盤）を新規設定した。「必須」と分類されるコントロール（統制規則）は、すべて既定で有効になるか。",
+      "answer": "ならない。4.0では「必須」と分類されたコントロールも既定では適用されず、対象へ必要な設定を有効にする。",
+      "distinction": "コントロールの推奨分類と、実際に有効な統制を混同しない。旧バージョンと挙動が異なる。",
+      "task": "2.3",
+      "serviceIds": [
+        "S53"
+      ],
+      "sources": [
+        {
+          "title": "Control Tower のコントロールと導入方針",
+          "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower v4.0 の変更点",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/key-changes-lz-v4.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F05",
+      "prompt": "Control Towerランディングゾーン4.0で、CloudTrailの集約だけを使う設計を検討する。Control TowerのAWS Config統合を無効にすると、CloudTrail統合も必ず無効になるか。",
+      "answer": "ならない。CloudTrail統合は、AWS Config統合を無効にした構成でも使える。",
+      "distinction": "一部の統合には依存関係がある。たとえば、Config統合を無効にするとSecurity Roles、IAM Identity Center、AWS Backupの統合も無効にする必要がある。",
+      "task": "2.3",
+      "serviceIds": [
+        "S53",
+        "S55",
+        "S56"
+      ],
+      "sources": [
+        {
+          "title": "Control Tower v4.0 の変更点",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/key-changes-lz-v4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control Tower v4.0 の Config 統合比較",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/config-integration-feature-comparison.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F06",
+      "prompt": "Control Towerで、CloudFormationによる資源の作成前に設定を検査し、不適合なら作成させない。どの種類のコントロールか。",
+      "answer": "プロアクティブコントロール（proactive）。CloudFormationフックという作成前の検査で、規則に合わない設定を止める。",
+      "distinction": "すべてのAPI呼び出しに同じ検査がかかるわけではない。検出型は作成後などに不適合を見つける。",
+      "task": "2.3",
+      "serviceIds": [
+        "S53",
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "Control Tower のコントロールと導入方針",
+          "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F07",
+      "prompt": "同じAWS Organizationsに所属する別アカウントに、組織連携を有効にしたAWS RAM（資源共有）で対応資源を共有する。受信側で共有の招待を毎回承認する必要はあるか。",
+      "answer": "ない。同じ組織内で組織共有を有効にしているときは、招待の承認なしで共有される。",
+      "distinction": "組織外への共有に対応する資源を、組織外のアカウントに共有する場合は通常、招待の承認が必要。",
+      "task": "2.3",
+      "serviceIds": [
+        "S54",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "RAM の共有招待",
+          "url": "https://docs.aws.amazon.com/ram/latest/userguide/working-with-shared-invitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F08",
+      "prompt": "同じ組織に入っていない提携企業のアカウントへ、自社VPCのサブネット（ネットワーク内の区画）をAWS RAMで共有したい。組織外共有を有効にすれば共有できるか。",
+      "answer": "できない。VPCのサブネットを共有できるのは、同じAWS Organizationsの参加アカウントなどに限られる。",
+      "distinction": "RAMの組織外共有の設定があっても、個々の資源種別が課す制約はなくならない。",
+      "task": "2.3",
+      "serviceIds": [
+        "S54",
+        "S01",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "RAM の資源共有",
+          "url": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "共有 VPC の所有者と参加者",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F09",
+      "prompt": "中央のネットワーク部門から共有されたVPCサブネットで、アプリ部門が自分のEC2を起動した。アプリ部門は共有サブネットの経路表を変更できるか。",
+      "answer": "できない。共有VPCの経路表は、VPCの所有アカウントが管理する。",
+      "distinction": "参加者は自分のアプリ用資源を作成できるが、ネットワーク全体の設定の所有権までは得ない。",
+      "task": "2.3",
+      "serviceIds": [
+        "S54",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "共有 VPC の所有者と参加者",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F10",
+      "prompt": "AWS RAMでアカウント単位に資源を共有した。利用側のIAMロールに、共有に付いたマネージド権限が認めない操作まで許すことはできるか。",
+      "answer": "できない。利用側のIAMポリシーで許可しても、共有に付いたマネージド権限で認める範囲を超えられない。",
+      "distinction": "共有する側が利用可能な操作の範囲を決め、利用側では誰がその操作を行えるかを絞る。",
+      "task": "2.3",
+      "serviceIds": [
+        "S54",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "RAM の共有権限",
+          "url": "https://docs.aws.amazon.com/ram/latest/userguide/working-with-sharing-create.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F11",
+      "prompt": "CloudTrailの組織証跡（組織全体のAPI操作などを記録する設定）が、通常のメンバーアカウントに表示された。そのアカウントの管理者は、組織証跡を自分のアカウントだけで変更や削除できるか。",
+      "answer": "できない。変更・削除は組織の管理アカウントか、CloudTrailの委任管理者が行う。",
+      "distinction": "見えることは管理できることを意味しない。メンバーが自分で作った証跡とは別。",
+      "task": "2.3",
+      "serviceIds": [
+        "S55",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "CloudTrail の組織証跡",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F12",
+      "prompt": "CloudTrailの組織証跡を中央S3へ出力した。組織の管理アカウントでCloudTrailのイベント履歴を開けば、メンバーアカウントのイベントも同じ画面に出るか。",
+      "answer": "出ない。組織証跡が中央に集めた記録は、出力先などを使って確認する。",
+      "distinction": "イベント履歴（そのアカウントで確認する履歴）と、組織証跡の集約ログを混同しない。",
+      "task": "2.3",
+      "serviceIds": [
+        "S55",
+        "S52",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudTrail の組織証跡",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F13",
+      "prompt": "AWS Configの組織アグリゲーター（構成・ルール評価の集約ビュー）を作った。元アカウントの対象リージョンでConfigが未設定でも、自動で構成の記録が始まるか。",
+      "answer": "始まらない。元アカウント・リージョン側でAWS Configを有効にし、対象の記録を生成する必要がある。",
+      "distinction": "アグリゲーターは記録や準拠状況をまとめて参照する機能で、記録の開始やルール配布の機能ではない。",
+      "task": "2.3",
+      "serviceIds": [
+        "S56"
+      ],
+      "sources": [
+        {
+          "title": "AWS Config の集約設定と元アカウントの許可",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregated-add-authorization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F14",
+      "prompt": "GuardDutyの基礎的な脅威検出を始めたい。自前でCloudTrail証跡やVPCフローログの出力をまだ設定していないと、基礎データの分析は始まらないか。",
+      "answer": "いいえ。GuardDutyはCloudTrailの管理イベントなど、基礎データを独自の経路で取得して分析する。",
+      "distinction": "GuardDutyの検出を有効にしても、監査用ログが長期保存されるわけではない。ログの収集・保持は別途設定する。",
+      "task": "2.3",
+      "serviceIds": [
+        "S49",
+        "S55",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "GuardDuty の基礎データソース",
+          "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F15",
+      "prompt": "Lambda関数のレイヤー（関数に追加する共通コードのまとまり）に含めた外部ライブラリの既知の脆弱性を調べたい。Inspectorの何を使うか。",
+      "answer": "Amazon InspectorのLambda標準スキャン。関数やレイヤーに加えた依存パッケージの既知の脆弱性を調べる。",
+      "distinction": "利用者の操作などから脅威を検出するGuardDutyや、関数の自作コードを調べるLambdaコードスキャンとは対象が異なる。",
+      "task": "2.3",
+      "serviceIds": [
+        "S50",
+        "S15",
+        "S49"
+      ],
+      "sources": [
+        {
+          "title": "Inspector の Lambda 標準スキャン",
+          "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning_resources_lambda.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F16",
+      "prompt": "GuardDutyとInspectorを使う複数アカウントで、検出結果と設定の準拠状況を一か所で確認したい。既存の検出サービスを止めず、結果を取り込んで確認する仕組みは何か。",
+      "answer": "AWS Security Hub CSPM。統合した検出サービスの結果に加え、セキュリティ設定のチェック結果を集約する。",
+      "distinction": "InspectorやGuardDutyが担う調査を置き換えるのではない。検出元のサービスと、結果を確認する仕組みは別。",
+      "task": "2.3",
+      "serviceIds": [
+        "S51",
+        "S50",
+        "S49"
+      ],
+      "sources": [
+        {
+          "title": "Security Hub CSPM の概要",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F17",
+      "prompt": "Amazon Security Lakeで、異なるAWSサービスから集めたセキュリティログを同じ項目体系で分析したい。AWSの対応ソースを、どの共通形式に変換するか。",
+      "answer": "OCSF。セキュリティイベントを共通の意味・項目で記述する規格。",
+      "distinction": "Parquetは列ごとに効率よく保存するファイル形式。OCSFは各列やイベントが何を意味するかを揃える。",
+      "task": "2.3",
+      "serviceIds": [
+        "S94"
+      ],
+      "sources": [
+        {
+          "title": "Security Lake の用語と形式",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/service-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F18",
+      "prompt": "Amazon Security Lakeの複数リージョン分のログを、一つの指定リージョンでまとめて分析したい。各リージョンからデータを複製する集約先を何と呼ぶか。",
+      "answer": "ロールアップリージョン（rollup Region）。指定した提供元リージョンからSecurity Lakeデータを集約する。",
+      "distinction": "あるリージョンでSecurity Lakeを有効化することだけでは、他リージョンのデータまで自動で集約されない。",
+      "task": "2.3",
+      "serviceIds": [
+        "S94"
+      ],
+      "sources": [
+        {
+          "title": "Security Lake の用語と形式",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/service-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Lake の複数リージョン管理",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/manage-regions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F19",
+      "prompt": "Amazon Security Lakeのデータを、別アカウントの分析担当者がAthenaで直接SQL検索したい。購読者（subscriber）はどのアクセス方式にするか。",
+      "answer": "クエリアクセス。共有されたLake FormationのテーブルをAthenaから参照する。",
+      "distinction": "データアクセスはS3のファイルを読み取って別の仕組みで処理する用途。Athenaで共有テーブルに問い合わせる用途とは異なる。",
+      "task": "2.3",
+      "serviceIds": [
+        "S94",
+        "S35",
+        "S36"
+      ],
+      "sources": [
+        {
+          "title": "Security Lake の利用側アクセス方式",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-F20",
+      "prompt": "Security Hub CSPMで重大な検出結果が出たら、外部の修復処理（Systems Manager Automationなど）を起動したい。検出結果の分類変更だけでなく、実処理へ渡す仕組みは何か。",
+      "answer": "Amazon EventBridgeルール。検出結果イベントを条件に照合し、処理先を起動する。",
+      "distinction": "Security Hub CSPMの自動化ルールは、検出結果の重要度や対応状態の更新・抑制に使う。外部の修復処理の呼び出しとは別。",
+      "task": "2.3",
+      "serviceIds": [
+        "S51",
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "Security Hub CSPM の自動化",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/automations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
