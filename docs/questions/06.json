@@ -1,0 +1,358 @@
+{
+  "id": "06",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "06-01",
+      "stem": "支払サービスは社内データセンターから AWS の複数 VPC へ通信する。拠点側ルーターから AWS の中継点までは、プライベート IP で IPsec 暗号化する。インターネット経由は禁止で、Direct Connect の接続場所一か所が失われても通信を維持したい。既存の Transit Gateway（複数ネットワークを結ぶ中継点）を使う構成はどれか。",
+      "options": [
+        "一か所の Direct Connect 接続に仮想インターフェイスを二つ作り、それぞれでプライベート IP の VPN を使う。",
+        "別々の接続場所に Direct Connect を用意し、MACsec だけで暗号化する。",
+        "異なる接続場所と機器に Direct Connect を分散し、転送用の transit VIF を Direct Connect Gateway 経由で Transit Gateway へ接続する。この回線を下に使い、プライベート IP の Site-to-Site VPN を張る。各経路の切替も確認する。",
+        "Direct Connect を主経路とし、障害時にはインターネット経由の Site-to-Site VPN へ自動で切り替える。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "論理的な接続が二つあっても、物理回線と接続場所が共通なので一か所の障害で両方を失う。",
+        "MACsec は対応する Ethernet 接続区間の保護。拠点側ルーターから Transit Gateway までプライベート IP の IPsec を張る要件とは異なる。",
+        "物理経路を分けて接続場所の障害に備え、Transit Gateway と拠点側機器の間を IPsec で保護する。VPN の外側の IP アドレスにもプライベート IP を使える。",
+        "代替経路は作れるが、障害時にインターネットを使わない条件に反する。"
+      ],
+      "en": {
+        "stem": "A payments service reaches several AWS VPCs from its data center. Encrypt traffic with IPsec over private IP addresses between the customer routers and the AWS transit point. The internet is prohibited, and traffic must survive loss of one Direct Connect location. Which design uses the existing Transit Gateway?",
+        "options": [
+          "Create two virtual interfaces on a single Direct Connect connection and use a private-IP VPN for each.",
+          "Use separate Direct Connect locations and encrypt only with MACsec.",
+          "Use diverse Direct Connect locations and devices with transit VIFs through a Direct Connect gateway to Transit Gateway. Run private-IP Site-to-Site VPN over that transport and test failover across the paths.",
+          "Use Direct Connect as primary and fail over to internet-based Site-to-Site VPN."
+        ],
+        "rationales": [
+          "Logical separation does not remove the shared physical connection and location.",
+          "MACsec protects the supported Ethernet link; it does not implement the required private-IP IPsec tunnel from the data center router to Transit Gateway.",
+          "Diverse physical paths handle loss of a location, while IPsec protects the path from the customer gateway to Transit Gateway. The tunnel's outer addresses can be private IPs.",
+          "It creates a backup path but violates the no-internet requirement during failover."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Direct Connect Resiliency Toolkit",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Private IP VPN over Direct Connect",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "MACsec for Direct Connect",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-02",
+      "stem": "設計会社は Transit Gateway を通じて、二台の拠点側ルーターから Site-to-Site VPN で VPC 群へ接続する。どちらかのルーターを失っても通信を継続したい。平時は多数の独立した通信を同じ宛先へ送り、どちらのルーターの経路も帯域確保に使いたい。ルーターは経路情報を交換する BGP に対応し、同じ自律システム番号（ASN）を使う。最適な設定はどれか。",
+      "options": [
+        "両ルーターの VPN を BGP の動的経路にし、同じ宛先を同等の経路属性で広告する。Transit Gateway の VPN ECMP（等コストの複数経路を使う機能）を有効にする。",
+        "二台から同じ経路を広告するが、片方の AS_PATH を長くして優先度を下げる。",
+        "静的経路だけを設定し、Transit Gateway が BGP なしで VPN ECMP を行うようにする。",
+        "二つのトンネルを一台のルーターに集約する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "同等の経路は複数の通信に使え、経路が取り下げられれば残った経路が使われる。一本の通信の速度が二経路の合計になるわけではない。拠点側でも同等経路と切替を検証する。",
+        "片側を待機にする方法にはなるが、通常時から同等経路として両方を使う条件を満たさない。",
+        "Transit Gateway の VPN ECMP は動的経路が必要。静的経路で同等に分散する想定は成立しない。",
+        "トンネル障害には備えられても、共通のルーターを失うと両経路を使えない。"
+      ],
+      "en": {
+        "stem": "A design company connects its VPCs through Transit Gateway and Site-to-Site VPN from two customer routers. Traffic must continue if either router fails. During normal operation, many independent flows go to the same destination and should use paths through both routers for aggregate bandwidth. Both routers support BGP and use the same autonomous system number (ASN). Which configuration is BEST?",
+        "options": [
+          "Use BGP dynamic routing on VPNs for both routers and advertise identical prefixes with equal path attributes. Enable VPN ECMP on Transit Gateway.",
+          "Advertise the same routes but prepend the AS path on one router to make it less preferred.",
+          "Configure only static routes and rely on Transit Gateway VPN ECMP without BGP.",
+          "Place both VPN tunnels on one customer router."
+        ],
+        "rationales": [
+          "Equal-cost paths can serve multiple flows. When a route is withdrawn, remaining paths can carry traffic. One flow does not gain the sum of both paths' bandwidth; verify equal-cost behavior and failover on the customer side.",
+          "This can create a standby path, but does not use both paths as equal-cost routes in normal operation.",
+          "Transit Gateway VPN ECMP requires dynamic routing. Static routes do not implement the equal-cost VPN design.",
+          "Two tunnels can protect against tunnel failure but share a single customer-router failure point."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway VPN ECMP configuration",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/create-tgw.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Site-to-Site VPN routing options",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNRoutingTypes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-03",
+      "stem": "レンタカー会社は、社内 DNS が `corp.example` を管理し、AWS の Route 53 プライベートホストゾーンが `cloud.example` を管理する。拠点側と VPC は専用経路でつながっている。ゾーンデータを複製せず、両側から相手側の名前を引けるようにする。DNS の接続口は一つの AZ の障害に備える。必要な二つの設定はどれか。",
+      "options": [
+        "社内 DNS から VPC 内蔵の名前解決アドレスへ直接すべての問い合わせを転送する。",
+        "異なる AZ に IP を持つ Resolver の受信用エンドポイントを作る。その VPC に非公開ゾーンを関連付け、社内 DNS から `cloud.example` の問い合わせだけをその IP 群に送る。",
+        "AWS と社内の全問い合わせをお互いの DNS へ転送し、同じ既定ルールを設定する。",
+        "異なる AZ に IP を持つ Resolver の送信用エンドポイントを作る。`corp.example` を社内 DNS へ渡す転送ルールを、問い合わせを出す VPC に関連付ける。",
+        "`cloud.example` を公開ホストゾーンに複製し、社内名も同じ公開ゾーンへ登録する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "VPC 内蔵のアドレスを拠点から直接使う構成ではなく、拠点から入る問い合わせには受信用の Resolver エンドポイントを使う。",
+        "社内から AWS へ入る問い合わせを受け、VPC に関連付けた非公開ゾーンのレコードを引ける。",
+        "担当していない名前が両側を循環する恐れがある。相手側が担当する名前だけを条件付きで渡す。",
+        "VPC の Resolver が該当の名前だけを送信用エンドポイントから社内 DNS へ転送する。経路と DNS 通信の許可も両向きに確認する。 通常の DNS なら UDP・TCP の 53 番を必要な送信元と宛先の間に許可する。",
+        "非公開の名前を公開し、ゾーンを複製しないという条件にも反する。"
+      ],
+      "en": {
+        "stem": "A rental company hosts corp.example on its on-premises DNS and cloud.example in a Route 53 private hosted zone. Private connectivity exists between the data center and VPC. Each side must resolve names hosted by the other without copying zone data. DNS entry points must tolerate one AZ failure. Which TWO configurations are required?",
+        "options": [
+          "Forward all on-premises DNS requests directly to the VPC's built-in resolver IP.",
+          "Create a Resolver inbound endpoint with IPs in different AZs. Associate the private hosted zone with the endpoint VPC, and conditionally forward cloud.example from on premises to its IPs.",
+          "Forward all queries on both sides to the other DNS system using mutually configured default rules.",
+          "Create a Resolver outbound endpoint with IPs in different AZs. Associate a rule forwarding corp.example to on-premises DNS with the querying VPCs.",
+          "Copy cloud.example into a public hosted zone and publish on-premises records there as well."
+        ],
+        "rationales": [
+          "On-premises clients should use Resolver inbound endpoints rather than the VPC's built-in resolver IP directly.",
+          "The inbound endpoint receives on-premises queries and resolves records in the private zone associated with its VPC.",
+          "Unowned names can loop between the two resolvers. Forward only the namespaces handled by the other side.",
+          "Resolver forwards matching queries through the outbound endpoint to on-premises DNS. Confirm routing and DNS traffic permissions in both directions. For standard DNS, allow UDP and TCP port 53 where needed.",
+          "This publishes private names and violates the requirement not to copy zone data."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Resolving queries between VPCs and on-premises networks",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Inbound and outbound Resolver endpoints",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-04",
+      "stem": "出版社は社内 NFS ファイル共有の数十 TB を S3 へ移す。移行中も書き込みが続くため、初回コピーの後に変更分を何度か取り込み、切替直前に短時間だけ書き込みを止めて最終同期する。移行後に社内からマウントできる共有は不要で、各ファイルを S3 オブジェクトとして使う。転送用スクリプトを運用しない構成はどれか。",
+      "options": [
+        "S3 File Gateway を導入するが、既存 NFS のファイルをコピーせず、共有に接続するだけで取り込む。",
+        "AWS Transfer Family で SFTP サーバーを作り、既存 NFS から自動で差分が送られるようにする。",
+        "AWS Storage Gateway の Volume Gateway を使い、ブロックボリュームをそのままファイル別 S3 オブジェクトとして利用する。",
+        "社内に AWS DataSync エージェントを用意し、NFS を転送元、S3 を転送先にする。初回の後は変更分をコピーする設定で実行し、書き込み停止後に最終同期と検証を行う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "File Gateway は S3 に対応する新たな共有を提供する。既存 NFS 内のデータを自動で読み出して同期する機能ではない。",
+        "Transfer Family は SFTP などの入出力口を提供する。NFS を読み取って移行の差分を管理するものではない。",
+        "ボリュームはブロック単位の装置として扱うもので、ファイル一つずつを読み取れる S3 オブジェクトにはならない。",
+        "DataSync は NFS から S3 への管理された転送や変更検出を提供する。最後に書き込みを止めると、作業中に新たな変更が入り続ける状態を避けられる。"
+      ],
+      "en": {
+        "stem": "A publisher is migrating tens of terabytes from an on-premises NFS share to S3. Writes continue during migration, so it needs an initial copy, repeated transfer of changes, and a short write freeze for final synchronization. No on-premises mount is needed afterward; use each file as an S3 object. Which design avoids operating custom transfer scripts?",
+        "options": [
+          "Deploy S3 File Gateway and attach to its new share, expecting it to ingest the existing NFS files without copying.",
+          "Create an AWS Transfer Family SFTP server and expect it to pull changes automatically from the existing NFS share.",
+          "Use Storage Gateway Volume Gateway and consume the block volume directly as individual S3 file objects.",
+          "Deploy an AWS DataSync agent on premises with NFS as source and S3 as destination. Run changed-only transfers after the initial copy, then perform a final transfer and verification after freezing writes."
+        ],
+        "rationales": [
+          "File Gateway provides a new S3-backed share. It does not automatically discover and synchronize the files on an unrelated NFS server.",
+          "Transfer Family provides a managed protocol endpoint such as SFTP, not an NFS migration crawler with incremental transfer management.",
+          "A block volume is not exposed as separately usable S3 objects for each file.",
+          "DataSync manages transfer and change detection between NFS and S3. A final write freeze prevents changes from continuing during the final pass."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync NFS source location",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-nfs-location.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync transfer options",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is Amazon S3 File Gateway?",
+          "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transfer Family overview",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-05",
+      "stem": "工場は既存の EC2 ベースの品質検査を、工場内から出せない画像とともに工場敷地内で動かす必要がある。工場 LAN との低遅延な通信が必須で、EC2 の運用手順と親リージョンの VPC をできるだけ維持する。親リージョンとのサービスリンクは確保できる。どの構成が最適か。",
+      "options": [
+        "最寄りの AWS Local Zone で EC2 を起動する。工場側と専用回線を敷き、画像をその Local Zone に送る。",
+        "工場に AWS Outposts ラックを置き、親リージョンの VPC を拡張したサブネットで EC2 を動かす。ローカルゲートウェイ（工場 LAN への出入口）を通じて現場の設備と通信し、画像は工場内に留める。",
+        "工場所有の一般サーバーに EKS Anywhere を導入し、既存の EC2 用イメージを変更せず EC2 インスタンスとして動かす。",
+        "通常のリージョンに EC2 を置き、工場の画像を暗号化してアップロードする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "Local Zone は利用者に近い AWS の拠点だが工場敷地内ではなく、画像を外に出さない条件を満たさない。",
+        "工場内に EC2 の処理場所を置きながら、親リージョンの VPC を拡張できる。ローカルゲートウェイの通信と、AWS 管理用のサービスリンクは役割が違う。",
+        "EKS Anywhere は管理対象の Kubernetes クラスターを拠点で運用する方式。工場内に EC2 インスタンスを提供する仕組みではない。",
+        "暗号化は通信を保護するが、画像を工場外へ出さないという制約は満たさない。"
+      ],
+      "en": {
+        "stem": "A factory must run an existing EC2-based inspection application on the factory premises alongside images that cannot leave the site. It needs low-latency access to the plant LAN and wants to retain EC2 operating procedures and the parent Region VPC. A service link to the Region is available. Which design is BEST?",
+        "options": [
+          "Launch EC2 in the nearest AWS Local Zone and send the images there over a dedicated connection.",
+          "Install an AWS Outposts rack at the factory and run EC2 in Outpost subnets that extend the parent Region VPC. Use its local gateway to reach the plant LAN and keep images onsite.",
+          "Install EKS Anywhere on factory-owned servers and boot the unchanged EC2 images as EC2 instances.",
+          "Run EC2 in the regular Region and upload encrypted plant images."
+        ],
+        "rationales": [
+          "A Local Zone is an AWS location near users, not on the factory premises. Sending images there violates the locality requirement.",
+          "This places EC2 compute at the factory while extending the parent Region VPC. The local gateway carries access to the plant LAN, while the service link serves a different role for AWS management.",
+          "EKS Anywhere provides Kubernetes on customer infrastructure, not EC2 instance hosting on site.",
+          "Encryption protects the transfer but does not keep images on the premises."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How AWS Outposts works",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Outposts local gateways",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/outposts-local-gateways.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Local Zones?",
+          "url": "https://docs.aws.amazon.com/local-zones/latest/ug/what-is-aws-local-zones.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS Anywhere",
+          "url": "https://anywhere.eks.amazonaws.com/docs/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "06-06",
+      "stem": "製造会社は社内 ActiveMQ を管理サービスへ移行する。既存の Java クライアントは JMS（Java のメッセージ送受信 API）を使い、接続設定は変更できるが、送受信の実装は交換しない。移行後は VPN でつながる拠点と VPC からだけ接続し、一つの AZ の障害で接続が切れても別のブローカーへ再接続したい。要件を満たす二つの対応はどれか。",
+      "options": [
+        "Amazon MQ for ActiveMQ を、公開しないアクティブ／スタンバイ構成で作る。必要なクライアント経路と TLS 通信だけを許可する。",
+        "Amazon SQS へ直接切り替え、既存の ActiveMQ JMS 接続 URL に SQS のキュー URL を入れる。",
+        "Amazon MQ for ActiveMQ を単一インスタンスで公開し、接続元の IP 制限だけを追加する。",
+        "Amazon MQ for RabbitMQ のクラスターを作成し、ActiveMQ の JMS クライアントは接続先だけを変更する。",
+        "クライアントの ActiveMQ Failover Transport を設定し、二つの TLS 接続先を登録する。移行前にブローカー切替と再接続、切断時の送受信の扱いを確認する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ActiveMQ の方式を維持しながら、異なる AZ の稼働系・待機系を使える。公開せず、接続元からの経路とセキュリティグループなどの許可を整える。",
+        "SQS の API は ActiveMQ の通信口ではない。接続 URL の変更だけでは既存のクライアントを置き換えられない。",
+        "接続元を絞っても公開しない条件を満たさず、単一インスタンスは別 AZ の待機系を提供しない。",
+        "複数 AZ に配置できることと ActiveMQ クライアントとの互換性は別で、URL を変えるだけでブローカー実装の違いを吸収できない。",
+        "クライアントが接続断を検知したとき、もう一方へ再接続できる。再接続と、処理中メッセージが必ず無重複になることは別なので、切断試験で確認する。"
+      ],
+      "en": {
+        "stem": "A manufacturer is moving its on-premises ActiveMQ broker to a managed service. Existing Java clients use JMS and can change connection settings but not replace messaging code. After migration, connect only from a VPC and sites linked by VPN. Clients must reconnect to the other broker after losing a broker in one AZ. Which TWO actions meet these requirements?",
+        "options": [
+          "Deploy a private Amazon MQ for ActiveMQ active/standby broker. Permit only required client paths and TLS traffic.",
+          "Switch directly to Amazon SQS and put its queue URL into the existing ActiveMQ JMS connection URL.",
+          "Create a public single-instance Amazon MQ for ActiveMQ broker and restrict client source IPs.",
+          "Deploy an Amazon MQ for RabbitMQ cluster and change only the destination URL of the existing ActiveMQ JMS clients.",
+          "Configure the ActiveMQ clients' Failover Transport with both TLS broker endpoints. Test broker failover, reconnection, and messaging behavior during the interruption before migration."
+        ],
+        "rationales": [
+          "It retains ActiveMQ compatibility and provides active and standby brokers in different AZs. Keep the broker private and configure routes and network permissions from approved clients.",
+          "The SQS API is not an ActiveMQ broker endpoint. A URL change alone does not make the existing client compatible.",
+          "Source-IP restrictions do not make the public endpoint private, and a single instance does not provide a standby in another AZ.",
+          "Multi-AZ deployment and ActiveMQ client compatibility are separate concerns. A URL change does not make the broker implementations interchangeable.",
+          "Clients can reconnect to the other broker after a connection loss. Reconnection does not itself guarantee exactly-once handling of in-flight messages, so test interruption behavior."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon MQ ActiveMQ deployment options",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon MQ ActiveMQ best practices",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/best-practices-activemq.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon MQ migration guide",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/migration-guide/concept-chapter-about.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
