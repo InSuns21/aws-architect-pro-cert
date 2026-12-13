@@ -1,0 +1,330 @@
+{
+  "id": "S26",
+  "status": "sample",
+  "overview": "Amazon EFSは、複数のLinux環境で同じディレクトリを共有できる管理型のファイルシステムです。接続の入口、誰にどのファイルを見せるか、どれだけの障害に備えるかを別に選びます。",
+  "understanding": [
+    "Amazon EFS はLinuxなどからNFSで共有する伸縮型ファイルシステム。複数サーバーで同じファイルを参照できる。",
+    "接続経路にはVPC内のマウントターゲットと、IAM/TLSを使うAWS同一リージョンのEFS Endpointsがある。ネットワーク・IAM・POSIXが別の判定。",
+    "RegionalとOne Zoneは保存の障害範囲、ストレージクラスはアクセス頻度、スループット方式はデータを運べる速さの選択。"
+  ],
+  "memorization": [
+    "NFSv4.0/4.1をサポートする。一般的なマウントターゲットはTCP 2049。",
+    "Regional EFSは一つのVPCの一つのAZにマウントターゲットを最大一つ置く。One ZoneはファイルシステムのAZに一つ。",
+    "EFS Endpointsは同一リージョンのAWS計算資源から443、対応mount helper v4.0.0以降、TLSとIAM、専用権限が必要。",
+    "アクセスポイントはアプリ用のルートディレクトリと、必要に応じて強制する利用者ID/グループIDを設定する。ネットワーク許可やIAMを置き換えない。",
+    "IAMのClientMount、ClientWrite、ClientRootAccessは用途が異なる。設定なしのマウントターゲット経由の既定ポリシーは匿名許可。",
+    "Regional/One Zoneは耐障害範囲。Standard、IA、Archiveは温度の異なるデータの層で、対応範囲・最低課金等が異なる。",
+    "スループットはElastic、Provisioned、Burstingの方式を区別。BurstingはStandardの保管容量に応じる基礎量とクレジット。",
+    "EFSレプリケーションは非同期。初回同期と最終同期時刻を確認。複製と過去版バックアップは別。",
+    "Amazon EFSはLambdaの対応する共有ファイルの選択肢。S3 Filesを含めて同じファイル種別・同期条件とはみなさない。"
+  ],
+  "comparisons": [
+    "EFS対EBS：複数Linuxクライアントの共有ファイルはEFS、EC2向けのブロックはEBS。Multi-AttachはEFSの共有ファイルシステムではない。",
+    "EFS対S3／S3 Files：オブジェクトを主に扱うならS3 API、S3とのファイル・オブジェクト連携にはS3 Filesの同期仕様を確認。EFSはファイル共有を中心。",
+    "EFS対FSx for Windows File Server：SMB/Active DirectoryやWindows固有の共有要件を確認。",
+    "マウントターゲット対EFS Endpoints：2049のVPC経路と、AWS同一リージョンの443・IAM/TLS経路。"
+  ],
+  "cases": [
+    "複数AZの図面処理：Regional EFS、各利用AZのマウントターゲット、クライアントから2049の接続制限、アクセスポイントで作業範囲を絞る。",
+    "チームごとの隔離：アクセスポイント、強制するPOSIX認証情報、IAMのアクセスポイント条件を合わせ、マウント直・別ユーザー・書込みをテストする。",
+    "復旧：Regionalの複数AZと非同期複製、過去版のバックアップを別に用意し、復旧先のマウントと処理を実測。"
+  ],
+  "pitfalls": [
+    "アクセスポイントを作成してもマウントの経路は生えず、ネットワークの許可やIAMは別。",
+    "Regional EFSでも利用者が別AZのマウントターゲットへ接続すれば故障範囲や費用を確認する。",
+    "セキュリティグループでNFSを許可してもIAMの強制やPOSIXの書込み権限は自動で得られない。",
+    "One Zoneをバックアップしただけでは、単一AZ喪失時に稼働したまま切り替わらない。",
+    "スループット方式変更やアーカイブは読み方・費用の実測に基づく。頻繁に読む低遅延要件を落とさない。",
+    "複製先の状態を同期の完了、バックアップの復元、アプリの再開と同一視しない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "基本の仕組みと責任範囲",
+      "body": "複数のLinuxワーカーが同じファイルを読み書きするなら、OSで見える共有ファイルの要件を先に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続から書込みまで",
+          "rows": [
+            [
+              "層",
+              "判断"
+            ],
+            [
+              "ファイル共有（NFS）",
+              "ネットワーク越しにフォルダー・ファイルとしてアクセスする方式。Amazon EFSは対応クライアントからのNFSを提供する。"
+            ],
+            [
+              "マウントターゲット",
+              "VPC内のネットワーク入口。そのVPCや経路のあるネットワークから、セキュリティグループ等で接続を許可して利用する。"
+            ],
+            [
+              "EFS Endpoints",
+              "AWS内の同一リージョンで、対応クライアントがVPC接続を別に作らず443で利用できる経路。IAM・TLS・専用の権限が必須。オンプレや他リージョンはこの経路非対応。"
+            ],
+            [
+              "アクセスポイントとPOSIX",
+              "アプリへ見せるディレクトリと、必要に応じて利用者・グループ番号を固定する。POSIXはここではLinuxのファイルにある所有者・グループ・読書き権限の取り決め。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "要件から候補を選ぶ",
+          "items": [
+            "サーバーを入れ替えても同じディレクトリを共有するならEFSを比較する。データ交換の中心がオブジェクトAPIならS3、WindowsのSMBならFSx for Windows File Serverも検討する。",
+            "同じVPCにアプリがあるならマウントターゲットを基本とし、同一リージョンの別VPC・別アカウントからならEFS Endpointsの対応・出口経路・IAMを比較する。特定サービスの統合が対応する方法は個別に確認する。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "暗記：入口・権限・保存範囲",
+      "body": "マウントできること、ファイルを変更できること、AZに障害が起きても使えることを混同しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "確認できる九つの仕様",
+          "rows": [
+            [
+              "項目",
+              "覚える違い"
+            ],
+            [
+              "NFSの方式",
+              "NFSv4.0/4.1をサポートする。一般的なマウントターゲットはTCP 2049。"
+            ],
+            [
+              "AZと入口",
+              "Regional EFSは一つのVPCの一つのAZにマウントターゲットを最大一つ置く。One ZoneはファイルシステムのAZに一つ。"
+            ],
+            [
+              "別VPCの入口",
+              "EFS Endpointsは同一リージョンのAWS計算資源から443、対応mount helper v4.0.0以降、TLSとIAM、専用権限が必要。"
+            ],
+            [
+              "アクセスポイント",
+              "アクセスポイントはアプリ用のルートディレクトリと、必要に応じて強制する利用者ID/グループIDを設定する。ネットワーク許可やIAMを置き換えない。"
+            ],
+            [
+              "IAM",
+              "IAMのClientMount、ClientWrite、ClientRootAccessは用途が異なる。設定なしのマウントターゲット経由の既定ポリシーは匿名許可。"
+            ],
+            [
+              "保存範囲と階層",
+              "Regional/One Zoneは耐障害範囲。Standard、IA、Archiveは温度の異なるデータの層で、対応範囲・最低課金等が異なる。"
+            ],
+            [
+              "スループット",
+              "スループットはElastic、Provisioned、Burstingの方式を区別。BurstingはStandardの保管容量に応じる基礎量とクレジット。"
+            ],
+            [
+              "複製",
+              "EFSレプリケーションは非同期。初回同期と最終同期時刻を確認。複製と過去版バックアップは別。"
+            ],
+            [
+              "Lambda",
+              "Amazon EFSはLambdaの対応する共有ファイルの選択肢。S3 Filesを含めて同じファイル種別・同期条件とはみなさない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "匿名許可と認証",
+          "text": "マウントターゲットで既定のファイルシステムポリシーを使うと、接続可能なクライアントにはIAMでの識別を要求しない。EFS Endpointsではこの匿名利用は不可。アクセス経路・IAM・ファイル権限を検証する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "比較：保存媒体とネットワーク入口",
+      "body": "同じ『ファイルを置く』でも、ブロック、ファイル、オブジェクトでアプリの操作と料金が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選び分け表",
+          "rows": [
+            [
+              "候補",
+              "要件",
+              "制約",
+              "費用・運用"
+            ],
+            [
+              "Amazon EFS／Amazon EBS",
+              "複数のLinuxクライアントで共有／EC2のブロック装置",
+              "EBS Multi-Attachは対応構成や共用の書込みを調整する仕組みが必要で、単体でNFSにならない",
+              "EFSは容量が伸縮。EBSは容量や性能を設計。両方ともバックアップを考える"
+            ],
+            [
+              "EFS／S3 API・S3 Files",
+              "共有ファイル／オブジェクトまたはS3と同期するファイル利用",
+              "S3 Filesは接続や同期の規約を持つ。EFSと同じ正本・更新可視性と決めつけない",
+              "アクセス・変更の経路と扱う量を測る"
+            ],
+            [
+              "EFS／FSx for Windows File Server",
+              "Linux向けNFS／WindowsのSMB（共有通信方式）やActive Directory",
+              "プロトコル、利用者認証、クライアントの要件を優先",
+              "OS・認証とバックアップの運用を比較"
+            ],
+            [
+              "マウントターゲット／EFS Endpoints",
+              "最寄りのVPC入口／同一リージョンの別ネットワークからのIAM接続",
+              "2049と443、緩い既定設定と必須IAM/TLSの違い。後者はMax I/O非対応",
+              "入口自体に追加料金なし。後者をVPCからNAT経由で使えばNAT料が生じ得る"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：共有・隔離・復旧",
+      "body": "実際に書ける人と、異常でも使える場所を業務条件から決めます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：複数AZでメディアを処理",
+          "items": [
+            "Regional EFSを選び、処理ワーカーが稼働する各AZにマウントターゲットを設ける。NFSの受信を用途の合うクライアントのセキュリティグループへ絞る。",
+            "読み取り量の振れが大きければElasticを候補にし、予測可能な量ならProvisionedも比較する。保存だけが安く見える場合も低頻度層のアクセス・移行・最低課金を確認。",
+            "一つのAZを使わない試験で、残りのクライアントがそのAZの入口でマウントできること、競合時に同じファイルを壊さない設計を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "ケース2：チームごとに同じ共有を分離",
+          "items": [
+            "チーム専用アクセスポイントにルートディレクトリと必要な利用者・グループを設定。ファイルシステムポリシーで想定のロールと入口を限定する。",
+            "読み取りしか要らないロールには書込みを許さない。直接マウントや別のアクセスポイントからのアクセスも試し、ファイル上の権限を確認する。",
+            "AZ障害への備えと、利用者の誤削除やリージョン障害への備えを別にする。複製は最終同期時刻を監視し、独立したバックアップで選んだ過去時点の復元を練習する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "誤認と試験の落とし穴",
+      "body": "接続、アクセス許可、可用性、バックアップを一つの設定で済ませないようにします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "判断の見落とし",
+          "items": [
+            "アクセスポイントを作成してもマウントの経路は生えず、ネットワークの許可やIAMは別。",
+            "Regional EFSでも利用者が別AZのマウントターゲットへ接続すれば故障範囲や費用を確認する。",
+            "セキュリティグループでNFSを許可してもIAMの強制やPOSIXの書込み権限は自動で得られない。",
+            "One Zoneをバックアップしただけでは、単一AZ喪失時に稼働したまま切り替わらない。",
+            "スループット方式変更やアーカイブは読み方・費用の実測に基づく。頻繁に読む低遅延要件を落とさない。",
+            "複製先の状態を同期の完了、バックアップの復元、アプリの再開と同一視しない。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "note",
+          "title": "公式範囲との接続",
+          "text": "SAP-C03 1.5.5ではアクセスの仕方と性能を基に保存方式を選ぶ。3.4では保管・データベース費用も扱う。EFSの接続方法は同じサービス名でも差があるため現行資料を確認する。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "公式クラウド設計範囲",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式試験のストレージ範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFSとネットワーク経路",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/efs-networking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "マウントターゲット",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/accessing-fs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFSアクセスポイント",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IAMとファイルシステム権限",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/iam-access-control-nfs-efs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFS性能とスループット",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFS保管クラス",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/efs-storage-classes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFSライフサイクル管理",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFSレプリケーション",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/efs-replication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LambdaとEFS",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-efs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LambdaとS3 Files",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-mounting-lambda.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3 Filesの同期",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-synchronization.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EBS Multi-Attach",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FSx for Windows File Server",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Backupの復元テスト",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EFSのネットワーク許可",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/network-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EFS料金",
+      "url": "https://aws.amazon.com/efs/pricing/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
