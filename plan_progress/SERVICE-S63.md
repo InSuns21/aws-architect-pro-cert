@@ -24,6 +24,8 @@
 
 ## 再開チェックポイント（2026-12-13 JST）
 
-- Claim #447、exact `3f7015dd827eca6639417b9bb27a1f38216c26bf` Validate 49084647985成功、main `9bc04192f1bd84b07aefab1292f9f8627c8eb27c` にマージ。sample本文と公式アイコン図は枝 `content/service-s63@66147235545dc1a9b85a8bcf34854e9443e1f6a6`。
+- Claim #447、exact `3f7015dd827eca6639417b9bb27a1f38216c26bf` Validate 49084647985成功、main `9bc04192f1bd84b07aefab1292f9f8627c8eb27c` にマージ。sample本文と公式アイコン図は枝 `content/service-s63@1b73836f2735a6c5a18ea70795736af7ec16cbe0`。
 - 7節、2ケース、暗記7、11公式資料。転送元・先とエージェント条件、Basic/Enhanced、差分と全体検証、対象一覧/アーカイブ制約、権限とメタデータ、料金を公式資料で照合。完了には実Chromium/CIとPagesの確認が必要。
 - FLASH-06 連携候補（元は未編集）：アカウント・組合せごとのエージェント、複数エージェントと可用性の違い、全体検証と対象範囲、POSIXとWindowsメタデータ。
+
+- 最新AGENTSの比較前ルールを反映し、4節で読者の役割・現状・条件・比較の目的を表の前に補った。検証Draft #460 が同一本文の候補、最新head `c8adbda097c07463219719606df444b9f3cf51a2`。
