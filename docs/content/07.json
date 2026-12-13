@@ -1,0 +1,543 @@
+{
+  "id": "07",
+  "status": "complete",
+  "summary": "Day32のアドレス、経路、フィルターの基礎を使い、複数VPC・複数アカウント・複数リージョンで、必要な相手だけに接続し、障害時にも設計どおりに切り替える。ネットワーク到達性、アプリの認可、検査、データの復旧は別々に判断する。",
+  "sections": [
+    {
+      "title": "1. VPC間接続：ネットワーク全体か、指定サービスだけか（1.4.1）",
+      "body": "例：買収先から物流APIだけを非公開で使わせたい。両社のVPCは同じIPv4の範囲を使っており、全面変更には半年かかる。必要なのはVPC全体を結ぶことではなく、一つのサービスへの到達性だ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎から設計への橋渡し",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "VPC／CIDR",
+              "VPCはAWS内の仮想ネットワーク。CIDRは10.0.0.0/16のようにIPアドレスの範囲を示す表記。"
+            ],
+            [
+              "ピアリング（Peering）",
+              "二つのVPCを直接結ぶ。AとB、BとCを結んでも、AからBを経由してCへは届かない。"
+            ],
+            [
+              "接続点（Endpoint）",
+              "利用側のVPCに置く私設の入口。PrivateLinkでは利用者は相手のアドレス空間全体ではなく、この入口へ通信する。"
+            ],
+            [
+              "経路の伝播（Route propagation）",
+              "接続先が知らせた宛先を、中継点の経路表に反映すること。アクセス許可ではない。"
+            ],
+            [
+              "セキュリティグループ・名前解決",
+              "接続ルールと名前からIPを調べる仕組み。Day32の基礎では個々のVPCでの扱い、本講義では別のVPCやリージョンへの到達条件を扱う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "要件から選ぶ順番",
+          "items": [
+            "接続相手が一つのサービスなら、提供側で Network Load Balancer（NLB、TCPなどを振り分ける負荷分散装置）を指定したエンドポイントサービスを作る。利用側は自分のVPC内にインターフェイスエンドポイントを作る。",
+            "提供側で許可するAWSの主体と接続承認を確認し、利用側のセキュリティグループ（接続ルール）を対象に絞る。アプリ自体の認証・認可も別途必要。AZ（リージョン内で分離された設備群）をまたぐ障害に備え、入口と提供側の配置を両方試す。",
+            "多数のVPC間で双方向のネットワーク通信が必要になったら、先にアドレス重複を解消して Transit Gateway を検討する。アプリ群の呼び出しをIAMで細かく制御する要件なら VPC Lattice と比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "接続できることと使ってよいことは別",
+          "text": "VPC Lattice の AWS_IAM 認証では、利用者ロールと、サービスネットワーク・サービスに設けた関連する認可ポリシーを確認する。上位の明示拒否は個別サービスの許可で覆せない。PrivateLinkの入口を作っても相手側からVPC全体へ新規接続を始められるわけではない。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "VPC Peering",
+          "少数の重複しないVPCを直接つなぐ",
+          "推移的接続なし、重複CIDR不可",
+          "中継サービス不要。接続ごとにルート管理",
+          "多数のVPCを介した接続"
+        ],
+        [
+          "AWS Transit Gateway",
+          "多くのVPCや拠点を中継点に集約",
+          "重複CIDRをそのまま経路にできない",
+          "複数経路表で分離。接続・転送の費用",
+          "API一つだけの公開"
+        ],
+        [
+          "AWS PrivateLink",
+          "指定APIだけ、相手のCIDRが重複",
+          "提供側の接続許可、利用側の入口、対応プロトコル",
+          "入口の時間・処理量を確認",
+          "任意の相手ホストへ双方向通信"
+        ],
+        [
+          "Amazon VPC Lattice",
+          "許可したアプリ間通信を統一",
+          "対応するサービスや接続方式を確認",
+          "アプリ単位の認可と観測を中央化",
+          "任意ネットワーク全体の接続"
+        ]
+      ]
+    },
+    {
+      "title": "2. Cloud WAN：所属先を決め、必要な経路だけ共有（1.4.1・1.4.2）",
+      "body": "例：国内工場と海外倉庫の本番・検証を分けたまま、両方が共通の監査受付に届く必要がある。中央の管理者がどの接続をどこへ入れるか決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの設計単位",
+          "rows": [
+            [
+              "用語",
+              "意味・判断"
+            ],
+            [
+              "コアネットワークとエッジ",
+              "複数リージョンの接続を一つの管理方針で扱う。エッジは各対象リージョンの中継点。"
+            ],
+            [
+              "セグメント",
+              "独立した経路の区画。例：prod、dev、audit。単にVPCに名前を付ける機能ではない。"
+            ],
+            [
+              "アタッチメント",
+              "VPCや拠点と中継網の接続。接続ポリシーの条件を使い、所属セグメントを選ぶ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "分離してから必要な接続を足す",
+          "items": [
+            "まず本番・検証・監査で経路を分ける。接続のタグ Env=prod などを中央のアタッチメントポリシーで評価し、タグの付与・変更権限も制御する。初見のタグや接続にどう対処するか決める。",
+            "監査受付を専用のVPCに置き、監査セグメントと本番・検証を個別に共有する。入口の細かい制御は監査側のセキュリティグループとアプリ認可でも行う。share は既定では双方向に経路を知らせるため、同意してよい経路範囲を監査側も確認。必要なら接続の条件やルートフィルター、業務側の通信許可を別途組み合わせる。",
+            "ポリシー変更前後の経路表で本番⇔監査、検証⇔監査の往復と、本番⇔検証の拒否を別々に試す。共有セグメントと共有したことだけで、第三の区画へ意図どおり転送されると想定しない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "手動で置いた経路を共有したいとき",
+          "text": "attachment-route モードで共有するのは直接のアタッチメント経路。手動の静的経路や別セグメントから受け取った経路は自動で再共有されない。必要な側に明示して設定し、広い範囲での適用前に影響を確認する。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Cloud WAN＋セグメント",
+          "多リージョンで共通の中継方針",
+          "所属と経路共有は別。実際の経路差分を確認",
+          "一か所で管理しやすいが、誤設定の影響が広い",
+          "小規模で地域間接続がない"
+        ],
+        [
+          "Transit Gatewayの経路表",
+          "一リージョンの独立した通信区画",
+          "リージョンを増やしたら中継点間も管理",
+          "既存の経路・接続を活用",
+          "組織全体で一つの方針を自動適用したい"
+        ]
+      ]
+    },
+    {
+      "title": "3. IPAMとIPv6：調査、暫定接続、恒久移行（1.4.2・1.4.4）",
+      "body": "例：買収した複数AWSアカウントで既存CIDRを変えられない。まず重複箇所を発見し、新しく作るVPCから重ならない範囲へ移したい。旧IPv4サービスへの接続も当面続く。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "IPv4の棚卸しと移行",
+          "rows": [
+            [
+              "手段",
+              "使う条件",
+              "間違えやすい点"
+            ],
+            [
+              "Amazon VPC IP Address Manager（IPAM）",
+              "AWS Organizationsと統合し、委任管理アカウントで既存範囲を監視。新しい範囲はプールから配る",
+              "監視はアドレスや経路を自動で変更しない。委任先のメンバーアカウントと運用リージョンを確認。"
+            ],
+            [
+              "スコープとプール",
+              "スコープは一つのアドレス空間、プールはその空間の割当用の範囲。未接続の独立網なら別スコープで同じ範囲を使える",
+              "後で相互接続する計画を隠さない。スコープの分離は通信時の重複を直さない。"
+            ],
+            [
+              "Private NAT＋重複しない転送用の範囲",
+              "相手向けに見せる送信元を明確にし、重複を避ける公式構成が要件に合う場合の暫定策",
+              "NATは通信上のアドレスを変換する。重複CIDRを単にTransit Gatewayへ追加するだけではなく、宛先を一意にする構成と対称な戻り経路も必要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "IPv6を段階導入する",
+          "items": [
+            "既存アプリがIPv4前提なら、まず両方を使えるデュアルスタックで始める。DNSのA（IPv4）とAAAA（IPv6）、接続元・先の両方、IPv6向けルートとフィルターを検証する。",
+            "IPv6の外向きだけを許すには、インターネット向け公開IPv6からの ::/0 を外向き専用インターネットゲートウェイへ送る。これはIPv4をIPv6へ変換しない。",
+            "IPv6のみのアプリからDNS名で旧IPv4専用サービスを使う場合は、DNS64でIPv6の宛先を合成し、より具体的な64:ff9b::/96をNATゲートウェイに向けてNAT64で変換する。直接IPv4アドレスを設定したアプリはDNSの合成だけでは救えない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "C03で追加された論点",
+          "text": "公式比較ではタスク1.4にIPv6導入とデュアルスタック移行が追加。サブネットにアドレスを付ける単独操作ではなく、名前解決、ルート、アクセス制御、IPv4依存の撤去順まで説明できるようにする。"
+        }
+      ]
+    },
+    {
+      "title": "4. 集中検査：行きも帰りも同じ検査先へ（1.4.3）",
+      "body": "例：二部門のVPC間通信をまとめて調べる。接続状態を記憶するファイアウォールは返答だけ別の検査先に届くと正常に判定できず、許可した通信が途切れる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検査する層を選ぶ",
+          "rows": [
+            [
+              "要件",
+              "構成",
+              "確認すること"
+            ],
+            [
+              "AWS管理のネットワーク検査",
+              "AWS Network Firewall＋検査VPC＋AWS Transit Gateway",
+              "検査VPCのアタッチメントでアプライアンスモード（往復の検査先AZをそろえる機能）を有効化。両方向を同じ検査点へ送るよう経路表も設定。"
+            ],
+            [
+              "検査用VPCを自前管理しない",
+              "Transit Gatewayに直接接続する AWS Network Firewall",
+              "アプライアンスモードは常時有効。経路制御はTransit Gatewayの経路表で行う。"
+            ],
+            [
+              "既存の他社製ファイアウォールを利用",
+              "Gateway Load Balancer（GWLB）と専用エンドポイント",
+              "対応機器でGENEVE（パケットを包んで機器に渡す方式、UDP 6081）を扱う。GWLBは機器へ分配するだけで、検査ルールは機器側。"
+            ],
+            [
+              "Webの要求内容を検査",
+              "AWS WAF",
+              "URIやヘッダー等を調べる。任意TCPやVPC間の全通信を検査する代替ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "往復経路を追う",
+          "items": [
+            "送信VPCの経路表からTransit Gatewayへ。送信側に関連付ける経路表は宛先を検査VPCアタッチメントへ送る。",
+            "検査VPC内で Network Firewall のエンドポイント（実際に通す検査点）を経由する。検査後に戻る側の経路表は宛先VPCへ送る。",
+            "返信側も逆順にたどり、同じセッションが同じ検査点に届くことを確認する。片方向のショートカットがあると、片側の通信しか観測できない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "AZ障害切替は別途試験",
+          "text": "アプライアンスモードだけで経路が作られるわけではない。検査先のAZと経路を複数用意し、一つのAZで障害を起こしたときに新規通信が成立するかを確認する。既存接続が切れずに別の検査先へ移るとは限らない。"
+        }
+      ]
+    },
+    {
+      "title": "5. 複数リージョンの入口：DNSの答えを変えるか、同じIPで振り分けるか（1.4.5）",
+      "body": "例：業務用センサーは二つのリージョンのTCP入口を使う。一部の顧客は接続先を固定IPの許可リストで運用し、障害時に設定変更できない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "正常時と障害時の違い",
+          "rows": [
+            [
+              "用語",
+              "意味",
+              "判断"
+            ],
+            [
+              "DNSキャッシュとTTL",
+              "名前を引いた結果を一定時間保存する。TTLは保存時間の目安",
+              "Route 53の回答が切り替わっても、保存中の古い答えや既存接続は直ちに変わらない。"
+            ],
+            [
+              "固定公開IP（Global Accelerator）",
+              "AWSの利用者に近い接続拠点から、最も適切な対応先へ振り分ける入口",
+              "標準アクセラレーターは健康状態を考慮。顧客の許可IPを変えずに、新しい接続を別リージョンへ送れる。"
+            ],
+            [
+              "トラフィックダイヤルと重み",
+              "前者はリージョンに選ばれた通信の比率、後者は同一リージョン内の各接続先への配分",
+              "10%ダイヤルは全世界の10%ではない。通常の振り分けと障害時の選択は別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "切替の確認順",
+          "items": [
+            "レコードによる切替で十分か、固定IPとDNSの待ちを避ける必要があるかを確認する。固定IPが必要なら標準 Global Accelerator と二つのリージョンのNLB等を選ぶ。",
+            "正常性確認が成功してもデータを書き込めるとは限らない。書込先の昇格・読み取り専用の解除・再接続の挙動は別で設計する。",
+            "切替後に既存接続が維持されると仮定せず、クライアントの再接続を試験する。健康な接続先がなければ、Global Accelerator が正常でない接続先へのルーティング（フェイルオープン）も考慮する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "ゼロパーセントは完全な遮断ではない",
+          "text": "標準 Global Accelerator は他リージョンへ切り替える際にダイヤルを無視して検討するため、ゼロでも障害時に候補になり得る。準備できていない系に絶対送らないなら、障害時も含め接続先の登録や経路の管理を別途設計する。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Route 53 のDNSフェイルオーバー",
+          "名前解決で主従を切り替えられる",
+          "TTL、接続の維持、別の状態管理を考慮",
+          "既存DNSと連携しやすい",
+          "同じ固定IPのまま障害時に新規接続を切り替える"
+        ],
+        [
+          "AWS Global Accelerator標準",
+          "固定IP、TCP/UDP、複数リージョン対応",
+          "対応する接続先。既存接続の移行は保証しない",
+          "利用料と経路価値を比較",
+          "DNS回答の切替だけで十分"
+        ]
+      ]
+    },
+    {
+      "title": "6. VPCエンドポイント／WAF：アクセスの入口とWeb防御を混同しない（1.4.1・1.4.3）",
+      "body": "例：Webサイトは公開の Application Load Balancer（ALB、HTTPを見て分配）で守りつつ、同じVPCと社内ネットワークの処理は Amazon S3 に私設経路でアクセスする。用途で入口を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの入口で何を制御するか",
+          "rows": [
+            [
+              "手段",
+              "制御できるもの",
+              "別途必要なもの"
+            ],
+            [
+              "S3ゲートウェイエンドポイント",
+              "選んだVPCの経路表からS3宛てを私設経路へ送る。S3とDynamoDBが対応",
+              "VPN・Direct Connect・ピアリング・Transit Gatewayの向こうの端末には利用不可。"
+            ],
+            [
+              "S3インターフェイスエンドポイント",
+              "VPC内の通信口にプライベートIPを付け、社内からも到達可能なPrivateLink入口を設ける",
+              "レコードを引けるようにDNS経路を設計し、入口のセキュリティグループでHTTPSを許可。時間・処理量課金あり。"
+            ],
+            [
+              "AWS WAFの保護ルール集合（Web ACL）",
+              "対応するWebの入口でHTTPの要求を検査。ALB、CloudFrontなど",
+              "NLBには直接関連付けられない。CloudFront用のルールはus-east-1のグローバル範囲で作成。ALB用はALBが置かれたリージョン。"
+            ],
+            [
+              "VPC Flow Logs",
+              "ネットワークの通信記録を収集し、到達しない経路を調べる手掛かり",
+              "通信を止めない。Webの要求本文を検査する仕組みでもない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "S3の入口と認可を確認",
+          "items": [
+            "同じVPCだけならゲートウェイ型をまず比較。社内から AWS Direct Connect を使い、社内側も同じS3の名前を使うなら、インターフェイス型と Route 53 Resolver のインバウンド入口を設計する。",
+            "S3ではプライベートDNSをインバウンドResolverのみに適用する方式を選ぶと、社内通信はインターフェイス型、VPC内通信は別に設定したゲートウェイ型を使い分けられる。",
+            "エンドポイントポリシーは対応するAWSサービスへの通過を絞る。IAMやS3バケット側の権限を置き換えず、バケット側の明示拒否を覆さない。入口以外の経路も禁止したいならバケット側の条件を別途点検する。 指定した入口以外からの対象操作を拒否する例は aws:SourceVpce を使う。意図しない管理画面やサービスアクセスまで拒否しないか、導入前に確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "目的ごとに判定を分ける",
+          "text": "Web攻撃への対策はWAFの規則、アクセスするAWS API主体の許可はIAMやバケットポリシー、送信経路はエンドポイント。CloudFrontを公開入口にした場合は、ALBの直接アクセスがWAFを迂回しない経路設計も確認する。 Web ACLには、既知のパターンを検査するAWS管理ルールと、短時間に集中する要求を集計して抑える頻度ベースのルールを組み合わせられる。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/07/privatelink-overlap.svg",
+      "alt": "利用VPCと提供VPCは10.0.0.0/16で重複。VPC全体の経路を交換せず、利用アプリからインターフェイスエンドポイント、提供側NLB、対象APIへ進む。",
+      "caption": "PrivateLinkで一つのAPIを共有する例（同一リージョン）。矢印は利用者が新規接続する向き。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/07/symmetric-inspection.svg",
+      "alt": "業務VPC AからTransit Gatewayに入り、検査VPCの同じAZにあるNetwork Firewallを経由する。検査後は同一Transit Gatewayから業務VPC Bへ。返答も同じ経路をたどる。",
+      "caption": "対称経路の確認図。上と下のTransit Gatewayは同じ装置。表示は1つの通信が選んだAZであり、障害対策では別のAZにも必要な検査点を置く。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 Domain 1・タスク1.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C02とSAP-C03の公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCピアリング",
+      "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit GatewayのVPC接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkのサービス提供",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Latticeの認可",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WANのアタッチメントポリシー",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-attachments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WANのセグメント操作",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network-actions-routes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WANの経路動作",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPAMのスコープとプール",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/how-it-works-ipam.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPAMとOrganizations",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NAT Gatewayと重複網",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPv6外向き専用ゲートウェイ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DNS64とNAT64",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Network Firewallの対称経路",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit Gateway直結Firewallの考慮事項",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/tgw-firewall-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Gateway Load Balancerの役割",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Route 53の障害切替",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Route 53のDNSキャッシュ時間",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-basic.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Acceleratorの動作",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Acceleratorの障害切替",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.unhealthy-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Acceleratorのダイヤル",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3のゲートウェイ型接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "インターフェイス型接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCエンドポイントポリシー",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS WAFの対応対象",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Flow Logs",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon S3：指定エンドポイントのみ許可するバケットポリシー",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS WAF：頻度ベースの規則",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
