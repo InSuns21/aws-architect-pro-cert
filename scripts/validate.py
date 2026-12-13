@@ -9,11 +9,34 @@ assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,len(days)+1)]
 assert len({s['id'] for s in services})==len(services)
 assert len({t['id'] for t in tasks})==len(tasks)
 coverage=load(root/'plan/coverage.json')
-assert len({s['name'] for s in coverage['officialServices']})==len(coverage['officialServices'])
-assert all(s['serviceId'] in {v['id'] for v in services} for s in coverage['officialServices'])
-assert len({s['id'] for s in coverage['skills']})==len(coverage['skills'])
-assert all(s[k] in {t['id'] for t in tasks} for s in coverage['skills'] for k in ('lesson','quiz','flash'))
-assert len(coverage['skills'])>=115 and len({s['id'].rsplit('.',1)[0] for s in coverage['skills']})>=21
+official=load(root/'plan/official-scope-snapshot.json')
+task_ids=set(official['officialTaskIds'])
+skill_ids=set(official['officialSkillIds'])
+assert len(task_ids)==len(official['officialTaskIds']) and task_ids, 'duplicate/empty official tasks'
+assert len(skill_ids)==len(official['officialSkillIds']) and skill_ids, 'duplicate/empty official skills'
+assert {v.rsplit('.',1)[0] for v in skill_ids}==task_ids, 'official task grouping mismatch'
+by_id={t['id']:t for t in tasks}
+day_ids={d['id'] for d in days}
+expected_services={(s['ledgerName'],s['serviceId']) for s in official['officialServices']}
+assert len(expected_services)==len(official['officialServices']) and expected_services, 'duplicate/empty official services'
+assert len({s['officialName'] for s in official['officialServices']})==len(expected_services), 'duplicate official names'
+mapped_services={(s['name'],s['serviceId']) for s in coverage['officialServices']}
+assert len({s['name'] for s in coverage['officialServices']})==len(coverage['officialServices']), 'duplicate service names'
+assert mapped_services==expected_services, 'official service coverage differs from reviewed snapshot'
+assert all(by_id.get('SERVICE-'+s['serviceId'],{}).get('kind')=='service' for s in coverage['officialServices']), 'official service target is not a service plan'
+assert len({s['id'] for s in coverage['skills']})==len(coverage['skills']), 'duplicate skill ids'
+assert {s['id'] for s in coverage['skills']}==skill_ids, 'official skill coverage differs from reviewed snapshot'
+for s in coverage['skills']:
+    assert s['day'] in day_ids, (s['id'],'invalid day')
+    for k,typ,prefix in (('lesson','lesson','DAY'),('quiz','quiz','QUIZ'),('flash','flash','FLASH')):
+        assert s[k]==prefix+'-'+s['day'], (s['id'],k,'invalid mapped plan id')
+        mapped=by_id.get(s[k],{})
+        assert mapped.get('kind')==typ and mapped.get('day')==s['day'], (s['id'],k,'invalid mapping')
+for t in tasks:
+    if t['kind']=='revision':
+        old=by_id.get(t['target'],{})
+        assert old.get('kind') in {'lesson','quiz','flash','service'} and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
+        assert (root/'plan_done'/f"{old['id']}.md").is_file(), (t['id'],'revision target not finished')
 assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
     for prefix in ('DAY','QUIZ','FLASH'):
@@ -61,7 +84,7 @@ for t in tasks:
             strings(q['options'],n);strings(q['rationales'],n);assert len(q['rationales'])==n and q['stem']
             en=q['en'];assert en['stem'] and len(en['options'])==n and len(en['rationales'])==n
             strings(en['options'],n);strings(en['rationales'],n)
-            assert re.fullmatch(r'[1-5]\.[1-5]',q['task']);domain[q['task'][0]]+=1;sources(q['sources'])
+            assert q['task'] in task_ids, (q['id'],'invalid official task');domain[q['task'][0]]+=1;sources(q['sources'])
         if complete and kind=='quiz': assert multi==2,id
         if complete and kind=='mock': assert domain=={'1':19,'2':19,'3':11,'4':11,'5':15},id
     elif kind=='flash':
@@ -70,7 +93,7 @@ for t in tasks:
             assert c['id'].startswith(expected+'-F') and c['id'] not in fid
             fid.add(c['id']);counts[kind]+=1
             assert all(c[k] for k in ('prompt','answer','distinction','task'))
-            assert re.fullmatch(r'[1-5]\.[1-5]',c['task'])
+            assert c['task'] in task_ids, (c['id'],'invalid official task')
             assert set(c.get('serviceIds',[]))<={s['id'] for s in services}
             sources(c['sources'])
     elif kind=='service':
