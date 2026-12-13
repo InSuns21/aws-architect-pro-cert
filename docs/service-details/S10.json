@@ -1,0 +1,427 @@
+{
+  "id": "S10",
+  "status": "complete",
+  "overview": "AWS Global Accelerator は、世界で共通の固定IPからAWSネットワークに入り、TCPやUDPの通信をリージョン内の処理先へ届けるサービス。固定の入口とリージョン切替を両立したいときに使う。コンテンツを保存するキャッシュではない。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "固定IPからリージョンへ届くまで",
+      "body": "AWSは世界各地の入口とリージョンまでのネットワークを管理する。利用者は接続先、正常性の条件、通信の許可、アプリやデータの復旧を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "構成要素",
+          "rows": [
+            [
+              "用語",
+              "このサービスでの役割"
+            ],
+            [
+              "エニーキャスト（anycast）",
+              "同じIPアドレスを複数地点で知らせる方式。利用者は同じ固定IPを使って、ネットワーク上近いAWSの入口へ入る。"
+            ],
+            [
+              "リスナー",
+              "アクセラレーターで受け付けるポートと通信方式。TCPは接続を確立する方式、UDPは接続を張らずデータを送る方式。"
+            ],
+            [
+              "エンドポイントグループ",
+              "標準型ではリスナー配下のリージョン単位のグループ。送信先となるAWSリソースを登録する。"
+            ],
+            [
+              "エンドポイント",
+              "たとえばALB（HTTP要求を振り分ける負荷分散装置）やNLB（接続単位の負荷分散装置）など、転送先のAWSリソース。"
+            ],
+            [
+              "ネットワークゾーン",
+              "Global Acceleratorの固定IPの障害を分離する単位。リージョン内のアベイラビリティーゾーン（AZ）とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "入口は世界共通でもデータは別",
+          "text": "リージョン切替は通信先の変更。書き込みがどこまで複製されているか、切替先が書き込みを受けられるかはデータ層の設計で決まる。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "四つの候補を使い分ける",
+      "body": "グローバルな固定IP、HTTPを入口で処理すること、DNSで行き先を返すことは別の要件。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目的と制約で選ぶ",
+          "rows": [
+            [
+              "候補",
+              "最も合う要件",
+              "費用・運用の判断"
+            ],
+            [
+              "AWS Global Accelerator",
+              "固定IPからTCP/UDPを受けてAWS内の正常なリージョンへ。",
+              "時間料金に加え、主な転送方向のデータ量に対する追加料金。地域ごとの負荷分散装置やアプリの料金も別。キャッシュで配信元負荷は減らさない。"
+            ],
+            [
+              "Amazon CloudFront",
+              "配信元の内容を各地に一時保存し、WebやAPIをHTTPベースで配信。",
+              "キャッシュの有効期間やキーの調整が必要。一般のTCP/UDP転送の代用ではない。固定IPの有無だけでなく通信方式から選ぶ。"
+            ],
+            [
+              "Amazon Route 53",
+              "DNSで接続先を返す。名前解決を使い、既存の接続先やAWS外も組み合わせる。",
+              "DNS応答を一時保存する時間が切替に影響する。Route 53自体は通信データを中継しない。"
+            ],
+            [
+              "リージョン内のNLB",
+              "単一リージョンでAZごとの固定アドレスやTCP/UDPを扱う。",
+              "単一リージョンならGlobal Acceleratorを足さずに済む場合がある。世界共通の入口IPや地域切替は別。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "まず覚える仕様",
+      "body": "同じ固定IPでも、その寿命と接続先の条件を区別する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計で使う仕様",
+          "rows": [
+            [
+              "覚える対象",
+              "判断に必要な制約"
+            ],
+            [
+              "入口のIP",
+              "IPv4構成は固定IPv4が2個。IPv4とIPv6を併用する構成（dual-stack）はIPv4が2個、IPv6が2個。両方のネットワークゾーンのIPを許可し再試行できるようにする。"
+            ],
+            [
+              "固定IPの寿命",
+              "アクセラレーターの無効化では割当が残る。削除するとAWSが割り当てた固定IPを失う。"
+            ],
+            [
+              "標準型の登録先",
+              "ALB、NLB、EC2、Elastic IP（AWSの固定IPv4アドレス）。入口がdual-stackなら対応した接続先が必要。"
+            ],
+            [
+              "プライベート側への転送",
+              "内部ALB等を登録できる。VPCにインターネットゲートウェイを付ける必要があるが、対象を置くサブネットの経路を公開用にする必要はない。"
+            ],
+            [
+              "標準型でポートを変換",
+              "ポート上書き設定は利用者通信の転送先ポートを変える。ヘルスチェック（正常性確認）のポートを自動で変える設定ではない。"
+            ],
+            [
+              "接続の制御",
+              "リージョンへの流入割合とリージョン内の相対配分を独立に調整する。地域の流入割合を変えても既存接続はそこで終了しない。"
+            ],
+            [
+              "カスタムルーティング型",
+              "VPCサブネット内のEC2のIP・ポートに固定の対応表で届ける。dual-stack、正常性に基づく自動切替はない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "地域の流入割合と処理先の重み",
+      "body": "標準型の平常時は利用者の位置と接続先の正常性などでリージョンを選ぶ。割合の設定は経路選択のどの段階に効くかを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設定する対象を間違えない",
+          "rows": [
+            [
+              "設定・現象",
+              "判断"
+            ],
+            [
+              "トラフィックダイヤル（traffic dial）",
+              "もともとそのリージョンに向かう新規通信に対して適用する割合。全世界の流量を分割する割合ではない。例: 平常時70件が向かうリージョンに50%を設定すると、そのリージョン向けの70件が計算の母集団。"
+            ],
+            [
+              "エンドポイントの重み",
+              "同じグループ内で各接続先に与える相対値。重み1と3は平常時の目安で、厳密な割合や遮断の保証ではない。"
+            ],
+            [
+              "正常先が見つからない",
+              "重みが正で正常な接続先を近いリージョンのグループから探す。待機側のダイヤルが0%でも候補に入る。近い3グループを試して見つからなければ、利用者に最も近いグループの接続先を無作為に選ぶ。"
+            ],
+            [
+              "標準型の正常性",
+              "ALB/NLBの正常性はELB側で設定する。EC2/Elastic IPはGlobal Accelerator側で設定。UDPリスナーのEC2/Elastic IPの正常性監視にはTCPの待受も必要。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "フェイルオープン",
+          "text": "異常先への送信を許容する場合がある動作。ダイヤル0%や重み0は、アクセス禁止や書き込み禁止を実現する仕組みではない。"
+        }
+      ]
+    },
+    {
+      "key": "client-ip",
+      "title": "送信元IPと公開範囲を設計する",
+      "body": "利用者の実際のIPが必要なら、Global Acceleratorからアプリまで、どの情報に残るかを追う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続先ごとのIP保持",
+          "rows": [
+            [
+              "接続先",
+              "検討する点"
+            ],
+            [
+              "ALB",
+              "内部ALBではIP保持を無効化できない。アプリは入口を信頼できる場合に、ALBが付ける X-Forwarded-For ヘッダーで元IPを確認する。"
+            ],
+            [
+              "NLB",
+              "セキュリティグループ付きNLBでIP保持を有効にできる。2026年11月から対応する商用リージョンで、TLSリスナーによる終端と共存可能。TLSがあるだけで非対応とは限らない。"
+            ],
+            [
+              "EC2・Elastic IP",
+              "EC2を直接登録した場合はIP保持を無効化できない。Elastic IPを登録した場合はIP保持に対応しない。"
+            ],
+            [
+              "制御をかける場所",
+              "セキュリティグループを正しい利用者IPに合わせる。IP保持時の通信に対し、サブネット単位の通信制御（NACL）やGateway Load Balancer経由の検査に頼れると仮定しない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "暗号化の終端は別設定",
+          "text": "Global AcceleratorはTCPの接続を入口で受けられるが、アプリの証明書を使ったTLS終端はNLB・ALB等で設計する。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：障害切替と接続先固定",
+      "body": "入口のアドレスを固定する要件と、個々の利用者を同じ処理先へ送る要件を混同しない。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "取引先から二つの地域のTCPサービスへ",
+          "ordered": true,
+          "items": [
+            "取引先の許可リストにGlobal Acceleratorの2個の固定IPv4アドレスを登録し、障害時にもう一方へ再接続できるようにする。",
+            "標準型の同じリスナーに異なるリージョンのNLBを登録し、各リージョンで処理先を複数AZに置く。正常性はNLB側で設定する。",
+            "送信元IPによるアクセス制御が必要なら、セキュリティグループ付きNLBで保持を有効化。待機側の容量とデータを用意し、地域障害と再接続を試す。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "試合ごとに同じサーバーへUDP接続",
+          "ordered": true,
+          "items": [
+            "カスタムルーティング型でEC2を含むサブネットを登録し、外部の固定IPとポートを、サーバーの宛先IPとポートへ対応付ける。",
+            "対戦相手を決めるアプリが試合ごとの接続アドレスを通知する。転送を許可した宛先だけ開く。",
+            "障害時は試合の状態と宛先をアプリが再割り当てする。自動的に別EC2へ同じ試合を移す動作はない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "地域切替、IPの固定、アプリの正常性という三つの設計を分けて考える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "ダイヤル0%のリージョンには通信が来ない",
+              "正常な接続先への切替時には候補になる。受信させない構成やアプリ側の制御は別途必要。"
+            ],
+            [
+              "健康判定設定は全種類の接続先に一律で効く",
+              "ALB/NLBではELB側の設定。EC2/Elastic IPではGlobal Accelerator側の設定。"
+            ],
+            [
+              "固定IPがあるのでリージョン障害でもTCP接続が切れない",
+              "入口IPの維持は、確立済み接続の生存やデータの無損失を保証しない。"
+            ],
+            [
+              "転送先を固定するカスタム型でも自動フェイルオーバー",
+              "宛先の割当はアプリに任され、ヘルスチェックや自動切替はない。"
+            ],
+            [
+              "固定IPは一つだけ許可すれば十分",
+              "二つのネットワークゾーンの入口を扱い、利用環境での再試行を検証する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "エニーキャストの固定IPから近いAWS入口に入り、TCP/UDPをAWSネットワーク経由で届ける。キャッシュではない。",
+    "標準型はリージョンと接続先を選び、カスタム型はEC2のIPとポートを対応表で指定。"
+  ],
+  "memorization": [
+    "入口のIP：IPv4構成は固定IPv4が2個。IPv4とIPv6を併用する構成（dual-stack）はIPv4が2個、IPv6が2個。両方のネットワークゾーンのIPを許可し再試行できるようにする。",
+    "固定IPの寿命：アクセラレーターの無効化では割当が残る。削除するとAWSが割り当てた固定IPを失う。",
+    "標準型の登録先：ALB、NLB、EC2、Elastic IP（AWSの固定IPv4アドレス）。入口がdual-stackなら対応した接続先が必要。",
+    "プライベート側への転送：内部ALB等を登録できる。VPCにインターネットゲートウェイを付ける必要があるが、対象を置くサブネットの経路を公開用にする必要はない。",
+    "標準型でポートを変換：ポート上書き設定は利用者通信の転送先ポートを変える。ヘルスチェック（正常性確認）のポートを自動で変える設定ではない。",
+    "接続の制御：リージョンへの流入割合とリージョン内の相対配分を独立に調整する。地域の流入割合を変えても既存接続はそこで終了しない。",
+    "カスタムルーティング型：VPCサブネット内のEC2のIP・ポートに固定の対応表で届ける。dual-stack、正常性に基づく自動切替はない。"
+  ],
+  "comparisons": [
+    "AWS Global Accelerator：固定IPからTCP/UDPを受けてAWS内の正常なリージョンへ。：時間料金に加え、主な転送方向のデータ量に対する追加料金。地域ごとの負荷分散装置やアプリの料金も別。キャッシュで配信元負荷は減らさない。",
+    "Amazon CloudFront：配信元の内容を各地に一時保存し、WebやAPIをHTTPベースで配信。：キャッシュの有効期間やキーの調整が必要。一般のTCP/UDP転送の代用ではない。固定IPの有無だけでなく通信方式から選ぶ。",
+    "Amazon Route 53：DNSで接続先を返す。名前解決を使い、既存の接続先やAWS外も組み合わせる。：DNS応答を一時保存する時間が切替に影響する。Route 53自体は通信データを中継しない。",
+    "リージョン内のNLB：単一リージョンでAZごとの固定アドレスやTCP/UDPを扱う。：単一リージョンならGlobal Acceleratorを足さずに済む場合がある。世界共通の入口IPや地域切替は別。"
+  ],
+  "cases": [
+    "固定IPで二つの地域のTCPサービス：標準型から複数リージョンのNLBへ。データと再接続は別設計。",
+    "UDP対戦サービス：カスタムルーティング型の宛先をアプリで割当。障害時に自動では移らない。"
+  ],
+  "pitfalls": [
+    "ダイヤル0%のリージョンには通信が来ない：正常な接続先への切替時には候補になる。受信させない構成やアプリ側の制御は別途必要。",
+    "健康判定設定は全種類の接続先に一律で効く：ALB/NLBではELB側の設定。EC2/Elastic IPではGlobal Accelerator側の設定。",
+    "固定IPがあるのでリージョン障害でもTCP接続が切れない：入口IPの維持は、確立済み接続の生存やデータの無損失を保証しない。",
+    "転送先を固定するカスタム型でも自動フェイルオーバー：宛先の割当はアプリに任され、ヘルスチェックや自動切替はない。",
+    "固定IPは一つだけ許可すれば十分：二つのネットワークゾーンの入口を扱い、利用環境での再試行を検証する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S10/standard-regions.svg",
+      "alt": "取引先がグローバルに共通する固定IPへTCP接続し、標準アクセラレーターが通常は東京のNLBへ、障害時は条件が合えば別リージョンのNLBへ新規接続を転送する。",
+      "caption": "固定IPは共通。図は標準型の新規接続の経路で、既存接続やデータの複製を示さない。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Acceleratorの動作",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "構成要素・IP・ネットワークゾーン",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-components.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "固定IPを保持した無効化",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.editing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "標準型のエンドポイント",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "エンドポイントの要件",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-caveats.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "待受ポートの上書き",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-port-override.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "地域へのトラフィックダイヤル",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "重みの仕組み",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "異常時の切替",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.unhealthy-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "エンドポイント別の正常性",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "カスタム型のポート対応表",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-custom-routing-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "カスタム型の制約",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-custom-routing-guidelines.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCプライベート側の接続",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/secure-vpc-connections.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クライアントIP保持の概要",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/preserve-client-ip-address.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クライアントIPの確認位置",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/preserve-client-ip-address.headers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クライアントIP保持の制約",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/preserve-client-ip-address.how-to-enable-preservation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLB TLSでのIP保持の公開",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/global-accelerator-client-ip-nlb-tls/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Accelerator料金",
+      "url": "https://aws.amazon.com/global-accelerator/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon CloudFront",
+      "url": "https://aws.amazon.com/cloudfront/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon Route 53",
+      "url": "https://aws.amazon.com/route53/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NLBの固定IP",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/network-load-balancers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
