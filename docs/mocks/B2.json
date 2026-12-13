@@ -108,47 +108,52 @@
     },
     {
       "id": "B2-23",
-      "task": "2.1",
-      "stem": "士業会社が、内部 Application Load Balancer に載った Web 管理画面を委託先に使わせる。委託先にネットワーク全体への VPN 接続は提供しない。対応する OIDC の利用者基盤と対応済みの端末の信頼情報があり、許可した利用者と準拠端末がそろう場合だけ各 Web リクエストを許可したい。最も適切なのはどれか。",
+      "stem": "工業会社は取引先の無人システムが使う部品在庫 API を、API Gateway の HTTP API と既存バックエンドで公開する。取引先には AWS アクセスキーを配らず、既存の OAuth 2.0 クライアントを使わせたい。閲覧のみの取引先と在庫登録もできる取引先を分け、同じ権限でも別企業の在庫レコードへアクセスさせない。管理者が人のサインインを追って毎回承認する方式は不要。どの構成が適切か。",
       "options": [
-        "Client VPN で利用者を認証し、管理画面のサブネットだけに経路を限定する。",
-        "ALB のセキュリティグループを委託先の送信元 IP のみにする。",
-        "公開 ALB に委託会社名の HTTP ヘッダーを条件としたルールを設定する。",
-        "Verified Access で内部 ALB を公開し、利用者と端末の条件を適用する。"
+        "すべての取引先に一つの HTTP API の認証情報を配り、リクエスト本文に含まれる取引先名と操作種別でアクセスを判定する。",
+        "Cognito のクライアント認証情報でトークンを発行し、API ではトークン署名だけを確認する。読み書きと所有者は本文の指定を信頼する。",
+        "取引先の OAuth クライアントを個々に登録するが、JWT に同一の読み書きスコープを付け、バックエンドで所有者だけを確認する。",
+        "取引先別のクライアントへ許可済み OAuth スコープを発行し、HTTP API でルートのスコープ、バックエンドでレコードの所属を確認する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "ネットワーク接続を提供する構成であり、端末の準拠をリクエスト単位で評価する要件も満たさない。",
-        "IP アドレスの判定だけでは個人の身元や端末状態が分からない。",
-        "任意に送れるヘッダーは、対応プロバイダーが提供する認証済み利用者や端末状態の代わりにならない。",
-        "ネットワーク全体ではなくアプリの入口で信頼情報を照合できる。ALB の直接到達を許さないようネットワーク側も設定する。"
+        "共用資格情報と自己申告の企業名では呼び出し主体を区別できず、別企業の ID で要求を作れる。",
+        "署名検証は発行元の確認には役立つが、操作のスコープや対象レコードの所属を確認していない。",
+        "企業分離には役立つが、閲覧のみの取引先に書き込みを認めない条件に反する。",
+        "Cognito のクライアント認証情報フローは機械間認証に使える。JWT オーソライザーで発行者・対象クライアントなどとスコープを確認し、検証済みのクライアント ID から企業を特定する。"
       ],
       "en": {
-        "stem": "A professional-services company must let contractors use a web administration app behind an internal Application Load Balancer. Contractors must not receive network-wide VPN access. Supported OIDC user identity and supported device trust signals are available. Allow each web request only when both the user and the device satisfy the conditions. Which design is MOST appropriate?",
+        "stem": "A manufacturer exposes a parts inventory API through API Gateway HTTP APIs and its existing backend. Partner systems run unattended, already support OAuth 2.0, and must not receive AWS access keys. Some partners can only read while others can write, but even equally scoped partners must not access each other's inventory records. No human sign-in or manual per-call approval is required. Which design fits?",
         "options": [
-          "Authenticate users with Client VPN and restrict routing to the application's subnet.",
-          "Restrict the ALB security group to contractor source IP addresses.",
-          "Configure a public ALB rule that matches the contractor name in an HTTP header.",
-          "Use Verified Access for the internal ALB and require both identity and device conditions."
+          "Distribute one API credential to all partners and base access decisions on the partner name and operation supplied in the request body.",
+          "Use Cognito client credentials to issue tokens, verify signatures at the API, and trust request parameters for permissions and ownership.",
+          "Register each OAuth client separately, give them identical read-write scopes, and check only ownership in the backend.",
+          "Issue allowed OAuth scopes to per-partner clients, check route scopes at the HTTP API, and enforce record ownership in the backend."
         ],
         "rationales": [
-          "This grants network access and does not evaluate device compliance per request.",
-          "An IP address alone does not establish individual identity or device posture.",
-          "An arbitrary header does not replace verified identity and device status from supported providers.",
-          "Access is evaluated at the application boundary instead of the whole network. Configure network controls so callers cannot reach the ALB directly."
+          "Shared credentials and self-declared tenant names cannot reliably distinguish calling partners.",
+          "A valid signature confirms origin, but does not verify the operation scope or the requested record's ownership.",
+          "This can enforce tenant separation, but gives write access to partners that should be read-only.",
+          "Use Cognito's client credentials flow for machine-to-machine access. Validate token issuer, audience or client, and scopes, then map the validated client ID to the partner when enforcing record ownership."
         ]
       },
+      "task": "2.1",
       "sources": [
         {
-          "title": "Verified Access の開始手順",
-          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/getting-started.html",
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Verified Access 信頼プロバイダー",
-          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/trust-providers.html",
+          "title": "Scopes, resource servers and machine-to-machine access",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "JWT authorizers for API Gateway HTTP APIs",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
           "checked": "2026-12-13"
         }
       ]
@@ -727,7 +732,7 @@
     },
     {
       "id": "B2-69",
-      "stem": "航空会社は二つのリージョンに予約サイトを置く。現在は API の平均応答時間しか見ておらず、利用者のブラウザーで決済遷移が失敗したことも、利用者がいない深夜に予約ができなかったことも検出できなかった。個人情報を含む実際の予約内容や認証情報は監視に保存せず、ブラウザーから見た症状・無人時の経路・バックエンドの遅延を別々に観測する。どの三つを組み合わせるか。",
+      "stem": "航空会社は二つのリージョンに予約サイトを置く。現在は API の平均応答時間しか見ておらず、利用者のブラウザーで決済遷移が失敗したことも、利用者がいない深夜に予約ができなかったことも検出できなかった。予約データや認証情報を URL・エラーに含めない構成で、監視データにも保存せず、ブラウザーから見た症状・無人時の経路・バックエンドの遅延を別々に観測する。どの三つを組み合わせるか。",
       "options": [
         "クライアント側で CloudWatch RUM の許可した計測だけを有効にし、ブラウザー由来の失敗や待ち時間を把握する。",
         "API の平均 `Latency` アラームだけを上げ、ブラウザーや深夜の障害は API の値が悪化してから調べる。",
@@ -750,7 +755,7 @@
         "個人情報を監視に保存しない条件に違反し、利用者がいない時間には監視が何も実行されない。"
       ],
       "en": {
-        "stem": "An airline operates a booking site in two Regions. API averages previously hid checkout transitions failing in customers' browsers and a complete booking failure overnight when nobody was using the site. Monitoring must not retain personal reservation details or authentication credentials. It must observe browser symptoms, off-hours journey availability, and backend delays separately. Which THREE actions should be combined?",
+        "stem": "An airline operates a booking site in two Regions. API averages previously hid checkout transitions failing in customers' browsers and a complete booking failure overnight when nobody was using the site. URLs and error messages are sanitized to exclude reservation data and credentials, and monitoring must not retain them. It must observe browser symptoms, off-hours journey availability, and backend delays separately. Which THREE actions should be combined?",
         "options": [
           "Collect approved browser telemetry with CloudWatch RUM to measure user-side failures and waiting time.",
           "Page from API average latency alone and investigate client and overnight failures only after it worsens.",
@@ -1508,7 +1513,7 @@
         "対応する暗号化方式を要求し、必要な鍵へのアクセスだけを提供する。KMS の権限が欠けると、正しいヘッダーでも書き込みは成功しない。",
         "既定暗号化は保護に有効だが、明示指定を要求する監査条件を満たさず、不正な上書き指定の排除にも十分ではない。",
         "その鍵を使えることと、書き込みで二層暗号化を選ぶことは別。別の方式や未指定をバケットで拒否しない。",
-        "方式とキーを別々に確認し、どちらか一方が違う場合も拒否する。許可パターンと未指定・不一致の両方をテストする。",
+        "方式用とキー用の独立した Deny 文を使い、どちらかが欠落・不一致なら拒否する。一つの Deny 文に二つの条件を並べて両方の不一致を待たない。",
         "不適合の書き込みを受け付けた後に変更するため、受け入れ時の明示条件を満たさない。"
       ],
       "en": {
@@ -1524,7 +1529,7 @@
           "The client requests the right mode and can use the correct key. Correct headers do not make the upload succeed if KMS permissions are missing.",
           "Default encryption helps protect stored data but does not enforce explicit requests or, by itself, reject overrides.",
           "Permission to use the key does not enforce dual-layer mode for an upload. It does not cause the bucket to reject different or missing settings.",
-          "Enforce mode and key independently so a mismatch in either is enough to deny. Test allowed, missing, and mismatched requests.",
+          "Use independent deny statements for the mode and the key so either missing or mismatched value is enough to deny. Do not require both mismatches in one statement.",
           "This accepts the nonconforming request before attempting to fix it, violating the admission requirement."
         ]
       },
@@ -1982,7 +1987,7 @@
       ],
       "rationales": [
         "イベント ID の記録だけでは実行前の排他を作らない。同一インスタンスの別イベントでも重複する。",
-        "条件付き書き込みが先着1件だけに実行権を与える。処理が中断した場合も、安全確認・所有権確認でロックを解消し、実行中に時刻だけで解放しない。",
+        "条件付き書き込みが先着1件に実行権を与える。実行元が途切れた場合は、監査記録と実行状態で旧所有者の終了を確かめてから引き継ぐ。期限切れだけで別の実行を開始しない。",
         "重複の衝突を避けやすいが、問題のない別インスタンスの処理まで待たせる。必要な排他の単位は全体ではなく個体である。",
         "重複排除は同じ重複排除 ID と期間の範囲で動く。別イベントや期間をまたいだ実行中の排他にはならない。"
       ],
@@ -1996,7 +2001,7 @@
         ],
         "rationales": [
           "Event IDs in logs do not create mutual exclusion before execution. Different events for the same instance can still overlap.",
-          "A conditional write gives only one run ownership. Interrupted jobs need safe reconciliation and ownership checking; elapsed time alone must not unlock an action that could still be running.",
+          "A conditional write gives one run ownership. If the worker disappears, reconcile execution and audit state to confirm the prior run has ended before takeover. Do not start another run just because the lease expires.",
           "Global serialization avoids concurrent collisions but stalls unrelated instances. The required exclusion scope is per instance, not global.",
           "Deduplication is limited by its ID and time window. It is not a lock against different events or long-running overlapping executions."
         ]
@@ -2928,12 +2933,12 @@
     },
     {
       "id": "B2-66",
-      "stem": "製造会社は Java サービスの CodeBuild を、検査データを置いたテスト DB と同じ VPC で動かす。審査済み Maven の JAR はすべて同じリージョンの CodeArtifact にあり、未承認の外部依存を取り込ませたくない。インターネット経路は新設せず、ビルド時に読み取り専用 DB シークレットを取得し、接続先や依存部品に問題があれば失敗として記録する。ソース・成果物・ログの経路は設定済みだが、CodeArtifact が部品本体を置く S3 バケットへの許可はまだない。どの設計が要件を満たすか。",
+      "stem": "製造会社は Java サービスの CodeBuild を、検査データを置いたテスト DB と同じ VPC で動かす。審査済み Maven の JAR はすべて同じリージョンの CodeArtifact にあり、未承認の外部依存を取り込ませたくない。インターネット経路は新設せず、ビルド時に読み取り専用 DB シークレットを取得し、接続先や依存部品に問題があれば失敗として記録する。ソース・成果物・ログと Secrets Manager への非公開経路は設定済みだが、CodeArtifact が部品本体を置く S3 バケットへの許可はまだない。どの設計が要件を満たすか。",
       "options": [
         "非公開サブネットで開始し、CodeArtifact の API・リポジトリーの両エンドポイントから取得する。Secrets Manager で接続情報を読み、設定や接続の失敗を記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 経路で取得する。読み取り専用の接続情報はリポジトリーに置き、設定や接続の失敗を記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 の部品取得経路を使う。Secrets Manager で対象シークレットを読み、依存取得または接続に失敗したら記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 経路で取得する。Secrets Manager で接続情報を読み、依存取得に失敗した場合は一時的な公開プロキシから取得して記録する。"
+        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。読み取り専用の接続情報はリポジトリーに置き、設定や接続の失敗を記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 の部品取得経路を使う。Secrets Manager で対象シークレットを読み、依存取得または接続に失敗したら記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。Secrets Manager で接続情報を読み、依存取得に失敗した場合は一時的な公開プロキシから取得して記録する。"
       ],
       "correct": [
         2
@@ -2945,12 +2950,12 @@
         "通常時の設計は近いが、失敗時も外部取得しない要件がある。公開プロキシへの切替ではなく、失敗を記録して止める。"
       ],
       "en": {
-        "stem": "A manufacturer runs CodeBuild for a Java service in the VPC containing its test database. All approved Maven JARs are already in a same-Region CodeArtifact repository. Unapproved external dependencies must not be fetched, and no internet path can be added. The build must obtain a read-only database secret at runtime and report failure if dependencies or database connectivity fail. Private paths for source, artifacts, and logs already exist, but the CodeArtifact package-asset bucket is not yet reachable. Which design meets these requirements?",
+        "stem": "A manufacturer runs CodeBuild for a Java service in the VPC containing its test database. All approved Maven JARs are already in a same-Region CodeArtifact repository. Unapproved external dependencies must not be fetched, and no internet path can be added. The build must obtain a read-only database secret at runtime and report failure if dependencies or database connectivity fail. Private paths for source, artifacts, logs, and Secrets Manager already exist, but the CodeArtifact package-asset bucket is not yet reachable. Which design meets these requirements?",
         "options": [
-          "Start in private subnets, use both CodeArtifact endpoints, retrieve connection details from Secrets Manager, and stop and log failures in setup or connectivity.",
-          "Start in private subnets, use both CodeArtifact endpoints and S3, read the database credentials from source control, and stop and log failures in setup or connectivity.",
-          "Start in private subnets, use both endpoints and the S3 package-asset path, fetch the scoped secret from Secrets Manager, and stop and log dependency or connectivity failures.",
-          "Start in private subnets, use both CodeArtifact endpoints and S3, fetch the secret from Secrets Manager, and log a fallback to a temporary public proxy if dependency downloads fail."
+          "Start in private subnets, use CodeArtifact API and repository endpoints, retrieve connection details from Secrets Manager, and stop and log failures in setup or connectivity.",
+          "Start in private subnets, use CodeArtifact API and repository endpoints and S3, read the database credentials from source control, and stop and log failures in setup or connectivity.",
+          "Start in private subnets, use CodeArtifact API and repository endpoints and the S3 package-asset path, fetch the scoped secret from Secrets Manager, and stop and log dependency or connectivity failures.",
+          "Start in private subnets, use CodeArtifact API and repository endpoints and S3, fetch the secret from Secrets Manager, and log a fallback to a temporary public proxy if dependency downloads fail."
         ],
         "rationales": [
           "The API and repository are reachable, but Maven JAR downloads also require a path to the S3 assets bucket.",
@@ -3609,47 +3614,52 @@
     },
     {
       "id": "B2-07",
-      "task": "1.2",
-      "stem": "研究組織は機密文書の推論を単一の指定 AWS リージョン内に限定し、一定期間の契約で推論の処理容量を予測可能にしたい。現在の Amazon Bedrock オンデマンド推論は負荷が続く時間帯に容量不足になる。使用モデルと指定リージョンは Provisioned Throughput 対応済み。リージョンを増やさず要件を満たすのはどれか。",
+      "stem": "物流会社は、対応モデルの Amazon Bedrock Converse で送り状の自由記述を抽出し、結果を既存の JSON 取り込み API に渡す。必要なフィールドが欠けると取り込みが停止する一方、正しい形式でも存在しない倉庫 ID や許可範囲外の重量をモデルが返すことがある。取り込み先は変更せず、モデル応答の形式と業務ルールの両方を実際の登録前に検査したい。どの構成が最も適切か。",
       "options": [
-        "グローバルクロスリージョンの推論プロファイルを指定し、呼び出し元で一つのリージョンを設定する。",
-        "指定リージョンの Provisioned Throughput を購入し、割り当てたモデルを呼び出す。",
-        "地域別クロスリージョンの推論プロファイルに Provisioned Throughput を関連付け、すべての転送先リージョンを許可する。",
-        "既存モデルのオンデマンド呼び出しをプロファイル別にタグ付けし、要求数の計上だけで容量を予約する。"
+        "Bedrock に JSON の形式を指示し、正規表現で中括弧を取り出す。読み取れた項目は登録し、問題は登録後の件数で監視する。",
+        "Bedrock の構造化出力に JSON スキーマを指定し、形式が合う応答は倉庫台帳を照会せず登録する。",
+        "Bedrock の構造化出力で項目と型を指定し、業務ルールをアプリで照合し、両方に合格した結果だけ登録する。",
+        "倉庫候補と重量制約をプロンプトに入れて入力を制御し、応答は JSON の文字列であることだけを確認して登録する。"
       ],
       "correct": [
-        1
+        2
       ],
       "rationales": [
-        "呼び出し元が一つのリージョンでも、グローバルプロファイルでは推論先が他リージョンになる。",
-        "指定リージョン内で対応モデルの容量を用意し、予約した容量を推論の対象として呼ぶ。",
-        "地域全体の処理を許す構成は単一リージョン条件に反し、クロスリージョンプロファイルは Provisioned Throughput をサポートしない。",
-        "タグは利用状況の集計などに用いるが、それだけでは推論の処理容量を予約しない。"
+        "構文解析に成功しても必須項目・型・値の制約を満たすとは限らない。登録後の集計は登録前の業務判定ではない。",
+        "構造の問題は軽減するが、形式に合う倉庫 ID が業務上存在するとは限らない。",
+        "Converse の対応スキーマで構造を制御する。登録前に台帳や範囲制約を決定的なコードで確認し、推論や検査の失敗時は登録しない。",
+        "指示をモデルが常に守る保証はなく、必須項目や業務ルールを登録前に強制できない。"
       ],
       "en": {
-        "stem": "A research organization must process confidential documents in a single designated AWS Region and wants predictable inference capacity with a capacity commitment. Its existing on-demand Amazon Bedrock workload encounters sustained capacity errors during busy periods. The model and designated Region support Provisioned Throughput. Which design meets the requirements without adding Regions?",
+        "stem": "A logistics company uses a supported Amazon Bedrock model through Converse to extract free-text waybill data for an existing JSON intake API. Missing fields break ingestion, and valid JSON can still contain nonexistent warehouse IDs or weights outside business limits. The intake API cannot change. The design must check both response structure and business rules before a real record is created. Which approach is most appropriate?",
         "options": [
-          "Specify a global cross-Region inference profile and configure a single origin Region at the caller.",
-          "Purchase Provisioned Throughput in the designated Region and invoke that model.",
-          "Associate Provisioned Throughput with a geographic cross-Region inference profile and allow every destination Region.",
-          "Tag on-demand calls by profile and rely on tracking request usage to reserve capacity."
+          "Request JSON by prompt, extract text between braces, create the record if parsable, and monitor post-ingestion counts.",
+          "Use a JSON schema for Bedrock structured output and write matching records without checking the warehouse registry.",
+          "Constrain fields and types with Bedrock structured output, validate business rules in the application, and write only when both checks pass.",
+          "Put allowed warehouses and weights into the prompt, and accept an output for registration once it is parseable as JSON."
         ],
         "rationales": [
-          "A global profile can route inference to other Regions even if the caller uses one source Region.",
-          "Capacity is provisioned for the supported model in the designated Region, then explicitly targeted for inference.",
-          "Allowing the entire geography violates the one-Region requirement, and cross-Region profiles do not support Provisioned Throughput.",
-          "Tags help attribute usage, but do not reserve inference capacity."
+          "Parseable JSON need not satisfy required fields, types, or values, and post-ingestion counts cannot enforce business rules beforehand.",
+          "This handles structure but cannot establish that a structurally valid warehouse ID exists.",
+          "Use the supported schema format in Converse, then check registry membership and limits deterministically. Do not write if inference or validation fails.",
+          "Prompt instructions are not enforcement. JSON parsing alone does not check required fields or business validity."
         ]
       },
+      "task": "1.2",
       "sources": [
         {
-          "title": "Bedrock の容量確保",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Bedrock クロスリージョン推論",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "title": "Bedrock structured outputs",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Converse API output configuration",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3797,52 +3807,57 @@
     },
     {
       "id": "B2-21",
-      "task": "2.1",
-      "stem": "開発チームが自らプロジェクトの IAM ロールを作成する。作成時に組織指定の上限ポリシーを必須にし、通常の ID ベースの許可ポリシーから運用用 API の権限を得られないようにする。ロールに直接許可するリソースポリシーはこの演習の範囲外。開発側にその上限の編集・削除もさせない。二つの策はどれか。",
+      "stem": "企業の EKS クラスターは、現行運用者と一部のワーカー認証に `aws-auth` 設定を使う。新しい別アカウントの開発者ロールには、試験用 Kubernetes 名前空間の Pod とログだけを読み取らせたい。クラスタの新しいアクセス管理へ段階移行し、今回の変更で既存 `aws-auth` の利用者を置き換えず、他の名前空間やクラスター全体の許可は追加しない。どの二つか。",
       "options": [
-        "開発者の iam:CreateRole を、指定の permissions boundary を付けた要求に限定する。",
-        "指定の境界ポリシーを普通の ID ベースポリシーとして付け、ロール作成は無条件に許す。",
-        "開発者が境界の変更・削除や、境界ポリシー自身の編集を行える権限を与えない。",
-        "役割の信頼ポリシーだけで、信頼された開発者による AWS API 利用の範囲まで制限する。",
-        "境界を外せる権限を与え、削除を監査イベントとして通知する。"
+        "認証モードを即座に `API` のみに変え、既存エントリは後日移行する。新しい開発者ロールはクラスター全体で読み取れるよう許可する。",
+        "認証モードを `API_AND_CONFIG_MAP` にして、既存 ConfigMap を残した状態で新しいアクセスエントリを使えるようにする。",
+        "開発者ロールの IAM アイデンティティポリシーだけに `eks:DescribeCluster` を付け、Kubernetes API の Pod 読み取りにも使う。",
+        "新しいロールを `system:masters` にマップした後、アプリの画面側で他の名前空間へのリンクを非表示にする。",
+        "新ロールのアクセスエントリを Kubernetes グループへ対応させ、試験名前空間の Role と RoleBinding で Pod とログに絞る。"
       ],
       "correct": [
-        0,
-        2
+        1,
+        4
       ],
       "rationales": [
-        "権限境界は ID ベースで付与できる権限の上限。ロール作成の条件で境界なしのロールを防げる。",
-        "別のポリシーを追加した場合の上限にはならず、指定ポリシーがない作成も防げない。",
-        "境界の後付け変更とポリシー内容の差替えに対して、管理者側が制御を保持する。",
-        "ロールの信頼は誰が引き受けるかを決めるもので、引き受け後に実行できる API の上限ではない。",
-        "通知だけでは禁止した変更を事前に拒否できない。"
+        "既存 ConfigMap の認証経路を維持できず、読み取り権限も単一名前空間を越える。",
+        "両方の認証方式が使える移行段階にし、新規ロールを別のエントリとして追加できる。",
+        "AWS のクラスター情報を読む IAM 権限は、Kubernetes の名前空間とリソースへの操作許可ではない。",
+        "クラスター管理者権限は画面非表示で制限できない。Pod とログの読み取りを超えて許可してしまう。",
+        "アクセスエントリで Kubernetes 側のグループにつなぎ、名前空間内で必要な `pods` と `pods/log` の読み取りだけを許可する。"
       ],
       "en": {
-        "stem": "Developers create their own project IAM roles. Require a centrally specified ceiling policy at creation and prevent normal identity-based policy grants for operational APIs. Resource policies granting access directly to roles are out of scope. Developers must not be able to remove or edit the ceiling. Which TWO steps meet these requirements?",
+        "stem": "An EKS cluster uses `aws-auth` for existing operators and some worker authentication. A new developer role in another account needs read-only access to Pods and logs in one test namespace. The company is adopting EKS access entries gradually; this rollout must preserve existing `aws-auth` users and must not grant reads in other namespaces or across the cluster. Which TWO changes should it make?",
         "options": [
-          "Allow developers to call iam:CreateRole only when the specified permissions boundary is supplied.",
-          "Attach the ceiling policy only as an ordinary identity policy and allow unconditional role creation.",
-          "Do not grant developers permissions to change or remove the boundary or to edit the boundary policy itself.",
-          "Use only the role trust policy to limit what AWS APIs the trusted developer can call as that role.",
-          "Allow boundary removal and notify on deletion through an audit event."
+          "Switch authentication immediately to `API` only, migrate existing mappings later, and grant the new role cluster-wide read access.",
+          "Use `API_AND_CONFIG_MAP` authentication so access entries can be added without removing the current ConfigMap mappings.",
+          "Grant `eks:DescribeCluster` to the developer IAM role and use that permission for Kubernetes Pod reads.",
+          "Map the role to `system:masters` and hide other namespace links in the application's interface.",
+          "Map the new role's access entry to a Kubernetes group and bind it to a namespace Role limited to Pods and logs."
         ],
         "rationales": [
-          "The boundary caps identity-based grants. A creation condition prevents roles without it.",
-          "It does not cap additional policy grants, and role creation without the policy remains possible.",
-          "This preserves administrative control against later boundary removal or policy replacement.",
-          "The trust policy controls who may assume the role, not the API ceiling for an assumed session.",
-          "Notification does not prevent a forbidden change."
+          "This drops the existing ConfigMap path and grants read access beyond the single allowed namespace.",
+          "This enables both authentication paths during migration and lets the new principal be added separately.",
+          "An IAM grant for EKS metadata is not Kubernetes authorization to read resources in a namespace.",
+          "Hiding links cannot restrict cluster administrator privileges; this grants far more than Pod and log reads.",
+          "The entry maps AWS identity to a Kubernetes group. Scope its RBAC permissions to reads of `pods` and `pods/log` in the test namespace."
         ]
       },
+      "task": "2.1",
       "sources": [
         {
-          "title": "IAM の権限境界",
-          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "IAM permissions boundary の条件キー",
-          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html",
+          "title": "Change EKS authentication mode",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/setting-up-access-entries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create EKS access entries",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/creating-access-entries.html",
           "checked": "2026-12-13"
         }
       ]
