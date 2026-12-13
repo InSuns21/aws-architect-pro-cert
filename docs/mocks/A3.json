@@ -1294,6 +1294,182 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-62",
+      "task": "5.1",
+      "stem": "障害対応中、運用者は CloudFormation スタックの構成を直接修正した。次回の更新では、そのうち審査済みの緊急設定を現環境から消さずに構成ファイルへ取り込み、別の非承認な直接変更は元の設定へ戻したい。両方の値は従来テンプレートに明記されており、対象の型・項目はドリフト対応変更セットでサポートされる。チームは、前回の宣言だけでなく現環境から具体的に何が変わるかを更新前に審査する。どの方法が最も適切か。",
+      "options": [
+        "緊急設定を新版に取り込み、非承認設定には従来値を残す。標準の変更セットだけで、実環境の変更差も漏れなく評価したとみなす。",
+        "緊急設定を新版に取り込み、非承認設定には従来値を残す。ドリフト対応変更セットで実環境からの差を審査して実行する。",
+        "緊急設定には従来値を残し、非承認設定は現環境の値を宣言する。ドリフト対応変更セットで評価し、承認して実行する。",
+        "緊急設定を新版に取り込み、非承認設定には従来値を残す。既存スタックのドリフト検出だけを実行し、宣言と実環境を揃える。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "通常の変更セットは前回のテンプレートと新しい宣言を主に比較する。テンプレート中の値が同じでも実環境で元へ戻すべき箇所を漏らし得る。",
+        "前回の宣言・実体・希望する宣言を比較できる。承認した現環境の値は宣言に採用し、非承認の値は実際の変更として戻す。",
+        "機能は適切でも、希望値の選び方が逆で、必要な復旧値を戻して非承認の値を残す。",
+        "ドリフト検出は違いを報告するだけで、宣言を保存したり非承認の変更を修復したりしない。"
+      ],
+      "en": {
+        "stem": "During an incident, operators edited settings on resources managed by a CloudFormation stack. In the next update, the team wants to adopt one approved emergency setting as the declared value without undoing it in production, but revert a separate unauthorized change. Both values are explicit in the old template, and their resource types and properties are supported by drift-aware change sets. Before deploying, reviewers need to see what will change relative to the actual environment, not just relative to the previous template. Which approach meets these requirements?",
+        "options": [
+          "Adopt the emergency value in the new template and keep the old value for the unauthorized setting. Treat a standard change set as a complete comparison against live state.",
+          "Adopt the emergency value in the new template and keep the old value for the unauthorized setting. Review a drift-aware change set against live state and then execute it.",
+          "Keep the old value for the emergency setting and declare the current unauthorized value. Assess and execute a drift-aware change set.",
+          "Adopt the emergency value and keep the old value for the unauthorized setting. Run only drift detection on the current stack to reconcile declaration and live state."
+        ],
+        "rationales": [
+          "A standard change set compares the previous declaration with the new declaration. It can miss drift where the old and new template values match.",
+          "Compare previous, actual, and desired states. Adopting the already-correct live value avoids reverting it; the other live setting can be restored to its desired value.",
+          "The chosen tool fits, but the desired values are reversed: it would undo the approved emergency change and keep the unauthorized one.",
+          "Drift detection reports differences. It does not save a new desired template or repair the unauthorized changes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormationのドリフト対応変更セット",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ドリフト検出の範囲",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-66",
+      "task": "5.2",
+      "stem": "予約システムの本番は CodePipeline の既存デプロイ段階から更新される。元のパイプライン構造と同じ構造の、戻せる過去の成功実行は残っている。変更は承認済みの時間帯にだけ開始し、時間外の実行は本番に入らず停止させる。さらに、配備処理が成功を返した直後に新しい失敗が増えたら、利用者向けのCloudWatchアラームを短時間確認して自動で旧版に戻す。承認時間帯内であっても、この監視結果は次の段階への進行より優先する。どの二つの設定が必要か。",
+      "options": [
+        "本番段階の開始条件にDeploymentWindowを置き、条件に合わないと失敗にする。",
+        "本番段階の失敗時条件にだけCloudWatchAlarmを置き、配備アクションが成功した場合は評価しない。",
+        "本番段階の成功後条件に待ち時間付きCloudWatchAlarmを置き、違反時の動作をRollbackにする。",
+        "本番段階の開始条件にCloudWatchAlarmを置き、アクション実行後は同じアラームを見ず進行する。",
+        "本番段階の成功後条件にDeploymentWindowを置き、時間外に配備を始めることも許可する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "入口の時間帯条件を満たすときだけ本番段階へ進める。Failを指定するので時間外は開始されない。",
+        "ジッターや性能劣化で実際の利用者に失敗が出ても、配備アクションが成功した場合はこの条件が評価されない。",
+        "成功後の条件で品質を見る。待ち時間内のアラームを評価し、失敗した条件の結果をロールバックとする。事前に戻し先を確認する。",
+        "配備前の状態を確認できても、新版を配った後の劣化には対処できない。",
+        "配備後に時間を確認しても、本番への開始時刻の制限を守れない。"
+      ],
+      "en": {
+        "stem": "A reservation application is updated by an existing production deployment stage in CodePipeline. A successful prior execution under the same pipeline structure remains available as a rollback target. A production deployment may start only within an approved window; outside it the execution must fail before entering production. The deployment action can report success before user-facing errors rise. Watch a CloudWatch alarm for a short period after successful deployment and automatically roll back if it indicates failure before the pipeline proceeds. Which TWO settings meet these requirements?",
+        "options": [
+          "Add DeploymentWindow as the production stage Entry condition and use Fail when the condition is not met.",
+          "Check CloudWatchAlarm only under On Failure; do not evaluate it if the deployment action succeeds.",
+          "Add a CloudWatchAlarm rule with a wait period under On Success and configure Rollback for a breach.",
+          "Check CloudWatchAlarm under Entry, then proceed without checking it after the action runs.",
+          "Check DeploymentWindow only under On Success, allowing production deployment to start outside the window."
+        ],
+        "rationales": [
+          "This gates entry by time. Choosing Fail prevents starting the stage outside the approved window.",
+          "An action can succeed while users experience a fault. On Failure alone would not run after a successful action.",
+          "A success condition evaluates post-deployment quality during its wait period and rolls back when the condition fails. Verify the rollback target in advance.",
+          "A preflight health check does not react to degradation from the deployed revision.",
+          "Checking the window after deployment does not enforce the time of production entry."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipelineの開始・成功・失敗時条件",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-conditions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipeline CloudWatchAlarmルール",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/rule-reference-CloudWatchAlarm.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-74",
+      "task": "5.4",
+      "stem": "保守契約の集計を、対象拠点の現地時刻で毎平日朝6時15分から開始する。現地では夏時間でUTCとの差が変わる。監査では15分を超える配信遅延を見つけたいが、遅れた集計が次の処理に紛れ込むより、期限を過ぎたら起動しない方がよい。EventBridge Schedulerの送信先は作業キューで、キュー受け取り後の実行障害は別監視にする。作業側には予定時刻と同じ集計を二度確定しない確認も入れられる。予定どおりの起動、遅延と失敗の識別、期限後の未実行を満たす三つを選べ。",
+      "options": [
+        "現地時刻を表すタイムゾーンを指定したcronで平日の開始枠を設定する。",
+        "固定UTCのrate(1 day)を使い、夏時間と平日判定はスケジューラが自動検出すると見なす。",
+        "柔軟な実行時間枠を15分にして、通知や配送失敗保管を使わず遅延を検知する。",
+        "柔軟な時間枠を無効にし、配信再試行の有効期間と失敗を送る専用キューを設定する。",
+        "ワーカー側で予定時刻の締切と同じ予定分の処理済みを確認し、遅延や重複では新しい確定処理を行わない。",
+        "キューへの配信成功を集計の成功と見なし、作業側では予定と確定済み状態を検査しない。"
+      ],
+      "correct": [
+        0,
+        3,
+        4
+      ],
+      "rationales": [
+        "現地タイムゾーンのcronなら、UTC差の変化があっても現地の曜日と時刻に合わせられる。この時刻は夏時間の切替時の重複・欠落する時間帯とは別である。",
+        "24時間間隔は週末を除外する指定でも現地時刻に合わせる指定でもない。",
+        "柔軟な時間枠は正常時にも実行を分散させる設定であり、期限切れや配送エラーを報告する仕組みではない。",
+        "予定枠の揺れを追加せず、再試行の経過上限と送信失敗を記録するキューを設定する。この記録と予定時刻からの遅延監視は作業側の障害と分ける。",
+        "配信と処理開始にはずれがある。キュー受付後も予定時刻に基づく期限を確認し、同じ予定時刻の集計を1回だけ確定する。",
+        "配送の成功は入隊の成功であり、業務処理が始まった、完了した、あるいは期限に間に合ったことを示さない。"
+      ],
+      "en": {
+        "stem": "A maintenance settlement job starts at 06:15 local time on weekdays at one site that observes daylight saving time. Auditors must detect delivery more than 15 minutes late. It is safer to skip expired work than to insert it into a later settlement run. An EventBridge Scheduler schedule sends a message to a work queue; failures after the queue accepts a message are monitored separately. The worker can verify the scheduled occurrence time and prevent a settlement from being committed twice. Which THREE choices meet the scheduling, late-delivery, and execution requirements?",
+        "options": [
+          "Use a weekday cron schedule with an explicit local time zone.",
+          "Use a fixed UTC rate(1 day) schedule and rely on it to infer daylight saving time and weekdays.",
+          "Enable a flexible 15-minute window and rely on it alone to report late or failed delivery.",
+          "Disable the flexible window and configure a delivery retry age and a separate dead-letter queue.",
+          "Check the scheduled time against the deadline at the worker and suppress duplicate or expired commits.",
+          "Treat successful delivery to the queue as successful settlement and omit deadline and duplicate checks from the worker."
+        ],
+        "rationales": [
+          "Local-time cron follows local weekdays and wall-clock time across offset changes. The chosen time is outside the repeated or omitted clock interval.",
+          "A 24-hour rate does not express weekday-only scheduling or keep a fixed local time when offsets change.",
+          "A flexible window spreads successful deliveries; it is not a notification mechanism for expiration or delivery failures.",
+          "Do not introduce a wider normal window, and configure bounded delivery retries and a queue for undeliverable events. Monitor delivery delay separately from worker errors.",
+          "Queue acceptance and job execution can occur at different times. Enforce the cutoff against the scheduled time and commit at most once for an occurrence.",
+          "Successful delivery means the queue accepted a message, not that the operation started, succeeded, or met its deadline."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Schedulerのタイムゾーンとcron",
+          "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Schedulerの柔軟な時間枠",
+          "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-schedule-flexible-time-windows.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Schedulerの配信エラー・DLQ",
+          "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/configuring-schedule-dlq.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
