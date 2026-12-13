@@ -1,0 +1,359 @@
+{
+  "id": "S29",
+  "status": "complete",
+  "overview": "Amazon Auroraは、MySQL/PostgreSQL互換のクラスタDBです。計算とストレージ、読取り用の接続、別リージョン復旧、過去時点復元を別々に設計します。",
+  "understanding": [
+    "AuroraはMySQL/PostgreSQL互換のRDS系サービス。計算するDBインスタンスと同一リージョンに分散するクラスタストレージを分離。",
+    "クラスタのWriter/Readerの接続先、複数AZのストレージ保護、別リージョンのGlobal Database、過去時点復元は別。",
+    "Aurora serverless（v2）はDBインスタンスの処理容量を指定したACU範囲内で調整する。対応版の停止と、全クラスタの費用ゼロは別。"
+  ],
+  "memorization": [
+    "Auroraのクラスタボリュームは同一リージョン内の複数AZにデータを保持する。可用性のための計算インスタンス配置は別。",
+    "Writer endpointは現在のプライマリ。Reader endpointは各接続を読取りレプリカへ分散し、SQL一つずつは分散しない。",
+    "レプリカのないクラスタではReader endpointもプライマリへ接続できる。読み取り権限はDBユーザー等で強制。",
+    "Global Databaseのリージョン間複製は非同期。計画切替で同期してから役割を移すのと、災害時に遅れを許容して切り替えるのは別。",
+    "Global writer endpointの名前は切替後も同じで、向き先が変わる。既存接続とDNSキャッシュを再確認。",
+    "Serverless v2はACUの最小/最大を設定。対応バージョンと設定で0まで停止可能だが、常時接続等で停止しない場合がある。",
+    "AuroraクラスターにRDS Proxyを関連付けていると、ProxyがDB接続を維持するためserverlessインスタンスは自動一時停止しない。",
+    "PITRでは過去時点から新しいDBクラスタを作る。旧クラスタをその場で巻き戻さない。",
+    "Blue/Green切替は対応するアップグレード等の変更手段で、切替後に受け付けた確定書込みを旧環境へ自動で戻さない。"
+  ],
+  "comparisons": [
+    "RDS Multi-AZ DB instance：読めない同期待機系。Auroraはストレージ内にデータ複製し、読み取り可能な計算レプリカは別に用意。",
+    "予測しにくい需要にAurora serverless v2、長く安定した実行を固定容量で管理したければプロビジョンドを比較。",
+    "Global Database：複数リージョンの読み取り・リージョン障害の対策。複数のリージョンが独立に書くマルチライターではない。",
+    "バックアップからのPITRとBlue/Green：過去の状態を取り戻す場合と、検証済みの新構成へ移す場合を分ける。"
+  ],
+  "cases": [
+    "コンテンツ配信の多読取り：Writerは更新・整合が必要な読取り。Reader endpointから読めるレプリカをAZ間に配置し、遅れと接続の偏りを監視。セキュリティグループとDB権限で操作を限定。",
+    "海外の参照とリージョン復旧：Global Databaseの主側へ書込み、読取りはセカンダリで遅延を監視。計画と災害を分けて復旧を演習し、再接続と失われた更新を照合。",
+    "断続的なテスト環境：Aurora serverlessの上限と下限、接続・再開待ちとログ保管費を測り、停止可能と費用ゼロを同一視しない。"
+  ],
+  "pitfalls": [
+    "Reader endpointだけにしても、DB側の書込み権限を消す仕組みではない。",
+    "Global Databaseの読取りは常に現行Writerの最新値とは限らない。",
+    "書込みフォワーディングを使っても別リージョンに独立したWriterができるわけではない。 対応する書込みを現在の主側へ転送する機能。",
+    "最小ACUが0でも、適用可能なバージョン・常時接続や設定により停止しない。",
+    "クラスタを別の時刻へ復元しても運用上の接続先や書込み再開は自動で切り替わらない。",
+    "Blue/GreenやGlobal切替で、既存接続や処理途中のSQLをそのまま維持できるとはみなさない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "基本と設計の境界",
+      "body": "Auroraを採る理由を、対応するエンジン、読取りの伸ばし方、障害の範囲から考えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの層",
+          "rows": [
+            [
+              "層",
+              "判断"
+            ],
+            [
+              "DBクラスタ",
+              "計算を行うWriterや読み取りレプリカと、データを保つ共有のクラスタボリュームからなる。"
+            ],
+            [
+              "計算インスタンスと保管",
+              "同一リージョンの複数AZに分散して保存することと、障害時に引き継ぐ読み取りインスタンスがあることを区別する。"
+            ],
+            [
+              "エンドポイント",
+              "接続時の名前。通常の書込みはクラスタのWriter endpoint。Reader endpointは読取りの新規接続を分ける。"
+            ],
+            [
+              "Global Database",
+              "複数リージョンにクラスタを持つ構成。リージョン間の複製が遅れる場合があり、平常時に独立した複数のWriterを持たない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "採る条件、採らない条件",
+          "items": [
+            "MySQL/PostgreSQL互換と管理型の分散保存の両方が欲しい場合に候補。別エンジンへの厳密な互換性やホストOSの特権を要するなら、他のRDSエンジンや自主管理を比較する。",
+            "一つのリージョンのAZ障害を避けたいだけなら、レプリカ配置・Writer切替で評価する。Global Databaseはリージョン障害・遠隔で読取りを必要とする場合に費用込みで比較。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "暗記：接続・複製・スケール",
+      "body": "何が切替後にも変わらないか、何が遅れたまま残り得るかを覚えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "九つの仕様",
+          "rows": [
+            [
+              "項目",
+              "覚える違い"
+            ],
+            [
+              "分散ストレージ",
+              "Auroraのクラスタボリュームは同一リージョン内の複数AZにデータを保持する。可用性のための計算インスタンス配置は別。"
+            ],
+            [
+              "ReaderとWriter",
+              "Writer endpointは現在のプライマリ。Reader endpointは各接続を読取りレプリカへ分散し、SQL一つずつは分散しない。"
+            ],
+            [
+              "Readerの例外",
+              "レプリカのないクラスタではReader endpointもプライマリへ接続できる。読み取り権限はDBユーザー等で強制。"
+            ],
+            [
+              "リージョン間複製",
+              "Global Databaseのリージョン間複製は非同期。計画切替で同期してから役割を移すのと、災害時に遅れを許容して切り替えるのは別。"
+            ],
+            [
+              "Global writer endpoint",
+              "Global writer endpointの名前は切替後も同じで、向き先が変わる。既存接続とDNSキャッシュを再確認。"
+            ],
+            [
+              "Serverless v2",
+              "Serverless v2はACUの最小/最大を設定。対応バージョンと設定で0まで停止可能だが、常時接続等で停止しない場合がある。"
+            ],
+            [
+              "Proxyと一時停止",
+              "AuroraクラスターにRDS Proxyを関連付けていると、ProxyがDB接続を維持するためserverlessインスタンスは自動一時停止しない。"
+            ],
+            [
+              "PITR",
+              "PITRでは過去時点から新しいDBクラスタを作る。旧クラスタをその場で巻き戻さない。"
+            ],
+            [
+              "Blue/Green",
+              "Blue/Green切替は対応するアップグレード等の変更手段で、切替後に受け付けた確定書込みを旧環境へ自動で戻さない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "名前と指標の補足",
+          "text": "公式資料のAurora serverlessはv2世代を指す。ACUはDBインスタンスの処理能力の単位。CPU・メモリなどを含む。I/Oやストレージ料金とは別で、対応条件と実績を確認する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "比較：管理範囲・障害・費用",
+      "body": "AZ内の切替だけでよいか、地域と容量の両方を動かす必要があるかで選択肢が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補と選ばない条件",
+          "rows": [
+            [
+              "候補",
+              "向く要件",
+              "制約",
+              "費用・運用"
+            ],
+            [
+              "RDS Multi-AZ DB instance",
+              "既存エンジンで書込みを自動切替",
+              "同期待機側は通常読めない",
+              "待機と再接続を管理。読取り拡張は別"
+            ],
+            [
+              "Auroraの単一リージョン",
+              "MySQL/PostgreSQL互換と読取り拡張",
+              "Readerは遅れることがあり、計算側の配置は必要",
+              "台数、ストレージ、I/O、ロードを比較"
+            ],
+            [
+              "Aurora Global Database",
+              "遠隔読み取りとリージョン間の復旧",
+              "非同期・対応リージョン/エンジン、主側以外は独立した書込み先でない",
+              "追加クラスタと転送、復旧演習"
+            ],
+            [
+              "Serverless v2／固定容量",
+              "変動する処理能力／予測できる安定負荷",
+              "対応版、限界、起動待ちと停止条件を確認",
+              "ACUや稼働時間、保管、接続を測る"
+            ],
+            [
+              "PITR／Blue/Green",
+              "過去時点を取り戻す／更新前後を分けて検証",
+              "PITRは新クラスタ。切替後の更新保全は別途設計",
+              "一時的な並走環境、検証と切替の工数"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：読み取りと地域復旧",
+      "body": "本番構成に置く前に、許せる遅れ・止まる期間・処理量を決め、異常時の接続先を試します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：注文と集計を分ける",
+          "items": [
+            "最新の更新と整合する値を返す注文APIはWriterを利用。遅れを許せる集計にはReader endpointを使い、読み取りクライアントの権限はDBでも限定する。",
+            "結果が一部に偏るなら接続プール（繰り返し使う接続の集合）とレプリカの負荷・遅れを測る。一つの接続の中で複数レプリカへ自動配分されるわけではない。",
+            "稼働AZの故障を想定し、Writerへの再接続、処理途中だった注文の照合を試す。I/Oの比重が高ければAurora StandardとI/O-Optimizedを総額で比較。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "ケース2：海外参照と主リージョン喪失",
+          "items": [
+            "Global Databaseで主リージョンから対応するセカンダリへ複製する。海外の読み取りに遅れを許せるか、所在地の制約、暗号化鍵、接続先と権限を事前に確認する。",
+            "計画のスイッチオーバーは健全な主・副が追いついてから行う。災害のフェイルオーバーでは未反映分が残る可能性を考え、許される損失と復旧時間を測定する。",
+            "Global writer endpoint使用時もDNSと既存接続を確認し、旧主側からの書込み再開を制御する。RDS Proxyを使うなら切替後の対象リージョン側のProxy接続先も試す。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "誤認と試験の落とし穴",
+      "body": "名前の印象ではなく、実際の接続先とどのデータを確認したかで判断します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "正誤を反転して覚える",
+          "items": [
+            "Reader endpointだけにしても、DB側の書込み権限を消す仕組みではない。",
+            "Global Databaseの読取りは常に現行Writerの最新値とは限らない。",
+            "書込みフォワーディングを使っても別リージョンに独立したWriterができるわけではない。 対応する書込みを現在の主側へ転送する機能。",
+            "最小ACUが0でも、適用可能なバージョン・常時接続や設定により停止しない。",
+            "クラスタを別の時刻へ復元しても運用上の接続先や書込み再開は自動で切り替わらない。",
+            "Blue/GreenやGlobal切替で、既存接続や処理途中のSQLをそのまま維持できるとはみなさない。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "note",
+          "title": "C03との関連",
+          "text": "1.5.3/1.5.4ではサービス選定と高可用性の拡張、4.2ではリージョン復旧の設計が異なる。費用を3.4で問う場合も、I/O、リーダー台数、保管と容量を分ける。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S29/aurora-reader-writer.svg",
+      "alt": "同一リージョン内のAuroraで、Writerは更新と最新値、Readerは遅れを許せる読取り。両者は共有の保存層を使う。",
+      "caption": "Reader endpointが接続を分ける例。読み取りレプリカがない場合の例外は本文参照。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/services/S29/aurora-global-switch.svg",
+      "alt": "平常時はGlobal writer endpointが主リージョンを向き、副リージョンへ非同期複製。計画時は同期して切り替え、災害時は未反映分を確認。",
+      "caption": "切替で接続名は維持されるが、新しい向き先・既存接続・データ反映は確認する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "Aurora概念",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora分散ストレージ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auroraの可用性",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Reader endpoint",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auroraのエンドポイント",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Database",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global writer endpoint",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-connecting.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global切替と復旧",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora serverless",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora serverless容量設定",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "0 ACU一時停止と制約",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora PITR",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_PIT.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora Blue/Green切替",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/blue-green-deployments-switching.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora Blue/Green制約",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/blue-green-deployments-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Multi-AZインスタンス",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式試験1.5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式試験3.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式試験4.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora料金",
+      "url": "https://aws.amazon.com/rds/aurora/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Databaseの書込み転送",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
