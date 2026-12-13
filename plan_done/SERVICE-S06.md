@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- SAP-C03 1.3/1.4。VIF三種・DXGW、Private IP VPN・MACsec、マルチサイトSLA・LAG・SiteLink・BGP、2026年追加のBGP経路の可視化と定額課金をAWS公式19件で全文照合。7節6表2ケース。関連カード候補: VIFごとの接続先、LAGと拠点冗長化、MACsec/IPsec、独立VPN（カードは変更しない）。
+- 図 dx-transit.svg: AWS Architecture Icons 2026-07-31。未加工のDirect Connect SVG `70487445bcbeef8941e9b815f4523f08de5018d435f44777a62694a0fc855954`、Transit Gateway SVG `91cff23be6eb90b4a27ad6d8bf72790e52853d039817cee22487ccfb3233cea5`（SHA-256）。配布元・利用条件は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check` 成功。実Chromium 1280px/360pxで直接リンク、7節/6表/2手順、図の位置・描画、キー操作、カテゴリと関連TGWの往復、横はみ出し/JS例外なし。AWS実機は未実施、公開Pagesはマージ後に確認。
+- claim #290。一般公開教材はREFERENCES.mdの学習設計を参照、仕様根拠はAWS一次資料。本文と図は独自作成。

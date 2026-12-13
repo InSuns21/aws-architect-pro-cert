@@ -1,0 +1,417 @@
+{
+  "id": "S06",
+  "status": "complete",
+  "overview": "AWS Direct Connect（DX）は、社内ネットワークとAWSの間にインターネットを経由しない接続を作るサービス。物理回線、AWSへの論理的な入口（VIF）、暗号化、障害時の切替を分けて設計する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "回線がつながってから経路ができるまで",
+      "body": "AWSはDirect Connect拠点の接続設備と、AWS側のネットワークを運用する。利用者・回線事業者は社内から拠点につなぎ、論理インターフェイスと経路、セキュリティを設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "構成の基本",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "Direct Connectロケーション",
+              "AWSのDirect Connect装置がある接続拠点。AWSのリージョンやアベイラビリティーゾーン（AZ）とは別。"
+            ],
+            [
+              "専用接続・ホスト型接続",
+              "専用接続はAWSの物理ポートを利用する方式。ホスト型接続はDirect Connectパートナーが用意する方式。使える拠点・回線・機能を確認。"
+            ],
+            [
+              "仮想インターフェイス（VIF）",
+              "同じ物理回線上でAWSへの用途を分ける論理的な入口。VLAN（リンクを論理分割する番号）とBGPを設定する。"
+            ],
+            [
+              "BGP",
+              "ルーター同士が接続できるアドレス範囲を交換する方式。物理ポートが稼働しても、BGPで欲しい経路が受理されなければ通信できない。"
+            ],
+            [
+              "Direct Connectゲートウェイ（DXGW）",
+              "VIFから、VPC側の仮想プライベートゲートウェイ、Transit Gateway、Cloud WAN等と対応する方式で関連付ける。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "私設経路と暗号化は別",
+          "text": "DXでインターネットを回避しても、利用者ルーターからアプリまで暗号化したことにはならない。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "三種類のVIFと覚える仕様",
+      "body": "『公開』『私設』『中継』はインターフェイスの用途。回線自体がインターネット経由かどうかを表す言葉ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "VIF・機能の選択",
+          "rows": [
+            [
+              "対象",
+              "判断"
+            ],
+            [
+              "Public VIF",
+              "Amazon S3等のAWS公開アドレスへDX経由で到達する。一般のインターネットへの出口ではない。"
+            ],
+            [
+              "Private VIF",
+              "VPCの私設アドレス用。Virtual Private Gateway（VGW、VPC側の接続口）へ直接、またはDXGW経由でVGWに接続する。"
+            ],
+            [
+              "Transit VIF",
+              "DXGW経由でAWS Transit GatewayやCloud WANのコアへ。多数のVPC・セグメントの中継側は、それぞれの経路制御を使う。"
+            ],
+            [
+              "Private IPのSite-to-Site VPN",
+              "Transit VIF＋DXGW＋TGWで運ぶ。トンネル両端に私設IPを使い、社内装置からAWSのTGWまでIPsecで暗号化できる。"
+            ],
+            [
+              "MACsec",
+              "対応端末とDX装置とのリンクを暗号化する。一般のホスト型接続では非対応。社内からアプリまでの暗号化を保証しない。"
+            ],
+            [
+              "複数リンクを束ねるLAG",
+              "リンクを論理的に束ねて帯域等を扱う。同じDX装置で終端するため、異なる拠点への冗長化の代わりではない。"
+            ],
+            [
+              "SiteLink",
+              "対応するVIF間でDirect Connect拠点をAWSネットワーク経由で結ぶ。AWSリージョンに向かうときの経路選択にも影響し得る。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Cloud WAN接続で中間TGWは必須ではない",
+          "text": "Transit VIFを使うDXGWをCloud WANのコアに直接関連付けられる。AWS Transit Gatewayを既存の集約点として使う設計とは区別する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "VPN、専用接続、組み合わせを選ぶ",
+      "body": "納期と費用だけでなく、通信をどこで暗号化し、どの障害を単独で避けたいかで選択する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "比較の観点",
+          "rows": [
+            [
+              "候補",
+              "適する要件",
+              "運用と費用"
+            ],
+            [
+              "DX単体",
+              "大量の定常トラフィックで、私設接続と安定した通信特性を重視。",
+              "回線調達、ポート・転送・事業者側の料金。アプリの暗号化と障害対策は別。"
+            ],
+            [
+              "インターネット経由のSite-to-Site VPN",
+              "速く接続、またはDX障害時に独立した経路を持つ。IPsecの暗号化が必要。",
+              "公衆回線の帯域・品質に左右される。2トンネルと経路切替を検証し、必要な退避時容量を用意。"
+            ],
+            [
+              "DX上のPrivate IP VPN",
+              "DXを土台とし、プライベートなトンネル端点間もIPsecで保護。",
+              "接続とVPN双方の設計が必要。同じDXを使うVPNは、そのDX回線の障害に対して独立した予備ではない。"
+            ],
+            [
+              "Cloud WAN / Transit Gateway",
+              "社内から複数VPCに届くAWS側の分配と分離。",
+              "物理回線ではなく中継。回線と併用し、経路や処理料金も検討。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年9月から専用接続に定額料金",
+          "text": "対象の料金階層がカバーするロケーションとリージョンの間は、データ送信の追加料金が含まれる。対象外地域、対象構成、他サービスや回線事業者側の費用は別に確認する。"
+        }
+      ]
+    },
+    {
+      "key": "resilience",
+      "title": "同じ回線、同じ装置、同じ拠点を分けて考える",
+      "body": "冗長化で守る障害の単位を列挙する。一つの接続にVIFを追加しても物理回線の故障は避けられない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "機器と回線の可用性",
+          "rows": [
+            [
+              "方式",
+              "設計判断"
+            ],
+            [
+              "最大冗長性",
+              "99.99%のSLAを目標とする方式。少なくとも2拠点、各2本以上、異なるAWS装置、同じ終点への構成など公式条件を満たす。私設の終点は複数AZにも展開。"
+            ],
+            [
+              "高冗長性",
+              "99.9%のSLAを目標に、別拠点へ各1本。契約上の条件や事業者側の経路分離を確認する。"
+            ],
+            [
+              "同一拠点で装置を分ける",
+              "装置故障には対処できるが、拠点全体が使えないときの対策にはならない。"
+            ],
+            [
+              "予備VPN",
+              "DXとは別経路のインターネット接続を予備にする場合、社内装置、通信事業者、AWS側終点が共有する障害も確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "SLAとアプリの復旧は別",
+          "text": "契約上の接続可用性と、通信断の検知・切替時間・アプリの復旧時間は異なる。回線を本当に切替できるよう試験する。"
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "BGPでどちらの経路を使わせるか",
+      "body": "AWS側から社内へ向かう経路と、社内からAWSへ向かう経路で、優先度を設定・観測する場所が違う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "経路の切り分け",
+          "rows": [
+            [
+              "対象",
+              "確認"
+            ],
+            [
+              "最初に見るもの",
+              "同じ宛先を複数経路で見たら、まずより具体的なアドレス範囲が優先。BGPの属性は同じ長さの候補の判断に関係する。"
+            ],
+            [
+              "AWSから社内への経路",
+              "Private/Transit VIFではAWSが解釈するBGPコミュニティ（経路に付ける目印）で優先度を伝えられる。"
+            ],
+            [
+              "社内からAWSへの経路",
+              "社内ルーター側の優先設定や受信フィルターを確認。AWS側の設定だけで往復が同じになるとは限らない。"
+            ],
+            [
+              "2026年7月以降のルート可視化",
+              "VIFでAWSが社内から受理した経路（accepted）と、AWSが社内へ広告する経路（advertised）を確認できる。相手側ルーターの実転送表も照合する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "切替検証",
+          "text": "運用で承認された時間にResiliency Toolkitの試験で対象BGPセッションを一時停止し、予備VIFや別回線へ通信が移ることを測定する。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：複数VPCの恒常接続と暗号化",
+      "body": "必要な帯域、許容停止時間、暗号化の範囲を決めてから、回線とVIFを組み合わせる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "社内から各VPCへ基幹データを転送",
+          "ordered": true,
+          "items": [
+            "異なるDX拠点への専用接続を用意し、Transit VIFをDXGWとTransit Gatewayに接続する。",
+            "TGWで許可セグメントへの経路を分け、社内側とAWS側のBGP優先、切替先の帯域、サブネットの戻り経路を確認。",
+            "可用性に応じて専用回線の構成を選び、DX拠点または社内側経路の障害を試す。必要なら独立したインターネットVPNを用意する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "非公開経路に加えトンネル暗号化が必要",
+          "ordered": true,
+          "items": [
+            "同じTransit VIF上にPrivate IP Site-to-Site VPNを構成し、私設アドレスの社内装置とTGWでIPsecを終端する。",
+            "VPNを運ぶ下位経路と、暗号化された通信に載せる業務経路を分ける。アプリが復号先以降も暗号化を求めるならTLS等を別途設計。",
+            "トンネル障害とDX回線障害を別々に試す。拠点障害時に独立経路が残るか、パケットが通る最大長も確認する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "名前の印象ではなく、接続先・暗号化区間・障害の単位で判断する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "Public VIFはインターネットを経由",
+              "DXを経由しAWSの公開アドレスへ到達する。一般のインターネット接続とは別。"
+            ],
+            [
+              "Private VIF＋DXならTGWへの中継と暗号化も付く",
+              "TGWはTransit VIF＋DXGWを使う。暗号化はMACsec、IPsec、TLS等の適切な範囲で別に設計。"
+            ],
+            [
+              "LAGが冗長なので別ロケーションは不要",
+              "構成リンクは同じAWS装置に終端する。拠点や装置全体の障害は別の接続で対処。"
+            ],
+            [
+              "DX上のVPNを予備にすればDX障害にも耐える",
+              "VPNが同じDXを運搬経路とするなら共倒れする。別回線を使う予備と区別する。"
+            ],
+            [
+              "物理ポートUpなら逆方向も到達可能",
+              "VIF・BGP・受け入れた経路・戻り側の転送表を順に検証。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "DXは社内からAWSへ私設接続を作る。物理回線と論理VIF、経路交換のBGPは別。",
+    "AWSは接続設備を運用し、利用者は社内回線、経路、暗号化範囲、冗長構成を設計する。"
+  ],
+  "memorization": [
+    "Public VIF：Amazon S3等のAWS公開アドレスへDX経由で到達する。一般のインターネットへの出口ではない。",
+    "Private VIF：VPCの私設アドレス用。Virtual Private Gateway（VGW、VPC側の接続口）へ直接、またはDXGW経由でVGWに接続する。",
+    "Transit VIF：DXGW経由でAWS Transit GatewayやCloud WANのコアへ。多数のVPC・セグメントの中継側は、それぞれの経路制御を使う。",
+    "Private IPのSite-to-Site VPN：Transit VIF＋DXGW＋TGWで運ぶ。トンネル両端に私設IPを使い、社内装置からAWSのTGWまでIPsecで暗号化できる。",
+    "MACsec：対応端末とDX装置とのリンクを暗号化する。一般のホスト型接続では非対応。社内からアプリまでの暗号化を保証しない。",
+    "複数リンクを束ねるLAG：リンクを論理的に束ねて帯域等を扱う。同じDX装置で終端するため、異なる拠点への冗長化の代わりではない。",
+    "SiteLink：対応するVIF間でDirect Connect拠点をAWSネットワーク経由で結ぶ。AWSリージョンに向かうときの経路選択にも影響し得る。"
+  ],
+  "comparisons": [
+    "DX単体：大量の定常トラフィックで、私設接続と安定した通信特性を重視。：回線調達、ポート・転送・事業者側の料金。アプリの暗号化と障害対策は別。",
+    "インターネット経由のSite-to-Site VPN：速く接続、またはDX障害時に独立した経路を持つ。IPsecの暗号化が必要。：公衆回線の帯域・品質に左右される。2トンネルと経路切替を検証し、必要な退避時容量を用意。",
+    "DX上のPrivate IP VPN：DXを土台とし、プライベートなトンネル端点間もIPsecで保護。：接続とVPN双方の設計が必要。同じDXを使うVPNは、そのDX回線の障害に対して独立した予備ではない。",
+    "Cloud WAN / Transit Gateway：社内から複数VPCに届くAWS側の分配と分離。：物理回線ではなく中継。回線と併用し、経路や処理料金も検討。"
+  ],
+  "cases": [
+    "社内基幹転送は別拠点のDX→Transit VIF→DXGW→TGW。経路と容量を検証。",
+    "私設IPトンネル暗号化はDX上のPrivate IP VPN。独立した予備回線とは別。"
+  ],
+  "pitfalls": [
+    "Public VIFはインターネットを経由：DXを経由しAWSの公開アドレスへ到達する。一般のインターネット接続とは別。",
+    "Private VIF＋DXならTGWへの中継と暗号化も付く：TGWはTransit VIF＋DXGWを使う。暗号化はMACsec、IPsec、TLS等の適切な範囲で別に設計。",
+    "LAGが冗長なので別ロケーションは不要：構成リンクは同じAWS装置に終端する。拠点や装置全体の障害は別の接続で対処。",
+    "DX上のVPNを予備にすればDX障害にも耐える：VPNが同じDXを運搬経路とするなら共倒れする。別回線を使う予備と区別する。",
+    "物理ポートUpなら逆方向も到達可能：VIF・BGP・受け入れた経路・戻り側の転送表を順に検証。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S06/dx-transit.svg",
+      "alt": "社内ルーターが別々のDirect Connect拠点とTransit VIFで接続し、Direct ConnectゲートウェイからTransit Gatewayを経て複数VPCへ到達する。",
+      "caption": "別拠点までの冗長化を示す論理図。Transit VIFからDXGW・TGWを経由する。最大冗長性SLAの全本数を表した図ではない。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Direct Connect概要",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "接続オプション",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/connection_options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VIFとSiteLink",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DXゲートウェイ",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WAN直結",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-cloud-wan.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit VIF",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/create-transit-vif-for-gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Private IP VPN",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "MACsec",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LAG",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/lags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "BGPの経路制御",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/routing-and-bgp.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "BGPルートの可視化",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/bgp-route-visibility.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resiliency Toolkit",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VIFの切替試験",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_failover.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式SLA",
+      "url": "https://aws.amazon.com/directconnect/sla/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "定額料金の条件",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/PricingGuide/pricing-flat-rate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "専用接続の定額課金設定",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/flat-rate-connections.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Direct Connectの料金",
+      "url": "https://aws.amazon.com/directconnect/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
