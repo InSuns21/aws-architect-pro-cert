@@ -1,0 +1,360 @@
+{
+  "id": "23",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "23-F01",
+      "prompt": "CloudFormationで、Lambda関数のロールARNを `GetAtt` で同じテンプレート内のIAMロールから取得する。ロールの作成を先にするだけのために、通常 `DependsOn` も指定する必要があるか。",
+      "answer": "必要ない。GetAttなどで値を参照すると、CloudFormationは暗黙の依存関係を認識する。",
+      "distinction": "CloudFormationに見えない運用上の依存には DependsOn が必要な場合がある。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S15",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation の暗黙の依存と DependsOn",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-dependson.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F02",
+      "prompt": "CloudFormationで、DBリソースのプロパティ更新により新しいDBが作成される。古いDBも残したい場合、`DeletionPolicy` と `UpdateReplacePolicy` のどちらに `Retain` を指定するか。",
+      "answer": "UpdateReplacePolicy。更新で置き換えられる古いリソースを残す。",
+      "distinction": "DeletionPolicyはスタックを削除したり、テンプレートのリソース定義を取り除いたりした場合の扱い。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation の更新による置き換え時の保護",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F03",
+      "prompt": "CloudFormationで変更セット（更新予定の差分）の作成に成功した。サービスのクォータ（利用上限）不足で実行に失敗する可能性もなくなったか。",
+      "answer": "なくなっていない。変更セットは予定された差分を示すが、実行制限や権限を満たすことまでは保証しない。",
+      "distinction": "予定される置き換えの確認と、その操作が現在のアカウントで成功するかは別の検証。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S89"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation 変更セットの制約",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F04",
+      "prompt": "Organizationsと連携するStackSetsの委任管理者を運用チームに任せる。管理アカウントから、委任管理者自体の展開先を1つのOUだけに限定できるか。",
+      "answer": "できない。StackSetsの委任管理者の展開権限を特定のOUに制限する設定はない。",
+      "distinction": "個別のStackSetで展開対象のOUを選ぶことは、委任管理者が使える権限全体を制限することではない。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "StackSets の委任管理者の権限範囲",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-delegated-admin.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F05",
+      "prompt": "StackSetsの自動展開で、対象OUを離れたアカウントのスタックを残す設定にした。OUを離れた後も、元のStackSetへの変更がこのアカウントの残したスタックに配られるか。",
+      "answer": "配られない。スタックとリソースは残るが、元のStackSetの管理対象からは外れる。",
+      "distinction": "資源を消さずに保持する設定と、元のグループの管理下で更新を受け続けることは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "StackSets 自動展開のアカウント除外時の扱い",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F06",
+      "prompt": "StackSetsで最大同時実行数を一定に設定している。失敗が増えて許容数に近づいたとき、実際に並行で展開するアカウント数を動的に減らすのは、厳格と緩やかな障害許容モードのどちらか。",
+      "answer": "厳格モード（STRICT_FAILURE_TOLERANCE）。リージョン内の失敗に応じて実際の並行数を減らす。",
+      "distinction": "緩やかなモードは並行数を失敗許容数から切り離す。しきい値で展開を止めても、その時点で着手済みの処理がある。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "StackSets の厳格な並行実行モード",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/concurrency-mode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F07",
+      "prompt": "CDKアプリの展開に使うソースファイルやイメージを置くため、東京の対象アカウントでブートストラップ（初期準備）した。同じアカウントの大阪への初回展開に、その準備をそのまま使えるか。",
+      "answer": "使えない。CDKのブートストラップはアカウントとリージョンの組み合わせごとに行う。",
+      "distinction": "同じアプリから作るテンプレートでも、展開先のS3バケットやECRなどの準備は環境ごとに必要。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S24",
+        "S19"
+      ],
+      "sources": [
+        {
+          "title": "AWS CDK の対象環境ごとのブートストラップ",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping-env.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F08",
+      "prompt": "CDKでAWSから検索したVPCなどの値を使う。別の端末やCIでも同じ検索結果を使うために、`cdk.context.json` はバージョン管理に入れるか。",
+      "answer": "入れる。`cdk.context.json` に保存した検索結果を、`cdk.json` とともにソースで管理する。",
+      "distinction": "検索結果を毎回取り直すと、コード変更がないのに生成テンプレートが変わることがある。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "AWS CDK コンテキストと検索結果の保持",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/context.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F09",
+      "prompt": "CDKで既存スタックとの違いを調べる。`cdk diff --method=change-set` がCloudFormationに変更セットを作った。内容を表示した時点で既存資源への適用も終わったか。",
+      "answer": "終わっていない。比較のための読み取り用変更セットを作るが、それを実行して資源を変更するわけではない。",
+      "distinction": "テンプレートだけの比較と、置き換え判定も得るための変更セットによる比較は別方式。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "AWS CDK diff の変更セット方式",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-diff.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F10",
+      "prompt": "CDKでS3バケットの暗号化を単体テストする。assertionsで実リソースではなくスタックの生成結果を検査するとき、どのメソッドでテスト用のテンプレートを得るか。",
+      "answer": "Template.fromStack。CDKスタックを合成したCloudFormationテンプレートを、アサーションの対象にする。",
+      "distinction": "生成内容を検査するテストは、デプロイ後に実環境の設定やアクセスを検証するテストとは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "AWS CDK の生成テンプレートのテスト",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F11",
+      "prompt": "管理者がコンソールで変更したプロパティは、CloudFormationテンプレートに値を書かずサービスの既定値を使っていた。通常のドリフト検知（宣言と実態の比較）が、そのプロパティの差を検出すると期待してよいか。",
+      "answer": "期待できない。通常のドリフト検知は、テンプレートまたはパラメータで明示したプロパティを比較する。",
+      "distinction": "既定値と同じ値でも、将来の変更を比較対象にしたいならテンプレートで明示する。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation のドリフト検知が比較する項目",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F12",
+      "prompt": "CloudFormationの親スタックで通常のドリフト検知を実行した。親に含まれるネストされたスタックの中の全リソースも自動で比較されるか。",
+      "answer": "比較されない。ネストされた各スタックのドリフト検知を別に実行する。",
+      "distinction": "親スタックに子スタックの定義があっても、親を調べる操作が子の中まで再帰的に調べるわけではない。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation 親子スタックのドリフト検知",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_DetectStackDrift.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F13",
+      "prompt": "手動変更が入ったCloudFormationの資源について、直近のテンプレートだけでなく更新直前の実際の設定も差分に含めて確認する。対応する資源では、変更セットの作成時にどのモードを指定するか。",
+      "answer": "ドリフトを考慮する変更セットを使う。CLIでは `--deployment-mode REVERT_DRIFT`。",
+      "distinction": "通常の変更セットは以前の定義と新しい定義の比較。ドリフトを考慮する変更セットは現行のリソースの状態も含めて比較する。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation のドリフトを考慮する変更セット",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F14",
+      "prompt": "CloudFormationが作るリソースのプロパティにSecrets Managerの動的参照を指定した。シークレットの値だけをSecrets Managerで更新した場合、既存のリソースのプロパティへ変更が自動適用されるか。",
+      "answer": "されない。CloudFormationは対象リソースの作成時や変更を伴う更新時に値を取得する。",
+      "distinction": "シークレットをローテーションする仕組みが対象サービスも更新する場合と、CloudFormationの動的参照だけで同期するかは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S47"
+      ],
+      "sources": [
+        {
+          "title": "Secrets Manager 動的参照の取得時点",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F15",
+      "prompt": "CloudFormationの `ssm-secure` 動的参照でParameter Storeの過去バージョンを固定した。その版が利用できなくなった場合にも、その版を使う元の構成へ自動で戻せるか。",
+      "answer": "戻せない場合がある。必要なSecureStringの版を読めなければロールバックは失敗する。",
+      "distinction": "テンプレートにバージョン番号が残っていることと、その値が実際に参照できることは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S114"
+      ],
+      "sources": [
+        {
+          "title": "Parameter Store の SecureString バージョンと巻き戻し",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-ssm-secure-strings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F16",
+      "prompt": "Parameter Storeのパラメータを別アカウントに共有した。受信側のCloudFormationスタックは、共有先でパラメータを取得できれば、動的参照からもその値を使えるか。",
+      "answer": "使えない。CloudFormationのParameter Store動的参照は、別AWSアカウントにある値を取得できない。",
+      "distinction": "アプリからAPIで共有パラメータにアクセスできる条件と、CloudFormationの動的参照が解決できる条件は別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S114"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation の Parameter Store 動的参照の範囲",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-ssm.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F17",
+      "prompt": "インフラの公開・暗号化ルールをコード化した。AWSアカウントへ作成操作を出す前に、CIでYAMLのテンプレートだけを規則に照らし合わせたい。どのコマンドか。",
+      "answer": "CloudFormation Guardの `cfn-guard validate`。入力するテンプレートを定義済みルールと照合する。",
+      "distinction": "デプロイの前後に動くCloudFormation Hooksと、ファイルを読み込んでCI内で検査することは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation Guard のテンプレート検査",
+          "url": "https://docs.aws.amazon.com/cfn-guard/latest/ug/cfn-guard-validate.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F18",
+      "prompt": "CloudFormationのGuard Hookを導入し、まず規則違反の警告を集め、違反があってもスタックの操作自体は止めたくない。失敗モードは `WARN` と `FAIL` のどちらか。",
+      "answer": "WARN。規則違反を警告するが、スタック操作は続行できる。",
+      "distinction": "FAILは規則違反に対して操作を失敗させるモード。本番で拒否を強制する段階と区別する。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation Guard Hook の失敗モード",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-guardhook.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F19",
+      "prompt": "CloudFormationの更新を戻せず、`ContinueUpdateRollback` で一部リソースをスキップした。スタックがロールバック完了になったら、スキップした資源も元のテンプレートと一致しているか。",
+      "answer": "一致するとは限らない。CloudFormationはその資源を処理せずに進めるため、次の更新前に実設定とテンプレートをそろえる。",
+      "distinction": "スキップした資源の表示が UPDATE_COMPLETE になっても、実際に元の状態へ戻した証拠ではない。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation のロールバック継続で資源をスキップした場合",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "23-F20",
+      "prompt": "CloudFormationの更新にCloudWatchアラームをロールバックトリガーとして設定した。配備後の監視時間を0分にすると、更新中の監視も無効になるか。",
+      "answer": "無効にならない。指定済みのアラームは更新中も監視され、0分なら更新完了後の追加の監視時間がない。",
+      "distinction": "トリガーを設定しないことと、トリガーを設定して配備後の監視時間を0にすることは別。",
+      "task": "5.1",
+      "serviceIds": [
+        "S59",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudFormation ロールバックトリガーの監視期間",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_RollbackConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
