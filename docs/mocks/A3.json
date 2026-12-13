@@ -1541,35 +1541,35 @@
     {
       "id": "A3-06",
       "task": "1.2",
-      "stem": "文具メーカーは、社内の依頼文から商品コードと数量を抽出する。後段の倉庫システムは固定のJSON形式しか受け付けず、文字型や必須項目が違えば取り込めない。ある商品コードが廃止済みか、数量が契約上限を超えていないかは、毎日更新される商品台帳でしか確認できない。選んだBedrockモデルは構造化出力に対応し、形式の揺れを防ぐために再生成の繰り返しや独自の構文修復は避けたい。形式と業務上の妥当性を両方確認し、どちらかが成立しない応答では発注を起こさない設計はどれか。",
+      "stem": "映像配信会社の受付APIは SageMaker AI のリアルタイム推論を使い、現在の応答だけで配信枠の可否を判定する。新しい推論コンテナはオフライン試験に合格したが、実際の入力分布で処理時間とエラーを比較してから採用したい。試験期間に候補システムの応答を利用者へ返すことは許されない。同じ入力をほぼ同時に二つで評価し、クライアントや本番エンドポイントを呼ぶコードは直さない。現在の単一の本番バリアントを持つエンドポイントは管理された試験と互換性がある。どの方式が最も適切か。",
       "options": [
-        "構造化出力でJSONの項目・型を指定し、生成結果を最新の商品台帳で検証してから倉庫側へ渡す。",
-        "構造化出力でJSONの項目・型を指定し、型が一致した応答は最新台帳を確認せず倉庫側へ渡す。",
-        "商品台帳で値を検証するが、JSON形式はプロンプトの自由文だけで指示し、形式が揃うまで再生成する。",
-        "商品台帳をプロンプトへ添え、正常なJSONに見える結果は形式の制約・最新台帳の照合を行わず倉庫側へ渡す。"
+        "候補を本番バリアントとして小さい重みで追加し、多数は旧版を使用する。",
+        "候補をシャドーバリアントにし、実要求のコピーを評価させるが、呼出元への応答は本番バリアントからだけ返す。",
+        "候補を本番バリアントとして追加し、呼び出し側が一部の要求に候補指定を付けるようコードを変える。",
+        "別のエンドポイントに候補を配備し、昨週保管したサンプルだけを夜間に再生して同時比較とみなす。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "モデルの構造化出力で形式を制約し、アプリケーションで変動する業務上の正しさを別に確認する。いずれかが失敗した場合は発注を行わない。",
-        "正しい型の文字列が廃止されたコードである可能性は残る。JSONの制約だけでは商品台帳の現在値を保証しない。",
-        "照合はできるが、自由文の指示は形式の厳格な制約ではない。その補いとして再生成する方式も条件に反する。",
-        "モデルに台帳を提示するだけでは出力の形式や選択値を強制しない。最新の状態をアプリが検証する必要がある。"
+        "重み付き本番バリアントは一部の利用者へ候補の応答を返す。試験中に候補の結果を採用しない制約に反する。",
+        "シャドー試験なら同じエンドポイントの要求を複製し、候補の処理時間・エラーを比較しても利用者には本番側の応答だけが返る。",
+        "呼び出しコードを変更したうえに、指定された要求では候補が応答する。",
+        "保存済みの別期間の要求では、現在の入力分布への同時比較という要件を満たさない。"
       ],
       "en": {
-        "stem": "A stationery manufacturer extracts item codes and quantities from internal requests. Its warehouse importer accepts only JSON in a fixed shape, so wrong field types and missing required fields are rejected. The item catalog changes daily and determines whether a code is retired or an amount exceeds a contract limit. The chosen Bedrock model supports structured output. The team wants to avoid repeated generation or custom repair of invalid syntax. Which design validates both shape and business constraints and prevents ordering when either check fails?",
+        "stem": "A streaming platform's admission API uses SageMaker AI real-time inference. Only the current model's response may decide whether a request is admitted. A new serving container passed offline tests, but the team wants to compare latency and errors on live production inputs before adoption. Responses from the candidate must never be returned to users during the experiment. Evaluate copies of the same inputs contemporaneously without modifying clients or the existing invocation code. The endpoint has one production variant and is compatible with the managed testing feature. Which setup is most appropriate?",
         "options": [
-          "Request structured output with the required JSON fields and types, then validate the values against the current catalog before warehouse ingestion.",
-          "Request structured output with the required fields and types, and send well-shaped output to the warehouse without checking the current catalog.",
-          "Validate values against the catalog, but request JSON only through prose and regenerate until the expected shape appears.",
-          "Include the catalog in the prompt and send apparently valid JSON to the warehouse without schema enforcement or current-catalog validation."
+          "Add the candidate as a production variant with a small weight so most requests still use the old variant.",
+          "Set up a shadow variant that processes copies of live requests while only production responses are returned to callers.",
+          "Add the candidate as a production variant and change invoking code to target it explicitly on selected requests.",
+          "Deploy the candidate separately and replay only last week's stored examples overnight as a substitute for a contemporaneous comparison."
         ],
         "rationales": [
-          "Use constrained model output for structure and application validation for changing business rules. Reject the result on either failure.",
-          "A correctly typed string can still name a retired item. JSON constraints do not verify live catalog state.",
-          "Catalog validation helps correctness, but prose does not enforce response structure; regeneration conflicts with the requirements.",
-          "Supplying background does not enforce format or validate the actual output against current state."
+          "Weighted production variants return candidate results to some users, violating the no-exposure requirement.",
+          "Managed shadow testing copies live requests to the candidate for comparison while returning only the production response.",
+          "This changes clients and returns candidate responses to explicitly targeted requests.",
+          "A historical replay is useful in another phase but cannot compare contemporaneous production requests."
         ]
       },
       "sources": [
@@ -1579,8 +1579,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Bedrockの構造化されたJSON出力",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html",
+          "title": "SageMaker AIのシャドー試験",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/shadow-tests.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "本番バリアントとシャドーの違い",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-validation.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1754,40 +1759,35 @@
     {
       "id": "A3-30",
       "task": "2.3",
-      "stem": "企業は開発用組織単位の新規EC2インスタンスに原価部門タグを必須にする。直接のRunInstancesはコンソールとCLIから許可したままにし、承認値以外のタグも作成時に拒否する。対象EC2型はOrganizationsタグポリシーの値の適用をサポートする。既存のタグ無しインスタンスは別の是正工程で扱い、新しい起動だけを止める。管理アカウント・サービスリンクロールは対象外で、組織単位配下の通常のメンバーアカウントのロールだけが対象である。どの二つを組み合わせるか。",
+      "stem": "企業は開発部門でEBSスナップショットを使用する。いくつかの既存スナップショットは過去に誤って公開されていたため、今後の公開を止めるだけでなく、それらも直ちに匿名や許可外のアカウントからアクセスできないようにしたい。指定した相手との非公開共有は継続する。管理アカウントはOrganizationsのEC2宣言型ポリシーを開発用OUへ適用でき、現在および今後そのOUに入るメンバーアカウントで各自が設定を解除できないことが必要である。既存スナップショットを削除しない場合、どの運用が適切か。",
       "options": [
-        "タグポリシーで原価部門タグの許可値を定義し、対象EC2リソース型で値の違反を強制する。",
-        "基本のタグポリシーを許可値付きで設定し、その設定のみで完全にタグ無しの起動も拒否する。",
-        "対象EC2インスタンスのRunInstancesで原価部門の要求タグが無い場合に拒否するSCPを開発OUへ付ける。",
-        "AWS Configのタグルールだけを使い、作成済みの違反を検出した時点でその起動を取り消すとみなす。",
-        "原価部門をCloudWatchログに書き、ログを出すロールにだけタグ付き起動を許したとみなす。"
+        "EC2宣言型ポリシーを開発OUへ関連付け、スナップショット公開アクセスブロックを`block_new_sharing`にする。",
+        "EC2宣言型ポリシーを開発OUへ関連付け、スナップショット公開アクセスブロックを`block_all_sharing`にする。",
+        "EC2宣言型ポリシーを使わず、現在のメンバーアカウントでだけ`block_all_sharing`を各管理者に設定させる。",
+        "既存の公開を維持し、公開変更の新規ログをCloudTrailに集める。非公開共有は別アカウントのタグによって識別する。"
       ],
       "correct": [
-        0,
-        2
+        1
       ],
       "rationales": [
-        "対応リソース型に強制設定し、付けようとする値が規則に違反した操作を拒否する。",
-        "基本の強制はタグが無いリソースの作成そのものを止めない。直接の起動に対して欠落を拒否する別の仕組みが必要。",
-        "`aws:RequestTag`の有無を使った拒否を、起動するインスタンス資源の条件にすることで、送信時点でタグ無しを拒否する。",
-        "構成評価は作成後の検出であり、作成APIを前もって拒否しない。",
-        "監視ログはリソースの要求タグや作成時の権限評価を置き換えない。"
+        "新しい公開は止められるが、すでに公開されているものは公開のままになる。",
+        "新規の公開を止め、既存で公開されたものも非公開として扱う。特定アカウントへの非公開共有はこの禁止の対象外で、OUに関連付けた宣言型ポリシーを部門で上書きできない。",
+        "今の各アカウントには設定できても、将来追加したアカウントへの継承や部門による解除禁止を中央で施行できない。",
+        "ログは変更の検出用で、現在の公開も、新規公開もサービス設定として止めない。"
       ],
       "en": {
-        "stem": "A company requires a cost-center tag on newly launched EC2 instances in a development OU. Direct RunInstances through the console or CLI remains permitted, but launch requests with unapproved tag values must fail. The EC2 resource type supports Organizations tag policy value enforcement. Existing untagged instances will be remediated separately. Apply this only to ordinary roles in member accounts, not the management account or service-linked roles. Which TWO measures enforce the policy on new direct launches?",
+        "stem": "Development accounts use EBS snapshots. Some existing snapshots were erroneously public. Governance needs to prevent new public shares and stop access to already public snapshots, while preserving private sharing to named accounts. Management can apply Organizations declarative EC2 policies at the development OU. Current and future member accounts in that OU must not be able to remove the central setting locally. Which configuration meets these requirements without deleting snapshots?",
         "options": [
-          "Define the allowed cost-center values in a tag policy and enforce those values on the supported EC2 resource type.",
-          "Configure only basic tag policy enforcement with allowed values and assume it also rejects launches that supply no tags.",
-          "Attach an SCP to the OU to deny RunInstances on instance resources when the cost-center request tag is absent.",
-          "Use only an AWS Config tag rule and assume its finding prevents the resource from having been launched.",
-          "Write the cost-center value into CloudWatch Logs and treat creation as tagged whenever the caller has log publishing permission."
+          "Attach a declarative EC2 policy to the development OU and set snapshot block public access to `block_new_sharing`.",
+          "Attach a declarative EC2 policy to the development OU and set snapshot block public access to `block_all_sharing`.",
+          "Without a declarative policy, ask administrators in current member accounts to configure `block_all_sharing` themselves.",
+          "Keep existing publicly shared snapshots available and log new publication attempts in CloudTrail. Identify private shares using account tags."
         ],
         "rationales": [
-          "Enforce policy on the supported resource type to reject noncompliant supplied values.",
-          "Basic enforcement alone does not block creation of untagged resources. A separate policy must deny missing tags on these direct launches.",
-          "Use an `aws:RequestTag` presence check with a deny scoped to instance resources in the launch API, rejecting requests before creation.",
-          "Configuration assessment detects a violation after creation, not before the API request is approved.",
-          "Audit logs do not set resource tags or replace permission evaluation at creation."
+          "It prevents new public shares but leaves snapshots that were already public accessible.",
+          "This prevents new public sharing and treats existing public snapshots as private while leaving named-account sharing available. The OU policy centrally enforces the setting.",
+          "Local settings can protect current accounts but do not provide inheritance or prevent member-side reversal.",
+          "Logging can detect changes; it does not enforce either present or future restrictions on public access."
         ]
       },
       "sources": [
@@ -1797,13 +1797,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Organizationsタグの値強制と欠落タグの違い",
-          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
+          "title": "Organizations EC2宣言型ポリシーの構文",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ec2_syntax.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EC2の作成時タグによる認可",
-          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/supported-iam-actions-tagging.html",
+          "title": "EBSスナップショットの公開アクセスブロック",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/block-public-access-snapshots.html",
           "checked": "2026-12-13"
         }
       ]
