@@ -1,0 +1,389 @@
+{
+  "id": "S61",
+  "status": "complete",
+  "overview": "AWS DMSは対応DB間で既存データと更新を移します。全件・CDC・構造変換・業務切替の役割と責任を分け、停止時間を実測します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "移行元と移行先の間でDMSが担当すること",
+      "body": "AWS Database Migration Service（AWS DMS）は、対応するデータの初回コピーと継続的な変更を移行元から先へ転送します。提供される実行基盤と、利用者が決めるデータ・業務の切替を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "設計への意味"
+            ],
+            [
+              "エンドポイント",
+              "DMSがつなぐソースとターゲットの接続設定。経路、証明書、ユーザー権限を点検する。"
+            ],
+            [
+              "移行タスク",
+              "コピー対象、全件か差分か、エラー処理等を定義する。スキーマ変換を行う別機能と区別する。"
+            ],
+            [
+              "CDC",
+              "Change Data Capture。元のDBの変更を取得して先へ反映する方式。"
+            ],
+            [
+              "レプリケーション実行基盤",
+              "ソースを読み、先に書く。標準構成はレプリケーションインスタンス、対応する場合はServerlessなどもある。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "適用範囲",
+          "text": "AWSはDMSの管理サービスを提供します。業務側は対応確認、接続、安全な権限、型や値の検証、切替と戻し、規制や保管の判断を行います。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "全件・CDC・両方を使う条件",
+      "body": "試験で暗記するのは、何を移すかだけでなく、何を保証しないかです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "覚える8つの判断",
+          "rows": [
+            [
+              "用語",
+              "仕様と制約"
+            ],
+            [
+              "Full load",
+              "既存のテーブルの行をコピーする。コピー開始後の変更まで引き継ぐとは限らない。切替時まで更新が続くなら別に扱う。"
+            ],
+            [
+              "Full load＋CDC",
+              "既存データを読みつつ変更を捕捉し、初回ロード後も反映する。ソースログと権限、対象の対応を確認。"
+            ],
+            [
+              "CDC only",
+              "すでに準備した移行先に、指定した開始点やチェックポイントから変更を適用する。最初のコピーの時点とログ位置がずれると欠落・重複になり得る。"
+            ],
+            [
+              "ソースログ",
+              "PostgreSQLのCDCでは論理レプリケーションを使う。版、権限、必要な設定やログの保持・ストレージを確認。ソースのエンジンが違えば必要なログも違う。"
+            ],
+            [
+              "構造とデータ",
+              "DMSの移行処理だけでは索引、制約、シーケンス、ビュー、手続き、権限の全てが揃うと考えない。移行前にオブジェクトごとに担当を決める。"
+            ],
+            [
+              "大きなデータ型（LOB）",
+              "大きな値の扱いはFull／Limited等の設定で変わる。切詰めや対応するキー、実効負荷を検証する。"
+            ],
+            [
+              "検証と遅延",
+              "CDCLatencySourceとCDCLatencyTargetを比べ、捕捉・転送のどこが遅いか確認する。低遅延だけではデータと業務動作の一致を証明しない。"
+            ],
+            [
+              "高可用性と切替",
+              "標準のレプリケーションインスタンスは対応構成で別AZの待機を使える。これは移行エンジンの継続手段であって、ソースDB・対象DB・アプリの自動復旧ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "DMS標準・Serverless・構造変換を比べる",
+      "body": "移すのが行か構造か、対応するか、停止をどこまで許すかを先に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補の使い分け",
+          "rows": [
+            [
+              "候補",
+              "適用条件",
+              "主な制約",
+              "運用・費用の判断"
+            ],
+            [
+              "DMS標準（レプリケーションインスタンス）",
+              "対応エンジン間のデータ移行・継続変更",
+              "インスタンス・ログ・通信・設定を管理",
+              "構成を選んで容量を確保。長期実行時のインスタンス、ストレージ、転送費用を比較。"
+            ],
+            [
+              "DMS Serverless",
+              "対応する組み合わせで処理容量の調整を減らす",
+              "標準版の全エンドポイントや機能に対応するわけではない",
+              "容量範囲と可用性を設定し、利用量と追加料金を確認。"
+            ],
+            [
+              "同種データ移行／ネイティブツール",
+              "同じ系統のDBで、そのエンジンの移行機能を使う",
+              "対象版、対応先、初回コピーとCDCの範囲が違う",
+              "移行時間とバックアップ・復元、オブジェクト再作成、運用を比較。"
+            ],
+            [
+              "DMS Schema Conversion／AWS SCT",
+              "異種のDBで構造・SQLを移す前に評価する",
+              "対応外のDDLや手続きの修正と業務検証が必要",
+              "構造変換の工程。行と変更データの転送は別に設計。"
+            ],
+            [
+              "AWS DataSync",
+              "添付ファイルなどをファイル／オブジェクト単位で転送",
+              "DBの確定トランザクションを追うCDCではない",
+              "ファイル転送とDB移行の整合する時点を決める。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "二つの移行を要件から組み立てる",
+      "body": "同じPostgreSQLの短停止移行と、異種DBの移行では検証の範囲が変わります。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：PostgreSQLからRDSへ短時間の書込停止で移行",
+          "items": [
+            "移行元とRDSターゲットの版、CDCへの対応、回線・TLS・セキュリティグループ、必要最小限のDB権限を事前評価する。",
+            "全件とCDCで事前コピーを進め、ソースログ容量、遅延、ターゲットの処理能力、LOBやシーケンス、対象の行の整合を確認する。",
+            "切替試験で書込みを止める所要時間を測り、最終コミットの反映を確認して新環境へ切り替える。新環境で書込み後に戻す場合は逆方向の反映と業務確認を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "ケース2：商用DBから別エンジンへ移る",
+          "items": [
+            "構造変換の評価で、対応しないプロシージャやデータ型を探す。SQLの結果、権限、時刻、NULL、バッチ等の業務契約の違いを先に手当てする。",
+            "対応するソース・ターゲット・設定でDMSの全件＋CDCを比較する。並行検証する間もどちらが入力先かを一つにし、他の方式で対象の添付ファイルを同期する場合は時点を揃える。",
+            "切替前後に件数と業務上重要な額・状態を照合する。対象版に必要機能がない、停止許容が十分、または変更が取得できないときはネイティブ手段や停止移行を比較する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "cutover",
+      "title": "切替と切戻しを支える監視・検証",
+      "body": "切替可否はデータの追いつき、アプリ動作、戻し方で決めます。DMSのタスクを表示するだけでは十分ではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "切替前後に残す証拠",
+          "rows": [
+            [
+              "項目",
+              "検証すること"
+            ],
+            [
+              "両端の到達性",
+              "ソース・DMS・ターゲットの個別の経路と名前解決、TLS、接続権限を確認。VPCエンドポイントの使用可否は機能ごとに確認。"
+            ],
+            [
+              "遅延とログ",
+              "捕捉側と適用側を別評価。ソースやターゲットの負荷、ログ保持、レプリケーション基盤の容量を測る。"
+            ],
+            [
+              "行・業務検証",
+              "対応するデータ検証とサンプル照合、最新コミット、重要なキー・合計・業務状態を確認。"
+            ],
+            [
+              "切戻し",
+              "旧DBに経路を戻すだけで、新DBの確定更新が同期されるわけではない。戻し期限と逆同期・補正の手順を決める。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "稼働中の移行を常設のDRと混同しない",
+          "text": "レプリカを独立運用する要件では、エンジン固有の複製、バックアップや災害復旧の手段を別に比較します。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前に取り違えを外す",
+      "body": "『移行する』という言葉から、スキーマ、データ、アプリ切替のうち何を問うかを確定します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と対策",
+          "rows": [
+            [
+              "誤認",
+              "正しい整理"
+            ],
+            [
+              "DMSを選べば異種DBのストアド処理を自動移行できる",
+              "構造の評価・変換と、業務コードの修正・検証は別。"
+            ],
+            [
+              "CDCを付ければ停止時間・データ損失がゼロになる",
+              "最終の書込停止、遅延、行確認、アプリ経路の切替を測定。正本を二つにしない。"
+            ],
+            [
+              "DMSのMulti-AZでRDSもフェイルオーバーする",
+              "対象はDMS側の実行基盤。移行元や先で必要な可用性は別構成。"
+            ],
+            [
+              "レプリケーションの指標が低ければ検証できた",
+              "技術上の遅延とデータの比較、業務処理の結果を別々に確認。"
+            ],
+            [
+              "Serverlessを選べばどの移行方式も使える",
+              "ソース・ターゲット、機能、リージョンで対応が違う。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "DMSは対応するデータの初回コピーと変更の反映を担う。構造、業務動作、切替と復帰は別。",
+    "移行先エンジンの構造・権限・アプリの切替と戻しは利用者が設計し、書込を止めて最終反映と業務処理を検証。"
+  ],
+  "memorization": [
+    "Full load：既存のテーブルの行をコピーする。コピー開始後の変更まで引き継ぐとは限らない。切替時まで更新が続くなら別に扱う。",
+    "Full load＋CDC：既存データを読みつつ変更を捕捉し、初回ロード後も反映する。ソースログと権限、対象の対応を確認。",
+    "CDC only：すでに準備した移行先に、指定した開始点やチェックポイントから変更を適用する。最初のコピーの時点とログ位置がずれると欠落・重複になり得る。",
+    "ソースログ：PostgreSQLのCDCでは論理レプリケーションを使う。版、権限、必要な設定やログの保持・ストレージを確認。ソースのエンジンが違えば必要なログも違う。",
+    "構造とデータ：DMSの移行処理だけでは索引、制約、シーケンス、ビュー、手続き、権限の全てが揃うと考えない。移行前にオブジェクトごとに担当を決める。",
+    "大きなデータ型（LOB）：大きな値の扱いはFull／Limited等の設定で変わる。切詰めや対応するキー、実効負荷を検証する。",
+    "検証と遅延：CDCLatencySourceとCDCLatencyTargetを比べ、捕捉・転送のどこが遅いか確認する。低遅延だけではデータと業務動作の一致を証明しない。",
+    "高可用性と切替：標準のレプリケーションインスタンスは対応構成で別AZの待機を使える。これは移行エンジンの継続手段であって、ソースDB・対象DB・アプリの自動復旧ではない。"
+  ],
+  "comparisons": [
+    "DMS標準（レプリケーションインスタンス）：対応エンジン間のデータ移行・継続変更。インスタンス・ログ・通信・設定を管理。",
+    "DMS Serverless：対応する組み合わせで処理容量の調整を減らす。標準版の全エンドポイントや機能に対応するわけではない。",
+    "同種データ移行／ネイティブツール：同じ系統のDBで、そのエンジンの移行機能を使う。対象版、対応先、初回コピーとCDCの範囲が違う。",
+    "DMS Schema Conversion／AWS SCT：異種のDBで構造・SQLを移す前に評価する。対応外のDDLや手続きの修正と業務検証が必要。",
+    "AWS DataSync：添付ファイルなどをファイル／オブジェクト単位で転送。DBの確定トランザクションを追うCDCではない。"
+  ],
+  "cases": [
+    "短時間停止でのPostgreSQL移行：全件＋CDC、最終コミットを確認してから接続変更。",
+    "異種DB移行：変換評価と修正を先行し、DMSでデータを移した後に業務上の値を比較。"
+  ],
+  "pitfalls": [
+    "DMSを選べば異種DBのストアド処理を自動移行できる：構造の評価・変換と、業務コードの修正・検証は別。",
+    "CDCを付ければ停止時間・データ損失がゼロになる：最終の書込停止、遅延、行確認、アプリ経路の切替を測定。正本を二つにしない。",
+    "DMSのMulti-AZでRDSもフェイルオーバーする：対象はDMS側の実行基盤。移行元や先で必要な可用性は別構成。",
+    "レプリケーションの指標が低ければ検証できた：技術上の遅延とデータの比較、業務処理の結果を別々に確認。",
+    "Serverlessを選べばどの移行方式も使える：ソース・ターゲット、機能、リージョンで対応が違う。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S61/full-load-cdc-cutover.svg",
+      "alt": "移行元PostgreSQLの行と変更ログをAWS DMSが読み、移行先RDSに反映する。CloudWatchで遅延を確認し、元の書込み停止と最終確認後に利用先を変える。",
+      "caption": "全件と変更の転送に加え、最後の変更と業務データを確認してからアプリの接続先を変更します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "SAP-C03の移行・災害復旧の範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "AWS DMSの概要",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "Full load、CDCと開始位置",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "標準のレプリケーションインスタンス",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.Creating.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMS Serverlessの対象と制約",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Serverless.Limitations.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "PostgreSQLをDMSのソースとして使う",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.PostgreSQL.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "PostgreSQLの同種データ移行",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/dm-migrating-data-postgresql.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMS Schema Conversion",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "異種DBでのDMS／SCTの役割",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-sql-server/heterogeneous-migration-tools.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMSの大きな値の設定",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.LOBSupport.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMSのデータ検証設定",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.DataValidation.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMSタスクの遅延と監視",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Monitoring.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMSの移行と検証の推奨事項",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_BestPractices.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "DMSのプライベート接続とエンドポイント",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_VPC_Endpoints.html",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "AWS DMSの料金の考え方",
+      "url": "https://aws.amazon.com/dms/pricing/",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "4.1.3"
+    }
+  ]
+}
