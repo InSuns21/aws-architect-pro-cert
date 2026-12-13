@@ -46,7 +46,13 @@ for t in tasks:
 assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
     for prefix in ('DAY','QUIZ','FLASH'):
-        assert f"{prefix}-{d['id']}" in {t['id'] for t in tasks}
+        assert f"{prefix}-{d['id']}" in by_id
+    day = d['id']
+    quiz_count = by_id[f'QUIZ-{day}']['count']
+    flash_count = by_id[f'FLASH-{day}']['count']
+    quiz_label = re.match(r'^本番形式([1-9][0-9]*)問(?:$|＋)', d['target'])
+    assert quiz_label and int(quiz_label[1]) == quiz_count, (day, 'manifest daily quiz count differs from plan', quiz_count)
+    assert type(d['flashcardTarget']) is int and d['flashcardTarget'] == flash_count, (day, 'manifest flashcard count differs from plan', flash_count)
 def sources(items):
     assert items
     for s in items:
