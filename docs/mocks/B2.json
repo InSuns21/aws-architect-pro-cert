@@ -816,51 +816,61 @@
     },
     {
       "id": "B2-57",
-      "task": "4.2",
-      "stem": "RDS のバックアップを持つ医療会社が、毎月、復元されたデータベースへ接続して所定テーブルの整合性を検査する。検査不合格を記録したい。本番 DB の置換はせず、試験用の DB を費用削減のため検証後に削除したい。二つの対策はどれか。",
+      "stem": "請求基盤の RDS バックアップは、すでに復旧専用アカウントのボールトへコピーしている。監査では毎月、実際に復元したデータベースに接続し、月末締めの整合性を示す決められた SQL を実行して結果を残す必要がある。本番と同じ設定名の DB を置き換えず、復元処理の成功だけを監査合格と扱わない。検証後の一時環境も自動削除する。どの三つを組み合わせるか。",
       "options": [
-        "本番環境のDBを毎月テスト復元で置き換え、動作しない場合にだけ元へ戻す。",
-        "リソースに付く復元テストのタグをすぐ取り除いて、自動クリーンアップを促進する。",
-        "EventBridge で復元を検知して検証し、結果を AWS Backup へ返す。",
-        "バックアップジョブが成功したときに復元テストを成功と記録し、データベースには接続しない。",
-        "AWS Backup の計画で、分離された環境へ定期復元する。"
+        "複製済み復旧ポイントを対象に、隔離された VPC・サブネットへ RDS を復元するテスト計画を定期実行する。",
+        "復旧ポイントのコピー完了イベントだけを監査に保存し、それを RDS 復元と SQL テストの成功に読み替える。",
+        "復元ジョブ完了のイベントから検証処理を起動し、復元先 DB を指して権限を絞った接続で SQL を実行する。",
+        "復元テストが完了したら本番 DB へ同じ SQL を実行し、テスト環境に対する接続や資格情報の設定を省く。",
+        "検証処理の実行時間に関係なく、復元直後に一時 DB を削除し、後でイベント履歴から SQL の成否を復元する。",
+        "検証結果を AWS Backup へ送信し、検証時間を含めたウィンドウの後に復元テストの自動削除へ任せる。"
       ],
       "correct": [
+        0,
         2,
-        4
+        5
       ],
       "rationales": [
-        "本番を変更しない条件に反する。",
-        "テスト識別に使うタグを除くと、自動クリーンアップが失敗し得る。",
-        "復元完了はアプリデータの整合性の証明ではないため、接続と業務上の検査を追加する。",
-        "バックアップの作成成功は復元の実行やデータ検査の成功を示さない。",
-        "予定された復元を標準化でき、本番DBを直接変更しない。検証ウィンドウの後には対応する試験資源の削除が行われる。"
+        "データの復元先と復旧ポイントを先に定める。復元に必要なロールとテスト用の復元メタデータだけを使い、本番 DB を対象から外す。",
+        "コピーの成功では復元可能性やアプリデータの整合性は確認していない。",
+        "復元した DB を識別し、テストネットワークの接続とクエリ権限を与える。復元完了はデータ検証を開始できる目印である。",
+        "本番データが正常でも、実際に復元されたデータが正しいとは言えない。",
+        "復元のイベントには実施していない SQL の結果は含まれない。検証が終わるまで環境を残す必要がある。",
+        "`PutRestoreValidationResult` で成功・失敗を保持できる。AWS Backup が使用する復元テストタグと削除権限を維持する。"
       ],
       "en": {
-        "stem": "A healthcare company must restore an RDS backup monthly, connect to the restored database, and check specific tables for consistency. Record failed validation. Do not replace the production database, and delete test databases after validation to limit cost. Which TWO actions meet these requirements?",
+        "stem": "A billing platform already copies RDS backups to a vault in a recovery account. Each month, auditors require a test database restoration and a prescribed SQL consistency check on the restored data. The workflow must never replace production, restoring a DB is not by itself a passing test, and temporary test resources must be cleaned up automatically. Which THREE actions should be combined?",
         "options": [
-          "Replace the production DB each month with the test restore and roll back only on problems.",
-          "Immediately remove the restore-test tag to speed up automatic deletion.",
-          "Use EventBridge to run validation on restore and report the result to AWS Backup.",
-          "Mark the restore test successful whenever a backup job succeeds, without connecting to a database.",
-          "Schedule AWS Backup restore tests into an isolated environment."
+          "Schedule an AWS Backup restore test selecting copied recovery points and restoring RDS into an isolated VPC and subnets.",
+          "Record backup copy completion for audit and treat it as a successful database restore and SQL test.",
+          "Trigger a validator on restore completion, and run the SQL on the restored DB using a narrowly scoped connection.",
+          "Run the same SQL on production after the restore test, avoiding connectivity and credentials for the test environment.",
+          "Delete the test DB immediately after restore and later reconstruct the SQL outcome from event history.",
+          "Submit the validation status to AWS Backup and let restore testing clean up after the configured validation window."
         ],
         "rationales": [
-          "This violates the no-production-change requirement.",
-          "Removing the identifying tag can break automated cleanup.",
-          "A completed restore does not prove application data correctness, so add connection and business validation.",
-          "Backup success does not demonstrate restore or data validation.",
-          "This standardizes scheduled restores without changing production. Supported test resources are cleaned up after the validation window."
+          "Define the restore target and selection ahead of time. Use the restore permissions and test metadata, and keep the restored database separate from production.",
+          "A successful copy does not demonstrate restorability or application-level data consistency.",
+          "Identify the restored DB and authorize only the necessary test connection and query. Restore completion is the start of data validation.",
+          "Valid production data does not prove that the restored data is correct.",
+          "Restore events do not contain unrun SQL results. The environment must last long enough for validation.",
+          "`PutRestoreValidationResult` records success or failure. Preserve the required restore testing tags and cleanup permissions."
         ]
       },
+      "task": "4.2",
       "sources": [
         {
-          "title": "AWS Backup 復元テスト",
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup restore testing",
           "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Backup 復元検証",
+          "title": "Restore testing validation",
           "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-validation.html",
           "checked": "2026-12-13"
         }
@@ -1848,94 +1858,109 @@
     },
     {
       "id": "B2-55",
-      "task": "4.2",
-      "stem": "動画サイトは Valkey を使う ElastiCache Global Datastore を二リージョンに持つ。主リージョンが長期停止した。待機側で書き込みを再開したいが、データのわずかな巻き戻りは許容し、リージョン内とリージョン間で自動切替が異なる点を復旧手順に反映する。適切な対応はどれか。",
+      "stem": "会員サービスの運用チームは、既存の対応ノードタイプ・TLS・クラスターモード有効の ElastiCache for Valkey 9.0 のクラスターで、セッションとは別に本人確認の進行状況を保存する。AWS リージョン外への複製は禁止である。単一 AZ で書き込み担当ノードを失っても成功応答した更新は失えないが、数ミリ秒の書き込み遅延を許容できる。クラスター方式は維持し、耐久性と高速な読み込みを両立するにはどれか。",
       "options": [
-        "リージョン内の自動切替を有効にしていれば、別リージョンが必ず自動昇格するまで待つ。",
-        "昇格せずに待機側の読み取り接続先へ書き込む。",
-        "待機クラスターを昇格し、確認後に書き込み先を切り替える。",
-        "主リージョンが停止していても、新旧リージョンへすべての書き込みを同時に送る。"
+        "既存クラスターの Multi-AZ を維持し、通常のレプリカだけを増やして、直近の応答分も複製されるとみなす。",
+        "対応クラスターで非同期の耐久性を有効にし、キャッシュの高速な書き込み応答をそのまま維持する。",
+        "対応するクラスターで AZ をまたぐレプリカを維持し、耐久性の同期書き込みを有効にする。",
+        "Global Datastore に移し、別リージョンへの複製と同期の耐久性を同じクラスターで有効にする。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "リージョン内の自動切替設定は他リージョンの昇格を自動化しない。",
-        "セカンダリを読み書きできる主系に変更する手順が必要。",
-        "リージョン間の複製は非同期であり、リージョン内の自動切替とは別にロールの変更が要る。",
-        "単一の書き込み主系の復旧手順と異なり、両方での受理を当てにできない。"
+        "通常のレプリカを増やすだけでは、成功応答の前に耐久ログへ書き込んだことを保証しない。",
+        "非同期では成功応答が先なので、障害で未記録の最大10秒分の更新が失われ得る。",
+        "リージョン内の複数 AZ にまたがる耐久ログへ書いてから成功を返す。書き込みの遅延増加は引き受けるが、高速な読み込みを保てる。",
+        "規定上リージョンをまたげないうえ、現行の ElastiCache 耐久機能は Global Datastore と併用できない。"
       ],
       "en": {
-        "stem": "A video site runs ElastiCache Global Datastore for Valkey across two Regions. The primary Region has a prolonged outage. Resume writes in the standby Region, with some data loss acceptable. Distinguish local from cross-Region failover behavior. Which action is appropriate?",
+        "stem": "A membership service uses a Valkey 9.0 ElastiCache cluster with a supported node type, TLS, and cluster mode enabled. It stores the progress of identity verification separately from rebuildable sessions. Replication outside the approved Region is prohibited. If the writer AZ fails, acknowledged changes cannot be lost, but single-digit millisecond write latency is acceptable. Which design retains the existing cluster deployment style and provides durability with fast reads?",
         "options": [
-          "Wait for automatic cross-Region promotion because local automatic failover is enabled.",
-          "Write to the secondary reader endpoint without promotion.",
-          "Promote the secondary cluster, then verify it and redirect writes.",
-          "Send every write to both old and new Regions simultaneously despite the primary outage."
+          "Keep the existing cluster Multi-AZ and add ordinary replicas, assuming they always have every acknowledged write.",
+          "Enable asynchronous durability on the supported cluster to retain the faster write acknowledgements.",
+          "Keep replicas across AZs and enable synchronous durability on the supported cluster.",
+          "Move to Global Datastore and enable both cross-Region replication and synchronous durability on the same cluster."
         ],
         "rationales": [
-          "Local automatic failover does not automate promotion in a different Region.",
-          "Changing the endpoint alone does not make the secondary a writable primary.",
-          "Inter-Region replication is asynchronous, and promotion is separate from automatic failover within a Region.",
-          "This does not recover a single current writer and cannot guarantee both accept writes."
+          "Adding ordinary replicas does not guarantee that every write reaches a durable log before acknowledgement.",
+          "Asynchronous mode acknowledges first, so a failure can lose up to ten seconds of not-yet-durable writes.",
+          "Acknowledgement follows a durable commit to the in-Region multi-AZ log. It trades added write latency for durability while preserving fast reads.",
+          "This violates the Region boundary, and current ElastiCache durability does not support Global Datastores."
         ]
       },
+      "task": "4.2",
       "sources": [
         {
-          "title": "ElastiCache Global Datastore の制約",
-          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Getting-Started.html",
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Global Datastore の昇格",
-          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Console.html",
+          "title": "ElastiCache durability options",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Durability limitations",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "B2-75",
-      "task": "5.4",
-      "stem": "Systems Manager Automation の定型設定を800資源へ展開する。初期の設定不良が全体へ広がらないよう、同時に処理する資源数と、失敗後に新規投入を止める条件の両方を設定する。すでに実行中の処理が停止されるとは見なさない。どの設定か。",
+      "stem": "工場の制御用 EC2 は、障害検知の CloudWatch アラームから EventBridge 経由で復旧を開始する。過去の障害では、イベントの再送とアラームの状態変化が重なり、同じインスタンスで『アプリ再起動』の処理が同時に走った。別のインスタンスの復旧は止めず、失敗イベントの再配信は受け付け、処理開始と完了を監査に残す。どの設計なら、同じインスタンスで復旧処理が重ならないか。",
       "options": [
-        "作業開始の承認だけを得れば、初期失敗の件数に応じて自動で停止する。",
-        "最大並列度だけを設定し、失敗しても設定なしで残り資源への適用が必ず止まると見なす。",
-        "Automation のレート制御で同時実行数とエラーしきい値を別々に設定する。",
-        "イベントログの保持を短くし、実行中の対象数を減らす。"
+        "各イベントから復旧を始め、入力イベント ID を実行履歴へ記録する。失敗時は EventBridge の再試行を使い、処理後にインスタンスの状態を監査する。",
+        "実行前にインスタンス ID をキーに条件付きロックを取得し、所有する処理だけが復旧する。終了・失敗を記録し、安全な終了確認後にロックを解除する。",
+        "全イベントを直列の一つの実行キューへ送り、メッセージ ID と完了を記録する。失敗時の後続イベントは同じ実行枠で待たせる。",
+        "SQS の短期間の重複排除だけに復旧の判断を任せる。メッセージが残れば失敗時に再送し、実行履歴を監査に送る。"
       ],
       "correct": [
-        2
+        1
       ],
       "rationales": [
-        "承認は開始条件であり、実行中の配布量や失敗数の制御ではない。",
-        "並列数と失敗の停止条件は異なる。",
-        "並列数を制限し、しきい値を超えたら他の対象への新しいディスパッチを止める。処理中の分の結果も追跡する。",
-        "ログ保持の変更は実行レートに影響しない。"
+        "イベント ID の記録だけでは実行前の排他を作らない。同一インスタンスの別イベントでも重複する。",
+        "条件付き書き込みが先着1件だけに実行権を与える。処理が中断した場合も、安全確認・所有権確認でロックを解消し、実行中に時刻だけで解放しない。",
+        "重複の衝突を避けやすいが、問題のない別インスタンスの処理まで待たせる。必要な排他の単位は全体ではなく個体である。",
+        "重複排除は同じ重複排除 ID と期間の範囲で動く。別イベントや期間をまたいだ実行中の排他にはならない。"
       ],
       "en": {
-        "stem": "An approved Systems Manager Automation runbook will change 800 resources. To limit the impact of an early issue, constrain the concurrently managed resources and stop dispatching new operations after a failure threshold. Do not assume already-running operations are canceled. Which configuration meets these requirements?",
+        "stem": "CloudWatch alarms start recovery of factory EC2 servers through EventBridge. During a previous incident, retries and alarm transitions caused overlapping application restart workflows on the same instance. Recovery must continue independently on other instances, failed events can still be redelivered, and execution start and completion must be auditable. Which design prevents overlapping remediation on the same instance?",
         "options": [
-          "Use only pre-execution approval and assume it automatically stops the rollout according to early failure counts.",
-          "Set only a concurrency limit and assume new operations always stop on failures without a threshold.",
-          "Configure concurrency and an error threshold separately in Automation rate controls.",
-          "Shorten audit log retention to reduce the number of concurrent targets."
+          "Start recovery for each event and log its event ID. Let EventBridge retry failures and audit the instance state afterward.",
+          "Acquire a conditional lock keyed by instance ID before recovery, and let only its owner act. Record success or failure and release after verifying safe completion.",
+          "Put all events in one serial execution queue and record each message ID and completion. Queue later events behind a failed run in that same execution lane.",
+          "Rely on the SQS deduplication interval for recovery decisions. Redeliver remaining messages on failure and send execution logs to audit."
         ],
         "rationales": [
-          "Approval gates starting the work, not in-flight rate or failure limits.",
-          "Concurrency does not define the error threshold.",
-          "Concurrency limits parallel operations; the threshold stops new dispatches. Track results of operations already in flight.",
-          "Retention settings do not affect execution rate."
+          "Event IDs in logs do not create mutual exclusion before execution. Different events for the same instance can still overlap.",
+          "A conditional write gives only one run ownership. Interrupted jobs need safe reconciliation and ownership checking; elapsed time alone must not unlock an action that could still be running.",
+          "Global serialization avoids concurrent collisions but stalls unrelated instances. The required exclusion scope is per instance, not global.",
+          "Deduplication is limited by its ID and time window. It is not a lock against different events or long-running overlapping executions."
         ]
       },
+      "task": "5.4",
       "sources": [
         {
-          "title": "Systems Manager Automation のレート制御",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Systems Manager Automation",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html",
+          "title": "EventBridge event retries",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB conditional operators",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SQS FIFO deduplication",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/using-messagededuplicationid-property.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2041,7 +2066,7 @@
     },
     {
       "id": "B2-16",
-      "stem": "交通情報会社は IPv6 専用サブネットへデータ収集サービスを移す。通常の配信先は IPv6 に対応するが、監督機関の認証 API は IPv4 の A レコードしか返さない。サービスの接続先の名前は変えられず、新規の外部接続を受け付けない。既設の公開 NAT ゲートウェイと VPC 内蔵リゾルバーを使い、IPv4 のためだけに IPv6 ネイティブ通信まで NAT に通さない構成はどれか。",
+      "stem": "交通情報会社は IPv6 専用サブネットへデータ収集サービスを移す。通常の配信先は IPv6 に対応するが、監督機関の認証 API は IPv4 の A レコードしか返さない。サービスの接続先の名前は変えられず、ネイティブ IPv6 のインターネット接続は、セキュリティグループの設定だけに頼らず、ゲートウェイで内部から開始したものだけを通す。既設の公開 NAT ゲートウェイと VPC 内蔵リゾルバーを使い、IPv4 のためだけに IPv6 ネイティブ通信まで NAT に通さない構成はどれか。",
       "options": [
         "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は通常のインターネットゲートウェイへ送る。",
         "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は送信専用ゲートウェイへ送る。",
@@ -2058,7 +2083,7 @@
         "DNS64 が無いため IPv4 専用名へ到達できず、IPv6 の出口も外部発信を経路の段階で遮断しない。"
       ],
       "en": {
-        "stem": "A transport service is moving its data collector to an IPv6-only subnet. Most destinations support IPv6, but a regulator's authentication API publishes only an IPv4 A record. The application cannot change destination hostnames and must not accept unsolicited inbound internet connections. It should use the existing public NAT gateway and VPC resolver, without sending native IPv6 traffic through translation just to reach IPv4. Which design fits?",
+        "stem": "A transport service is moving its data collector to an IPv6-only subnet. Most destinations support IPv6, but a regulator's authentication API publishes only an IPv4 A record. The application cannot change destination hostnames and must use a gateway that permits only internally initiated native IPv6 connections, without relying on security group rules alone. It should use the existing public NAT gateway and VPC resolver, without sending native IPv6 traffic through translation just to reach IPv4. Which design fits?",
         "options": [
           "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to a regular internet gateway.",
           "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to an egress-only internet gateway.",
@@ -2818,47 +2843,62 @@
     },
     {
       "id": "B2-66",
-      "task": "5.2",
-      "stem": "CodeBuild の統合試験はプライベート RDS と公衆インターネット上の依存リポジトリに接続する。RDS を公開できない。CodeBuild に VPC アクセスを設定するとき、どの方法を選ぶか。",
+      "stem": "製造会社は Java サービスの CodeBuild を、検査データを置いたテスト DB と同じ VPC で動かす。審査済み Maven の JAR はすべて同じリージョンの CodeArtifact にあり、未承認の外部依存を取り込ませたくない。インターネット経路は新設せず、ビルド時に読み取り専用 DB シークレットを取得し、接続先や依存部品に問題があれば失敗として記録する。ソース・成果物・ログの経路は設定済みだが、CodeArtifact が部品本体を置く S3 バケットへの許可はまだない。どの設計が要件を満たすか。",
       "options": [
-        "プライベートサブネットを使い、RDS はグループで許可、外部通信は NAT に向ける。",
-        "プライベート RDS を許可し、ビルド用 VPC の AWS サービス用エンドポイントだけを構成する。",
-        "CodeBuild の VPC 接続を無効にし、通常のネットワーク上で外部依存を取得する。",
-        "CodeBuild が作るインターフェイスには公開 IP が自動で付くとみなし、パブリックサブネットとインターネットゲートウェイだけを設定する。"
+        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーの両エンドポイントから取得する。Secrets Manager で接続情報を読み、設定や接続の失敗を記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 経路で取得する。読み取り専用の接続情報はリポジトリーに置き、設定や接続の失敗を記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 の部品取得経路を使う。Secrets Manager で対象シークレットを読み、依存取得または接続に失敗したら記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifact の両エンドポイントと S3 経路で取得する。Secrets Manager で接続情報を読み、依存取得に失敗した場合は一時的な公開プロキシから取得して記録する。"
       ],
       "correct": [
-        0
+        2
       ],
       "rationales": [
-        "プライベートなDB接続と、公衆向けの外向き経路を分けられる。",
-        "AWS サービスへの非公開接続は可能だが、指定の公開リポジトリへの外向き経路がない。",
-        "外部依存には届いても、VPC の非公開 RDS への経路を用意できない。",
-        "CodeBuild はその方式でネットワークインターフェイスへ公開IPを割り当てない。"
+        "API とリポジトリーに接続できても、Maven の JAR 本体を取得するための S3 ゲートウェイエンドポイントが不足する。",
+        "依存取得の経路は正しいが、読み取り専用でも接続情報をソースに置く構成は、ビルド実行時にシークレットを取得する条件に反する。",
+        "API・リポジトリーと資産の取得経路を用意し、Secrets Manager への非公開接続と対象シークレットの権限も設定する。ビルドは依存取得または DB 接続に失敗したら成功を返さない。",
+        "通常時の設計は近いが、失敗時も外部取得しない要件がある。公開プロキシへの切替ではなく、失敗を記録して止める。"
       ],
       "en": {
-        "stem": "CodeBuild integration tests need private RDS and a public internet dependency repository. RDS must not be exposed publicly. How should CodeBuild VPC access be configured?",
+        "stem": "A manufacturer runs CodeBuild for a Java service in the VPC containing its test database. All approved Maven JARs are already in a same-Region CodeArtifact repository. Unapproved external dependencies must not be fetched, and no internet path can be added. The build must obtain a read-only database secret at runtime and report failure if dependencies or database connectivity fail. Private paths for source, artifacts, and logs already exist, but the CodeArtifact package-asset bucket is not yet reachable. Which design meets these requirements?",
         "options": [
-          "Use private subnets with security-group access to RDS and NAT for public egress.",
-          "Allow private RDS access and configure only AWS service endpoints for the build VPC.",
-          "Disable CodeBuild VPC access and retrieve public dependencies using its default networking.",
-          "Use only public subnets and an internet gateway, assuming CodeBuild interfaces receive public IPs automatically."
+          "Start in private subnets, use both CodeArtifact endpoints, retrieve connection details from Secrets Manager, and stop and log failures in setup or connectivity.",
+          "Start in private subnets, use both CodeArtifact endpoints and S3, read the database credentials from source control, and stop and log failures in setup or connectivity.",
+          "Start in private subnets, use both endpoints and the S3 package-asset path, fetch the scoped secret from Secrets Manager, and stop and log dependency or connectivity failures.",
+          "Start in private subnets, use both CodeArtifact endpoints and S3, fetch the secret from Secrets Manager, and log a fallback to a temporary public proxy if dependency downloads fail."
         ],
         "rationales": [
-          "This separates private database access from outbound internet connectivity.",
-          "Private AWS service connectivity does not provide the path to the required public repository.",
-          "Public dependencies remain reachable, but the private database has no path.",
-          "The CodeBuild-created interfaces do not receive public IPs this way."
+          "The API and repository are reachable, but Maven JAR downloads also require a path to the S3 assets bucket.",
+          "Dependency connectivity works, but storing even read-only credentials in source control violates the runtime-secret requirement.",
+          "Provide paths for the API, repository and package assets, plus private Secrets Manager connectivity and scoped permissions. The build does not succeed if dependency or DB checks fail.",
+          "The normal path is close, but the no-external-download rule also applies on failure. Stop and record the failure instead of falling back to a public proxy."
         ]
       },
+      "task": "5.2",
       "sources": [
         {
-          "title": "CodeBuild の VPC",
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeBuild VPC support",
           "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/vpc-support.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "CodeBuild VPC アクセス設定",
-          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/enabling-vpc-access-in-projects.html",
+          "title": "Create CodeArtifact VPC endpoints",
+          "url": "https://docs.aws.amazon.com/codeartifact/latest/ug/create-vpc-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeArtifact S3 gateway endpoint",
+          "url": "https://docs.aws.amazon.com/codeartifact/latest/ug/create-s3-gateway-endpoint.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Secrets Manager VPC endpoints",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/vpc-endpoint-overview.html",
           "checked": "2026-12-13"
         }
       ]
