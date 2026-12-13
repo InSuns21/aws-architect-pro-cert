@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- SAP-C03 1.3/1.4。CNEとセグメント別経路表、分類と承諾、Direct Connect直結と既存TGW連携、経路共有とsend-via/to、2026.10ポリシーの切替注意、MultipathとGlobal Resolverを一次資料21件で全文照合。7節、判断表6件、設計例2件。関連カード候補: CNE/セグメント、DX直結、検査方向、Multipathの適用範囲（既存カードは変更なし）。
+- 図 send-via.svg: AWS Architecture Icons 2026-07-31。未加工のCloud WAN SVG `559e676510b709f60a63f5f5cbea0e8bde58736fe6a5cb87b5626cc74a7edd2f` とNetwork Firewall SVG `916574de4a2a0c206db2f1613212470ffffe6dbc5d36455e513f9e11b0268f53`（SHA-256）。配布元と利用条件は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check` 成功。実Chromium 1280px/360pxで直接リンク、7節/6表/2手順、図の位置・描画、キーボード目次、カテゴリと関連PrivateLinkの往復、横はみ出し/JS例外なし。AWS実機と公開Pagesは未検証。
+- claim #269。一般公開教材はREFERENCES.mdの学習設計を参照し、仕様根拠はAWS一次資料のみ。本文と図は独自作成。
