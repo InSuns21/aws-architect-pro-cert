@@ -83,7 +83,7 @@ plan/tasks.json を固定の台帳とし、各IDの計画を plan → plan_progr
 - DAY: {id:"02",status:"complete",summary,sections:[{title,body,rows:[[見出し...],[値...]]}],diagrams:[{src:"diagrams/02/...",alt,caption}],sources}。問題・カード・サービス詳細は別ファイル。
 - QUIZ: {id:"02",status:"complete",questions:[{id:"02-01",stem,options:[...],correct:[0],rationales:[...],en:{stem,options:[...],rationales:[...]},task:"1.1",sources}]}。日本語が既存のトップレベル、英語はen。選択肢の順序・数・意味を一致。択一4択、複数は5択以上2正答以上。全肢理由。複数選択は完全一致で採点。
 - FLASH: {id:"02",status:"complete",flashcards:[{id:"02-F01",prompt,answer,distinction,task,serviceIds:["S20"],sources}]}。1事実1枚。自己評価で当日/翌日/1→3→7→14日復習。
-- SERVICE: {id:"S20",status:"complete",overview,understanding:[...],memorization:[...],comparisons:[...],cases:[...],pitfalls:[...],diagrams:[{src:"diagrams/services/S20/...",alt,caption}],sources}。各配列は具体的な文章（比較は「候補: 条件・制約・費用/運用」、ケースは「要件→構成→理由」）。最低理解2、暗記6、比較2、ケース2、落とし穴3。図は必要に応じて。
+- SERVICE: {id:"S20",status:"complete",overview,understanding:[...],memorization:[...],comparisons:[...],cases:[...],pitfalls:[...],sections:[{key,title,body,blocks:[...]}],diagrams:[{src:"diagrams/services/S20/...",alt,caption,section}],sources}。各配列は具体的な文章（比較は「候補: 条件・制約・費用/運用」、ケースは「要件→構成→理由」）。最低理解2、暗記6、比較2、ケース2、落とし穴3。図は必要に応じて。
 - MOCK: QUIZと同形式、id:"A"/"B"、question.id:"A-01" 等、taskは実際のタスク番号。分野配分19/19/11/11/15。
 
 日英切替は同じ設問ID・解答・採点状態を保持し、UIの説明文ではなく選択コントロールで切替。公式解答形式: https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03.html 。AWS公式Practice Question Setの公開範囲を参考に難易度・文体を揃える。模試比率・難度は独自設計で公式同等保証ではない。
@@ -104,4 +104,4 @@ REVは元計画を再オープンせず、対象IDを明記した別計画をcla
 既存の rows（設計比較表）は維持。新規・追補の各技術節は適切な構造化ブロックを少なくとも1つ含め、図は関連節に配置。初出の略語・カタカナ用語・英語は平易な日本語で定義し、必要に応じ正式英語名と具体例を添える。公式サービス名を不自然に翻訳せず、実際の役割を説明する。単なる短文化ではなく、知識を削らずに読みやすく整理する。既刊の未対応分はAUDIT-READABILITYで修正計画を作成。
 
 ## サービス別教材の構造化（必須）
-SERVICE は既存の overview / understanding / memorization / comparisons / cases / pitfalls / sources を互換・網羅性の証拠として維持しつつ、実際に表示する sections を追加する。各節は {key,title,body,blocks}、key は understanding, memorization, comparisons, cases, pitfalls を必ず含む（追加可、重複不可）。blocks は講義と共通。図は diagrams[].section に1始まりの節番号を指定する。単なる長文の箇条書きにせず、用語表・判断表・手順・注意事項を分離する。S22を参考に、既存配列と表示内容に矛盾がないことを確認する。完了済みS20/S21の旧形式は移行監査対象（CIの一時的例外）。新規完了サービスには例外を追加しない。
+SERVICE は既存の overview / understanding / memorization / comparisons / cases / pitfalls / sources を互換・網羅性の証拠として維持しつつ、実際に表示する sections を追加する。各節は {key,title,body,blocks}、key は understanding, memorization, comparisons, cases, pitfalls を必ず含む（追加可、重複不可）。blocks は講義と共通。図は diagrams[].section に1始まりの節番号を指定する。単なる長文の箇条書きにせず、用語表・判断表・手順・注意事項を分離する。S22を参考に、既存配列と表示内容に矛盾がないことを確認する。S20/S21は移行済みで、完了済みの全サービスに同じCI要件を適用する。例外は設けない。形式の検証とは別に、前提から理解できるか、技術・選択理由が正確か、図表が判断に役立つかを本文のレビューとPC・スマホ画面の操作で確認する。

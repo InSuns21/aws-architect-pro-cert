@@ -40,4 +40,6 @@
 
 ## Structured service references (required)
 - SERVICE detail pages must use ordered sections with keys understanding, memorization, comparisons, cases, pitfalls (additional unique keys allowed), short body and structured blocks. Reuse the lesson block schema; include meaningful term/decision tables, short lists and notes, and section-indexed diagrams adjacent to explanations. S22 is the reference implementation. The existing summary arrays are compatibility/index and coverage evidence only; maintain semantic agreement with the displayed sections. Do not repeat both representations in the UI. Define acronyms at first use and explain the purpose and constraints in plain Japanese. A long paragraph per bullet is not a structured lesson.
-- CI rejects completed service details without structured sections, except S20 and S21 (preexisting content; migrate through AUDIT-READABILITY then remove the exemptions). Keep every figure associated with its section. Never bypass this gate by adding dummy tables. Review rendered detail pages on desktop and mobile before merging.
+- CI rejects every completed service detail without structured sections; there are no legacy exemptions. Keep every figure associated with its section. Never bypass this gate by adding dummy tables. Review rendered detail pages on desktop and mobile before merging.
+
+- Completion also requires reading for technical correctness, conceptual clarity, design choices and useful figures, plus real desktop/mobile rendering. A green schema or browser test alone is not a review of the teaching content.
