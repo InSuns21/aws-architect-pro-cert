@@ -2285,6 +2285,58 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-34",
+      "task": "2.4",
+      "stem": "研究会社が組織のAWS CloudTrailログを専用の監査アカウントに集約する。今後配信されるログについて、監査人は配信後にファイルが欠落・変更していないかを検証したい。加えて、配信されたファイルの元のバージョンは、監査アカウントの管理者でも法定期間内には削除できないようにしたい。ログを読み取る委託先には書き込みを許さない。必要な設定を2つ選べ。",
+      "options": [
+        "証跡のログファイル検証を有効にし、監査時にログファイルと署名付きダイジェストを検証する。",
+        "証跡の設定は変えず、監査人がS3オブジェクトの現在のチェックサムを取得して配信時の完全性を確かめる。",
+        "監査バケットのS3 Object Lockをガバナンスモードとし、管理者に削除権限を付けない。",
+        "監査バケットでS3 Object Lockのコンプライアンスモードを使い、新規オブジェクトに法定期間の既定保持を設定する。",
+        "監査バケットでS3バージョニングを有効にし、委託先にオブジェクトの読み取りだけを許す。"
+      ],
+      "rationales": [
+        "署名付きダイジェストには配信されたログと検証に必要なハッシュが記録され、欠落や変更の検出に使える。有効化だけでは検証は実行されない。",
+        "S3から現在のチェックサムを取得するだけでは配信時の独立した記録を参照できず、ファイルの欠落も判定できない。",
+        "ガバナンスモードはバイパス権限を持つ者が保持を回避できる。管理者に対する保持の保証にはコンプライアンスモードが必要。",
+        "コンプライアンスモードの保持期間中は、監査アカウントのルートユーザーでも対象バージョンを削除したり、期間を短縮したりできない。",
+        "読み取り制限は委託先の操作を抑えるが、管理者による元バージョンの削除を防がない。バージョニングだけでは保存期間を強制しない。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "en": {
+        "stem": "A research company centralizes its organization’s AWS CloudTrail logs in a dedicated audit account. For logs delivered from now on, auditors need to verify that files have not changed or gone missing after delivery. In addition, even audit-account administrators must not be able to delete the original delivered versions during statutory retention. An external reader will not receive write access. Which two settings are necessary?",
+        "options": [
+          "Enable log file validation on the trail. Validate log files and signed digests during audits.",
+          "Keep the trail settings. Have auditors obtain current S3 object checksums to establish integrity at delivery.",
+          "Use governance-mode S3 Object Lock on the audit bucket and withhold delete permissions from administrators.",
+          "Use compliance-mode S3 Object Lock on the audit bucket with default statutory retention for new objects.",
+          "Enable S3 Versioning on the audit bucket and grant the external reader only object read access."
+        ],
+        "rationales": [
+          "Signed digests record delivered logs and hashes used to detect missing or changed files. Enabling the feature does not run the validation itself.",
+          "Obtaining current checksums from S3 gives no independent baseline from delivery and does not identify missing files.",
+          "Principals with bypass permissions can override governance retention. Use compliance mode to enforce retention against administrators.",
+          "During compliance retention, even the audit account's root user cannot delete retained versions or shorten the retention period.",
+          "Restricting the external reader does not prevent administrators from deleting original versions. Versioning alone does not enforce retention."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudTrailのログファイル整合性検証",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Object Lockの保持モード",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
