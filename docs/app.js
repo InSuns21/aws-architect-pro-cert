@@ -38,9 +38,43 @@ function sectionJump(id){const target=document.getElementById(id);if(target){tar
 function sources(p,items=[]){if(!items.length)return;const ul=add(p,'ul');for(const s of items){const li=add(ul,'li');add(li,'a',s.title,{href:s.url});add(li,'small',' — '+s.checked);}}
 function question(parent,q,day,idx,review=false){
  const f=add(parent,'fieldset');const legend=add(f,'legend','');const optionLabels=[];const inputs=q.options.map((op,i)=>{const label=add(f,'label',undefined,{class:'choice'});const input=add(label,'input',undefined,{type:q.correct.length===1?'radio':'checkbox',name:day+'-'+q.id,value:i});optionLabels.push(add(label,'span',''));return input});
- const btn=add(f,'button','解答',{type:'button',class:'primary'});const result=add(f,'div',undefined,{class:'result',role:'status'});result.hidden=true;let judged=null,empty=false,saved=true;
- function renderText(){const en=questionLang==='en'&&q.en;const t=en?q.en:q;legend.lang=en?'en':'ja';legend.textContent=(idx+1)+'. '+t.stem+'（'+(en?'Select '+q.correct.length:q.correct.length+'つ選択')+'）';optionLabels.forEach((e,i)=>{e.lang=en?'en':'ja';e.textContent=String.fromCharCode(65+i)+'. '+t.options[i]});btn.textContent=en?'Submit':'解答';if(empty){result.textContent=en?'Select an answer.':'選択してください。';return}if(judged===null)return;result.replaceChildren();add(result,'strong',judged?(en?'Correct':'正解'):(en?'Incorrect':'不正解'));add(result,'p',(en?'Correct answer: ':'正答：')+q.correct.map(i=>String.fromCharCode(65+i)).join(', '));t.rationales.forEach((r,i)=>add(result,'p',String.fromCharCode(65+i)+'. '+r,{lang:en?'en':'ja'}));sources(result,q.sources);if(!saved)add(result,'p','端末への保存に失敗しました。')}
- f.updateQuestionLanguage=renderText;renderText();btn.onclick=()=>{const selected=inputs.flatMap((v,i)=>v.checked?[i]:[]);result.hidden=false;empty=!selected.length;if(empty){renderText();return}judged=selected.length===q.correct.length&&selected.every(i=>q.correct.includes(i));const key=day+':'+q.id;if(judged)delete mistakes[key];else mistakes[key]={day,id:q.id};saved=write('sap03-mistakes',mistakes);renderText();inputs.forEach(x=>x.disabled=true);btn.disabled=true}
+ const actions=add(f,'div',undefined,{class:'quiz-actions'});
+ const btn=add(actions,'button','解答',{type:'button',class:'primary'});
+ const id=(review?'review':'quiz')+'-solution-'+day+'-'+q.id;
+ const reveal=add(actions,'button','解答・解説を見る',{type:'button','aria-controls':id,'aria-expanded':'false'});
+ const status=add(f,'p','',{class:'quiz-feedback',role:'status'});
+ const solution=add(f,'div',undefined,{class:'result quiz-solution',id});
+ let judged=null,empty=false,saved=true,expanded=false;
+ function renderText(){
+  const en=questionLang==='en'&&q.en,t=en?q.en:q;
+  legend.lang=en?'en':'ja';legend.textContent=(idx+1)+'. '+t.stem+'（'+(en?'Select '+q.correct.length:q.correct.length+'つ選択')+'）';
+  optionLabels.forEach((e,i)=>{e.lang=en?'en':'ja';e.textContent=String.fromCharCode(65+i)+'. '+t.options[i]});
+  btn.textContent=en?'Submit':'解答';
+  reveal.textContent=expanded?(en?'Hide answer & explanation':'解答・解説を閉じる'):(en?'Show answer & explanation':'解答・解説を見る');
+  reveal.setAttribute('aria-expanded',String(expanded));
+  status.lang=en?'en':'ja';status.replaceChildren();
+  if(empty)status.textContent=en?'Select an answer.':'選択してください。';
+  if(judged!==null)add(status,'strong',judged?(en?'Correct':'正解'):(en?'Incorrect':'不正解'));
+  if(!saved)add(status,'span',en?' Could not save on this device.':' 端末への保存に失敗しました。');
+  solution.hidden=!expanded;solution.lang=en?'en':'ja';solution.replaceChildren();
+  if(expanded){
+   add(solution,'p',(en?'Correct answer: ':'正答：')+q.correct.map(i=>String.fromCharCode(65+i)).join(', '));
+   t.rationales.forEach((r,i)=>add(solution,'p',String.fromCharCode(65+i)+'. '+r,{lang:en?'en':'ja'}));
+   sources(solution,q.sources);
+  }
+ }
+ f.updateQuestionLanguage=renderText;renderText();
+ reveal.onclick=()=>{expanded=!expanded;renderText()};
+ btn.onclick=()=>{
+  const selected=inputs.flatMap((v,i)=>v.checked?[i]:[]);
+  empty=!selected.length;
+  if(empty){renderText();return}
+  judged=selected.length===q.correct.length&&selected.every(i=>q.correct.includes(i));
+  const key=day+':'+q.id;
+  if(judged)delete mistakes[key];else mistakes[key]={day,id:q.id};
+  saved=write('sap03-mistakes',mistakes);
+  expanded=true;renderText();inputs.forEach(x=>x.disabled=true);btn.disabled=true;
+ };
 }
 function renderDay(d){
  const p=$('#lesson');p.replaceChildren();const layout=add(p,'div',undefined,{class:'lesson-layout'});const aside=add(layout,'aside',undefined,{class:'lesson-sidebar'});const nav=add(aside,'nav',undefined,{'aria-label':'講義目次',class:'lesson-toc'});add(nav,'a','← 学習計画',{href:'#'});add(nav,'strong','Day '+d.id+' 目次');const toc=add(nav,'ol');const article=add(layout,'article',undefined,{class:'lesson-article'});
