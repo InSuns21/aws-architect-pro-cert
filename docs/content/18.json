@@ -1,0 +1,421 @@
+{
+  "id": "18",
+  "status": "complete",
+  "summary": "AWSの請求明細、予算、異常検知を区別し、タグとカテゴリで費用を分類する。AIの使用量とグループの共有費を、根拠を残して社内配賦する方法を扱う。",
+  "sections": [
+    {
+      "title": "1. 費用の見通しと、再計算できる明細を分ける（3.3.2）",
+      "body": "例：月の途中で経理が着地見込みを確認し、締め後に別部署が社内台帳と照合する。見る目的から必要なデータの粒度を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に使う用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "FinOps",
+              "利用部門、技術、財務がそろって、クラウド費用を測定し、支出の責任と改善を決める運用。"
+            ],
+            [
+              "明細",
+              "いつ・どのアカウントで・何をどの単位で使い、どんな費用が計上されたかの行。CUR（Cost and Usage Report）は詳細な費用・使用量のデータ。"
+            ],
+            [
+              "費用指標",
+              "支払った月に費用を載せる見方と、前払いなどを利用期間に配分する見方（償却）がある。比較目的に合わせて統一する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "集計の経路を分ける",
+          "items": [
+            "推移や予測はAWS Cost Explorerで確認。同じ期間・対象アカウント・費用指標で比較する。履歴や反映の条件によって、見られる内容や予測は変わる。",
+            "行単位で保存・再集計するならAWS Data ExportsのCUR 2.0をAmazon S3へ出力し、Amazon Athena等で台帳と結合する。使う列と粒度、出力内の対象アカウントや請求ビューを確認する。",
+            "確定前の明細は後から変わり得る。集計日と参照ファイルの版、通貨、対象の請求販売元、説明範囲を記録する。CloudTrailの操作履歴は明細の代用品ではない。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AWS Cost Explorer",
+          "画面で推移・予測・切り口を変更",
+          "詳細な社内台帳との結合には別の経路が必要",
+          "短時間で確認し、定義・履歴・粒度を点検",
+          "最終明細の再現性が主目的"
+        ],
+        [
+          "Data ExportsのCUR 2.0＋Athena",
+          "行単位の請求データを保存し、SQLで集計",
+          "請求ビュー、出力列、配信と更新時点の把握が必要",
+          "出力保管と走査・集計を運用",
+          "画面で傾向を参照するだけ"
+        ]
+      ]
+    },
+    {
+      "title": "2. タグは識別、Cost Categoriesは分類（3.3.1・3.3.3・3.3.4）",
+      "body": "例：一つの本番アカウントで複数事業を運用し、共通運用費もある。アカウントと事業を一対一とみなさず、分類不能の金額も見えるようにする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの仕組みが何をするか",
+          "rows": [
+            [
+              "役割",
+              "設計の要点"
+            ],
+            [
+              "コスト配分タグ",
+              "資源のProject等を請求データで使うには、対象タグを費用配分用として有効化する。大文字小文字・値・所有者を統一する。"
+            ],
+            [
+              "Cost Categories",
+              "費用をタグ、アカウント等で事業単位に分類。重要な共通費ルールを先に評価し、未分類の既定値を定める。"
+            ],
+            [
+              "予防と検出",
+              "タグポリシーで対応する資源の文字や値を統一。タグなし要求を広く防ぐなら、対応する作成APIへのSCP条件やIaCの必須キー検証、既存資源にはAWS Config等の検出も比較。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "実装と照合",
+          "items": [
+            "配賦担当が式と分類の所有者を決める。直接費と共有費を分け、共通アカウントに業務タグがなくてもSharedに残す。個別案件のタグがないものを根拠なくどこかへ足さない。",
+            "基本タグポリシーはタグなし作成を自動では拒否しない。必須タグキー機能は対応するIaC（設定をコードから反映する道具）で利用可能。サービス側のタグ指定対応や例外を検証してから拒否を広げる。",
+            "過去分を遡ってタグ集計できる機能も、資源に当時タグがなかった費用を自動分類しない。既存の台帳で補完するときは元明細と補完情報を区別する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "Split chargeは請求明細を書き換えない",
+          "text": "Cost Categoriesの分割ルールで共有費を配ると、その金額はカテゴリ詳細画面とCSVに出る。Cost ExplorerやCURの金額には反映しない。CURから社内の振替額を再現するなら別の明細加工が必要。"
+        }
+      ]
+    },
+    {
+      "title": "3. AWS Budgets：通知と制限を別の意思決定に（3.3.5）",
+      "body": "例：開発環境は月末の費用が超過しそうなら通知し、実績が一定額を超えたら承認の上で新規起動を制限したい。稼働中の本番は止めない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの閾値の役割",
+          "rows": [
+            [
+              "設定",
+              "用途"
+            ],
+            [
+              "予測費用の閾値",
+              "過去データを用いて将来の超過を知らせる。利用履歴が少ないと予測できないことがある。"
+            ],
+            [
+              "実績費用の閾値",
+              "請求データに基づく実績値の超過を判断。秒単位の切断や絶対上限ではない。"
+            ],
+            [
+              "Budget Actions",
+              "設定した実行ロールで、IAM/SCPの適用など対応アクションを自動または承認後に実行。通知だけの設定とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "実行の影響を確認",
+          "items": [
+            "開発環境に範囲を限定した予算を作り、予測の通知を担当者へ送る。実績では確認できる通知先と、対象だけを制限するアクションを組み合わせる。",
+            "実行ロール・対象・承認者を別に確認する。新規起動だけに影響する規則を検証し、既存本番や復旧への影響、解除手順も試す。",
+            "リアルタイムの制限が必要なら、事前のサービス権限、クォータ、同時実行数の上限等を組み合わせる。予算通知だけで請求額を固定できない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. Cost Anomaly Detection：予算内でも異常を拾う（3.3.5）",
+      "body": "例：イベント前後で正当な使用量差が大きい。一方、月次の予算内に収まっていても休業日の急増は調査したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検知後の読み方",
+          "rows": [
+            [
+              "設定",
+              "考え方"
+            ],
+            [
+              "モニター",
+              "どの費用を継続分析するか。管理側で、対応するサービス、メンバーアカウント、タグ、カテゴリ等の範囲を選ぶ。"
+            ],
+            [
+              "通知条件",
+              "見つかった異常をどの影響額以上で、どの頻度・通知先に伝えるか。モニターの検知範囲とは別。"
+            ],
+            [
+              "調査",
+              "発生日、アカウント、サービス、使用タイプ等を確認し、請求明細と当日の変更を見比べる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "代替を一緒に使う",
+          "items": [
+            "通常パターンから外れた支出は異常検知、固定の目標額はAWS Budgetsを使う。異常検知には利用履歴が必要で、公式資料では使用から検知まで最大24時間かかり得る。異常発生直後の停止には使わない。",
+            "期待される大型イベントでも通知されることがある。通知コストに応じて閾値と受信者を設定し、原因表示を断定せず関連する利用量も確認する。",
+            "分単位で対処が必要な負荷急増は、Amazon CloudWatchの使用量・アプリ指標などで別に監視する。費用通知を稼働監視の代わりにしない。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AWS Budgets",
+          "決まった実績・予測の境界を通知",
+          "即時の請求上限ではない",
+          "担当者、予算額、承認・解除を管理",
+          "通常費用からのズレだけを知りたい"
+        ],
+        [
+          "Cost Anomaly Detection",
+          "過去のパターンから外れた費用を通知",
+          "過去データと請求反映を待つ",
+          "モニター・通知閾値・調査の担当を管理",
+          "固定額の予測超過や即時遮断"
+        ]
+      ]
+    },
+    {
+      "title": "5. Organizationsの一括請求：支払いと所有権は別（3.3.2・関連3.3.4）",
+      "body": "例：グループが各アカウントの資源を維持したまま、組織の利用明細を本社で支払う。料金契約の共有と、請求明細を誰に渡すかを分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "境界ごとに確認する",
+          "rows": [
+            [
+              "対象",
+              "設計の要点"
+            ],
+            [
+              "支払責任",
+              "基本の組織一括請求では管理アカウントがメンバー分を支払う。請求販売元や対象契約、外部移管等の特別な構成によって請求書の範囲は変わる。"
+            ],
+            [
+              "所有権",
+              "メンバーが持つ資源を移動したり、別アカウントにアクセス権を与えたりしない。"
+            ],
+            [
+              "割引共有",
+              "組織の適格なRI／Savings Plansの共有設定と対象使用を確認。どの契約の割引がどの使用に当たるかは明細で確認する。"
+            ],
+            [
+              "明細の公開",
+              "通常、管理側は組織全体、メンバー側は本人のデータだけを出力。対象となる表・請求ビュー・設定を確認し、必要な明細だけを公開する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "組織再編の監査",
+          "items": [
+            "移行するメンバーの月の途中のデータをどちらの組織が持つか確認する。旧組織にいた期間の明細が新組織の出力に移るとは考えず、必要な明細を認可範囲で保存する。",
+            "経理用には実請求との照合を行う。社内だけの独自レートや付け替えを入れたい場合、実請求データとは別に表示明細を設計する。",
+            "外部の請求管理を使う場合はBilling Transferの請求元と移管先の権限を確認する。本節の基本形と同じ表示や設定が常に使えるわけではない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. AI推論と共有費：測ってから配る（3.3.4）",
+      "body": "例：Bedrockの入力・出力の単価が違い、同じ呼び出し回数でも費用が違う。共通基盤の費用は実際の請求額と釣り合うように別途配賦したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの使われ方",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "showback（費用の見える化）",
+              "部門別の利用額を知らせ、支払先を変更しない。"
+            ],
+            [
+              "chargeback（社内への費用振替）",
+              "合意したルールで部門予算へ費用を割り振る。AWSの請求書を変更する機能ではない。"
+            ],
+            [
+              "トークン",
+              "モデル入力・出力を数える単位。入力、出力、キャッシュの読み書き、モデル・処理階層等で単価を分ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "請求と計測を突き合わせる",
+          "items": [
+            "bedrock-runtimeの対応するConverse／InvokeModelでは、チーム別のアプリケーション推論プロファイルを使い費用配分用タグを有効化する。Responses／Chat Completions APIにはこの方式を使わない。モデル、処理の種類、入出力の内訳、プロファイルの対象範囲をCUR 2.0の実績と照合する。",
+            "運用計測には業務上必要なトークン種別・プロファイル・処理版等だけを記録し、入力原文は残さない。予測・内部計測を最終請求と同一視しない。",
+            "共通費12万円で合意した使用指標がA:B=3:1ならA9万円、B3万円。直接費とは別の列で配り、組織全体で再加算して二重計上しない。端数の処理、対象外・未分類ルール、証跡を記録する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "SAP-C03の範囲",
+          "text": "3.3ではタグ設計・統制、明細分析、通知・異常検知に加え、費用の可視化と振替、Bedrockのトークン計測が明示される。サービス名の暗記だけでは分類・監査手順を答えられない。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/18/billing-data.svg",
+      "alt": "管理側の請求データを、経理はCost Explorerで傾向と予測を確認し、分析側はS3へ出力したCUR 2.0をAthenaで集計する。",
+      "caption": "可視化と明細の再計算を分ける。請求ビューと公開範囲は権限に合わせて設定する。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/18/bedrock-cost-allocation.svg",
+      "alt": "チーム別のBedrockアプリケーション推論プロファイルを費用配分タグで区別し、CUR 2.0の明細をAthenaで照合。共有費は別に社内で振り替える。",
+      "caption": "チームの直接費は請求明細と照合し、共有費だけを別のルールで配賦する。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド3.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "C02／C03の比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Explorer",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CUR 2.0出力",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create-standard.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CUR 2.0の表",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Exportsと組織",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-organizations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コスト配分タグ",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コスト配分タグの遡及",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "タグポリシーの使い分け",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Configの必須タグ",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/required-tags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Categoriesの作成",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/create-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "分割ルールの出力",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Budgets",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "予算アクション",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "異常検知の動作",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "異常検知の設定",
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "組織の一括請求",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "割引共有",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-turn-off.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Billing Transfer",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/orgs_transfer_billing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock費用管理",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-management.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アプリケーション推論プロファイル",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-application-inference-profiles.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "BedrockのCUR明細",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-understanding-cur-data.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
