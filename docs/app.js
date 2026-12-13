@@ -31,6 +31,7 @@ function serviceText(node,value){const text=String(value??'');if(!aliases.length
 function prose(p,tag,value,attrs){return serviceText(add(p,tag,undefined,attrs),value)}
 function paragraphs(p,body){for(const line of String(body).split(/\n+/).filter(v=>v.trim())){const sentences=line.match(/[^。]+。?|。/g)||[line];let chunk='';for(const s of sentences){chunk+=s;if(chunk.length>=130){prose(p,'p',chunk);chunk=''}}if(chunk)prose(p,'p',chunk)}}
 function table(p,rows){const t=add(add(p,'div',undefined,{class:'tablewrap'}),'table');const head=add(t,'thead'),body=add(t,'tbody');rows.forEach((r,i)=>{const tr=add(i?body:head,'tr');r.forEach(c=>prose(tr,i?'td':'th',c,i?{}:{scope:'col'}))})}
+function lessonBlocks(parent,blocks=[]){for(const b of blocks){const section=add(parent,'div',undefined,{class:'lesson-block lesson-block-'+b.type});if(b.title)prose(section,'h4',b.title);if(b.type==='table'){table(section,b.rows)}else if(b.type==='list'){const list=add(section,b.ordered?'ol':'ul',undefined,{class:'lesson-points'});for(const item of b.items)prose(list,'li',item)}else if(b.type==='note'||b.type==='paragraph'){paragraphs(section,b.text)}}}
 function figure(p,fig){const f=add(p,'figure');add(f,'img',undefined,{src:fig.src,alt:fig.alt,loading:'lazy'});prose(f,'figcaption',fig.caption)}
 function sectionJump(id){const target=document.getElementById(id);if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true})}}
 
@@ -48,10 +49,10 @@ function renderDay(d){
  add(article,'p','試験タスク：'+d.task+' / '+d.target,{class:'muted'});
  const data=lessons[d.id]||{status:'sample',summary:'講義未作成',sections:[],diagrams:[],sources:[]};if(data.status!=='complete')add(article,'p','講義準備中',{role:'status',class:'muted'});
  paragraphs(article,data.summary);
- const related=serviceIndex.filter(s=>s.day===d.id||[data.summary,...data.sections.flatMap(s=>[s.title,s.body,...(s.rows||[]).flat()])].some(v=>aliases.some(a=>a.id===s.id&&String(v).toLowerCase().includes(a.name.toLowerCase()))));
+ const related=serviceIndex.filter(s=>s.day===d.id||[data.summary,...data.sections.flatMap(s=>[s.title,s.body,...(s.rows||[]).flat(),...(s.blocks||[]).flatMap(b=>[b.title,b.text,...(b.items||[]),...(b.rows||[]).flat()])])].some(v=>aliases.some(a=>a.id===s.id&&String(v).toLowerCase().includes(a.name.toLowerCase()))));
  if(related.length){const links=add(article,'div',undefined,{class:'related-services'});add(links,'strong','関連サービス');const list=add(links,'div');related.forEach(s=>add(list,'a',s.name,{href:'#service-'+s.id}))}
  const placed=new Set();
- data.sections.forEach((s,i)=>{const id='section-'+(i+1);anchor(s.title,id);const sec=add(article,'section',undefined,{class:'lesson-section'});prose(sec,'h3',s.title,{id:'lesson-'+id,tabindex:'-1'});paragraphs(sec,s.body);if(s.rows?.length)table(sec,s.rows);for(const fig of data.diagrams){const slot=fig.section;if(slot===i+1){figure(sec,fig);placed.add(fig.src)}}});
+ data.sections.forEach((s,i)=>{const id='section-'+(i+1);anchor(s.title,id);const sec=add(article,'section',undefined,{class:'lesson-section'});prose(sec,'h3',s.title,{id:'lesson-'+id,tabindex:'-1'});paragraphs(sec,s.body);lessonBlocks(sec,s.blocks);if(s.rows?.length){if(s.blocks?.length)add(sec,'h4','設計の比較');table(sec,s.rows)}for(const fig of data.diagrams){const slot=fig.section;if(slot===i+1){figure(sec,fig);placed.add(fig.src)}}});
  const remaining=data.diagrams.filter(f=>!placed.has(f.src));if(remaining.length){anchor('構成図','diagrams');add(article,'h3','構成図',{id:'lesson-diagrams',tabindex:'-1'});remaining.forEach(f=>figure(article,f))}
  anchor('想定問題','questions');add(article,'h3','想定問題（'+(quizzes[d.id]?.questions||[]).length+'問）',{id:'lesson-questions',tabindex:'-1'});(quizzes[d.id]?.questions||[]).forEach((q,i)=>question(article,q,d.id,i));
  if(decks[d.id]?.flashcards?.length){anchor('一問一答','flash');add(article,'h3','一問一答',{id:'lesson-flash',tabindex:'-1'});add(article,'a','Day '+d.id+' のカードを開く',{href:'#flashcards-'+d.id})}

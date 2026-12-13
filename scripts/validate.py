@@ -73,7 +73,21 @@ for t in tasks:
         diagrams(x['diagrams'],f"diagrams/{expected}/")
         if complete:
             assert len(x['sections'])>=6 and sum(bool(s.get('rows')) for s in x['sections'])>=2,id
-        for s in x['sections']: assert s['title'] and s['body']
+        for s in x['sections']:
+            assert s['title'] and s['body']
+            if 'blocks' in s:
+                assert isinstance(s['blocks'],list) and s['blocks'], (id,'empty blocks')
+                for b in s['blocks']:
+                    assert b['type'] in {'table','list','note','paragraph'} and isinstance(b.get('title',''),str), (id,'invalid block')
+                    if b['type']=='table':
+                        rows=b['rows']; assert isinstance(rows,list) and len(rows)>=2 and len(rows[0])>=2
+                        for row in rows:
+                            assert len(row)==len(rows[0]); strings(row,len(rows[0]))
+                    elif b['type']=='list':
+                        strings(b['items'],1); assert isinstance(b.get('ordered',False),bool)
+                    else: assert isinstance(b['text'],str) and b['text'].strip()
+        for fig in x['diagrams']:
+            if 'section' in fig: assert type(fig['section']) is int and 1<=fig['section']<=len(x['sections']), (id,'invalid figure section')
     elif kind in ('quiz','mock'):
         qs=x['questions']
         if complete: assert len(qs)==t['count'],id
