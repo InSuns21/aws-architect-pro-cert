@@ -2328,35 +2328,35 @@
     {
       "id": "A-10",
       "task": "1.3",
-      "stem": "設計会社は既存の NFS ファイルサーバーを使用し続ける。毎晩、解析用の入力を同じリージョンの S3 バケットにコピーし、日中に変わったファイルだけを追加転送したい。現地アプリの保存先は変更せず、コピーの検証を自作しない。どの方式が最も適切か。",
+      "stem": "分析会社は工場の検品端末が既存の SMB ファイルプロトコルで毎時ファイルを書き込む。端末は共有の接続先を変更できるが、S3 API や SFTP を話すようには改修できない。AWS 側では新しいファイルを S3 のオブジェクトとして直接処理し、工場で繰り返し読むデータはローカルで高速に読みたい。どの設計が適切か。",
       "options": [
-        "既存 NFS に到達できる場所に DataSync エージェントを置き、NFS から S3 へのタスクを作る。差分の転送と検証を設定し、毎晩実行する。",
-        "利用者の保存先を S3 File Gateway の新しい共有に変更し、その共有へファイルを書き込む。",
-        "S3 用の Transfer Family サーバーを設置するだけで、既存 NFS の変更分が自動で S3 に送られるようにする。",
-        "S3 レプリケーションを設定し、NFS のファイルサーバーを直接レプリケーションの送信元に指定する。"
+        "工場に S3 File Gateway を配置し、対象 S3 バケットを SMB ファイル共有に対応付けて、ゲートウェイのローカルキャッシュを用意する。",
+        "工場のターミナルに S3 のゲートウェイエンドポイントを指定し、SMB でマウントする。",
+        "AWS Transfer Family の SFTP サーバーを立て、端末側を変更せずに SMB 通信を送る。",
+        "Volume Gateway でブロックデバイスを提供し、AWS 側から各ファイルを個別の S3 オブジェクトとして読む。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "既存サーバーはそのままで、DataSync が差分転送とデータ検証を担う。",
-        "ファイル共有を S3 に対応付ける方式だが、既存の保存先を変更しない条件に反する。",
-        "SFTP などの転送窓口を設けるだけでは NFS 上の差分を自動で取り込めない。",
-        "S3 レプリケーションの送信元は S3 バケットであり、NFS を転送元にはできない。"
+        "端末は SMB のままファイルを扱い、アプリは S3 オブジェクトとして利用できる。繰り返し読み取りにはローカルキャッシュが使われる。",
+        "S3 のサービスに対する経路であり、SMB のファイル共有を提供しない。",
+        "SMB と SFTP は別の通信方式で、サーバーを設置するだけでは相互に代替できない。",
+        "ブロックデバイス上のファイルは、File Gateway と同じように個別の S3 オブジェクトとして公開されない。"
       ],
       "en": {
-        "stem": "An engineering company must keep using its existing NFS file server. Each night it must copy analysis inputs to an S3 bucket in the same Region and transfer only changed files on subsequent runs. The on-premises application's storage path must not change, and the company does not want to write its own copy verification. Which solution is most appropriate?",
+        "stem": "A factory's inspection terminals write files hourly over SMB. They can change the share endpoint but cannot be rebuilt to use the S3 API or SFTP. AWS applications must process new files directly as S3 objects, and frequently read local content should benefit from a factory-side cache. Which architecture fits?",
         "options": [
-          "Deploy a DataSync agent where it can reach NFS, create an NFS-to-S3 task, configure changed-file transfers and verification, and schedule it nightly.",
-          "Change the application to write to a new S3 File Gateway share.",
-          "Create a Transfer Family server for S3 and expect it alone to copy changes automatically from the existing NFS server.",
-          "Set up S3 Replication with the NFS file server directly as the replication source."
+          "Deploy S3 File Gateway at the site, map an SMB share to the target S3 bucket, and provide a local gateway cache.",
+          "Point terminals at an S3 gateway endpoint and mount it through SMB.",
+          "Deploy an AWS Transfer Family SFTP server and continue sending SMB from the terminals unchanged.",
+          "Use Volume Gateway to provide block storage and have AWS applications read its individual files directly as S3 objects."
         ],
         "rationales": [
-          "DataSync manages changed-file transfers and verification while leaving the existing server in place.",
-          "The gateway maps a file share to S3 but changes the application's storage destination.",
-          "Providing a transfer endpoint such as SFTP does not by itself discover and copy changed NFS files.",
-          "S3 Replication starts from an S3 bucket, not an NFS server."
+          "Terminals use SMB while cloud applications access S3 objects directly. The local cache serves repeated reads.",
+          "An S3 gateway endpoint provides API connectivity, not an SMB share.",
+          "SMB and SFTP are different protocols and cannot be substituted without client changes.",
+          "Files on a block volume are not exposed as individual S3 objects like a File Gateway share."
         ]
       },
       "sources": [
@@ -2366,13 +2366,8 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "DataSync — NFS source location",
-          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-nfs-location.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "DataSync — Task options",
-          "url": "https://docs.aws.amazon.com/datasync/latest/apireference/API_Options.html",
+          "title": "Storage Gateway — S3 File Gateway",
+          "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2432,40 +2427,40 @@
     {
       "id": "A-11",
       "task": "1.3",
-      "stem": "放送局の AWS 内アプリは、局内 DNS サーバーが管理する `studio.example` を名前で引きたい。逆に局内の端末は、Route 53 の非公開ホストゾーンで管理する `cloud.example` を名前で引きたい。Direct Connect は稼働中で、双方の既存 DNS の管理範囲や公開 DNS は変更しない。必要な対応を二つ選べ。",
+      "stem": "大学は一つのリージョンで部局ごとに AWS アカウントと VPC を持つ。すでにネットワーク部門の Resolver 転送ルールで、校内 DNS が管理する `lab.example` を引ける。また、中央の非公開ホストゾーン `cloud.lab.example` を各部局から使いたい。今後は転送ルールと非公開ゾーンを組として中央で更新し、部局が設定を複製しない。必要な対応を二つ選べ。",
       "options": [
-        "AWS 内から局内 DNS への問い合わせを Resolver のインバウンドエンドポイントに送るようルールを作る。",
-        "非公開ゾーンを関連付けた VPC に Resolver のインバウンドエンドポイントを作り、局内 DNS で `cloud.example` をそのアドレスに転送する。",
-        "Resolver のアウトバウンドエンドポイントと `studio.example` の転送ルールを作り、送信先を局内 DNS にする。必要な AWS 側 VPC にルールを関連付ける。",
-        "両方の名前領域を公開ホストゾーンへ移し、DNS の委任を変更する。",
-        "Resolver のアウトバウンドエンドポイントのアドレスへ、局内 DNS から `cloud.example` を転送する。"
+        "VPC をピアリングするだけで、非公開ホストゾーンと Resolver ルールも自動で全 VPC に関連付けられるとみなす。",
+        "中央の Route 53 Profile に転送ルールと非公開ホストゾーンを関連付ける。",
+        "AWS Resource Access Manager（RAM）で Profile を部局に共有し、対象 VPC に共有 Profile を関連付ける。",
+        "中央 Profile を作成するが、所属が異なる VPC への関連付けは行わない。",
+        "部局ごとに転送ルールとゾーンを独立作成し、今後は部局が手作業で変更を同期する。"
       ],
       "correct": [
         1,
         2
       ],
       "rationales": [
-        "インバウンドは AWS 側で受けるための接続点。局内へ出すにはアウトバウンドを使う。",
-        "局内から AWS に入る検索はインバウンドで受ける。関連付けたゾーンから非公開の答えを返せる。",
-        "名前の末尾によって問い合わせ先を切り替えれば、AWS から局内の権威 DNS を利用できる。",
-        "公開 DNS と管理範囲を維持する要件に反する。",
-        "アウトバウンドは AWS から外部 DNS へ問い合わせを送る方向に使う。"
+        "ネットワーク上の到達性とは別に、DNS 構成の関連付けが必要。",
+        "Profile はこれらを一つの管理単位として関連付けられる。",
+        "共有して関連付けた VPC に中央の DNS 設定を適用する。Profile の更新内容も関連付け先へ反映される。",
+        "Profile だけでは、未関連付けの VPC に設定は適用されない。",
+        "複製を避けて中央管理する要件に反する。"
       ],
       "en": {
-        "stem": "A broadcaster's AWS applications need to resolve `studio.example`, which its on-premises DNS servers control. On-premises clients need to resolve `cloud.example`, which is in a Route 53 private hosted zone. Direct Connect is operational, and neither existing DNS authority nor public DNS should change. Which TWO actions are required?",
+        "stem": "A university has departmental AWS accounts and VPCs in one Region. A central Resolver forwarding rule already reaches the campus DNS authority for `lab.example`. The university also wants departmental access to a centrally owned private hosted zone, `cloud.lab.example`. Future changes to the forwarding rule and private zone should be managed as one central package without copying configurations into departments. Which TWO actions fit?",
         "options": [
-          "Create a rule sending AWS queries for the on-premises DNS zone to the Resolver inbound endpoint.",
-          "Create a Resolver inbound endpoint in a VPC associated with the private zone and configure on-premises DNS to forward `cloud.example` to its addresses.",
-          "Create a Resolver outbound endpoint and forwarding rule for `studio.example` targeting the on-premises DNS servers. Associate the rule with the necessary AWS VPCs.",
-          "Move both namespaces to public hosted zones and change DNS delegation.",
-          "Forward `cloud.example` from on-premises DNS to addresses of a Resolver outbound endpoint."
+          "Peer the VPCs and assume this automatically associates the private zone and Resolver rule.",
+          "Associate the forwarding rule and private hosted zone with a central Route 53 Profile.",
+          "Share the Profile with the departments via AWS Resource Access Manager (RAM) and associate it with the target VPCs.",
+          "Create a central Profile but do not associate it with departmental VPCs.",
+          "Create independent forwarding rules and zones for each department and manually synchronize changes later."
         ],
         "rationales": [
-          "Inbound endpoints receive queries on the AWS side. Forwarding toward on premises uses outbound endpoints.",
-          "Inbound endpoints receive queries from on premises and can resolve records in the associated private zone.",
-          "Domain-based forwarding allows the AWS VPCs to query the on-premises authority for the relevant names.",
-          "This violates the requirements to preserve public DNS and existing authority.",
-          "Outbound endpoints send queries from AWS to external DNS servers, not the other way round."
+          "Network reachability alone does not associate DNS configurations.",
+          "A Profile can manage the rule and zone together as a unit.",
+          "Sharing and associating the Profile applies central DNS configuration to department VPCs and propagates later changes.",
+          "The Profile does not configure VPCs that are not associated with it.",
+          "Independent copies violate the central-management requirement."
         ]
       },
       "sources": [
@@ -2475,13 +2470,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Route 53 — DNS between VPCs and on-premises",
-          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+          "title": "Route 53 — Profiles",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/profiles.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Route 53 — Endpoint considerations",
-          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+          "title": "AWS Prescriptive Guidance — Multi-account hybrid DNS",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/patterns/set-up-dns-resolution-for-hybrid-networks-in-a-multi-account-aws-environment.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2972,51 +2967,51 @@
     {
       "id": "A-01",
       "task": "1.1",
-      "stem": "洋上設備の保守会社は、AWS Batch で検査画像を処理し、その結果を当直の検査員が承認してから台帳に登録する。画像処理は20〜45分、承認は最長3日かかる。既存の社内ポータルは承認時に同じ AWS アカウントの承認用 API を呼び出せる。承認画面を閉じても処理を保持し、期限切れなら台帳に登録せず、各段階の実行履歴を AWS の API で確認したい。独自に進行状況を保存したり、定期的に確認したりする仕組みを最小限にするには、どの構成が最も適切か。",
+      "stem": "海洋観測チームは S3 に置いた大きな CSV の各行について、独立した検査処理を並行実行する。CSV は状態の入力に全体を載せられない。下流の台帳 API に同時要求が集中しないよう、並行実行の上限を指定する。各行の処理を親とは別の実行履歴で調べ、自前でタスク分割を管理しない構成はどれか。",
       "options": [
-        "Step Functions Standard から AWS Batch に処理開始のリクエストを送り、その応答を受け取ったら検査員の承認を待つ。",
-        "Step Functions Standard で AWS Batch のジョブ完了を待つ。承認用 API への通常のリクエストに対する受付応答を受け取ったら、承認済みとして台帳に登録する。",
-        "Step Functions Standard で AWS Batch のジョブ完了を待ち、承認依頼に処理を再開するための識別子を渡す。承認用 API から識別子を返し、承認待ちに期限を設ける。",
-        "Step Functions Express で AWS Batch のジョブ完了と承認を一つの実行で待つ。承認用 API から処理を再開するための識別子を返す。"
+        "CSV 全体を親の状態入力に載せ、通常のインライン Map で、行ごとの独立した実行履歴を得る。",
+        "Step Functions Express を親にして、分散 Map が CSV を読み取るようにする。",
+        "Step Functions Standard の親で分散 Map を設定する。S3 の CSV を入力として読み、同時実行の上限を決め、各行の子ワークフローの履歴を使う。",
+        "S3 通知だけで CSV の行ごとに一件ずつイベントを受け、ワークフローは設けない。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "通常のリクエスト・レスポンス統合が待つのは、ジョブ開始 API の応答まで。ジョブの完了を待たないため、処理結果を見て承認する順序を保証できない。",
-        "AWS Batch の完了までは待てるが、API が依頼を受け付けた応答と検査員が後から承認した事実は別。受付応答だけで登録すると承認前に処理が進む。",
-        "Standard は長時間の処理と実行履歴に対応する。AWS Batch の .sync 統合がジョブの完了を待ち、承認段階ではタスクトークン（待機中の処理を特定する識別子）を返してから先へ進める。期限切れを台帳登録とは別の経路に分ければ、未承認での登録を防げる。",
-        "Express は1回の実行が最長5分で、ジョブ完了を待つ .sync とタスクトークンによる待機に非対応。このケースでは画像処理だけでも実行時間を超える。"
+        "入力の大きさに関する条件を満たさず、インライン Map の処理履歴は親の履歴に含まれる。",
+        "分散 Map の親は Standard を使う。子のワークフロー種別を選べることと混同しない。",
+        "分散 Map は S3 上の大きな入力から子実行を開始できる。子と親の履歴を分離し、並行実行の上限を設けられる。",
+        "S3 の通知はオブジェクト操作のイベントであり、CSV の中の行を分割して送らない。"
       ],
       "en": {
-        "stem": "An offshore maintenance company processes inspection images with AWS Batch. An inspector on duty must approve the results before they are recorded in a register. Image processing takes 20–45 minutes, and approval can take up to three days. The existing internal portal can call an approval API in the same AWS account when the inspector approves. Work must survive closing the approval page, expired requests must not be recorded, and the company must be able to inspect the history of each step through an AWS API. Which design minimizes custom state storage and polling?",
+        "stem": "An ocean observation team runs an independent validation workflow for each row of a large CSV file in S3. The CSV is too large to include entirely in the state input. Concurrent work must be capped to protect a downstream register API. Operators need separate execution histories for individual rows without maintaining a custom work distributor. Which design fits?",
         "options": [
-          "Use Step Functions Standard to submit the AWS Batch job, then wait for the inspector's approval once the submission responds.",
-          "Use Step Functions Standard to wait for the AWS Batch job to complete. Send an ordinary request to the approval API and record the results as approved as soon as the API acknowledges it.",
-          "Use Step Functions Standard to wait for the AWS Batch job to complete, and pass an identifier for resuming the workflow with the approval request. Return the identifier from the approval API, and set a timeout for the approval step.",
-          "Use one Step Functions Express execution to wait for the AWS Batch job to complete and for the approval. Return an identifier from the approval API to resume the workflow."
+          "Load the entire CSV into parent state input and use Inline Map for separate per-row execution histories.",
+          "Use a Step Functions Express parent with a Distributed Map to read the CSV.",
+          "Use a Distributed Map state in a Step Functions Standard parent. Read the CSV from S3, set a concurrency cap, and use the child workflow histories.",
+          "Use S3 notifications alone to receive one event per CSV row and omit a workflow."
         ],
         "rationales": [
-          "The request-response integration waits for the job submission API response, not for job completion. It does not enforce completion before approval of the results.",
-          "This waits for AWS Batch but conflates acknowledgment that an approval request was received with the inspector's eventual approval. Recording on acknowledgment permits unapproved results to proceed.",
-          "Standard supports long-running execution and execution history. The AWS Batch .sync integration waits for completion, and approval can wait for a task token, an identifier for the pending step, to be returned. A separate timeout route prevents recording an unapproved result.",
-          "Express executions last at most five minutes and support neither .sync job completion nor waiting for a task token. Image processing alone exceeds the runtime limit."
+          "The input would be too large, and Inline Map iteration events are part of the parent's execution history.",
+          "A Distributed Map needs a Standard parent. The child workflow type is a separate choice.",
+          "Distributed Map reads large S3 inputs and creates child execution histories separately from the parent. It can bound concurrency.",
+          "S3 notifications describe object activity, not a parsed event for each row."
         ]
       },
       "sources": [
         {
-          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "title": "SAP-C03 Domain 1",
           "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Step Functions — Choosing workflow type",
-          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "title": "Step Functions — Distributed Map",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Step Functions — Service integration patterns",
-          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "title": "Step Functions — Workflow types",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
           "checked": "2026-12-13"
         }
       ]
