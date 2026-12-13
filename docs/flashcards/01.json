@@ -37,22 +37,22 @@
       ]
     },
     {
-      "id": "01-F03",
-      "prompt": "SAP-C02でVPCのサブネット設計は復習済み。SAP-C03のネットワーク設計で、IPv4のみの環境から段階移行する際に追加で確認すべき題材は何か。",
-      "answer": "IPv6導入とデュアルスタック移行戦略。",
-      "distinction": "VPCのサブネット設計の復習だけでは、IPv4とIPv6を並行運用する移行設計の確認にならない。",
+      "id": "01-F16",
+      "prompt": "IPv4で稼働しているVPC（AWS上の仮想ネットワーク）に、既存のIPv4通信を残したまま対応するアプリから順にIPv6を導入したい。どの方式を選ぶか。",
+      "answer": "デュアルスタック。IPv4とIPv6を併用する。",
+      "distinction": "IPv6専用への一括切り替えとは異なる。移行対象のサブネットやアプリでIPv6を使えるようにし、IPv4とIPv6の経路・通信許可をそれぞれ確認する。",
       "task": "1.4",
       "serviceIds": [
         "S01"
       ],
       "sources": [
         {
-          "title": "AWS公式 SAP-C02／SAP-C03 比較",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+          "title": "Amazon VPC：既存VPCにIPv6対応を追加",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-migrate-ipv6.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS SAP-C03 公式試験ガイド：分野1",
+          "title": "SAP-C03公式試験ガイド：分野1",
           "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         }
@@ -60,9 +60,9 @@
     },
     {
       "id": "01-F15",
-      "prompt": "IAMユーザーのアイデンティティポリシーが許可していても、Permissions Boundaryに含まれない操作をそのポリシーだけで実行できるか。",
+      "prompt": "IAMユーザーに付けたポリシーが操作を許可しているが、権限境界（Permissions Boundary）には、その操作の許可がない。ユーザーに付けたポリシーだけで実行できるか。",
       "answer": "実行できない。",
-      "distinction": "両者の共通部分が有効。リソースベースポリシーによる直接許可は別途評価する。",
+      "distinction": "ユーザーに付けたポリシーと権限境界の両方が許可する必要がある。ただし同一アカウントのリソース側ポリシーが、そのIAMユーザーのARN（識別子）に直接許可すると、権限境界に許可がないだけでは拒否されない。明示的Denyは優先する。",
       "task": "2.1",
       "serviceIds": [
         "S42"
@@ -72,12 +72,17 @@
           "title": "IAM policy evaluation logic",
           "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM：権限境界とリソース側からの直接付与",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "01-F05",
-      "prompt": "生成AIの推論を複数リージョンへ分散しつつ、処理を許可地域内に限定したい。Bedrockの推論プロファイルを選ぶ前に何を照合するか。",
+      "prompt": "Bedrockで生成AIの推論（モデルを実行して回答を作る処理）を複数リージョンに分散し、処理を許可地域内に限定したい。推論プロファイル（呼び出し先の候補をまとめた設定）を選ぶ前に何を照合するか。",
       "answer": "呼び出し元ごとに、そのプロファイルの全宛先リージョンを許可範囲と照合する。",
       "distinction": "サービスを呼び出すリージョンだけでは確認にならない。グローバルプロファイルでは許可地域外で処理され得る。",
       "task": "2.4",
@@ -99,9 +104,9 @@
     },
     {
       "id": "01-F06",
-      "prompt": "同じVPCの2サービス間で大量データを転送する。設計の費用比較でVPCが同じこととは別に確認すべき配置の境界は何か。",
-      "answer": "通信経路がAZをまたぐかどうか。",
-      "distinction": "同じVPCでもAZをまたげる。別AZだから常に同額の転送料がかかると決めず、経路と対象サービスの料金条件を照合する。",
+      "prompt": "同じVPC（AWS上の仮想ネットワーク）の2サービス間で大量データを転送する。費用を比較するとき、同じVPCにあることとは別に確認すべき配置の境界は何か。",
+      "answer": "通信経路がAZ（アベイラビリティーゾーン）をまたぐかどうか。",
+      "distinction": "AZは同じリージョン内で設備を分離した障害対策の単位。同じVPCでもAZをまたげるため、経路と対象サービスの料金条件を照合する。",
       "task": "3.2",
       "serviceIds": [
         "S01"
@@ -116,14 +121,19 @@
           "title": "AWS Architecture Blog：AWSのデータ転送料の概要",
           "url": "https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Fault Isolation Boundaries：Availability Zones",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/availability-zones.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "01-F07",
       "prompt": "改訂される社内文書を検索して回答に使いたい。基盤モデルの再学習を避ける設計は何か。",
-      "answer": "RAGで推論時に参照文書を検索してモデルに渡す。",
-      "distinction": "Bedrock Knowledge Basesはこの検索を支援する。モデルの重みを変えるファインチューニングとは役割が違う。",
+      "answer": "検索拡張生成（RAG）。回答を作るときに参照文書を検索し、該当箇所をモデルに渡す。",
+      "distinction": "Bedrock Knowledge Basesはこの検索を支援する。文書の更新を回答に反映するために、モデルそのものを再学習する手法ではない。",
       "task": "1.2",
       "serviceIds": [
         "S39"
@@ -165,10 +175,10 @@
       ]
     },
     {
-      "id": "01-F09",
-      "prompt": "メンバーアカウントのロールに、組織の上限を超える操作をIAMで許可した。上位OUのSCPが明示的に拒否する操作は実行できるか。",
-      "answer": "実行できない。",
-      "distinction": "SCPは組織として許す権限の上限を設定する。逆にSCPが許しても、それだけで操作権限が付くわけではない。",
+      "id": "01-F17",
+      "prompt": "AWS OrganizationsのOU（アカウントをまとめる組織単位）に、ある操作を許すSCP（サービスコントロールポリシー）を設定した。配下のアカウントのIAMロールに、その操作の権限はSCPだけで付くか。",
+      "answer": "付かない。SCPは使える権限の上限を決める。",
+      "distinction": "SCPで禁止されていないことと、操作権限が付くことは別。権限は、ロールに付けるポリシーや対象リソース側のポリシーなどで付与する。",
       "task": "2.3",
       "serviceIds": [
         "S42",
@@ -176,22 +186,22 @@
       ],
       "sources": [
         {
-          "title": "AWS SAP-C03 公式試験ガイド：分野2",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "title": "AWS Organizations：SCPの役割",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Organizations：SCP",
-          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "title": "SAP-C03公式試験ガイド：分野2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "01-F10",
-      "prompt": "待機リージョンでも小規模なアプリ全体を常時動かし、切り替え後に増強するDR方式は何か。",
+      "prompt": "本番リージョンの障害に備え、待機リージョンでも小規模なアプリ一式を常時動かし、切り替え後に増強する。どの災害復旧（DR）方式か。",
       "answer": "ウォームスタンバイ（Warm standby）。",
-      "distinction": "パイロットライトでは通常、待機先のアプリ全体は稼働していない。ウォームスタンバイの採用だけでRTOが保証されるわけではなく、復旧試験で測定する。",
+      "distinction": "パイロットライト方式は、複製データなど中核部分だけを待機側で維持する。ウォームスタンバイでも、目標復旧時間（RTO）内に復旧できるかは切り替え試験で確かめる。",
       "task": "4.2",
       "serviceIds": [],
       "sources": [
@@ -232,8 +242,8 @@
     {
       "id": "01-F12",
       "prompt": "利用者がいない時間帯にも、ログインから画面表示までの失敗を検知したい。どの観測手法を使うか。",
-      "answer": "CloudWatch Syntheticsのcanaryで経路を定期実行する。",
-      "distinction": "実利用者のブラウザから収集するRUMだけでは、利用がない時間帯にこの経路を能動的に試せない。",
+      "answer": "CloudWatch Syntheticsで、利用者の操作をまねて定期実行するスクリプト（カナリア）を使う。",
+      "distinction": "実利用者モニタリング（RUM）は実際の利用データを集める仕組み。利用者がいない時間帯に、ログインから画面表示までの経路を自分から試すものではない。",
       "task": "5.3",
       "serviceIds": [
         "S57"
