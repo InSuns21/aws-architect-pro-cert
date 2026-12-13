@@ -1,0 +1,378 @@
+{
+  "id": "14",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "14-F01",
+      "prompt": "自社で動かすモデルに対し、生成処理とは別に、入力や出力の文章をAmazon Bedrock Guardrails（内容を検査する仕組み）で確認したい。どのAPIか。",
+      "answer": "ApplyGuardrail。検査対象の文章を直接渡し、モデルを呼び出さずに設定済みの規則を適用する。",
+      "distinction": "InvokeModel や Converse でモデルの呼び出しと同時に検査する方式とは別。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Guardrails の対応モデルと API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-supported.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F02",
+      "prompt": "Bedrock Guardrailsの機微情報フィルターを有効にした。モデルが通常の回答とは別に返す推論用の reasoning ブロックも、その設定ですべて検査されるか。",
+      "answer": "されない。Guardrailsが検査するユーザー入力やモデルの回答には、reasoning ブロックは含まれない。",
+      "distinction": "返されるデータをすべて同じ規則で検査できるとは限らない。推論用ブロックを表示・保存する設計には別の保護が必要。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Guardrails のフィルターと適用範囲",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F03",
+      "prompt": "Bedrockの推論を許可するロールに対し、承認済みのGuardrails（入力・出力の検査設定）を指定しない呼び出しをIAMで禁止したい。どの条件キーで照合するか。",
+      "answer": "bedrock:GuardrailIdentifier。推論要求が指定する検査設定の識別子を、IAMポリシーの条件で照合する。",
+      "distinction": "アプリ側で検査を付けるよう約束するだけでは、別経路の推論呼び出しを強制できない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "特定の Guardrail の適用を強制する",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F04",
+      "prompt": "AgentCoreから企業向けSaaSを呼ぶ。外部サービスのAPIキーを実行コードに書かず、安全に参照させたい。どの仕組みを使うか。",
+      "answer": "AgentCore Identityの認証情報プロバイダー（credential provider）と保管機能を使う。",
+      "distinction": "実行ロールでAWS資源を操作する権限と、外部サービスへ渡すAPIキーの保管・取得は別。",
+      "task": "2.5",
+      "serviceIds": [
+        "S40",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore の実行主体の ID",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/understanding-agent-identities.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore の認証情報の参照権限を絞る",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/scope-credential-provider-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F05",
+      "prompt": "AgentCoreが文書サービスを社員本人の権限で呼ぶ。共通サービスアカウントではなく、本人が許可した範囲のトークンを得る方式は何か。",
+      "answer": "OAuth 2.0の認可コード方式（ユーザー本人の同意を得る3者間の連携）。AgentCore Identityが本人の許可に基づいてトークンを取得する。",
+      "distinction": "アプリ固有の資格情報だけを使う方式では、本人が文書サービスで持つ権限を引き継がない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore の OAuth 同意と一時トークン",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/oauth2-authorization-url-session-binding.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore の認証情報の参照権限を絞る",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/scope-credential-provider-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F06",
+      "prompt": "同じAWSアカウントに、請求用と在庫用のAgentCoreエージェントがある。請求用の処理だけに、決済サービスの認証情報を取得させたい。どの単位で取得権限を絞るか。",
+      "answer": "対象の実行主体のIDと対象の認証情報プロバイダーの組に絞る。",
+      "distinction": "同じアカウントにある認証情報を全エージェントが取り出せるようにするのではない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S40",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore の認証情報の参照権限を絞る",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/scope-credential-provider-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F07",
+      "prompt": "BedrockのInvokeModelで、Guardrailsのプロンプト攻撃検査（入力がモデルへの指示を不当に変えようとしていないかの検査）を使う。アプリの指示とは分けて、ユーザー入力をどう指定するか。",
+      "answer": "ユーザー入力にGuardrailsの入力タグを付けて、検査対象だと示す。",
+      "distinction": "InvokeModelでこの攻撃検査を使う場合、GuardrailのIDを渡すだけではユーザー入力の検査範囲を示せない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "ユーザー入力を Guardrails の検査対象にする",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-tagging.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F08",
+      "prompt": "社内検索型のエージェントで、直接のユーザー入力だけを検査している。検索した外部文書やツールの応答は、信頼できる指示としてモデルに渡してもよいか。",
+      "answer": "渡さない。検索文書やツールの応答も信頼できない入力として扱い、モデルへ渡す前に検査する。",
+      "distinction": "入り口でユーザー入力を検査しても、後から追加される内容は保護の対象から漏れる。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "外部入力を検査するエージェント設計指針",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec08-bp01.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F09",
+      "prompt": "AgentCoreの検索エージェントに、検索ツールは許し、注文変更のツールは禁止したい。注文変更を禁止する文をモデルに渡すほか、どこで実行可否を判定するか。",
+      "answer": "AgentCore Gatewayの認可ポリシーなど、モデルの外側で、呼び出し主体がそのツールを使えるか判定する。",
+      "distinction": "モデルが「実行してよい」と答えても、実行前のアクセス制御が拒否した操作は通さない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore Gateway のツール実行許可",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec02-bp01.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F10",
+      "prompt": "AgentCoreのエージェントに、承認済みの料金調整ツールの呼び出しを許した。モデルが生成した金額も、そのまま正しいものとして渡してよいか。",
+      "answer": "渡さない。ツール側で型、許される値の範囲、対象レコードなどを検査してから実行する。",
+      "distinction": "ツールを呼ぶ権限があることと、今回渡された引数が業務ルールに合うことは別。",
+      "task": "2.5",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "ツール入出力を検査する設計指針",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec02-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F11",
+      "prompt": "AIが高額返金を提案する。Step Functionsで、提案を作った後と実際に返金する前の間に、どんな判定を入れるか。",
+      "answer": "人が対象と金額を確認し、承認した場合だけ返金処理へ進む分岐を入れる。",
+      "distinction": "モデル自身による再確認は、人が根拠と操作内容を見て承認したことにはならない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S23"
+      ],
+      "sources": [
+        {
+          "title": "重大な操作に人間の承認を入れる設計",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec04-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F12",
+      "prompt": "Step Functions標準ワークフローが、承認処理の通知を待つ .waitForTaskToken を使う。承認サービスのAWSアカウントは別。別アカウントの認証情報のままタスクトークンを返せるか。",
+      "answer": "返せない。タスクトークンを返す主体は、ワークフローと同じAWSアカウントの主体である必要がある。",
+      "distinction": "承認画面を別アカウントに置くことはできる。通知を返す呼び出しでは、同じアカウント側の許可された主体を使う。",
+      "task": "2.5",
+      "serviceIds": [
+        "S23",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Step Functions の通知を待つサービス連携",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F13",
+      "prompt": "Step Functionsで、人間の承認を待つ作業が24時間を過ぎたら中止し、承認なしに更新処理へ進ませない。待つタスクの上限は何で指定するか。",
+      "answer": "TimeoutSeconds。期限で失敗する経路を用意し、承認済みの実行経路とは分ける。",
+      "distinction": "HeartbeatSeconds は待機中の応答確認間隔であり、タスク全体の最長時間を置き換えない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S23"
+      ],
+      "sources": [
+        {
+          "title": "Step Functions タスクの制限時間",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-task.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "重大な操作に人間の承認を入れる設計",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec04-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F14",
+      "prompt": "Bedrock Guardrailsで、回答中の電話番号だけを伏字にして、残りの回答を利用者へ返したい。機微情報フィルターでどの処置を選ぶか。",
+      "answer": "マスク（検出した値だけを置き換える）。検出した個人情報を隠しながら、残りを返す。",
+      "distinction": "ブロックは、検出した値に限らず内容全体を返さず、設定したメッセージを返す。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Guardrails の機微情報フィルター",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F15",
+      "prompt": "Amazon Bedrockで機微情報をマスクした。CloudWatch Logsへのモデル呼び出しログも有効にしている。ログの input フィールドに元の値が残らないと考えてよいか。",
+      "answer": "考えてはいけない。CloudWatch Logsの input には、Guardrailsの処理前の元の要求が記録される。",
+      "distinction": "画面へ返す出力の扱いと監査ログの扱いは別。ログの設定、アクセス制御、保持期間も確認する。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Guardrails の機微情報フィルター",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F16",
+      "prompt": "CloudWatch Logsのデータ保護ポリシーで、対象の機微情報を伏字にした。調査担当者にのみ元の値の表示を認めるには、どの追加IAMアクションを管理するか。",
+      "answer": "logs:Unmask。この権限を必要な調査担当者にだけ許す。",
+      "distinction": "伏字は表示を制限する処理であり、元データがログから消去されたことを意味しない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S57",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch Logs の機微情報のマスキング",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F17",
+      "prompt": "社内文書を検索してから回答を作るAIで、回答が根拠文書の内容に沿い、利用者の質問にも関連しているかをBedrock Guardrailsで確かめたい。どの検査か。",
+      "answer": "根拠との照合（contextual grounding check）。根拠文書・質問・生成回答を使って、裏付けと関連性を確認する。",
+      "distinction": "参照した文書自体が正しいことや、利用者がその文書を閲覧する権限を持つことまでは保証しない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Guardrails の根拠との照合",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F18",
+      "prompt": "Bedrock GuardrailsのAutomated Reasoning（文章が定義済みの論理ルールに合うか検査）から、業務ルール違反を示す結果が返った。設定しただけで回答は必ず自動的に遮断されるか。",
+      "answer": "されない。この検査は結果を返す検出専用。アプリ側で遮断、書き直し、担当者への引き継ぎを判断する。",
+      "distinction": "検出できることと、利用者へ渡す回答を止めることは別。定義したルールの範囲外まで検証する仕組みでもない。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Automated Reasoning の検出結果を扱う",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/integrate-automated-reasoning-checks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F19",
+      "prompt": "Bedrockのモデル比較で、専門部署の職員に「社内用として使える回答か」という独自の判断基準で複数の回答を採点してもらいたい。どの評価方式を使うか。",
+      "answer": "人によるモデル評価。担当者への説明と評価基準を定義して、出力を比較する。",
+      "distinction": "別モデルに採点させる評価ではなく、人の専門的な判断を評価に取り込む方式。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock の人手によるモデル評価",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-jobs-management-create-human.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-F20",
+      "prompt": "AWSが管理するBedrockを使えば、アプリが個人情報を推論入力やログへ送ってよいかの判断や、利用者ごとのアクセス許可もAWSが管理するか。",
+      "answer": "管理しない。アプリが渡す情報、ログの保存とアクセス許可、利用者への出力後の扱いは利用者側で設計・確認する。",
+      "distinction": "AWSがサービス基盤を保護することは、利用者のアプリ設定や業務要件をAWSが満たすこととは違う。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock の責任共有と保護",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/security.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
