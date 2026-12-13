@@ -1,0 +1,358 @@
+{
+  "id": "08",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "08-01",
+      "stem": "卸売会社は Amazon RDS for PostgreSQL の単一 AZ 構成を使う。監査画面の読み取りを主 DB から分けたい。DB のある AZ が故障したら、管理者がレプリカを手で昇格させなくても書き込みを再開したい。Aurora への移行と別のレプリカ管理は避ける。対象のリージョン・バージョンはすべての RDS 構成に対応している。どの案を選ぶか。",
+      "options": [
+        "RDS の Multi-AZ DB インスタンスに変更し、障害時に備える待機 DB を監査画面から読み取る。",
+        "RDS の Multi-AZ DB クラスターに移し、監査画面を読み取り用接続先、更新処理を書き込み用接続先に分ける。",
+        "単一 AZ のまま、別 AZ に独立したリードレプリカを一台作る。",
+        "単一 AZ のまま、スナップショットの保存間隔を短くする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "待機 DB は自動切替に使えるが、この構成では平時の読み取りを受けない。",
+        "読み取りインスタンスは平時の読み取りを受け、障害時の自動昇格にも使える。切替時に失われた接続は再接続する。",
+        "読み取りを分けられるが、独立したリードレプリカが主 DB の障害で自動昇格するわけではない。",
+        "バックアップは必要だが、読み取り処理の分担や待機 DB への自動切替にはならない。"
+      ],
+      "en": {
+        "stem": "A wholesaler runs a Single-AZ RDS for PostgreSQL instance. Offload audit dashboard reads from the primary and resume writes after an AZ outage without manual replica promotion. Avoid moving to Aurora or managing independent read replicas. The Region and version support all listed RDS configurations. Which design should it choose?",
+        "options": [
+          "Use an RDS Multi-AZ DB instance and direct dashboard reads to its standby.",
+          "Migrate to an RDS Multi-AZ DB cluster and use the reader endpoint for the dashboard and the writer endpoint for updates.",
+          "Keep the Single-AZ source and create one standalone read replica in another AZ.",
+          "Keep Single-AZ and save snapshots more frequently."
+        ],
+        "rationales": [
+          "The standby can support automatic failover, but does not serve reads in this deployment.",
+          "Reader instances can serve reads and are automatic failover targets. Reconnect any connections lost during failover.",
+          "This offloads reads, but the standalone replica is not automatically promoted when the source fails.",
+          "Backups do not offload reads or automatically fail over to a standby."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Multi-AZ DB clusters",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Multi-AZ DB instance deployments",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS DB cluster endpoints",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-connection-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-02",
+      "stem": "決済会社は互換性のある二つのリージョンで Aurora Global Database を運用している。両側は正常で、計画保守のため書き込み担当リージョンを交代させる。確定済みデータを失わず、短い書き込み中断と接続の張り直しは許容する。アプリにはすでに共通のグローバルライターエンドポイント（書き込み用接続先）を設定している。最適な手順はどれか。",
+      "options": [
+        "災害時用の管理されたフェイルオーバーを実行し、未複製分があってもデータ損失はないとみなす。",
+        "書き込み転送を副リージョンで有効にするだけで、主リージョンの保守を開始する。",
+        "副クラスターを既存構成から切り離して別の DB にし、両方への同時書き込みで一致を期待する。",
+        "同期を待ってから担当を交代する管理されたスイッチオーバーを実行する。共通の接続先を維持し、アプリは失われた接続を張り直す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "災害時のフェイルオーバーでは旧リージョンに残った未複製の書き込みを失う可能性がある。計画切替と目的が違う。",
+        "転送は主クラスターへ書き込みを渡す機能であり、担当リージョンは交代しない。",
+        "単一の書き込み先を保てず、片方の書き込みが失敗したときの一貫性も保証しない。",
+        "計画切替では対象が主に追いついてから昇格するためデータを失わない。接続先の名前は維持できるが、既存接続が引き継がれるわけではない。"
+      ],
+      "en": {
+        "stem": "A payments company runs Aurora Global Database in two compatible Regions. Both are healthy; move the write role during planned maintenance. No committed data may be lost, but a short interruption and reconnect are acceptable. Apps already use the global writer endpoint. Which procedure is BEST?",
+        "options": [
+          "Run managed disaster failover and assume that it guarantees no data loss despite outstanding replication.",
+          "Enable write forwarding on the secondary and then begin primary Region maintenance.",
+          "Detach the secondary into an independent database and dual-write to both for consistency.",
+          "Run managed switchover, which synchronizes the target before changing writer roles. Keep the global endpoint and reconnect disrupted application connections."
+        ],
+        "rationales": [
+          "Disaster failover can lose outstanding writes from the old Region. Its tradeoff differs from planned switchover.",
+          "Write forwarding sends writes to the primary; it does not change the writer Region.",
+          "This loses the single write authority and does not guarantee consistency when one of two writes fails.",
+          "Planned switchover brings the target up to date before promotion to avoid data loss. The endpoint name stays the same, but existing connections do not transfer."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora switchover and failover",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora global writer endpoint",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-connecting.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using Aurora write forwarding",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-03",
+      "stem": "チケット会社は同じリージョンの DynamoDB に、世界で一意のチケット ID と、開催イベント ID、発行時刻、状態を保存する。改札端末はチケット ID から、読み取りを始める直前までに成功した状態変更を確実に反映したい。事務画面はイベント ID を指定して発行時刻の範囲で一覧を出し、多少の反映遅れは許容する。テーブル全件を調べずに両要件を満たす二つの対策はどれか。",
+      "options": [
+        "テーブルのパーティションキー（項目を識別するキー）をチケット ID とする。改札はテーブルに対して強い整合性を指定した GetItem を使う。",
+        "イベント ID をパーティションキー、発行時刻をソートキーにし、改札ではチケット ID の非キー属性で Scan を絞り込む。",
+        "改札はグローバルセカンダリインデックスにだけ問い合わせ、そこで強い整合性を指定する。",
+        "事務画面の一覧にはチケット ID だけをキーとして使い、イベント ID と発行時刻をフィルターに指定する。",
+        "別の検索キーを持つ GSI（グローバルセカンダリインデックス）を用意し、イベント ID でまとめ、発行時刻をソートキーにする。事務画面でこの索引に時刻範囲を指定して Query する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "該当項目を直接読める。強い整合性を選ぶと、読み取り開始前に成功した更新が反映された状態を取得する。",
+        "絞り込みを指定しても Scan が項目を読み取る動作は残り、テーブル全件を調べない要件と合わない。",
+        "GSI は反映が遅れることがあり、強い整合性の読み取りはサポートしない。",
+        "イベントをキーで指定できず、イベント単位で範囲を Query する経路にならない。",
+        "既存のチケット ID による検索とは別に、イベントと時刻で効率よく検索できる。索引の反映遅れは事務画面の要件で許容される。"
+      ],
+      "en": {
+        "stem": "A ticketing company stores globally unique ticket IDs, event IDs, issuance timestamps, and statuses in DynamoDB in one Region. Gates look up a ticket ID and must see the latest successful update. Staff list an event's tickets by issuance time range and tolerate some propagation delay. Which TWO measures meet these requirements without scanning the table?",
+        "options": [
+          "Use ticket ID as the table partition key. Have gates use strongly consistent GetItem on the base table.",
+          "Use event ID as partition key and issue time as sort key, and filter Scan by the non-key ticket ID at gates.",
+          "Perform gate lookups only on a global secondary index and request strong consistency there.",
+          "Use only the ticket ID as a key for the staff listing and filter by event ID and issue time.",
+          "Create a global secondary index (GSI) with event ID as its partition key and issuance time as its sort key. Have staff query the index by event and timestamp range."
+        ],
+        "rationales": [
+          "This reads the specific item directly. A strongly consistent read reflects successful writes completed before the read.",
+          "A filter does not prevent Scan from reading through table items and therefore fails the no-scan requirement.",
+          "GSIs may lag the base table and do not support strongly consistent reads.",
+          "The event is not part of the query key, so this is not an event-scoped range query.",
+          "This creates an efficient event-and-time access path without disrupting ticket-ID lookups. The staff view tolerates GSI propagation delay."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB read consistency",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB global secondary indexes",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-04",
+      "stem": "研究機関は、確定した記録を S3 Object Lock のコンプライアンスモードで対象のオブジェクトバージョンを一定期間上書き・削除できないようにしている。これから作る記録を別リージョンに自動で複製し、元の保持期限を複製側にも引き継ぐ。複製は書き込みと同時でなくてよく、独自のコピー処理を保守したくない。どの設計が最適か。",
+      "options": [
+        "複製先をバージョン管理だけ有効にして、送信元のロック情報を複製する設定は不要とする。",
+        "別リージョンへ直接アップロードし、宛先の既定保持期間で元と同じ期限になるとみなす。",
+        "両バケットでバージョン管理と Object Lock を有効にし、リージョン間レプリケーションを設定する。レプリケーション用ロールには元の保持情報を取得する権限を含める。",
+        "別リージョンにバージョン管理なしのバケットを作り、ライフサイクルルールで十分長い保存期間を設定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Object Lock を有効にしたバケットを複製元にする場合、宛先でも Object Lock が必要。バージョン管理だけでは保持を強制しない。",
+        "別の直接アップロードには宛先側の既定ルールが適用される。元のオブジェクトバージョンの保持期限を引き継ぐ方法ではない。",
+        "S3 がロック済みのバージョンと保持情報を非同期に複製する。リージョン切替などの前に複製完了が必要なら状態を確認する。設定前のオブジェクトを対象にする場合は別途 Batch Replication を検討する。 保持は対象バージョンにかかるので、同じキーの新しい版まで作成を禁じるわけではない。",
+        "ライフサイクルは削除の時期を制御するが、期間内の変更・削除を禁止する Object Lock の代わりではない。"
+      ],
+      "en": {
+        "stem": "A research organization protects finalized S3 object versions against deletion or overwrite for a fixed time using Object Lock compliance mode. Automatically replicate newly created records to another Region and preserve the original retention expiry on replicas. Replication may be asynchronous. Which design avoids maintaining custom copy code?",
+        "options": [
+          "Enable only Versioning on the destination and assume no destination lock configuration is needed.",
+          "Upload separate copies to the other Region and assume the destination default retention yields the same expiry.",
+          "Enable versioning and Object Lock on both buckets and configure cross-Region replication. Include permissions to read source retention metadata in the replication role.",
+          "Use an unversioned bucket in the other Region and configure a long lifecycle expiration period."
+        ],
+        "rationales": [
+          "Replicating from an Object Lock bucket requires Object Lock on the destination; versioning alone does not enforce retention.",
+          "A separate upload is subject to the destination default. This does not carry over the source version's retention expiry.",
+          "S3 asynchronously replicates locked versions and retention metadata. Check replication status if completion matters operationally. Replicating objects that predate the rule requires separate consideration of S3 Batch Replication. A lock on one version does not block creation of a new version of the same key.",
+          "Lifecycle settings schedule expiration; they do not prevent modification or deletion during a retention period."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Object Lock and replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 replication requirements",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Locking S3 object versions",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-05",
+      "stem": "出版会社は Linux の Amazon ECS タスクを Fargate で動かす。複数 AZ のタスクと作業用 Linux ホストが、同じ作業ディレクトリーを同時に読み書きする。POSIX の権限を維持し、タスクを作り直してもファイルを残す。Fargate のタスク定義から AWS が管理するファイル共有をマウントし、ファイルサーバー用インスタンスを運用しない構成はどれか。",
+      "options": [
+        "Amazon EFS のリージョナルファイルシステムを用意する。各 AZ にマウント先を作り、タスク定義で EFS ボリュームを同じ作業ディレクトリーへ接続する。",
+        "タスクごとに EBS を割り当て、別々のボリュームを全タスクから同じ共有ディレクトリーとして扱う。",
+        "Amazon FSx for Windows File Server を作り、Fargate の Linux タスク定義でネイティブの EFS マウントとして指定する。",
+        "Fargate の一時ストレージを増やし、各タスクの作業ファイルを一時ストレージのまま使う。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "EFS は POSIX の権限を使う共有ファイルシステム。複数のタスクやホストが読み書きでき、データはタスクの寿命と独立する。 タスクとホストから、対象のマウント先への NFS 通信を許可する。",
+        "別々のブロックボリュームを付けても共通のファイルにはならない。EBS の Multi-Attach も複数 AZ の共有ファイルシステムではない。",
+        "FSx for Windows は Windows 向けのファイル共有で、EFS ボリュームとして指定できない。ここで必要なのは Linux Fargate と統合された POSIX 共有である。",
+        "一時ストレージは共有ではなく、タスクの再作成後もファイルを残す要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A publisher runs Linux ECS tasks on Fargate. Tasks in multiple AZs and Linux workstations must concurrently read and write a shared working directory. Preserve POSIX permissions and data beyond task replacement. Mount an AWS-managed file system from the Fargate task definition without running file server instances. Which design meets these requirements?",
+        "options": [
+          "Create an Amazon EFS Regional file system, add mount targets in the relevant AZs, and mount the EFS volume at the shared directory in the task definition.",
+          "Attach a separate EBS volume to each task and treat those volumes as one shared directory.",
+          "Create Amazon FSx for Windows File Server and reference it as a native EFS mount in the Linux Fargate task definition.",
+          "Increase each task's Fargate ephemeral storage and keep its working files there."
+        ],
+        "rationales": [
+          "EFS provides a POSIX shared file system for tasks and hosts. Data persists independently of task lifecycles. Allow NFS traffic from tasks and hosts to the mount targets.",
+          "Separate block volumes do not share a common directory. EBS Multi-Attach is also not a multi-AZ shared file system.",
+          "FSx for Windows provides Windows file shares and cannot be specified as an EFS volume. The requirement is POSIX sharing with native Linux Fargate integration.",
+          "Ephemeral storage is not shared and does not meet the requirement to retain files across task replacement."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS EFS volume integration",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/efs-volumes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How Amazon EFS works",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS Multi-Attach constraints",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-06",
+      "stem": "通販会社は同じリージョンの DynamoDB に注文を保存する。サポート画面で注文 ID を指定したら、確定済みの最新状態を必ず読む。別の一般向け週間レポートは集計サービスが版番号付きで公開し、同じ版の結果は変えない。高負荷のレポート配信だけをキャッシュし、最新版公開後は以前の版を返さない。キャッシュ障害時には元のレポートを返せる。二つの対応を選べ。",
+      "options": [
+        "注文の照会をすべて DAX の既定の読み取りにし、注文更新後も即座に最新状態になると仮定する。",
+        "注文 ID で DynamoDB のテーブルを直接読み取り、GetItem の強い整合性を指定する。",
+        "更新を DAX 経由に統一すれば DAX の Query キャッシュも常に自動で無効になるため、集計結果のキャッシュ失効は設定しない。",
+        "現在の公開版は信頼できる公開元で確認し、ElastiCache では版番号を含むキーで結果だけを保持する。キャッシュが空または利用不能ならその版の元データを返し、古いキーは期限を設けて消す。",
+        "注文もレポートも名前が固定のキャッシュキーにまとめ、期限を長くする。最新版が出ても同じキーを再利用する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "DAX のキャッシュは反映の遅れを許容できる読み取り向け。既定の読み取りで確定した最新更新を必ず返せるとはいえない。",
+        "最新版が必須の経路ではキャッシュを使わない。読み取りを始める前に成功した変更が反映される。",
+        "DAX の項目キャッシュが更新されても、すでに保存した Query の結果は自動で消えない。また DAX は DynamoDB 用で、一般の集計サービスの結果を任意のキーで保持する用途とは違う。",
+        "最新版のキーは発行時に切り替わるため古いキャッシュを読まない。保持期限は古い結果を掃除するために使い、最新版を判定する根拠にはしない。",
+        "キャッシュの有効期限中に古い状態または旧版を返し得る。名前固定と長い期限では最新性の条件を満たさない。"
+      ],
+      "en": {
+        "stem": "A retailer stores orders in DynamoDB in one Region. Support lookups by order ID must reflect the latest committed state. An aggregation service publishes an immutable public weekly report with a version number. Cache only the costly report delivery; after publication, do not return the prior version for a latest request. If the cache fails, serve the original report. Which TWO actions meet these requirements?",
+        "options": [
+          "Send all order lookups to DAX with the default read mode and assume immediate freshness after updates.",
+          "Read the DynamoDB base table directly by order ID using strongly consistent GetItem.",
+          "Route writes through DAX, assume all DAX query cache results are invalidated automatically, and configure no report cache expiry.",
+          "Resolve the current published version from the authoritative source, and cache only report results in ElastiCache under versioned keys. Fetch the source report for that version on a miss or cache failure, and expire old keys.",
+          "Cache orders and reports under fixed keys with long expiry, reusing the report key after a new version is published."
+        ],
+        "rationales": [
+          "DAX caching suits reads that tolerate propagation delay. Default reads do not guarantee the latest committed update.",
+          "The freshness-critical path bypasses the cache and sees successful writes that completed before the read.",
+          "Updating the DAX item cache does not invalidate an existing query result. DAX is also a DynamoDB access cache, not an arbitrary report-result store.",
+          "The latest key changes on publication so the previous cached report is not used. Expiry removes old entries; it does not determine the latest version.",
+          "Unexpired entries can return stale order state or an earlier report. Fixed keys and long expiry do not meet the freshness requirements."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DAX consistency and caches",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB strong reads",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache caching strategies",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
