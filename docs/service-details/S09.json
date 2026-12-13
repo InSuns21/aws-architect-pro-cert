@@ -1,0 +1,478 @@
+{
+  "id": "S09",
+  "status": "complete",
+  "overview": "CloudFrontは、閲覧者に近い拠点からWebコンテンツを配信し、配信元の負荷と応答時間を減らせるサービスです。キャッシュ、配信元へのアクセス、閲覧者への許可を独立して設計します。",
+  "understanding": [
+    "ビヘイビアはパスごとの規則。キャッシュポリシーが応答を区別するキーを定義し、オリジンリクエストポリシーは配信元への追加転送を決める。",
+    "閲覧者からCloudFrontへの認可と、CloudFrontから配信元へのアクセス制御を分ける。保管場所を非公開にしてもサイトを公開できる。"
+  ],
+  "memorization": [
+    "キャッシュポリシー：キーに含めるヘッダー、クエリ、Cookie（ブラウザが保持して送る情報）とTTLを設定。キーに含めた値は配信元へも送る。",
+    "オリジンリクエストポリシー：配信元に送る情報を追加する。通常、追加した値はキーに入らない。測定用ヘッダーのように応答を変えない値向け。",
+    "レスポンスヘッダーポリシー：閲覧者への応答にヘッダーを追加・変更する。キャッシュキーや配信元への転送を決める機能ではない。",
+    "最小TTLが正の場合：配信元が no-cache、no-store、private を付けても、少なくとも最小TTLはキャッシュする。個人用のパスは、最小TTLだけでなくキャッシュ全体を無効にする。",
+    "認証情報（Authorization）：配信元で認証するなら必要なヘッダーを転送する。キーに含まれない認証情報によって応答が変わる場合、その応答を全閲覧者で共有してはいけない。",
+    "ビヘイビアの優先順：明示したパス規則は表示順に判定し、最初の一致を使う。/member/* を広い /* より上に置くなど、特定の保護規則が先に評価されるようにする。",
+    "キャッシュ無効化（Invalidation）：既存のパスの保存データを取り除く。頻繁に更新する静的ファイルでは、バージョン付きファイル名を変え、新旧を同時に配信できるようにする。",
+    "通常のS3バケットを配信元とする場合にOACを使えるが、S3のWebサイト用エンドポイントでは使えない。"
+  ],
+  "comparisons": [
+    "AWS Global Accelerator：固定IPを入口に、TCP/UDP接続をAWS網で正常な地域の接続先へ誘導したい。 アクセラレーターの時間料金とデータ転送の追加料金を考慮。HTTP応答のキャッシュはしない。",
+    "Application Load Balancer：一つのリージョンでWebサーバーへパス別に振り分け、正常性を確認したい。 稼働時間や処理負荷に応じて課金。世界の拠点にキャッシュしたいならCloudFrontと併用する。",
+    "API Gateway：APIの認証、利用プラン、入力検証、ステージの管理が必要。 API種類ごとの要求数等に応じて課金。CloudFrontを前に置く場合はキャッシュで認証を迂回しない。"
+  ],
+  "cases": [
+    "公開静的サイトは通常のS3オリジン＋OAC。対象配信だけに読取を認め、S3直接アクセスは拒否し、オブジェクト名とTTLで更新を管理。",
+    "公開の商品カタログは共有保存し、個人アカウントを別規則にしてキャッシュを無効化。認証ヘッダーを送り、配信元でも利用者と対象データの権限を照合する。"
+  ],
+  "pitfalls": [
+    "OACを付ければ閲覧者を認証できる。 → OACは配信元への署名。閲覧者限定配信は署名付きURL/Cookieなど別の認可を構成。",
+    "配信元が no-store を返せば必ずキャッシュしない。 → 最小TTLが正のビヘイビアでは上書きされる。個別応答はキャッシュ無効の設定を使う。",
+    "オリジンフェイルオーバーならPOSTも自動で別地域へ切り替わる。 → 配信元グループの切替はGET/HEAD/OPTIONSに限る。データ同期や安全な書込み切替は別機能。",
+    "CloudFront Functionsでは配信元変更ができない。 → 現在は対応機能で配信元を選択・更新できる。VPCオリジンに対する変更メソッドなど個別の制約を確認する。",
+    "VPCオリジンと相互TLSの対応プロトコルは同じ。 → VPCオリジンの非公開到達性とオリジンmTLSによる証明書認証は別。VPCオリジンではWebSocketは使えるがgRPCは対応しない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "配信の仕組みと責任分担",
+      "body": "Amazon CloudFrontは、閲覧者に近い場所からWebコンテンツを届ける仕組みです。共有できる応答を一時保存（キャッシュ）して、配信元まで取りに行く回数を減らせます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に覚える用語",
+          "rows": [
+            [
+              "用語",
+              "意味と具体例"
+            ],
+            [
+              "配信（Distribution）",
+              "閲覧者がアクセスするホスト名と、配信元やURLのパス別の設定をまとめたもの。"
+            ],
+            [
+              "エッジ拠点（Edge location）",
+              "閲覧者の近くで要求を受けるAWSの拠点。利用できる保存済み応答があればここから返す。"
+            ],
+            [
+              "オリジン（Origin）",
+              "元データや応答を持つ配信元。例：S3バケット、ALB（HTTP要求を複数サーバーに振り分ける装置）、API Gateway。"
+            ],
+            [
+              "ビヘイビア（Cache behavior）",
+              "URLのパス別の規則。例：/static/*はS3に送りキャッシュ、/api/*はAPI Gatewayへ送り原則キャッシュしない。"
+            ],
+            [
+              "キャッシュキー（Cache key）",
+              "保存済み応答を探すための識別情報。URLのパスに加え、応答を変えるクエリ文字列やヘッダー等を選ぶ。"
+            ],
+            [
+              "TTL（Time to Live）",
+              "キャッシュを使える時間。キャッシュヒットは保存済み応答が見つかること、ミスは配信元への取得が必要なこと。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "誰が担当するか",
+          "rows": [
+            [
+              "担当",
+              "設定・運用"
+            ],
+            [
+              "AWS",
+              "エッジ網と配信基盤、設定どおりのキャッシュ・通信・証明書利用。"
+            ],
+            [
+              "利用者",
+              "公開範囲、アクセス権、配信元の保護、キャッシュの正しさ、ログ、障害時の設計、転送量と料金。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "キャッシュしない場合にも使える",
+          "text": "動的なAPIをCloudFrontで公開し、暗号化通信やAWS WAF（Web要求を検査・遮断するサービス）を入口に統合することもできます。保存できないことと、使えないことは別です。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "キャッシュのキー・転送・期限を決める",
+      "body": "応答の違いを生む入力だけをキャッシュキーに入れます。配信元に情報を送る必要があることと、保存する応答を分ける必要があることは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じパスで応答が変わるとき",
+          "rows": [
+            [
+              "項目",
+              "判断"
+            ],
+            [
+              "キャッシュポリシー",
+              "キーに含めるヘッダー、クエリ、Cookie（ブラウザが保持して送る情報）とTTLを設定。キーに含めた値は配信元へも送る。"
+            ],
+            [
+              "オリジンリクエストポリシー",
+              "配信元に送る情報を追加する。通常、追加した値はキーに入らない。測定用ヘッダーのように応答を変えない値向け。"
+            ],
+            [
+              "レスポンスヘッダーポリシー",
+              "閲覧者への応答にヘッダーを追加・変更する。キャッシュキーや配信元への転送を決める機能ではない。"
+            ],
+            [
+              "最小TTLが正の場合",
+              "配信元が no-cache、no-store、private を付けても、少なくとも最小TTLはキャッシュする。個人用のパスは、最小TTLだけでなくキャッシュ全体を無効にする。"
+            ],
+            [
+              "認証情報（Authorization）",
+              "配信元で認証するなら必要なヘッダーを転送する。キーに含まれない認証情報によって応答が変わる場合、その応答を全閲覧者で共有してはいけない。"
+            ],
+            [
+              "ビヘイビアの優先順",
+              "明示したパス規則は表示順に判定し、最初の一致を使う。/member/* を広い /* より上に置くなど、特定の保護規則が先に評価されるようにする。"
+            ],
+            [
+              "キャッシュ無効化（Invalidation）",
+              "既存のパスの保存データを取り除く。頻繁に更新する静的ファイルでは、バージョン付きファイル名を変え、新旧を同時に配信できるようにする。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "価格・障害の確認",
+          "text": "ヒット率を上げようとして個人別応答を共有してはいけません。配信量・要求・無効化の料金に加え、CloudFrontで見たエラーと配信元の応答を別に見ます。"
+        }
+      ]
+    },
+    {
+      "key": "origin-security",
+      "title": "閲覧者の制限と、配信元の保護を分ける",
+      "body": "署名付きURLなどは、閲覧者がCloudFrontに何を要求できるかの設定です。配信元へCloudFrontだけが入れるようにする設定とは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの区間を守るか",
+          "rows": [
+            [
+              "要件",
+              "採用する仕組みと制約"
+            ],
+            [
+              "S3をCloudFront経由の読取りに限定",
+              "オリジンアクセスコントロール（OAC）でCloudFrontがS3への要求に署名し、バケット側でCloudFrontのサービスと対象の配信を指定して許可。従来のOAI（配信用の識別子による方式）と同様、S3のWebサイト用エンドポイントには使えない。"
+            ],
+            [
+              "利用者ごとに期限付き配信",
+              "CloudFrontの署名付きURLは特定URLの配布向き、署名付きCookieは会員限定ディレクトリなど複数ファイル向き。鍵グループで検証鍵を管理。S3の署名付きURLとは別。"
+            ],
+            [
+              "処理先を非公開のVPC内に置く",
+              "VPCオリジンで対応する内部ALB/NLB/EC2へ到達。VPCはAWS上の専用ネットワーク、NLBは主に接続単位で振り分ける装置。対応条件・通信許可を確認する。"
+            ],
+            [
+              "公開済みの処理先がCloudFrontを識別したい",
+              "オリジン相互TLS（mTLS）ではCloudFrontと配信元が通信時に証明書を使って相互確認。公開ネットワーク上にある対応配信元を保護できるが、経路そのものを非公開にはしない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年に追加された機能を混同しない",
+          "text": "VPCオリジンは2026年5月にWebSocket（接続を維持した双方向通信）対応、10月にIPv4/IPv6の両対応が追加。VPCオリジンでgRPC（別システム上の処理を呼ぶ通信方式）は非対応。11月のgRPC/WebSocket対応は、対応する配信元でのオリジンmTLSの更新です。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "負荷分散・経路最適化との使い分け",
+      "body": "HTTP応答の再利用や内容別の設定が要るならCloudFront、ネットワーク接続の入口や特定リージョンでの負荷分散が主なら別の仕組みを比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件と費用の差",
+          "rows": [
+            [
+              "候補",
+              "向いている要件",
+              "費用・運用上の注意"
+            ],
+            [
+              "CloudFront",
+              "HTTP/HTTPS配信、パス別配信元、キャッシュ、WAFを組み合わせたい。",
+              "リクエストや配信の料金体系を確認。TTL・個別応答の区別と配信元保護が必要。"
+            ],
+            [
+              "AWS Global Accelerator",
+              "固定IPを入口に、TCP/UDP接続をAWS網で正常な地域の接続先へ誘導したい。",
+              "アクセラレーターの時間料金とデータ転送の追加料金を考慮。HTTP応答のキャッシュはしない。"
+            ],
+            [
+              "Application Load Balancer",
+              "一つのリージョンでWebサーバーへパス別に振り分け、正常性を確認したい。",
+              "稼働時間や処理負荷に応じて課金。世界の拠点にキャッシュしたいならCloudFrontと併用する。"
+            ],
+            [
+              "API Gateway",
+              "APIの認証、利用プラン、入力検証、ステージの管理が必要。",
+              "API種類ごとの要求数等に応じて課金。CloudFrontを前に置く場合はキャッシュで認証を迂回しない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "配信拠点で追加処理するなら",
+          "rows": [
+            [
+              "候補",
+              "判断"
+            ],
+            [
+              "CloudFront Functions",
+              "閲覧者とCloudFrontの間で軽いURL変換などを行う。外部へのネットワーク呼び出しには使わない。閲覧者要求の関数で、対応する配信元の選択・変更もできる。"
+            ],
+            [
+              "Lambda@Edge",
+              "配信元への要求・応答も含め、実行する段階を選べる。外部照会や依存ライブラリが必要な場合に比較。VPCオリジンの配信元要求・応答では非対応。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：公開静的サイトの置き場所は非公開",
+      "body": "閲覧者にはサイトを公開しても、直接S3のURLを使える必要はありません。配信経路と保管場所のアクセス範囲を分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "静的資産の配信を切り離す",
+          "ordered": true,
+          "items": [
+            "S3バケットのWebサイト用URLではなく、通常のS3オリジンを選ぶ。S3ブロックパブリックアクセスを維持し、OACでCloudFrontから署名した要求を送る。",
+            "S3側のポリシーで、CloudFrontに必要なオブジェクトの読取だけを許し、対象ディストリビューションのARN（AWSリソースを特定する名前）で限定する。KMS（暗号鍵管理）のキーで暗号化したS3では鍵の利用も許可する。",
+            "カスタムドメイン用の証明書はACM（AWSの証明書管理）で米国東部・バージニア北部（us-east-1）に用意。/static/* はバージョン付きファイル名で長めのTTL、HTMLは短めのTTLを選ぶ。",
+            "CloudFront経由の成功とS3への直アクセスの拒否を別に確認。ヘッダーや障害ログを監視し、アクセス拒否と配信元のサーバー障害を取り違えない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-api",
+      "title": "設計例2：個人向けAPIと共通の製品カタログ",
+      "body": "同じドメインでも、全員が見られるデータと本人にしか見えないデータは別の配信規則で扱います。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "応答を共有できるかでパスを分ける",
+          "ordered": true,
+          "items": [
+            "/catalog/* は公開商品データだけを返し、実際に応答が変わる言語などだけをキーに含める。配信元の負荷が問題ならOrigin Shield（配信元手前の追加キャッシュ層）を比較。",
+            "/account/* は別ビヘイビアでキャッシュ無効。認証ヘッダー等を配信元に送り、配信元でも毎回本人確認・対象データの閲覧権限を判定する。",
+            "未認証・別の組織ID・期限切れの認証情報で拒否されることを試す。ある組織の応答が別の組織に漏れないこと、および配信元URLでの直アクセスを防げるかを確認する。",
+            "公開カタログを二つの配信元へ切り替える場合も、コンテンツをあらかじめ同期する。注文等の書込みの障害対策は配信機能に頼らず、業務側で設計する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で見抜く落とし穴",
+      "body": "キャッシュ、閲覧者の認証、配信元の認証、データの複製に、それぞれ何を使ったかを問います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "OACを付ければ閲覧者を認証できる。",
+              "OACは配信元への署名。閲覧者限定配信は署名付きURL/Cookieなど別の認可を構成。"
+            ],
+            [
+              "配信元が no-store を返せば必ずキャッシュしない。",
+              "最小TTLが正のビヘイビアでは上書きされる。個別応答はキャッシュ無効の設定を使う。"
+            ],
+            [
+              "オリジンフェイルオーバーならPOSTも自動で別地域へ切り替わる。",
+              "配信元グループの切替はGET/HEAD/OPTIONSに限る。データ同期や安全な書込み切替は別機能。"
+            ],
+            [
+              "CloudFront Functionsでは配信元変更ができない。",
+              "現在は対応機能で配信元を選択・更新できる。VPCオリジンに対する変更メソッドなど個別の制約を確認する。"
+            ],
+            [
+              "VPCオリジンと相互TLSの対応プロトコルは同じ。",
+              "VPCオリジンの非公開到達性とオリジンmTLSによる証明書認証は別。VPCオリジンではWebSocketは使えるがgRPCは対応しない。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S09/private-bucket.svg",
+      "alt": "閲覧者はCloudFrontの配信URLにHTTPSで接続する。保存済み応答がなければ、CloudFrontがOACで署名してリージョン内の非公開S3バケットから読み取る。閲覧者のバケットへの直接アクセスは拒否される。",
+      "caption": "公開するのは配信の入口です。OACは配信元への要求に署名し、S3側は対象の配信だけを許可します。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudFrontの仕組み",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ビヘイビアとパスの評価順",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "キャッシュポリシーと最小TTL",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "二つのポリシーの相互関係",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-how-origin-request-policies-and-cache-policies-work-together.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "レスポンスヘッダーポリシー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/modifying-response-headers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "配信元への認証ヘッダーとキャッシュ",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "キャッシュの期限",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "無効化とバージョン付きファイル名",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OACのS3・KMS権限とWebサイト用URLの制約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "署名付きURLとCookieの選択",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "署名の鍵グループ",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCオリジンの制約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCオリジンのWebSocket対応（2026-05-01）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-cloudfront-websockets-vpc-origins/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCオリジンのデュアルスタック（2026-10）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/cloudfront-vpc-origin-dualstack/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オリジンmTLSのWebSocket・gRPC対応（2026-11-18）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudfront-origin-mtls-websockets-grpc/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オリジンへの相互TLS",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-mtls-authentication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "閲覧者の証明書とAWSリージョン",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudFront FunctionsとLambda@Edgeの比較",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "配信元を選択・変更する関数",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-origin-modification.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "配信元の障害切替とHTTPメソッド",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "追加キャッシュ層Origin Shield",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudFrontの監視",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/monitoring-using-cloudwatch.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS WAFでの配信保護",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-web-awswaf.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CloudFrontの料金",
+      "url": "https://aws.amazon.com/cloudfront/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Global Acceleratorの仕組み",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Global Acceleratorの料金",
+      "url": "https://aws.amazon.com/global-accelerator/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Elastic Load Balancingの料金",
+      "url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "API Gatewayの料金",
+      "url": "https://aws.amazon.com/api-gateway/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
