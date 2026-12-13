@@ -1,0 +1,577 @@
+{
+  "id": "40",
+  "status": "complete",
+  "summary": "リホスト、継続複製、経路切替、複数クラスタ、段階刷新、保護と復元を、動くことを業務で確かめる手順まで整理します。",
+  "sections": [
+    {
+      "title": "1. AWS TransformとTransform MGN：計画とサーバー移行をつなぐ",
+      "body": "リホストはアプリを大きく書き換えず実行先を移す方式です。AWS Transformは発見・計画・移行などを支援し、AWS Transform MGN（旧AWS Application Migration Service）はサーバーの複製から試験・切替を進めるサービスです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "単位",
+              "確認すること"
+            ],
+            [
+              "AWS Transformの移行支援",
+              "現行資産と依存を把握し、いくつかの移行グループと順番を作る。自動生成された案を業務所有者が確認する。"
+            ],
+            [
+              "AWS Transform MGNの試験",
+              "複製先からEC2をテスト起動し、ログインだけでなくデータ整合、権限、依存先、性能を確認する。"
+            ],
+            [
+              "切替・確定・戻し",
+              "テスト完了は本番切替とは別。切替で新しい経路にする前に最終同期や書込停止を確認し、問題がないことを確かめてから確定する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "夜間に依存し合う業務サーバー群を移す",
+          "items": [
+            "関連サーバーを発見・分類し、停止可能時間と依存先の停止順を決める。移行後のサブネットと権限、起動条件を検査する。",
+            "複製から試験用インスタンスを起動し、本番と混線しない範囲で代表処理を流す。許容停止内に最終同期と名前解決の切替ができるか試す。",
+            "移行先への新規書込みを元へ戻す方法は独立に決める。MGNの切替を戻す操作だけで、新しい業務データが元系に戻るとはみなさない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "計画支援がアプリの互換性を保証しない",
+          "text": "段階的な移行では、一群を移すたびに不可逆なデータ変更、接続先、証明書、代理先の責任を確かめます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Transformでの計画＋MGNでのリホスト",
+          "仮想／物理サーバーを小さな変更で移行",
+          "対応ソース、ランブック、切替試験が必要",
+          "同期・ネットワーク・EC2試行",
+          "アプリを分割・再設計することが主目的"
+        ],
+        [
+          "段階的なリファクタリング",
+          "機能単位で変え、長期の運用負担も改善",
+          "旧新の並行運用とデータ境界",
+          "改修、テスト、障害時の切戻し",
+          "短期間に現状を再現する必要"
+        ]
+      ]
+    },
+    {
+      "title": "2. Elastic Disaster Recovery：常時複製と復旧点",
+      "body": "災害復旧（DR）は事業を再開する仕組みです。RPOは許容データ損失の時間幅、RTOは許容される停止時間です。AWS Elastic Disaster Recovery（DRS）はソースのブロックデータを復旧先のステージング領域へ継続複製します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "段階",
+              "確認すること"
+            ],
+            [
+              "通常時のステージング",
+              "書込みを非同期に転送する。回線・CPU・ストレージ側が書込み速度に追いつかなければ、復旧点は後れる。"
+            ],
+            [
+              "復旧点の整合性",
+              "ブロックのクラッシュ整合性と、複数サーバーやアプリ全体の業務整合性は別。データベース固有の復旧条件を別に確認する。"
+            ],
+            [
+              "訓練と復旧起動",
+              "復旧時に準備した起動条件でEC2を起動する。訓練用の経路を分離し、DNS、秘密、接続権限、依存サービスを試す。"
+            ],
+            [
+              "元への復帰",
+              "障害先の復旧後、どちらが正本かを明示し、復旧側で受けた変更を反映してから切り戻す。重複書込みを避ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "サーバー型の社内基盤を別リージョンで再開する",
+          "items": [
+            "許容RPO/RTOと書き込み量を決め、復旧先の帯域・割当・疎通・起動設定を確認する。複製遅延と最新の利用可能な復旧点を監視する。",
+            "訓練でEC2を起動し、ログイン、代表取引とデータ確認までの時間を測る。障害宣言から利用者が復帰するまでの時間を別に記録する。",
+            "破損もすぐ伝播するおそれがあるため、必要なら破損前の復旧点や独立バックアップも用意する。低頻度の復元で十分ならバックアップのみと比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "複製が速くても全体の復旧が速いとは限らない",
+          "text": "インスタンス起動、接続切替、システムの起動順、依存とデータの検証もRTOを使います。実測のRPO/RTOを業務の許容値と照合します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Elastic Disaster Recovery",
+          "既存サーバーを継続複製し復旧",
+          "転送量と起動後の点検が必要",
+          "ステージング・回線・訓練",
+          "アクティブな別地域で即時処理が必須"
+        ],
+        [
+          "独立バックアップと復元",
+          "長い復元時間を許容し履歴を保護",
+          "復元に時間、最新点は別に確認",
+          "保管・復元訓練",
+          "サーバーの継続複製が必要"
+        ]
+      ]
+    },
+    {
+      "title": "3. Application Recovery Controller：トラフィック切替と復旧手順",
+      "body": "フェイルオーバーは障害時に予備系へ切り替えることですが、トラフィックの入口を変えるだけではデータやアプリを復旧できません。ARCの機能は扱う障害境界と役割によって選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "機能",
+              "何を切り替えるか"
+            ],
+            [
+              "Routing Control",
+              "ARCのルーティング制御状態と連動するRoute 53ヘルスチェックで、DNSの応答先を変える。実アプリの健全性を自動判定する仕組みと同一ではない。安全ルールや複数のデータプレーンの接続先を考慮。"
+            ],
+            [
+              "Region switch",
+              "複数リージョンの復旧を実行ブロックで順序立てて行う。平常時と障害時で利用できる依存・権限の違いを計画する。"
+            ],
+            [
+              "Zonal shift／autoshift",
+              "対応資源について特定AZを避ける。リージョンをまたぐ複製や復旧は行わない。残りAZの容量が必要。"
+            ],
+            [
+              "Resilience Hubとランブック",
+              "目標と構成を評価し、Systems Manager Automationなどで回復手順を用意する。評価上の推定値と復旧訓練での実測値を区別する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "別地域の待機系を公開する前に整合を確認する",
+          "items": [
+            "データ側が受入可能か、書込が一系統に限定されるか、復旧先の容量と権限があるかを先に検証する。",
+            "昇格、アプリ準備、トラフィック、業務検証をランブックの順番にし、障害時に使えるAWS認証と操作経路を試す。",
+            "DNS利用者の切替にはキャッシュや再解決を含める。固定IPのクライアントが新規接続を振り分ける要件ならGlobal Acceleratorを比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "対応するヘルスチェックはデータ整合性を保証しない",
+          "text": "トラフィックを変える前に、復旧先の業務処理と書込み境界を確認します。手順完了だけでなく、利用側から監視と検証を行います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ARC Region switch＋経路制御",
+          "複数資源の準備・切替を順序立てる",
+          "対応実行ブロック、権限と依存を確認",
+          "訓練・アラーム・判断責任",
+          "リソース単体のAZ退避で十分"
+        ],
+        [
+          "Zonal shift",
+          "対応資源で1つのAZを避ける",
+          "残り容量とリージョン内の範囲",
+          "容量と解除条件を確認",
+          "リージョン障害への対策"
+        ]
+      ]
+    },
+    {
+      "title": "4. マルチクラスタEKS・ECS：クラスタと業務状態は別",
+      "body": "クラスタはコンテナの実行先や配備を管理する単位です。一つのリージョン内でタスクやノードを複数AZに分散できても、そのクラスタだけではリージョン障害を越えられません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "対象",
+              "別リージョンで準備するもの"
+            ],
+            [
+              "EKSの設定管理",
+              "Kubernetesの配備定義、アドオン、クラスタ設定、ノード、権限を復元可能にする。AWS Backupは対応するEKS状態とPVCのデータを複合バックアップできるが、機能・地域とコピー先を確認する。"
+            ],
+            [
+              "ECSのサービス管理",
+              "クラスタ、タスク定義、サービス、ログ、実行権限を構成コードで再現する。S3、DB、キューなど外部にある業務状態は別に考える。"
+            ],
+            [
+              "共有依存の独立性",
+              "ECRイメージ、暗号鍵、証明書、設定値、配送経路を待機側で利用可能にする。新規pushのレプリケーションが既存イメージまで移すとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "注文アプリの地域障害で待機クラスタを立ち上げる",
+          "items": [
+            "クラスタと別に、注文DBの復旧方法とキューをどう扱うか決める。ステートレスにしても依存先までステートレスにはならない。",
+            "本番リビジョンのイメージ、権限、証明書、タグ等を両地域で検証する。復旧先の起動枠、スケーリングと受け入れ容量を試す。",
+            "短いRTOなら待機クラスタを事前に構築し、長いRTOを許せるならバックアップやIaCからの新規構築を比較する。実際の利用者経路で復旧を測る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "EKSやECSの自動復旧が別リージョンまで届くとは限らない",
+          "text": "管理元や依存が障害範囲に含まれると、同じ設定を持つだけでは起動できません。使用リージョンの実効権限と容量を別環境で確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "別リージョン待機クラスタ",
+          "短いRTO・データ側の復旧手順を持つ",
+          "配置と依存の複製、切替検証が必要",
+          "平常時の容量・継続試験",
+          "コスト制約で待機資源を持てない"
+        ],
+        [
+          "バックアップ＋IaC再構築",
+          "長いRTOを許容、環境と状態を再現",
+          "イメージ・PVC・外部データの復旧を別確認",
+          "保管、割当、復元訓練",
+          "即時の事業再開が必須"
+        ]
+      ]
+    },
+    {
+      "title": "5. Strangler figとメインフレーム刷新：新旧を機能ごとに分離",
+      "body": "モノリスは多くの機能を一つのアプリとして配備する形です。Strangler fig（段階的置換）は入口で新旧を振り分け、切り出した機能を少しずつ独立させる方法です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "段階",
+              "気を付ける点"
+            ],
+            [
+              "依存と業務契約の棚卸し",
+              "画面だけでなく、データ書込み、夜間ジョブ、接続先、出力優先順位を調べる。業務上の端数処理や閉め時刻も検査する。"
+            ],
+            [
+              "入口の振り分け",
+              "新機能だけを新サービスへ、残りは旧系へ向ける。新旧の応答、タイムアウト、切戻し時のデータ保持を設計する。"
+            ],
+            [
+              "AWS Transformのメインフレーム支援",
+              "現行プログラムや業務ロジックの把握、変換、刷新の作業を支援する。出力・運用条件が業務上等しいかは試験と人のレビューが必要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "一括刷新が難しい請求処理を順番に移す",
+          "items": [
+            "読み取り中心で境界の明確な機能から分離し、元と新の結果・応答・権限を照合する。",
+            "書込み機能を移すときはその属性の正本を一つにし、二重書込みの不整合や再試行の重複を避ける。夜間のバッチや外部引渡しも検査する。",
+            "切り替える単位ごとに戻せる条件を決める。旧系への戻しで更新を取りこぼす場合は、事前に変換・再同期・突合の手順を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "段階移行は二つのシステムを運用する期間を伴う",
+          "text": "少数の機能を移すだけなら影響を局所化できますが、データ契約と二重運用の費用が増えます。廃止の条件と次の移行順まで決めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Strangler figによる段階移行",
+          "連続稼働と少しずつの機能変更",
+          "入口とデータ責任を分けられる必要",
+          "新旧並行・検証・廃止",
+          "旧系の経路を分離できない"
+        ],
+        [
+          "短期リホストを先に実施",
+          "短期間で場所のみ移す",
+          "既存の運用・技術負債が残る",
+          "検証後に刷新を別計画",
+          "アプリ構造の刷新自体が目的"
+        ]
+      ]
+    },
+    {
+      "title": "6. バックアップ保護と復旧テスト：残すことと使えること",
+      "body": "バックアップは障害や破損前の状態を再現するための保存です。ロックは対象を消しにくくする機能、復元試験は必要データと処理が使用可能なことを確かめる方法です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "機能",
+              "保護するもの"
+            ],
+            [
+              "AWS Backup Vault Lock",
+              "バックアップボールト内の復旧ポイントに保持制約を適用する。コンプライアンスモードは猶予終了後に変更できなくなる条件があるため、先に期限と削除要件を確認する。"
+            ],
+            [
+              "EBS Snapshot LockとS3 Object Lock",
+              "EBSは個々のスナップショット、S3はバージョン管理されたオブジェクトの版を対象にする。いずれもガバナンスとコンプライアンスを混同しない。"
+            ],
+            [
+              "AWS Backupの復元試験とFIS",
+              "対象に対応した復元の自動化と記録を行う。FISは障害を制御下で模擬し、CloudWatchアラームを中止条件に使える。成功の判定は別に決める。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "データ消失対策で、復元先から業務を再開するまでを検査する",
+          "items": [
+            "バックアップを別の権限境界に置き、暗号鍵・保管期間・ロック適用範囲を確認する。誤った期間を不可逆に強制しない。",
+            "試験用の隔離環境で復元し、許可された担当者が業務処理を実行して記録する。RPOは使えた復旧点、RTOは実際に再開するまでの時間で判断する。",
+            "FISを使うなら安全に隔離した対象、仮説、観測指標、中止条件を定める。異常時は自動停止に加えてシステムの復旧手順も検証する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "削除保護はデータが正しいことを保証しない",
+          "text": "保護されている古い復旧点・鍵・権限で実際に再開できることを確認します。試験の後は不要な復旧先や一時データを安全に片付けます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "保護した復旧ポイント＋復元訓練",
+          "誤削除や破損から回復したい",
+          "鍵・権限・保持制約を別に確認",
+          "復元費用と定期的な実測",
+          "単に切替ルートのみを見る"
+        ],
+        [
+          "隔離したFIS実験",
+          "一定の障害条件で運用・復旧を検証",
+          "対象、仮説、中止条件が必要",
+          "環境の隔離と検証後の復旧",
+          "安全上その障害を再現できない"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/40/drs-recovery-point.svg",
+      "alt": "ソースサーバーからブロックデータを復旧先リージョンのDRSステージングへ非同期複製する。復旧点から訓練時・障害時にEC2を起動し、業務を確認する。",
+      "caption": "継続複製の遅れと、復旧先EC2を起動して利用者が再開するまでの時間は別です。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/40/eks-recovery-boundaries.svg",
+      "alt": "リージョンAのEKSの設定と対応状態をAWS Backupで保護して、必要時にリージョンBの待機EKSへ復元する。イメージ、設定、外部依存の用意は別に行う。",
+      "caption": "両方のリージョンでコンテナイメージと外部依存を準備します。バックアップで対応するリソースの種類とコピー先の制約も確認します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド：分野4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.1/4.2/4.3"
+    },
+    {
+      "title": "AWS Transform：サーバー移行",
+      "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-vmware.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "AWS Transform MGNの名称と更新",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/mgn-release-notes.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "MGNで切り替え準備を行う",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/finalizing-test.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "MGNで切り替えを戻す",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/revert-finalize-cutover.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "Elastic Disaster Recoveryの複製・復旧点",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/CloudEndure-Concepts.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Elastic Disaster Recoveryの訓練計画",
+      "url": "https://docs.aws.amazon.com/guidance/latest/deploying-cross-region-disaster-recovery-with-aws-elastic-disaster-recovery/recovery-planning.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Elastic Disaster Recoveryの切り戻し",
+      "url": "https://docs.aws.amazon.com/guidance/latest/deploying-cross-region-disaster-recovery-with-aws-elastic-disaster-recovery/failback.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "ARCのRouting Control",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "ARCのRegion switch",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch-plans.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "ARCのZonal shiftの例",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/zonal-shift.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Global Acceleratorの固定入口",
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Resilience Hubの目標・評価・試験",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/concepts-terms.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Systems Manager Automationの運用境界",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "AWS BackupでEKSを保護",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/integration-backup.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Amazon EKSバックアップのコピー範囲",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/eks-backups.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Amazon ECRの別リージョンへの複製",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Strangler figによる段階移行",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "AWS Transformでメインフレームを刷新",
+      "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html",
+      "checked": "2026-12-13",
+      "task": "4.1"
+    },
+    {
+      "title": "AWS Backup Vault Lock",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "EBSスナップショットのロック",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lock-concepts.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "AWS Backupの復元試験",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "AWS FISの中止条件",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+      "checked": "2026-12-13",
+      "task": "4.3"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    }
+  ]
+}
