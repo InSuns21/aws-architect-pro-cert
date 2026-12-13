@@ -3,12 +3,12 @@
 - 対象: 全域
 - 依存: 初期基盤のみ（他の教材タスクに依存しない）
 - 専有: `docs/content/01.json`、`docs/diagrams/01/`、自身の計画ファイル
-- 公式ガイド: https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html
+- 公式ガイド: https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03.html
 - 目標: 診断20問
 
 ## 範囲
 
-旧試験との差分、75問180分、720の換算スコア、弱点診断
+旧試験との差分、75問180分、750の換算スコア、弱点診断
 
 ## 作業
 

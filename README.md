@@ -4,7 +4,7 @@ SAP-C03 更新受験者向け非公式教材。2026-12-13 に試験ガイドを�
 
 - [学習サイト（公開設定後）](https://insuns21.github.io/aws-architect-pro-cert/)
 - [開発計画](plan/README.md) / [運用規約](AGENTS.md)
-- [AWS公式試験ガイド](https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html) / [C02-C03比較](https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html)
+- [AWS公式試験ガイド](https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03.html) / [C02-C03比較](https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html)
 
 ## ローカル起動
 
@@ -17,3 +17,7 @@ SAP-C03 更新受験者向け非公式教材。2026-12-13 に試験ガイドを�
 Settings → Pages → Build and deployment → Deploy from a branch → main /docs → Save。設定変更はリポジトリ管理者が行う。サイトは静的HTML/CSS/JSのみ。
 
 教材の完成状況はサイト内で表示。未完成日は計画のみで、模試等が完成したとはみなさない。
+
+## 参考教材
+
+[参考サイトと利用方針](REFERENCES.md)。フラッシュカードは端末内に習熟度と次回復習日を保存する。

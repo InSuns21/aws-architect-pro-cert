@@ -21,3 +21,9 @@
 2. Use a separate branch from current main, e.g. lesson/day-XX; each day owns docs/content/XX.json and docs/diagrams/XX/ plus its own plan file. No editing shared app/manifest unless assigned separate infrastructure work. Multiple days may be implemented concurrently.
 3. Follow schema in plan/README.md; run python3 scripts/validate.py and browser checks. Verify questions, options, citations, diagrams, mobile, keyboard; report any unperformed check. Do not mark complete until criteria pass.
 4. Move the claim to plan_done/ only in the implementation PR after verification, include actual source audit, tests, and PR reference; merge after CI/review. Never claim unverified completion. On abandonment move back to plan/ with reason.
+
+## Flashcards / 一問一答
+
+- Standard topic days 02–14 and 16–26: at least 20 original cards each, 480 total. Cards live inside that day's JSON as flashcards array; all cards have unique IDs, concise prompt, answer, distinction, task and primary sources with checked dates. Other days may add distinct cards without duplicating the core set.
+- Focus on discriminating facts: ordering scope, policy evaluation, endpoint/replication limitations, pricing dimensions, service capability/constraints, RTO/RPO and typical confusion. Avoid arbitrary volatile numbers; if essential, verify against AWS. One fact per card.
+- Use REFERENCES.md for third-party learning design and coverage, not copied content or authority over AWS docs. Record research in each plan completion note.
