@@ -805,7 +805,7 @@
         "EFS アクセスポイントで移行専用の UID/GID を強制し、全ファイルをその所有者にそろえる。",
         "検証モードを ONLY_FILES_TRANSFERRED にして最終転送分を照合する。",
         "基本モードの VerifyMode を POINT_IN_TIME_CONSISTENT にする。",
-        "転送時だけチェックサムを見て、最終検証は NONE にする。",
+        "転送中のチェックサムを使い、最終確認は `ONLY_FILES_TRANSFERRED` でこの回に転送した項目に絞る。",
         "POSIX 所有権と権限を保持し、ID を強制しない EFS 接続で転送する。"
       ],
       "correct": [
@@ -816,7 +816,7 @@
         "アクセスポイントが固有IDを強制すると、異なる元の所有者を忠実に保持できない。",
         "転送されたファイルだけが対象で、変更がなく今回は転送しないものを検証できない。",
         "転送後に転送元と転送先の全範囲を確認する。最終時点の比較が必要なので、書き込みの影響も管理する。",
-        "転送時の整合性だけを確認するため、転送しなかった項目も含む比較の代わりにはならない。",
+        "今回転送した項目に対しては有効だが、前回までに送った未変更項目を含む全体確認にはならない。",
         "ID 強制のアクセスポイントは所有者を置換し得るので、保持するなら適切な権限を持つ接続を用意する。"
       ],
       "en": {
@@ -825,14 +825,14 @@
           "Enforce a migration UID and GID through the EFS access point so all files share one owner.",
           "Use ONLY_FILES_TRANSFERRED verification for items copied in the final transfer.",
           "Set the Basic-mode VerifyMode to POINT_IN_TIME_CONSISTENT.",
-          "Use only in-transfer checksums and set end-of-transfer verification to NONE.",
+          "Use in-transfer checksums and final `ONLY_FILES_TRANSFERRED` verification for objects sent during the last run.",
           "Preserve POSIX ownership and permissions over an EFS connection that does not enforce a fixed ID."
         ],
         "rationales": [
           "Forcing one identity cannot faithfully retain multiple original owners.",
           "This verifies copied items, not unchanged files that were not transferred in the final run.",
           "DataSync verifies the whole source and destination after transfer. Manage concurrent writes so the final comparison is meaningful.",
-          "Transfer integrity alone does not compare the whole dataset, including untouched items.",
+          "This checks the last transfer's items, not the full dataset including previously copied unchanged data.",
           "An identity-enforcing access point can replace ownership. Use an appropriately authorized path that permits preserving original IDs."
         ]
       },
@@ -1020,8 +1020,8 @@
       "task": "4.3",
       "stem": "放送番組の配信元は二つのリージョンに S3 バケットを持ち、対応する S3 Multi-Region Access Point の同じ名前から読み書きする。平常時は片方にトラフィックを送り、障害時に運用担当者がルートを入れ替える。切替した後に未複製の更新が見えず、復旧後に逆方向の変更も反映したい。適切な説明はどれか。",
       "options": [
-        "パッシブ側を10%の配分にして、パッシブのまま常に10%を処理する。",
-        "アクティブ／パッシブ経路と、必要な両方向のレプリケーションを別に構成する。",
+        "ルーティングを受動側にして一部のリクエストだけ動かし、残りは元側に任せながら複製を確認する。",
+        "経路の切替と複製設定を分け、双方向複製を用意して未反映分を確認する。",
         "バケットのバージョニングを有効にするだけで、両方向へ必ず複製される。",
         "フェイルオーバー制御を実行すれば、その時点ですべての旧バケットオブジェクトが新バケットへ同期される。"
       ],
@@ -1029,7 +1029,7 @@
         1
       ],
       "rationales": [
-        "パッシブルートはリクエストの対象外であり、10%の加重ルートではない。",
+        "MRAP の受動状態は割合を指定して一部だけ送る状態ではない。ルーティング状態と複製確認を分ける。",
         "ルート状態はリクエストの宛先だけを変える。データを同期する機能ではなく、未複製分のリスクと逆向きの更新は別設計が必要。",
         "バージョニングは複製の前提の一つだが、ルールと権限も必要。",
         "切替操作はアクティブとパッシブの状態を変えるもので、未複製データを送らない。"
@@ -1037,13 +1037,13 @@
       "en": {
         "stem": "A broadcaster has origin S3 buckets in two Regions and uses one supported S3 Multi-Region Access Point name for reads and writes. Normally one Region receives traffic, and operators swap routes during a disruption. They must account for updates still pending at failover and carry changes in the opposite direction after recovery. Which statement is correct?",
         "options": [
-          "Set the passive route to a 10% traffic allocation and keep it passive while it processes one-tenth of requests.",
-          "Configure active/passive routing separately from the needed bidirectional replication.",
+          "Leave the standby route passive but send it a selected fraction of requests while checking replication.",
+          "Keep routing separate from bidirectional replication and check outstanding updates at failover.",
           "Enabling bucket versioning alone ensures both directions replicate.",
           "Initiating failover synchronizes all objects from the original bucket to the new active bucket immediately."
         ],
         "rationales": [
-          "A passive route is ineligible for requests, not a weighted 10% route.",
+          "A passive MRAP route is not percentage-based traffic splitting. Route state and replication validation are separate.",
           "Routing states only change request destinations. Replication, the risk of pending changes, and reverse-direction updates need separate design.",
           "Versioning is a replication prerequisite, not a substitute for rules and permissions.",
           "Failover flips route states; it does not replicate pending data."
@@ -1409,34 +1409,34 @@
     {
       "id": "B2-58",
       "task": "4.3",
-      "stem": "出版社の管理APIは複数AZの Application Load Balancer 上で稼働している。一つの AZ でだけ依存サービスへの通信が不安定だが、ターゲットの簡易チェックは成功する。残りの AZ で負荷を処理できることは検証済みで、既存の URL を変えず一時的に障害 AZ から新しいトラフィックを遠ざけたい。どの方法が適切か。",
+      "stem": "出版社の管理APIは複数AZの Application Load Balancer 上で稼働している。一つの AZ でだけ依存サービスへの通信が不安定だが、ターゲットの簡易チェックは成功する。残りの AZ で負荷を処理できることは検証済みで、既存の URL を変えず一時的に障害 AZ から新しいトラフィックを遠ざけたい。どの方法が適切か。 当該 AZ のロードバランサーのノードにも新たな通信を通さない。",
       "options": [
-        "影響を受けた AZ の健全性が確認できないまま、当該 AZ のみに負荷を集中させる。",
+        "不調な AZ のターゲットを手動解除するが、ALB のサブネットや当該 AZ のノードへのルーティングはそのままにする。",
         "AWS FIS の実験で障害AZの全依存サービスを一斉に停止し、それを緊急の経路変更に利用する。",
-        "Amazon Route 53 のリージョン間切替で本番リージョン全体を停止し、新しい公開URLを発行する。",
+        "Route 53 のリージョン単位のフェイルオーバーで、正常な AZ を含む現リージョン全体から外す。",
         "ロードバランサーで ARC zonal shift を開始し、問題の AZ を一時的に除外する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "障害境界へトラフィックを集中することは要求と逆である。",
+        "不調なターゲットへの転送を止める一案だが、当該 AZ の ALB ノードを経由する新規通信を明示的に避けない。",
         "FIS は障害試験で、既に障害中の AZ を対象資源から除外する経路制御ではない。",
-        "影響は一つのAZで、リージョン全体を変更したりURLを変えたりする必要はない。",
+        "影響はある AZ に限られ、残る AZ の容量は検証済み。リージョン全体の切り替えは障害範囲に比べて大きい。",
         "同一リージョン内の一時的なゾーン切替に使える。残りのAZの容量を事前確認し、既存接続が即時に全て終わるとは見なさない。"
       ],
       "en": {
-        "stem": "A publisher runs an administrative API behind an Application Load Balancer across AZs. A dependency is unreliable only in one AZ, but elementary target checks still pass. The remaining AZs have tested capacity. Keep the URL and temporarily steer new traffic away from the impaired AZ. Which approach is appropriate?",
+        "stem": "A publisher runs an administrative API behind an Application Load Balancer across AZs. A dependency is unreliable only in one AZ, but elementary target checks still pass. The remaining AZs have tested capacity. Keep the URL and temporarily steer new traffic away from the impaired AZ, including the load-balancer nodes there. Which approach is appropriate?",
         "options": [
-          "Concentrate all load in the affected AZ before confirming its health.",
+          "Deregister the impaired AZ's targets but leave routing to ALB nodes in that AZ unchanged.",
           "Use AWS FIS to stop every dependency in the impaired AZ and treat this as emergency routing control.",
-          "Stop the entire Region using Amazon Route 53 Regional failover, and publish a new public URL.",
+          "Use Route 53 Regional failover to steer away from the entire current Region, including its healthy AZs.",
           "Use ARC zonal shift on the load balancer to temporarily avoid the impaired AZ."
         ],
         "rationales": [
-          "Sending traffic into the failure boundary is the opposite of the requirement.",
+          "This can avoid the targets, but does not explicitly steer new traffic away from load balancer nodes in that AZ.",
           "FIS injects faults for experiments; it is not a routing control to exclude an already impaired AZ.",
-          "A single-zone impairment does not require changing the entire Region or the URL.",
+          "Only one AZ is impaired and other AZs have tested capacity. Regional failover is broader than the required action.",
           "Zonal shift supports temporary avoidance within one Region. Prepare remaining-zone capacity and do not assume existing connections terminate immediately."
         ]
       },
@@ -1570,7 +1570,7 @@
         "アプリの計算処理だけ複数セルへ分け、すべてを現在の共用DBに接続する。",
         "主催者 ID で独立セルへ振り分け、状態を共有せず、容量はセル追加で拡張する。",
         "一つの巨大なセルだけを使用し、同時処理数を増やすことで顧客間の障害を分離する。",
-        "全要求をランダムにどのセルへ送っても、各セルで同じ主催者の状態を書き込まずに一貫して処理できると仮定する。"
+        "契約ランクだけで二つのセルに分け、同じランクの契約者は需要が増えても全員を一つのセルに残す。"
       ],
       "correct": [
         1
@@ -1579,7 +1579,7 @@
         "枯渇を起こした共通ストレージが全セルに影響するため、目的の障害境界を作れない。",
         "問題が発生した主催者とそのセルの影響を他セルに広げにくい。共用する入口には重い処理やDBを集めず、共用部分の設計も検証する。",
         "処理量が増えるだけで、枯渇時の影響を閉じ込める境界がない。",
-        "状態を適切に保持するセルへ決定的に振り分ける必要があり、無条件のランダム配分では成立しない。"
+        "ランク間は分かれるが、同じランクの全主催者が一個の障害範囲に残り、セルに詰め込む顧客数の制約を守らない。"
       ],
       "en": {
         "stem": "In a ticketing SaaS platform, one organizer creates extreme demand and exhausts a shared database, affecting every organizer. Keep the same public URL, establish application-level fault boundaries, and do not put unlimited customers into one boundary as demand grows. Which design is appropriate?",
@@ -1587,13 +1587,13 @@
           "Divide compute across cells while keeping the current database shared by all of them.",
           "Route by organizer ID to independent cells with isolated state, adding cells for capacity.",
           "Keep one large cell and add concurrency to isolate failures among customers.",
-          "Route every request randomly to any cell and assume consistent organizer state without writing it in each cell."
+          "Split tenants into two cells by subscription tier and keep every tenant in each tier in the same cell as demand grows."
         ],
         "rationales": [
           "Exhaustion of the shared state store would still affect every cell, defeating the intended isolation.",
           "A fault associated with one organizer and cell is less likely to spread. Keep heavy processing and shared database state out of the common entry point, and validate its design.",
           "Higher capacity alone does not create fault boundaries.",
-          "Stateful requests need deterministic routing to an appropriate cell. Unconditional random routing does not provide this."
+          "It separates tiers but leaves all organizers of a tier in one growing failure boundary."
         ]
       },
       "sources": [
@@ -1617,7 +1617,7 @@
         "Streams・TTL 等を設定し直し、検証後に新しいテーブルとストリームへ切り替える。",
         "復元先の名前が変わっても以前のストリーム ARN とアプリ設定をそのまま用い、再接続を確認しない。",
         "削除直前の検証済み時刻を指定して、新しいテーブル名へ PITR 復元する。",
-        "PITR を無効にして、削除した項目が DynamoDB Streams に永続的に残ることを頼りにする。",
+        "DynamoDB Streams の削除レコードが残っていれば、そのレコードだけを再生して新しいテーブルに戻す。",
         "元のテーブル名を復元先に指定して現在の状態を上書きする。"
       ],
       "correct": [
@@ -1628,7 +1628,7 @@
         "ストリームやTTL等は自動復元されない。テーブルとストリームの識別子も確認する。",
         "新テーブルに作るストリームは異なる識別子となり、参照設定の確認が必要。",
         "PITR復元は元テーブルの巻き戻しではなく、選んだ時刻から新テーブルを作るため、旧テーブルを残せる。",
-        "ストリームは永続バックアップではなく、削除前の時点を再現する手段としてPITRを使う。",
+        "一部の削除項目の追跡には使えるが、削除されていないデータを含む削除直前の全表を再現できない。",
         "DynamoDBの復元先は新しいテーブルであり、既存テーブルを直接上書きできない。"
       ],
       "en": {
@@ -1637,14 +1637,14 @@
           "Reconfigure settings such as Streams and TTL, then switch to the new table and stream after validation.",
           "Reuse the old stream ARN and application settings unchanged and skip reconnect verification.",
           "Restore to a verified moment just before the deletion under a new table name.",
-          "Disable PITR and rely on DynamoDB Streams retaining all deleted items permanently.",
+          "Replay retained deletion records from DynamoDB Streams alone into a new table.",
           "Restore to the original name and overwrite the current table state."
         ],
         "rationales": [
           "These settings are not carried over automatically; verify new table and stream identifiers as well.",
           "The new table's stream has a different identifier, so update and verify the references.",
           "PITR creates a new table rather than rewinding the original, so the old table can be retained.",
-          "A stream is not a permanent backup. PITR is the mechanism for restoring the prior point in time.",
+          "This may identify some deletions but cannot reconstruct the complete pre-deletion table including unchanged items.",
           "DynamoDB restores to a new table and does not overwrite an existing table."
         ]
       },
@@ -2048,7 +2048,7 @@
         "元を停止して最後の差分を確認後、複製関係を解除して移行先へ切り替える。",
         "NetApp SnapMirror で初回と増分を転送し、圧縮・重複排除を維持する。",
         "複製の初回実行中に移行先を書き込み可能にして、両方への書き込みを許可する。",
-        "全ファイルを S3 へ読み出して再構成し、ネットワーク転送でも元の圧縮・重複排除の状態を確実に保つ。",
+        "DataSync で NFS ファイルを転送し、NetApp のブロック単位の重複排除と圧縮が転送そのものに引き継がれると見なす。",
         "稼働中の元に対する最後の差分は確認せず、最初のコピーの完了だけでクライアントを切り替える。"
       ],
       "correct": [
@@ -2059,7 +2059,7 @@
         "最終転送後に移行先を開放することで、書き込み元が競合したり、元で受理した最新の変更を失ったりする危険を抑える。",
         "同方式は重複排除・圧縮済みブロックの状態を保った転送に対応し、毎回の全量転送を必要としない。",
         "二つの書き込み元へ分けると差分が競合し、安全な移行手順にならない。",
-        "ファイルを論理的に読み書きする方式は、ONTAPのブロック効率化状態を保持する SnapMirror の転送と異なる。",
+        "ファイル内容の移行はできるが、ONTAP のブロック単位の効率を保った差分レプリケーションとは異なる。",
         "初回コピー後に受理した元の更新が反映されない可能性がある。"
       ],
       "en": {
@@ -2068,14 +2068,14 @@
           "Stop source writes, verify the final update, break the relationship, and switch clients.",
           "Use NetApp SnapMirror for initial and incremental copies preserving data reduction.",
           "Make the target writable during initial replication and allow both sides to take writes.",
-          "Read all files into S3 and rebuild them, assuming this preserves the source's block-level deduplication and compression during transfer.",
+          "Copy NFS files with DataSync and assume the transfer inherits NetApp block-level deduplication and compression.",
           "Redirect clients when the first copy ends without checking for final source changes."
         ],
         "rationales": [
           "Switching after the final transfer limits dual-writer conflicts and loss of recent accepted changes.",
           "SnapMirror preserves data-reduction efficiencies in transfer and does not require repeated full copies.",
           "Two writers may generate conflicting changes and cannot ensure a controlled cutover.",
-          "Logical file copies do not provide SnapMirror's preservation of ONTAP data-reduction properties in flight.",
+          "A file copy can migrate content, but is not ONTAP block-level replication with its storage efficiencies.",
           "Writes accepted after the initial copy may be absent."
         ]
       },
