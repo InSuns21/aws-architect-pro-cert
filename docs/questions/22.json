@@ -1,0 +1,358 @@
+{
+  "id": "22",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "22-01",
+      "stem": "教育グループは、各製品アカウントの指定リソースを毎日バックアップし、新しいアカウントも同じ頻度・保管期限で保護する。監査部は定期的に、バックアップ成功だけでなく復元したアプリが読み取れるかを確認したい。定期処理を自社サーバーで運用しない設計はどれか。",
+      "options": [
+        "各アカウントで AWS Backup の計画を手動作成し、成功したバックアップの件数を復元結果にする。",
+        "Organizations のバックアップポリシーを適用し、作成された復旧ポイントの一覧だけで復元試験を済ませる。",
+        "OU にバックアップポリシーを適用し、AWS Backup の定期復元テスト後にアプリの読み取りを検証する。",
+        "CloudTrail のバックアップ API 履歴を集約し、実行成功が記録されていれば保管と復元が保証されたと判断する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "新規アカウントの追随が手作業で、復元後にアプリが読み出せるかも分からない。",
+        "継続的なバックアップは管理できるが、復旧ポイントから実際に復元して使えることは確認しない。",
+        "保護対象を標準化し、復元と業務の検証を定期実行できる。代表アカウントで実際のポリシー適用と対象選択も確認する。",
+        "API 実行を記録できるが、規定の保管を設定したり復元後の処理を試験したりはしない。"
+      ],
+      "en": {
+        "stem": "An education group needs daily backups of designated resources in product accounts, with the same schedule and retention for new accounts. Auditors also require regular proof that a restored application can read its data, not just that backup jobs succeeded. Which design avoids operating a custom scheduler?",
+        "options": [
+          "Create local backup plans manually, and treat the count of successful backup jobs as restore evidence.",
+          "Apply an Organizations backup policy and use the recovery point inventory as the only restore test.",
+          "Apply an OU backup policy, then schedule AWS Backup restore tests and validate application reads.",
+          "Aggregate CloudTrail history for backup calls and use successful API events as proof of retention and restoration."
+        ],
+        "rationales": [
+          "Enrollment is manual, and successful backups do not prove application recovery.",
+          "This can schedule backups but does not verify that recovery points restore usable data.",
+          "This standardizes protection and tests restoration and business usability. Confirm effective policy and resource coverage in representative accounts.",
+          "Audit logs describe API activity; they do not apply retention or prove restoration behavior."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Backup policies in AWS Organizations",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup restore testing",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Restore testing validation",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-02",
+      "stem": "金融会社は、保護サーバーの管理アカウントが侵害されても消されにくいバックアップを用意する。対応リソースを使い、別の復旧担当アカウントから元の運用ロールに依存せず復元する。保管期間内は特権利用者にも削除できないようにしたい。どの構成が最適か。",
+      "options": [
+        "論理的エアギャップ保管庫へ保護コピーを作り、復旧アカウントの復元経路を事前に設定・試験する。",
+        "同じ運用アカウントで、削除制限を特権利用者が解除できるガバナンスモードだけを使う。",
+        "同じアカウントに別名の通常保管庫を作り、運用の管理者ロールだけに全権限を集める。",
+        "バックアップを別アカウントに作るが、復元するには元の運用管理者ロールを必須にする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "保管庫はコンプライアンスモードの Vault Lock で保護される。共有等による復元経路と必要な鍵・復元権限を元の運用ロールから分ける。",
+        "保管中に特権で解除できないという要件とは異なり、復元担当も分離していない。",
+        "別名にしても同じ信頼境界にあり、保管期間の削除制御も別アカウントの復元手段もない。",
+        "コピーの配置は分かれるが、侵害された運用権限に依存せず復旧する条件に反する。"
+      ],
+      "en": {
+        "stem": "A finance company needs backups resilient to compromise of the account operating the protected servers. The resource type is supported. A separate recovery account must restore without relying on the original operations role, and privileged users must not be able to delete protected recovery points during retention. Which design is BEST?",
+        "options": [
+          "Copy backups to a logically air-gapped vault and configure and test a restore path from the dedicated recovery account.",
+          "Use governance-mode Vault Lock alone in the operations account, retaining the ability for privileged users to remove it.",
+          "Use a second regular vault in the operations account and give the operations administrator full access to it.",
+          "Copy to another account but require the original operations admin role for every restore."
+        ],
+        "rationales": [
+          "The vault uses compliance-mode Vault Lock. Configure the recovery access, key permissions, and restore permissions separately from production operations.",
+          "This preserves a privileged escape path and does not establish separate recovery ownership.",
+          "A different name does not create an independent trust boundary or enforce retention and external recovery.",
+          "Storage is separated, but recovery still depends on the role threatened in the scenario."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup logically air-gapped vaults",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup Vault Lock modes",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Separate recovery account using multi-party approval",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-03",
+      "stem": "通販会社は運用アカウントの EBS の復旧ポイントを、同じ AWS 組織の別アカウントかつ別リージョンに定期コピーする。対象構成はこのコピーに対応し、元は顧客管理キーで暗号化されている。回復用保管庫は他のアカウントに広く開放しない。必要な二つの設定はどれか。",
+      "options": [
+        "移行元の IAM ロールでコピーを許可し、復旧側の保管庫ポリシーはどのアカウントも書き込めない状態のままにする。",
+        "組織のクロスアカウントバックアップを有効にし、宛先保管庫は承認したコピー元だけを許可する。",
+        "同じ組織なら AWS 管理キーで元の EBS データを共有できるので、顧客管理キーを AWS 管理キーへ変更する。",
+        "コピー元と同名の保管庫を回復リージョンに作り、バックアップ計画は作成元のリージョン設定だけで運用する。",
+        "バックアップ計画で回復先のリージョンと保管庫を指定する。元の暗号を扱う権限と、宛先の顧客管理キーを利用する権限を検証する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "送信側の許可だけでは、宛先の保管庫へのコピー許可がない。",
+        "サービス側の組織設定と、保管庫へのリソース権限は別。コピーの許可は復元権限を広く渡すことと異なる。",
+        "EBS のように AWS Backup が完全管理しないリソースでは、AWS 管理キーによる暗号化はアカウント間コピーに使えない。",
+        "名前は宛先設定の代わりにならない。別アカウント・別リージョンの保管庫をコピー先に指定する必要がある。",
+        "保管庫へのコピー権限だけでは暗号の処理はできない。鍵とサービス権限をそろえ、実際に復元できることも試験する。"
+      ],
+      "en": {
+        "stem": "A retailer periodically copies EBS recovery points to a different account and Region in the same AWS organization. This configuration supports the copy, and the source uses a customer-managed key. Do not grant broad access to the recovery vault. Which TWO settings are required?",
+        "options": [
+          "Allow copying in the source role only and leave the destination vault closed to incoming cross-account writes.",
+          "Enable organization cross-account backup and allow CopyIntoBackupVault only from approved sources at the destination.",
+          "Replace the source customer-managed key with an AWS managed key, assuming same-organization membership allows encrypted EBS sharing.",
+          "Create a same-named vault in the recovery Region and use only the existing source-Region settings in the backup plan.",
+          "Set the backup plan copy destination to the recovery Region's vault, and verify access to required source and destination KMS keys."
+        ],
+        "rationales": [
+          "Source authorization alone does not grant access to the destination vault.",
+          "Organization backup configuration and destination vault authorization are distinct. Copy access is not broad restore access.",
+          "Cross-account copy with AWS managed keys is unsupported for resources such as EBS that are not fully managed by AWS Backup.",
+          "Matching names do not configure a cross-account, cross-Region copy destination.",
+          "Vault copy permission does not grant access to encryption keys. Configure both layers and test restoration."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup cross-account backup",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup cross-Region copies",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup encryption",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/encryption.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-04",
+      "stem": "企業はランサムウェア被害で本番アカウントのアクセス情報の一部が漏えいした疑いがある。不正変更がいつ始まったかは確定していない。別の保護領域に改変を防いだ複数の復旧ポイントがあり、復元先となる隔離環境を利用できる。業務に戻す前に再感染と不正な変更を避ける進め方はどれか。",
+      "options": [
+        "停止時間を短くするため最新の復旧ポイントを本番へ直接戻し、旧認証情報と接続を継続する。",
+        "最初の異常を検知する直前の復旧ポイントを選び、アプリの動作だけ確認して本番を再開する。",
+        "隔離環境へ復元するが、起動直後に元の本番ネットワークへ接続し、検証は接続後に始める。",
+        "被害前と判断した時点を隔離環境へ復元し、データと認証情報を確認・是正してから段階的に戻す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "最新の復旧ポイントに変更が混ざる可能性がある。侵害された可能性がある経路や権限も維持してしまう。",
+        "最初に検知した時刻は侵害開始時刻とは限らない。アプリが動くことだけでは改変や侵入口を取り除いたといえない。",
+        "復元環境を用意しても、検証前に接続すれば隔離によるリスク低減を失う。",
+        "復旧ポイントの選定と、復元物が安全に使えるかの確認を分けられる。疑わしい認証情報と侵入口への対処も復帰前に行う。"
+      ],
+      "en": {
+        "stem": "A company suspects ransomware and possible exposure of production credentials. The beginning of unauthorized changes is unclear. Several protected recovery points and an isolated recovery environment are available. Which recovery process reduces the risk of restoring compromised state or reinfection?",
+        "options": [
+          "Restore the latest recovery point directly to production and retain existing credentials and network connections.",
+          "Choose a recovery point just before the first detected symptom and reopen production after only an application functionality check.",
+          "Restore into isolation but reconnect to the production network immediately and validate only after reconnecting.",
+          "Restore a point believed to predate the incident in isolation, validate data and credentials, and reconnect in stages."
+        ],
+        "rationales": [
+          "The latest point may include compromised state, and reusing suspect credentials or paths can reintroduce the incident.",
+          "The first detected symptom may postdate compromise. An application functionality check does not rule out altered data or a remaining entry path.",
+          "Reconnecting before validation negates the protective isolation.",
+          "This separates point selection from recovery validation and treats compromised credentials and access paths before reconnection."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS incident response operations and recovery",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/operations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Test disaster recovery",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup protected vaults",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-05",
+      "stem": "チケット販売会社は、事前に承認したステージング環境で、Auto Scaling が一台のサーバー停止から回復するか試す。実験は指定した一台だけを対象にし、エラー率が許容範囲を外れたら停止する。対象のない環境で誤って広く実行しないようにする。どの設計が最適か。",
+      "options": [
+        "FIS でステージング環境のタグに一致する全インスタンスを対象にし、実験が終わってからアプリの状態を確認する。",
+        "FIS の対象を承認済みの一台に絞り、事前確認後、CloudWatch アラームを停止条件にして実行する。",
+        "一台を対象とする FIS テンプレートを使い、終了後の CloudWatch ダッシュボードでエラー率を確認する。",
+        "ステージングで設定した停止アラームを使うが、実験対象のタグとアカウントは実行のたびに自由に選べるようにする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "指定一台を超えて影響を与え得る。実験中にしきい値を超えた場合の停止条件もない。",
+        "対象と中止条件を別に制限できる。停止だけで既に行った変更が全て元に戻るとは限らず、回復手順も用意する。",
+        "影響範囲は合うが、実験中にエラー率が範囲を超えたら中断する条件を満たさない。",
+        "アラームがあっても誤った対象へ影響を与える設定は防げない。対象指定と実行権限を守る必要がある。"
+      ],
+      "en": {
+        "stem": "A ticket seller wants to verify Auto Scaling recovery from one instance stop in an approved staging environment. Affect only a designated instance and stop if error rates exceed an allowed threshold. Avoid accidentally broad execution outside the designated target. Which experiment design is BEST?",
+        "options": [
+          "Use FIS to target all instances with the staging tag, then check application state only after the experiment ends.",
+          "Preview the single approved FIS target and use a CloudWatch error-rate alarm as the stop condition.",
+          "Target one instance in FIS and review its error rate in the CloudWatch dashboard after the test finishes.",
+          "Keep the staging stop alarm but allow experiment target tags and account scope to be chosen without limits on each run."
+        ],
+        "rationales": [
+          "It can affect more than one instance and has no stop condition for adverse behavior during the experiment.",
+          "Target selection and stop conditions control separate risks. Stopping does not reverse every completed action, so have a recovery procedure.",
+          "This limits scope but does not stop automatically when the error rate breaches the threshold.",
+          "An alarm cannot prevent initial impact on an unintended target. Scope selection and permission independently."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS FIS targets",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/targets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS FIS stop conditions",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS FIS experiment templates",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/create-template.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-06",
+      "stem": "製造会社は複数の AWS リソースを使う注文処理について、AZ とリージョン障害時の復旧目標を設定した。現在の構成と目標との差を把握し、実際の演習で回復したデータ時点と業務再開時刻を確認したい。サービスが示す推定値と、自社で測る結果を区別する二つの施策はどれか。",
+      "options": [
+        "対象リソースと復旧目標を AWS Resilience Hub に登録して評価し、推定値と改善提案を追跡する。",
+        "Resilience Hub の推定値が目標内なら、復元・切替の演習、依存先の確認、手順変更の検証をすべて省く。",
+        "単一の EC2 サーバーが再起動できるかだけを測り、DB の復元や API の応答を測らずに業務が復旧したとみなす。",
+        "リザーブドインスタンスで平時費用を下げ、平時の CPU とネットワーク指標を復旧目標の代用にする。",
+        "承認範囲で復元と切替を演習し、業務再開時間と最後に復旧できた更新を測って手順を改善する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "構成に基づく RTO/RPO の見積もりと、改善の候補を得られる。推定評価は演習の測定値とは別。",
+        "推定が良くても、手順、権限、実際のデータ量などによる遅れは演習でしか確認できないことがある。",
+        "個別リソースの回復と、業務全体が使える状態は別。データ時点も測れていない。",
+        "費用契約は復旧時間やデータ損失の測定にならない。",
+        "目標に対して実際の RTO/RPO の結果を検証する。演習の条件も記録し、構成変更後は再評価する。"
+      ],
+      "en": {
+        "stem": "A manufacturer has defined recovery targets for AZ and Region failures for an order-processing application with multiple AWS resources. Identify architectural gaps and measure the achieved data recovery point and time to resume business in drills. Which TWO measures properly separate estimates from observed evidence?",
+        "options": [
+          "Describe the application and its recovery targets in AWS Resilience Hub, assess it, and track estimated results and recommendations.",
+          "Skip restore drills, dependency checks, and runbook validation whenever Resilience Hub estimates are within target.",
+          "Measure only one EC2 restart and certify business recovery without testing data restoration or successful API responses.",
+          "Lower steady-state costs with reserved instances and use normal CPU and network metrics as proxies for recovery objectives.",
+          "Drill approved restore and failover scenarios, measure recovery time and last restored update, and improve the runbook."
+        ],
+        "rationales": [
+          "Assessment estimates recovery based on configuration and suggests improvements; it is not a measurement of a real drill.",
+          "Good estimates do not prove the real runbook, permissions, or data-volume behavior.",
+          "Resource recovery is not business recovery, and this does not measure the restored data point.",
+          "A purchase commitment does not measure recovery time or data loss.",
+          "Compare measured recovery time and recovered data with objectives. Record drill assumptions and reassess after configuration changes."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Resilience Hub assessments",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/resil-assessments.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Resilience Hub policies",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/resiliency-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Disaster recovery exercises",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp03.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
