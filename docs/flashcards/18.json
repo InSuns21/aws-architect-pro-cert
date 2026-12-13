@@ -1,0 +1,363 @@
+{
+  "id": "18",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "18-F01",
+      "prompt": "Cost Explorerで時間ごとの支出を分析する。日別ではなく時間別の粒度を有効にした場合、時間単位で参照できる履歴は何日分か。",
+      "answer": "直近14日分。",
+      "distinction": "月別で長期の推移を見られることと、長期の履歴が時間単位で見られることは別。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Cost Explorer の時間別の粒度",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-services-hourly.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F02",
+      "prompt": "AWS Data ExportsのCUR 2.0（請求の費用と使用量の詳細）をS3に出す。明細に対応するEC2などのリソースIDも扱いたい。どのテーブル設定を有効にするか。",
+      "answer": "INCLUDE_RESOURCES を有効にする。対象に対応するリソースIDを含む詳細が出力される。",
+      "distinction": "サービス別の合計額を出すだけであればIDを含める必要はなく、有効にすると行数やファイルの大きさが増えることがある。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CUR 2.0 のエクスポート構成",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F03",
+      "prompt": "1年契約で全額を前払いしたEC2のリザーブドインスタンスの費用を、支払った月に全額寄せず利用期間の月ごとに比較したい。Cost Explorerでどの費用の表示を使うか。",
+      "answer": "償却費用（Amortized cost）。先払いと定期料金を利用期間へ割り振った見方で比較する。",
+      "distinction": "請求月の実額を確認したい場合は、償却後の値でその月の支払いを置き換えない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S75"
+      ],
+      "sources": [
+        {
+          "title": "Cost Explorer の費用表示",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-advanced.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F04",
+      "prompt": "AWSのリソースへ Project=Atlas のタグを付けた。AWS請求のCost Explorerで Project を費用配賦の軸として選べるようにするには、請求側で何が必要か。",
+      "answer": "Billing and Cost Managementで、Projectをユーザー定義のコスト配賦タグとして有効にする。",
+      "distinction": "リソースの管理タグとして値が付いていても、請求集計の軸としては自動で有効にならない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "ユーザー定義コスト配賦タグの有効化",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F05",
+      "prompt": "3か月前には Project タグを付けていなかったEC2に今月初めてタグを追加した。コスト配賦タグの過去分を再計算すれば、当時の明細に新しい値を埋められるか。",
+      "answer": "埋められない。実際にタグが付いていた過去の期間についてのみ、その値をさかのぼって反映できる。",
+      "distinction": "請求側の有効化を忘れていただけの期間と、リソース側にタグの値がなかった期間は扱いが異なる。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "コスト配賦タグの過去分再計算",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F06",
+      "prompt": "AWS Cost Categoriesで共有費を部署へ分ける分割請求ルールを作った。ルール適用後の配賦金額がCUR 2.0に自動で反映されるか。",
+      "answer": "反映されない。分割請求ルールと配賦後の額はCost Categoriesの詳細ページに表示される。",
+      "distinction": "費用の分類値をCURに載せることと、分割ルールの配賦後金額までCURに載ることは別。",
+      "task": "3.3",
+      "serviceIds": [
+        "S74",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Cost Categories の分割請求の表示範囲",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F07",
+      "prompt": "AWS Budgetsで予算額を超えないようにした。通知だけを有効にしているとき、額に達した瞬間に新規AWS API呼び出しは遮断されるか。",
+      "answer": "遮断されない。通知は支出上限の強制ではなく、請求データの反映にも時差がある。",
+      "distinction": "予算アクションを別に設定すれば特定の制御を実行できるが、全サービス共通の即時停止にはならない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "AWS Budgets の更新間隔と通知",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F08",
+      "prompt": "AWS Budgetsのアクション（しきい値到達後の操作）として、特定のIAMロールに制限するポリシーを付けたい。アクションを設定した担当者の個人権限に加え、何を用意するか。",
+      "answer": "Budgetsが利用するIAMの実行ロールを用意し、指定ポリシーを付けるための操作を許可する。",
+      "distinction": "警告メールの送信先に権限があるだけでは、Budgets自身が対象を変更できるわけではない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "AWS Budgets アクションの IAM ロール",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-role.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F09",
+      "prompt": "Organizationsの管理アカウントで、AWS BudgetsのAI予算に「Bedrockリクエストをブロック」を設定した。メンバーを制限するSCP（権限の上限）が働くと、管理アカウント自身の新規Bedrock呼び出しも止まるか。",
+      "answer": "止まらない。このアクションで作るSCPは管理アカウント自身には適用されない。",
+      "distinction": "管理アカウントの費用が予算に含まれることと、アクションが管理アカウント自身の呼び出しを止めることは別。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S52",
+        "S42",
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "AI予算によるBedrockのブロックと管理アカウント",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-block-bedrock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F10",
+      "prompt": "AWS BudgetsアクションでAuto Scalingグループ内のEC2を停止し続け、台数の補充を防ぎたい。対象EC2を停止するアクションだけでは十分か。",
+      "answer": "十分ではない。Auto Scalingが停止を検知して、目的台数に戻すために新しいEC2を起動することがある。",
+      "distinction": "予算アクションで特定のインスタンスを停止することは、グループの目的台数を下げることではない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S13",
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "予算アクションで EC2 を停止する場合の注意",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F11",
+      "prompt": "AWS Cost Anomaly Detectionで、AWS Marketplaceの外部ベンダー製ネットワーク製品の費用を監視したい。Cost Explorerに費用が出ていれば、異常検出の対象にもなるか。",
+      "answer": "ならない。第三者のMarketplace製品・サービスは通常対象外で、予算の通知などを別に設定する。",
+      "distinction": "Amazon Bedrock上の第三者の基盤モデルは例外。請求に載ることと、異常検出が対象にすることは別。",
+      "task": "3.3",
+      "serviceIds": [
+        "S106",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "AWS Cost Anomaly Detection の対応範囲",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F12",
+      "prompt": "AWS Cost Anomaly Detectionで検出した小額の異常を通知したくない。異常モデルの検出条件ではなく、担当者へ送る通知だけを絞るにはどこを設定するか。",
+      "answer": "アラート購読（通知先の設定）に費用影響のしきい値を指定する。",
+      "distinction": "しきい値に達しなかった異常も、監視機能が検出していてコンソールで確認できる場合がある。",
+      "task": "3.3",
+      "serviceIds": [
+        "S106"
+      ],
+      "sources": [
+        {
+          "title": "異常コストのアラート購読としきい値",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F13",
+      "prompt": "新しく契約したAWSサービスをCost Anomaly Detectionで監視する。サービスの利用が発生した当日から、過去の通常パターンと比較した異常コストを検出できるか。",
+      "answer": "できない。新規サービスでは通常パターンを分析するために10日分のサービス利用履歴が必要。",
+      "distinction": "監視を設定していても、初日の急増検知をこの仕組みだけには任せられない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S106",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "新規サービスのコスト異常検出に必要な履歴",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F14",
+      "prompt": "AWS Organizationsの一括請求で利用量による割引を計算する。対象サービスで管理・メンバーアカウントの利用量は、それぞれ別々の段階料金に当てるか。",
+      "answer": "組織内で対象利用量をまとめて段階料金を計算する。",
+      "distinction": "集計して料金段階が変わることは、どのメンバーが使用したかの明細が消えることではない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S52",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Organizations の一括請求と段階料金",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F15",
+      "prompt": "独立していたAWSアカウントが既存のOrganizations組織へ加入した。そのアカウントから加入前に単独で利用した月の費用をCost Explorerで引き続き確認できるか。",
+      "answer": "できない。加入後、メンバーになったアカウントでは独立していた期間の費用と使用量の情報へアクセスできなくなる。",
+      "distinction": "現在のアカウントIDが同じでも、別の請求主体だった時期のCost Explorer履歴は引き継がれない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S52",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Cost Explorerのアクセス制御と組織加入前の費用",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F16",
+      "prompt": "一括請求でSavings Plansの割引共有を有効にした。契約を買ったアカウントと別のメンバーが同じ時間に対象利用をした場合、どちらへ先にその契約を適用するか。",
+      "answer": "先に購入元のアカウントの対象利用へ適用する。",
+      "distinction": "購入元で使いきられない適用枠は、共有設定の範囲で他アカウントの対象利用に回る。",
+      "task": "3.3",
+      "serviceIds": [
+        "S52",
+        "S76"
+      ],
+      "sources": [
+        {
+          "title": "Savings Plans のアカウント間での優先順",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F17",
+      "prompt": "BedrockのConverse呼び出しごとに requestMetadata で team を渡した。モデル呼び出しログを有効にしたら、この team は請求明細にコスト配賦タグとして自動で載るか。",
+      "answer": "載らない。requestMetadata は個々のモデル呼び出しログに記録される値。",
+      "distinction": "Cost ExplorerやCURに直接分類を載せる場合は、用途別のアプリケーション推論プロファイルなどの課金に連携する方法を使う。",
+      "task": "3.3",
+      "serviceIds": [
+        "S39",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock リクエスト別のメタデータと請求の違い",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-request-metadata.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F18",
+      "prompt": "BedrockのConverse応答で、本文を保存せず入力と出力のトークン（モデルが数える文章の単位）を別々に記録する。応答の何を見るか。",
+      "answer": "usage の inputTokens と outputTokens を読む。",
+      "distinction": "要求回数が同じでも、入力と出力のトークン量が違えば推論費用は同じとは限らない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Converse の使用量の応答形式",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_TokenUsage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F19",
+      "prompt": "Bedrockの対応モデルでプロンプトキャッシュを使う。費用を見積もるとき、キャッシュへの書き込みとキャッシュからの読み取りは同じ単価として数えてよいか。",
+      "answer": "同じとみなさない。対応モデルのキャッシュ読み取り単価とキャッシュ書き込み単価を別々に適用する。",
+      "distinction": "要求の合計回数や入力トークンの総数だけでは、キャッシュの利用で増減する金額を説明できない。",
+      "task": "3.3",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock プロンプトキャッシュの料金と計測",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "18-F20",
+      "prompt": "共通のAI基盤費を各部署の推論利用額の比率に応じて分けたい。ある部署が全対象部署のうち2割の推論利用額を占める場合、その部署に割り当てる共通費はどれだけか。",
+      "answer": "共通費の2割。各部署の推論利用額を対象全体の利用額で割った比率を使う。",
+      "distinction": "均等配分とは別の方針。元の共通費を残したまま配賦額を請求合計に足すと、二重計上になる。",
+      "task": "3.3",
+      "serviceIds": [
+        "S39",
+        "S74",
+        "S67"
+      ],
+      "sources": [
+        {
+          "title": "Cost Categories の比例配分方式",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
