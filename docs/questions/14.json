@@ -333,6 +333,68 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "14-07",
+      "stem": "同じ組織単位（OU）に属する複数のメンバーアカウントでは、同じ対応リージョン内で Amazon Bedrock の `Converse` を使っている。すべての対象アカウントで共通の機密情報フィルターを使い、アプリがガードレールを指定し忘れても適用したい。一部のアプリは独自の追加フィルターも持つ。中央の運用チームが組織単位で設定・確認するために、どの二つを選ぶか。",
+      "options": [
+        "管理アカウントの対象リージョンにガードレールの数値版を用意し、対象アカウントの実行ロールが使用できるよう共有・許可する。",
+        "既知のアプリロールにガードレール識別子の IAM 条件を設定し、各アカウントの担当者が呼び出し時の指定を管理する。",
+        "組織のルートと対象 OU にそれぞれ別の Bedrock ポリシーを付け、両方のガードレールが必ず重なると見込む。",
+        "対象 OU に Bedrock ポリシーを適用し、有効設定とガードレール未指定の呼び出しを検証する。",
+        "管理アカウントのガードレールを全対象アカウントへ共有し、モデル実行ログだけで使用状況をまとめて確認する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "ガードレールのリソースポリシーで対象に共有し、呼出側にもそのガードレールへの `bedrock:ApplyGuardrail` を許可する。数値版を使うので、その版の内容は後から変わらない。",
+        "IAM 条件は未指定の要求を拒否できるが、共通フィルターを自動追加しない。この案では新しいアプリのロールも個別設定が必要。",
+        "Organizations は継承ルールに従い、アカウントごとに一つの有効ポリシーを作る。親子の添付を無条件に足し合わせるわけではない。",
+        "`DescribeEffectivePolicy` で継承後の設定を確認し、指定を省いた `Converse` にも共通フィルターが適用されるかを試す。要求時の追加ガードレールとは、組織ポリシーの継承とは別に重ねられる。",
+        "共有は使う権限を用意するが、自動適用を有効にしない。ログによる事後確認だけでは省略された呼び出しを保護できない。"
+      ],
+      "en": {
+        "stem": "Applications in several member accounts within one organizational unit (OU) call Amazon Bedrock `Converse` in the same supported Region. A common sensitive-information filter must apply in every target account even when an app omits the guardrail. Some apps also have stricter app-specific filters. Which two actions let a central team configure and verify enforcement at the organization level?",
+        "options": [
+          "Create a numbered guardrail version in the management account in that Region and share it with the workload roles that need access.",
+          "Set an IAM guardrail identifier condition on known application roles and have account owners manage what apps specify at invocation.",
+          "Attach separate Bedrock policies to the organization root and target OU and assume that both attached guardrails always run.",
+          "Apply an Organizations Bedrock policy to the target OU and verify effective settings and calls without guardrail parameters.",
+          "Share the management account guardrail with all target accounts and verify usage centrally from model invocation logs alone."
+        ],
+        "rationales": [
+          "Share the guardrail through its resource policy and grant the calling roles `bedrock:ApplyGuardrail` for it. The numbered version fixes its configuration.",
+          "An IAM condition can deny a request that omits a guardrail, but it does not automatically apply the common filter. This approach also needs per-role updates for new apps.",
+          "Organizations resolves attachments into one effective policy per account using inheritance rules; parent and child attachments are not unconditionally combined.",
+          "Use `DescribeEffectivePolicy` to confirm the inherited configuration, then verify that the common filter applies to `Converse` without a guardrail parameter. A request-specific guardrail can layer on top separately from policy inheritance.",
+          "Sharing authorizes use but does not turn on automatic enforcement. Checking logs afterward does not protect requests that omitted it."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Guardrails organization-level enforcement",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-enforcements.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations Bedrock policy syntax and inheritance",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_bedrock_syntax.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enforcing a guardrail identifier with IAM",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
