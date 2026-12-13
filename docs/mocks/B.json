@@ -491,6 +491,261 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-11",
+      "task": "1.3",
+      "stem": "卸売業者の発注処理は、Java クライアントが ActiveMQ の OpenWire でキューに接続し、永続メッセージを送る。アプリのコードとプロトコルは変更できないが、接続 URI は変更できる。社内ブローカーを AWS へ移し、一方のアベイラビリティーゾーン（AZ）が停止してもクライアントが他方へ再接続できるようにする。ネットワーク接続は別途確立済みである。必要な二つの変更はどれか。",
+      "options": [
+        "Amazon SQS Standard を同じ OpenWire URI で指定し、既存クライアントをそのまま接続する。",
+        "ブローカーのアクティブ側だけを接続先に登録し、AWSがそのプロトコル用の両エンドポイントを同時にアクティブにすると見なす。",
+        "OpenWire の接続設定に Failover Transport を使用し、両方のブローカーエンドポイントを登録する。",
+        "Amazon MQ for ActiveMQ の単一インスタンス配備で AZ を選び、サービスが同時に別の AZ でもブローカーを起動すると見なす。",
+        "Amazon MQ for ActiveMQ のアクティブ／スタンバイ構成を使う。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "SQS は既存 ActiveMQ ブローカーの OpenWire エンドポイントではない。",
+        "両方は同時にアクティブではない。切替後に到達できるようクライアントは両方を接続候補にする。",
+        "対のうち一方がアクティブであり、Failover Transport に両方を登録するとクライアントが切替時に再接続を試せる。",
+        "単一ブローカーの配備を選んだ設定だけでは、別 AZ のスタンバイを用意したことにならない。",
+        "アクティブ／スタンバイは異なる AZ のブローカーと、複数 AZ にまたがる永続ストレージを組み合わせる。"
+      ],
+      "en": {
+        "stem": "A wholesaler's Java order clients connect to ActiveMQ queues over OpenWire and send persistent messages. Application code and the protocol cannot change, but connection URIs can. Move the on-premises broker to AWS and let clients reconnect to another Availability Zone (AZ) after one AZ fails. Network access is already in place. Which TWO changes are needed?",
+        "options": [
+          "Point the existing OpenWire client at Amazon SQS Standard using the same protocol URI.",
+          "Configure only the currently active endpoint and assume both protocol endpoints are active simultaneously.",
+          "Use OpenWire Failover Transport and configure both broker endpoints in the connection URI.",
+          "Deploy a single Amazon MQ for ActiveMQ instance in one AZ and assume the service simultaneously launches another broker in another AZ.",
+          "Use an Amazon MQ for ActiveMQ active/standby deployment."
+        ],
+        "rationales": [
+          "SQS is not an OpenWire endpoint for the existing ActiveMQ client.",
+          "Both endpoints are not active at once. The client should know both so it can reach the endpoint that becomes active.",
+          "Only one endpoint in the pair is active. Supplying both with Failover Transport lets the client attempt reconnection after failover.",
+          "Single-instance deployment does not provision a standby broker in another AZ.",
+          "Active/standby pairs brokers in different AZs with persistent storage across AZs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon MQ 配備方式",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ActiveMQ ベストプラクティス",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/best-practices-activemq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-12",
+      "task": "1.3",
+      "stem": "食品工場で、工場内の Linux VM が生産ラインのセンサーを読み取り、ローカルの設備管理DBへ書き込む。AWS リージョンにデータを移さずに、リージョン内の既存 Amazon ECS と共通のサービス管理方式を採用したい。アプリは受信用負荷分散装置を必要とせず、稼働中の処理は AWS との短時間の回線断で止めたくない。適切な構成はどれか。",
+      "options": [
+        "リージョンにある Amazon ECS サービスで処理し、工場の回線断でも構内DBへ操作が届くと見なす。",
+        "工場内 VM を Amazon ECS Anywhere の外部インスタンスとして登録し、EXTERNAL 起動タイプでタスクを実行する。アプリの依存先は構内に配置し、切断中は管理操作を前提としない。",
+        "工場内 VM を ECS Anywhere へ登録し、各外部タスクに awsvpc モードとマネージド Application Load Balancer を必須にする。",
+        "工場内VMを AWS Fargate の実行ホストとして登録する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "処理がリージョンにあると、工場への経路の断絶で構内DBへの通信が途切れる。",
+        "対応する外部インスタンスにタスクを置くと、センサーやDBへ構内でアクセスできる。AWSと切断しても稼働中タスクは直ちに止まらないが、新しい管理処理や構外の依存先の動作を当てにしない設計が必要。",
+        "外部 ECS インスタンスは awsvpc モードとサービス負荷分散をサポートしない。",
+        "工場内の既存VMを Fargate の実行基盤として登録する機能ではない。"
+      ],
+      "en": {
+        "stem": "At a food plant, local Linux VMs read production-line sensors and write to an on-premises equipment database. Use the same service-management approach as existing regional Amazon ECS without moving plant data to the Region. The application needs no inbound load balancer, and already-running processing should survive a brief connectivity loss to AWS. Which design is appropriate?",
+        "options": [
+          "Run processing in regional Amazon ECS and assume it can still write to the plant database while plant connectivity is down.",
+          "Register local VMs as Amazon ECS Anywhere external instances and use the EXTERNAL launch type. Keep application dependencies on premises and do not rely on management operations while disconnected.",
+          "Register the VMs with ECS Anywhere and require awsvpc networking and a managed Application Load Balancer for each external task.",
+          "Register the plant VMs as AWS Fargate hosts."
+        ],
+        "rationales": [
+          "Regional processing cannot reach the plant database after connectivity to the factory fails.",
+          "Tasks on supported external instances can reach the plant's sensors and database locally. Running tasks continue during loss of AWS connectivity, but design without relying on cloud management operations or off-premises dependencies during that time.",
+          "ECS external tasks do not support awsvpc mode or service load balancing.",
+          "Fargate does not register existing on-premises VMs to execute tasks."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ECS Anywhere の制約",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS Anywhere 切断時の挙動",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere-troubleshooting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-13",
+      "task": "1.4",
+      "stem": "同一企業の統合前の二部門が、互いに接続していない Amazon VPC 群で同じプライベートIP範囲を使っている。統合までアドレスを維持するが、VPC IP Address Manager（IPAM）では、各部門の内部での範囲重複を検出したい。将来接続する時点では、別途アドレス競合を解消する。二つの対策はどれか。",
+      "options": [
+        "IPAM のスコープ作成が、将来の VPC 間接続時の重複経路も自動で変換すると見なす。",
+        "部門ごとに異なるプライベートスコープを使用する。",
+        "プライベートアドレスをパブリックスコープに移して企業全体で重複を無効にする。",
+        "IPAM が既存範囲を既定のプライベートスコープで検出したら、対象VPCの範囲を適切な部門のスコープへ移す。",
+        "同じプライベートスコープに部門別プールだけを作り、重複する範囲が部門別の独立した空間になると見なす。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "IPAM はアドレスを管理する機能で、転送時にIPを変換する装置ではない。",
+        "スコープは独立したアドレス空間。未接続のネットワークを分けて管理できる。",
+        "パブリックスコープはプライベート範囲を分けて再利用するためのものではない。",
+        "新しく検出されたプライベート範囲はふつう既定スコープに入る。追加スコープへ自動で振り分けられる前提にせず、既存範囲の配置を確認して移す。",
+        "プールは同一スコープ内の割当単位で、独立したアドレス空間を作る単位ではない。"
+      ],
+      "en": {
+        "stem": "Before an internal merger, two business units use the same private IP space in disconnected sets of Amazon VPCs. Keep those addresses until integration, but use VPC IP Address Manager (IPAM) to detect overlaps within each unit. Actual overlap will be resolved separately before future interconnection. Which TWO actions are appropriate?",
+        "options": [
+          "Assume that creating IPAM scopes will translate overlapping routes automatically when the VPCs are later connected.",
+          "Use a different private scope for each unit.",
+          "Move the private addresses to the public scope to turn off organization-level overlap detection.",
+          "When IPAM discovers existing ranges in the default private scope, move the affected VPC ranges to the appropriate unit's scope.",
+          "Create only unit-specific pools under a single private scope and assume the duplicate ranges become independent address spaces."
+        ],
+        "rationales": [
+          "IPAM manages addresses; it does not translate traffic as it crosses a network.",
+          "A scope represents a separate address space and can be used for disconnected networks.",
+          "The public scope is not a mechanism to split and reuse private ranges.",
+          "Discovered private ranges normally enter the default scope. They are not automatically classified into additional scopes; review and move the existing allocations.",
+          "Pools group allocations within a scope; they do not represent independent address spaces."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC IPAM スコープ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IPAM の CIDR 監視",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-14",
+      "task": "1.4",
+      "stem": "規制対象の取引APIを2リージョンに置き、平常時は主系だけに DNS がトラフィックを向ける。障害時も後続データの昇格承認が済むまで、自動の正常性判定だけで待機系へは切り替えない。手動切替で両方を誤って停止状態にする操作も防ぎたい。既存のクライアントは Route 53 の名前と DNS の有効期間に従う。二つの対策はどれか。",
+      "options": [
+        "両系を同時にオフにしない安全ルールを設け、災害時は承認後に ARC クラスターのデータ処理用 API に切替を要求する。",
+        "災害発生後に ARC クラスターから作り始め、DNS の有効期間を無視して全クライアントを即時切替する。",
+        "主系と待機系を Route 53 の同一比重の加重レコードにし、通常も両方へ送る。",
+        "主系の HTTP ヘルスチェックだけで Route 53 の自動フェイルオーバーを行い、データ昇格前でも待機系へ送る。",
+        "Amazon Application Recovery Controller（ARC）のルーティング制御と、Route 53 の対応するヘルスチェックに結び付けたレコードを事前に作る。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ARC は安全ルールで意図しない状態変更を抑えられる。切替は準備済みのクラスターの API で実行し、DNS のキャッシュが残る時間も見込む。",
+        "災害時には事前構成したデータ処理用 API を使用する。DNS キャッシュの有効期間を無効化する仕組みでもない。",
+        "平常時は主系だけへ送る要件に反する。",
+        "データ昇格の確認前に送るおそれがあり、運用承認の条件を満たさない。",
+        "ルーティング制御の状態を専用のヘルスチェックに反映させれば、DNS側の宛先判断を運用上の承認と連携できる。"
+      ],
+      "en": {
+        "stem": "A regulated transaction API runs in two Regions, with DNS directing traffic only to the primary during normal operations. In an outage it must not shift solely on automatic health detection before operators authorize promoting downstream data. Prevent an operator from accidentally turning both sides off. Clients honor the Route 53 hostname and DNS TTL. Which TWO steps meet these requirements?",
+        "options": [
+          "Add a safety rule to prevent both sides from being off, and after approval, request failover via the ARC cluster data-plane API.",
+          "Create the ARC cluster during the incident and bypass DNS TTL to switch every client immediately.",
+          "Use equal-weight Route 53 records so both Regions receive traffic during normal operation.",
+          "Use only an HTTP health check on the primary to fail over automatically, even if downstream data promotion is pending.",
+          "Preconfigure Amazon Application Recovery Controller (ARC) routing controls and DNS records linked to their corresponding Route 53 health checks."
+        ],
+        "rationales": [
+          "Safety rules guard against unintended state changes. Use a preconfigured cluster's data API and account for cached DNS records.",
+          "Use a preconfigured data plane during incidents. It does not bypass existing DNS cache TTLs.",
+          "Equal weighting violates the requirement to send normal traffic only to the primary.",
+          "Traffic might reach the standby before data promotion, contrary to the approval requirement.",
+          "Routing control states drive the dedicated health checks so DNS routing can follow the operator approval workflow."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ARC ルーティング制御",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC データプレーンとコントロールプレーン",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/data-and-control-planes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-15",
+      "task": "1.4",
+      "stem": "製薬会社が同一リージョンの Amazon EC2 アプリから Amazon S3 へのデータ転送で NAT ゲートウェイ費用を減らしたい。EC2 は単一 VPC にあり、指定の S3 バケットを同じリージョンに新設する。このバケットのオブジェクト操作は対象 VPC の指定エンドポイント経由のみにしたい。管理作業やAWSサービスからの例外アクセスは不要である。二つの変更はどれか。",
+      "options": [
+        "バケットポリシーで、指定した aws:SourceVpce に一致しない対象オブジェクト操作を明示的に拒否する。",
+        "EC2 のIAMポリシーにバケットへのアクセスを許可するだけで、既存の許可を持つ別経路の主体を遮断する。",
+        "S3 のゲートウェイエンドポイントを同じVPCとリージョンに作り、EC2 のサブネットで使うルート表と関連付ける。",
+        "バケットの DNS 名を NAT ゲートウェイのプライベートIPに向ければ、エンドポイント経由として認識されると見なす。",
+        "別VPCのS3ゲートウェイエンドポイントをピア接続経由で利用する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "バケット側で経路の条件を強制する明示的な拒否を用いれば、別の許可があっても条件外の要求は失敗する。対象経路がない管理画面からの操作にも影響するので、要件を確認して適用する。",
+        "呼び出し元に許可を与える設定は、バケットへ別の許可された主体が到達する経路を禁止しない。",
+        "VPC の経路に追加された S3 宛てルートで、同じリージョンの S3 トラフィックを NAT なしで送れる。",
+        "NAT ゲートウェイは VPC エンドポイントではなく、経路を変えたとS3に認識させることはできない。",
+        "S3 ゲートウェイエンドポイントはピア接続先の VPC から使えない。"
+      ],
+      "en": {
+        "stem": "A pharmaceutical company wants to reduce NAT gateway charges for traffic from Amazon EC2 to Amazon S3. The instances are in one VPC, and the designated S3 bucket is new and in the same Region. Object operations on that bucket must come through one specified VPC endpoint; administrative or AWS service exceptions are not needed. Which TWO changes meet these requirements?",
+        "options": [
+          "Use a bucket policy to explicitly deny the specified object operations when aws:SourceVpce is not the designated endpoint.",
+          "Grant the EC2 IAM role access to the bucket and rely on this alone to block already-authorized callers using other routes.",
+          "Create an S3 gateway endpoint in the same VPC and Region, and associate it with the route tables used by the instance subnets.",
+          "Point the bucket DNS name at the private IP of the NAT gateway and assume S3 treats the request as coming through a VPC endpoint.",
+          "Use a gateway endpoint in another VPC through VPC peering."
+        ],
+        "rationales": [
+          "A bucket-side explicit deny blocks nonmatching paths even when another policy grants access. It can also affect console requests outside the endpoint, so validate the intended scope.",
+          "An identity allow does not stop another authorized caller from reaching the bucket through a different path.",
+          "The route added for same-Region S3 traffic lets the instances bypass NAT.",
+          "A NAT gateway is not a VPC endpoint and cannot tag a request as such.",
+          "A gateway endpoint cannot be extended to a peered VPC."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 ゲートウェイエンドポイント",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 バケットポリシーの経路条件",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
