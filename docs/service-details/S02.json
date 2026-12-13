@@ -1,0 +1,394 @@
+{
+  "id": "S02",
+  "status": "complete",
+  "overview": "AWS Transit Gateway（TGW）は、リージョン内の複数VPCや拠点回線を集約してIP通信を中継するサービス。接続元が使う経路表と、その表に届く経路を分けて管理すると、本番・開発の分離や共有基盤への接続を設計できる。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "入口はどの経路表を使うか",
+      "body": "AWSは中継設備を管理する。利用者は接続、経路制御、必要な検査、名前解決、通信の許可と災害時の対応を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "アタッチメント",
+              "VPCやVPNなどをTGWに接続する単位。接続を作っただけではVPCから通信が送られるとは限らない。"
+            ],
+            [
+              "関連付け（association）",
+              "接続からTGWへ入る通信が参照する表を選ぶ。通常はアタッチメントごとに一つの経路表。"
+            ],
+            [
+              "伝播（propagation）",
+              "アタッチメントが持つ宛先への経路を表に載せる。対応アタッチメントの経路は複数の表に載せられる。"
+            ],
+            [
+              "静的経路",
+              "宛先IP範囲と次の接続を明示する。破棄用のblackhole経路もある。"
+            ],
+            [
+              "BGP",
+              "相手機器と経路を自動で交換する方式。VPN等で動的な経路を使う場合に関係する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "順番を一方向ずつ追う",
+          "text": "送信元VPCの経路表→TGWに入った接続が参照する表→送信先VPC。応答では別の入口表を使うため、復路も確認する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "どこまで広げたいかで選ぶ",
+      "body": "拠点を広く接続する機能と、アプリだけを小さく共有する機能は同じではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件別の比較",
+          "rows": [
+            [
+              "方式",
+              "向く要件",
+              "運用と費用"
+            ],
+            [
+              "AWS Transit Gateway",
+              "リージョン内で多数のVPC・拠点を結び、経路をグループごとに制御したい。",
+              "アタッチメントとデータ処理等の料金。経路表の関連付け・伝播・静的経路を管理。"
+            ],
+            [
+              "AWS Cloud WAN",
+              "複数リージョンや拠点を中央ポリシーとセグメントで統制したい。",
+              "リージョンごとのコアエッジ等の料金。既存TGWとの相互接続を移行時に比較。"
+            ],
+            [
+              "VPCピアリング",
+              "少数VPCを直接接続する。",
+              "A-BとB-Cを接続してもAからB経由でCに通信できない。接続数と経路管理に注意。"
+            ],
+            [
+              "AWS PrivateLink / Amazon VPC Lattice",
+              "サービスやリソースだけを別のVPC・アカウントへ公開する。",
+              "一般経路を共有しない。エンドポイントやサービス単位の運用・料金を比較。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：経路、AZ、ピアリング",
+      "body": "同じ宛先に見える通信でも、TGWに入る接続、宛先プレフィックス（アドレス範囲）、適用する機能で判断が変わる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "仕様と例外",
+          "rows": [
+            [
+              "対象",
+              "判断"
+            ],
+            [
+              "関連付けと伝播",
+              "通常の関連付けは入口から引く表一つ。伝播は、その接続への経路を複数の表に載せられる。既定の関連付け・伝播では意図せず範囲が広がることがある。"
+            ],
+            [
+              "VPC内のルート",
+              "接続したAZのサブネットにTGWの接続口を置く。送信元のサブネット経路表に対象宛先へのTGW経路を加え、復路も用意する。"
+            ],
+            [
+              "経路の優先",
+              "最も具体的な宛先範囲が先。同じ範囲で静的経路と伝播経路が競合すれば静的経路が優先する。"
+            ],
+            [
+              "TGW同士のピアリング",
+              "同一・別リージョンで可能。ピアリング経由のTGWルートは静的に設定。ピアリングが経路をBGPで交換するわけではない。"
+            ],
+            [
+              "VPCの複数アカウント",
+              "AWS Resource Access Manager（RAM）でTGWを共有できる。VPC接続の申請・承諾と、その後の経路・データ権限は別。"
+            ],
+            [
+              "セキュリティグループ参照",
+              "別VPCのグループを使うTGW経由の参照は対応条件があり、受信ルールに限定。検査VPCでGWLBやNetwork Firewallを経由する構成では使えない場合がある。"
+            ],
+            [
+              "名前解決",
+              "TGWで通信可能でも、Route 53のプライベートホストゾーンの関連付けやVPC Resolverの転送が自動で広がるわけではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "advanced",
+      "title": "重複CIDR、選択的な振り分け、経路保護",
+      "body": "従来の宛先経路表に新しい機能を組み合わせられるが、それぞれの制約を外すわけではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "2026年に追加された選択肢",
+          "rows": [
+            [
+              "機能",
+              "区別する仕様"
+            ],
+            [
+              "1:1 NAT",
+              "重複するIPv4範囲を対応アタッチメントで別の範囲へ一対一で変換できる。元と変換先の範囲は同じ長さ。ポート変換や接続状態を必要とせず、変換後の経路は別に設計する。"
+            ],
+            [
+              "ポリシーベースルーティング（PBR）",
+              "送受信のIP・ポートとプロトコル等で通信を分類し、該当する経路表を選ぶ。接続の通常経路表の関連付けと、ポリシー表の関連付けを併用しない。"
+            ],
+            [
+              "Multipath Resilience",
+              "対応リージョン間のTGWピアリングで双方が有効化すると、複数経路にパケットを複製し、受信で重複を除く。99.999%の日次SLAの対象は適格経路で、VPC接続やアプリの可用性は別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "IPが重複する場合の具体策",
+          "text": "通常のVPC経路伝播だけでは同じアドレスの二つの宛先を区別できない。1:1 NATなら変換先の範囲が他のネットワークや既存ルートと重複しないようにする。片方のVPCが自身の範囲として扱うアドレスはTGWに送られない。"
+        }
+      ]
+    },
+    {
+      "key": "inspection",
+      "title": "検査を経由する設計",
+      "body": "ファイアウォールに通信を届ける経路と、ファイアウォール自身の許可は別。往復で同じ通信の状態が見えることを検証する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検査の二方式",
+          "rows": [
+            [
+              "方式",
+              "構成と注意"
+            ],
+            [
+              "検査用VPCを接続",
+              "元の接続の経路表から検査VPCへ送り、その接続の経路表で宛先へ戻す。状態を覚える装置なら検査VPCのアタッチメントでappliance modeを検討。AZの経路選択を揃える設定であり、検査自体は行わない。"
+            ],
+            [
+              "ネットワーク機能アタッチメント",
+              "AWS Network Firewall、またはGWLBのVPCエンドポイントサービスをTGWに接続する方式。関連付けと静的経路を使い、経路伝播はサポートしない。"
+            ],
+            [
+              "GWLBネイティブ統合",
+              "2026年11月追加。選んだAZにTGWがGWLBエンドポイントを管理する。別途管理する検査VPCの入口経路を省けるが、宛先変更、検査ルール、障害時動作は確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：分離した共有基盤とアドレス重複",
+      "body": "接続できることだけでなく、到達してはいけない宛先を具体化して確認する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "本番と開発を分離し、共有基盤へ検査付き接続",
+          "ordered": true,
+          "items": [
+            "本番と開発のVPCアタッチメントから使う経路表を分け、両者の接続経路を互いに伝播しない。",
+            "図の例では開発から共通基盤への対象経路をネットワーク機能アタッチメントへ向け、検査後に使う表で共通基盤へ転送する。復路についても検査を経由させる。",
+            "共通基盤から許可先への戻りと、本番・開発間の禁止経路を試す。ファイアウォールのログとTGWのフローログ（通信の記録）で経路を確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "買収した会社のVPCとIP範囲が重複",
+          "ordered": true,
+          "items": [
+            "全ネットワークが相互に接続する必要があるなら、対応アタッチメントに別々の1:1 NAT用CIDRを用意して設計する。",
+            "相手の変換後IP・DNS名を使う。TGWの到達経路、送信元と宛先双方の変換、ファイアウォールやログで見えるアドレスを確認する。",
+            "一つの取引APIへの接続だけなら、VPCすべてをつなぐよりAWS PrivateLinkも比較する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "経路、識別、接続冗長化を混同せず、何が自動で何が設計責任かを言えるようにする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と修正",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "伝播を有効にするとその接続から参照する表も変わる",
+              "関連付けは入口で引く表。伝播は他の接続が宛先へ到達できるように表へ経路を載せる機能。"
+            ],
+            [
+              "ピアリングで経路が自動的に反対側へ伝播",
+              "TGW同士のピアリング経路は静的に指定。Cloud WANとの接続形態とは別。"
+            ],
+            [
+              "重複IPv4範囲は絶対に接続できない",
+              "通常の経路共有では区別できないが、条件を満たせばTGWの1:1 NATを使える。"
+            ],
+            [
+              "appliance modeを有効にすれば検査も実施する",
+              "経路の往復を揃えるための機能。実際の検査は構成した装置とポリシーが担当。"
+            ],
+            [
+              "Multipathが有効なら相手リージョンのアプリも復旧する",
+              "対象のリージョン間経路を保護するだけ。アプリ・データ・DNSは別途設計する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "通常はアタッチメントの関連付けで入口の経路表を選び、伝播でその接続への経路を表に載せる。",
+    "AWSは中継を管理し、利用者はどこに経路が見えるか、往復、通信の許可を設計する。"
+  ],
+  "memorization": [
+    "関連付けと伝播：通常の関連付けは入口から引く表一つ。伝播は、その接続への経路を複数の表に載せられる。既定の関連付け・伝播では意図せず範囲が広がることがある。",
+    "VPC内のルート：接続したAZのサブネットにTGWの接続口を置く。送信元のサブネット経路表に対象宛先へのTGW経路を加え、復路も用意する。",
+    "経路の優先：最も具体的な宛先範囲が先。同じ範囲で静的経路と伝播経路が競合すれば静的経路が優先する。",
+    "TGW同士のピアリング：同一・別リージョンで可能。ピアリング経由のTGWルートは静的に設定。ピアリングが経路をBGPで交換するわけではない。",
+    "VPCの複数アカウント：AWS Resource Access Manager（RAM）でTGWを共有できる。VPC接続の申請・承諾と、その後の経路・データ権限は別。",
+    "セキュリティグループ参照：別VPCのグループを使うTGW経由の参照は対応条件があり、受信ルールに限定。検査VPCでGWLBやNetwork Firewallを経由する構成では使えない場合がある。",
+    "名前解決：TGWで通信可能でも、Route 53のプライベートホストゾーンの関連付けやVPC Resolverの転送が自動で広がるわけではない。"
+  ],
+  "comparisons": [
+    "AWS Transit Gateway：リージョン内で多数のVPC・拠点を結び、経路をグループごとに制御したい。：アタッチメントとデータ処理等の料金。経路表の関連付け・伝播・静的経路を管理。",
+    "AWS Cloud WAN：複数リージョンや拠点を中央ポリシーとセグメントで統制したい。：リージョンごとのコアエッジ等の料金。既存TGWとの相互接続を移行時に比較。",
+    "VPCピアリング：少数VPCを直接接続する。：A-BとB-Cを接続してもAからB経由でCに通信できない。接続数と経路管理に注意。",
+    "AWS PrivateLink / Amazon VPC Lattice：サービスやリソースだけを別のVPC・アカウントへ公開する。：一般経路を共有しない。エンドポイントやサービス単位の運用・料金を比較。"
+  ],
+  "cases": [
+    "本番・開発の表を分離し、共有基盤への承認済みの経路を検査する。",
+    "買収先のアドレスが重複するなら、対応アタッチメントのIPv4 1:1 NATと変換後の経路を用意。"
+  ],
+  "pitfalls": [
+    "伝播を有効にするとその接続から参照する表も変わる：関連付けは入口で引く表。伝播は他の接続が宛先へ到達できるように表へ経路を載せる機能。",
+    "ピアリングで経路が自動的に反対側へ伝播：TGW同士のピアリング経路は静的に指定。Cloud WANとの接続形態とは別。",
+    "重複IPv4範囲は絶対に接続できない：通常の経路共有では区別できないが、条件を満たせばTGWの1:1 NATを使える。",
+    "appliance modeを有効にすれば検査も実施する：経路の往復を揃えるための機能。実際の検査は構成した装置とポリシーが担当。",
+    "Multipathが有効なら相手リージョンのアプリも復旧する：対象のリージョン間経路を保護するだけ。アプリ・データ・DNSは別途設計する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S02/tgw-inspection.svg",
+      "alt": "開発VPCからTransit Gatewayに入り、ネットワーク機能アタッチメントでNetwork Firewallを経由し、Transit Gatewayへ戻って共通基盤VPCへ到達する。",
+      "caption": "往路の論理図。検査機能を経由した後にも経路選択がある。復路と禁止経路も検証する。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit Gatewayのルーティング",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit Gatewayの作成・既定経路表",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/create-tgw.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "経路表の関連付けと伝播",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCアタッチメント",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TGWと別アカウントへの共有",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ピアリング",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-peering.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ポリシーベースルーティング",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-policy-tables.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "1:1 NATの仕様",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "1:1 NATの動作",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "1:1 NATのルート",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-routing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ネットワーク機能アタッチメント",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ネットワーク機能への経路",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/route-traffic-nf-attachment.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLB統合の提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multipath Resilience",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/enable-multipath-resilience-tgw.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multipath Resilience SLA",
+      "url": "https://aws.amazon.com/vpc/features/vpc-multipath-resilience/sla/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit Gatewayの料金",
+      "url": "https://aws.amazon.com/transit-gateway/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC接続方式の比較",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/transit-vpc-solution.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
