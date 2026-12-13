@@ -2431,6 +2431,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-71",
+      "task": "5.1",
+      "stem": "会計システムのStep Functions Standardワークフローは、請求書の発行を記録してから、外部の送信サービスへ通知を依頼する。発行の状態は成功として記録されたが、通知は送信サービスの権限拒否で失敗した。権限を直した後、元の実行履歴と入力を維持し、発行済みの処理を繰り返さず通知から続けたい。対象の実行は失敗終了から1時間未満で、履歴数など再実行の条件も満たす。どの手順が適切か。",
+      "options": [
+        "元の実行を再開（redrive）する。元の入力と成功済み状態を保持し、通知の失敗箇所から続ける。",
+        "元と同じ入力でワークフローを新規実行する。実行名を変え、失敗した通知サービスの権限を修正しておく。",
+        "通知タスクにRetryを追加した定義をデプロイする。失敗済みの実行を新規実行せず待つ。",
+        "通知タスクだけの別ワークフローを元の入力で開始する。新しい実行の記録を元の実行IDで検索できるようにする。"
+      ],
+      "rationales": [
+        "Standardの適格な実行はredriveでき、成功済みの状態は再実行せず失敗箇所から継続する。同じ実行の履歴に追記される。",
+        "新規実行では同じ入力でも最初から走るので、発行済みの状態を飛ばさず、履歴も別になる。",
+        "定義変更やRetryの追加だけで終了済み実行が動き出すことはない。",
+        "発行処理は再実行しないが、通知の完了は別実行の履歴に残り、元の実行は失敗状態のまま。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "An accounting system's Step Functions Standard workflow records invoice issuance before requesting delivery through an external notification service. The issuance state succeeded, but notification failed because the service denied permissions. After repairing permissions, the team must continue from notification without repeating issuance and retain the original execution history and input. The execution failed less than an hour ago and meets redrive eligibility, including the history size limits. Which procedure meets these requirements?",
+        "options": [
+          "Redrive the execution. Keep its original input and successful states, and continue from the failed notification.",
+          "Start a new workflow execution with the same input. Use a different execution name after repairing the notification permissions.",
+          "Deploy a definition that adds Retry to the notification task. Wait on the failed execution without starting a new one.",
+          "Start a separate workflow containing only the notification task with the original input. Make its records searchable by the original execution ID."
+        ],
+        "rationales": [
+          "An eligible Standard execution can be redriven from the failed step without rerunning successful states. Its execution history is extended.",
+          "Even with the same input, a new execution starts from the beginning, does not skip the issuance state, and has separate history.",
+          "Updating the definition or adding Retry does not restart a terminated execution.",
+          "Issuance does not run again, but completion of notification belongs to a separate execution and the original remains failed."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Step Functions Standardの失敗箇所からの再開",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RedriveExecution APIと実行履歴",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_RedriveExecution.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
