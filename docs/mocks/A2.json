@@ -3751,6 +3751,256 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-27",
+      "task": "2.2",
+      "stem": "企業は長期配布するインストーラーのハッシュ（ファイル内容から求める照合値）を記載した短い目録に署名する。将来の量子計算機を考慮し、暗号化は不要だが、利用者は信頼できる経路で得た検証情報を使ってオフラインで署名を確認したい。署名用の秘密情報は配布せず、対応ライブラリは導入済みである。AWS KMSで使う方式はどれか。",
+      "options": [
+        "KMSのML-DSA署名キーで目録に署名し、信頼済みの公開鍵で利用者が検証する。",
+        "より長いRSA鍵で目録に署名し、信頼済みの公開鍵で量子耐性のある署名として検証する。",
+        "KMS HMACで目録の認証コードを作り、利用者に同じ秘密鍵を渡して照合する。",
+        "KMSの対称暗号化で目録を暗号化し、利用者が同じ鍵材料で復号できれば配布元を信頼する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ML-DSA は耐量子の署名方式。署名の秘密鍵は外に出さず、検証には公開鍵を使用できる。",
+        "RSA の鍵長を増やすだけでは耐量子署名方式に切り替えたことにはならない。",
+        "HMAC は公開鍵だけで検証する方式ではない。同じ秘密を配ると検証側も認証コードを生成できる。",
+        "暗号化は署名とは目的が違い、秘密の鍵材料も配らない条件に反する。"
+      ],
+      "en": {
+        "stem": "A company signs a short manifest containing the hash of a long-lived installer. It wants to account for future quantum computers. Encryption is not needed, but users must verify the signature offline using verification information obtained through a trusted channel. Do not distribute any signing secrets. Compatible libraries are deployed. Which AWS KMS approach meets these requirements?",
+        "options": [
+          "Sign the manifest with an ML-DSA KMS signing key and have users verify it with a trusted public key.",
+          "Sign the manifest with a longer RSA key and verify it with a trusted public key as a quantum-resistant signature.",
+          "Make a manifest authentication code with KMS HMAC and give users the same secret key to check it.",
+          "Encrypt the manifest with a symmetric KMS encryption key and trust its publisher if users can decrypt with that same key material."
+        ],
+        "rationales": [
+          "ML-DSA is a post-quantum signature scheme. Verification uses the public key and does not require distributing the private key.",
+          "Increasing RSA key size does not make it a post-quantum signature scheme.",
+          "HMAC is not public-key verification. Distributing the shared secret also empowers recipients to generate authentication codes.",
+          "Encryption serves a different goal and distributing secret key material violates the requirements."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Key spec reference",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/symm-asymm-choose-key-spec.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS のオフライン検証",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/offline-operations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-61",
+      "task": "5.1",
+      "stem": "ネットワークチームは二つのリージョンで、組織単位（OU）配下のすべてのアカウントに同じ CloudFormation の監査リソースを配布する。新規アカウントにも自動導入し、部門再編で OU から外れたときは既存リソースを残したい。どの構成が適切か。",
+      "options": [
+        "自己管理型StackSetsにアカウントを登録し、OUの加入・除外に合わせて宛先が自動更新されるとみなす。",
+        "サービス管理型StackSetsでOUと両リージョンを指定し、自動デプロイと除外時のスタック保持を有効にする。",
+        "各アカウントにスタックを手作業で配備し、追加されたアカウントは登録作業の後で対応する。",
+        "管理側にネストしたスタックを作り、そのスタックに対象OUとリージョンを暗黙に引き継がせる。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "OU の加入・離脱と連動する自動デプロイはサービス管理型の権限を使う。",
+        "新規加入で作成し、除外後も既存リソースを維持できる。保持したスタックは元の StackSet の管理から外れる。",
+        "新規移動時に自動導入しない。",
+        "ネストはテンプレートの分割であり、複数アカウントへの展開対象指定ではない。"
+      ],
+      "en": {
+        "stem": "A network team distributes identical CloudFormation audit resources to every account in an OU in two Regions. New accounts must receive them automatically, and existing resources must be retained if an account leaves the OU during restructuring. Which approach fits?",
+        "options": [
+          "Register accounts in self-managed StackSets and assume the target list adapts automatically to OU additions and removals.",
+          "Target the OU and both Regions with service-managed StackSets, enabling automatic deployment and stack retention on removal.",
+          "Deploy stacks manually in each account and handle new accounts after a registration step.",
+          "Create nested stacks in a central account and rely on the stacks to inherit the target OU and Regions implicitly."
+        ],
+        "rationales": [
+          "OU-triggered automatic deployment uses service-managed permissions.",
+          "Accounts joining the OU get the stacks automatically, and retained stacks remain after removal but are no longer managed by that StackSet.",
+          "This does not automatically deploy to new accounts.",
+          "Nesting structures templates; it does not target multiple accounts and Regions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation — StackSets automatic deployments",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-44",
+      "task": "3.2",
+      "stem": "検査会社の S3 バケットには、別リージョンにも保管すべき新しい承認済み報告書と、一時的な中間画像が混在している。承認済み報告書は決まった名前の先頭部分を持ち、既存分は別工程で対応済みだ。新規の承認済み報告書だけを自動複製し、余分なリージョン間転送と保存の費用を避けるにはどうするか。",
+      "options": [
+        "S3 Lifecycleを承認済みの接頭辞に適用し、その新しい報告書を別リージョンへ移行する。",
+        "S3の同一リージョンレプリケーションに接頭辞を設定し、別リージョンの宛先を選ぶ。",
+        "すべてをクロスリージョンで複製し、不要な画像だけを宛先のライフサイクルで後から消す。",
+        "両バケットのバージョニングを有効にし、指定の接頭辞に絞ってクロスリージョンで複製する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ストレージクラスの切り替えと別リージョンへの複製は異なる。",
+        "宛先が別リージョンならクロスリージョンレプリケーションを使う。",
+        "後から削除しても一時画像の複製時の転送・リクエストを避けられない。",
+        "複製対象を保存した時点で選べるため、中間画像の転送と保存を生じさせない。"
+      ],
+      "en": {
+        "stem": "An inspection company has an S3 bucket containing new approved reports that require a copy in another Region and temporary intermediate images. Approved reports use a distinct key prefix; historical reports were handled already. Which option automatically replicates only new approved reports and avoids unnecessary cross-Region transfer and storage?",
+        "options": [
+          "Apply an S3 Lifecycle rule to the approved prefix and transition new reports into the other Region.",
+          "Configure a prefix for S3 Same-Region Replication and select a destination in another Region.",
+          "Replicate everything across Regions and let Lifecycle later delete transient images at the destination.",
+          "Enable versioning on both buckets and configure Cross-Region Replication for the specified prefix only."
+        ],
+        "rationales": [
+          "Changing storage class is not replication to another Region.",
+          "A destination in a different Region requires Cross-Region Replication.",
+          "Deleting later does not avoid transfer and replication requests for temporary images.",
+          "Target selection is made before replication, avoiding transfer and storage for excluded images."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Replication criteria",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 — Replication configuration",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-add-config.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-37",
+      "task": "2.5",
+      "stem": "社内エージェントが外部のチケットサービスから、サインインした社員本人が読める案件だけを取得する。外部サービスは利用者が同意する OAuth の委任を提供する。社員全員で同じ管理者キーは共有せず、外部サービスの認証情報はモデルへの指示文に含めない。どの方式が最も適切か。",
+      "options": [
+        "外部案件を一つの索引へ取り込み、社員が検索した結果の権限制御は外部サービスに任せない。",
+        "従業員別のOAuthアクセストークンを取得し、モデルの指示文に渡して外部APIの認証に使う。",
+        "外部サービスの共通管理キーをツールに渡し、モデルの指示で閲覧範囲だけを制限する。",
+        "AgentCore Identityで本人のOAuth委任を使い、認証情報はモデルに渡さずツールに限って使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "本人が閲覧できる案件だけという条件を満たさない。",
+        "モデル入力に外部認証情報を含めない要件に反し、トークンの露出につながる。",
+        "外部サービスが本人権限を強制できず、管理キーの共有と過大な権限になる。",
+        "外部サービス自身がユーザーごとの権限を判定できる。エージェント側の認証情報取得をモデルの文章生成と分離できる。"
+      ],
+      "en": {
+        "stem": "An internal agent retrieves only tickets that the signed-in employee is allowed to view in an external ticketing service. The service supports OAuth delegation with user consent. Employees must not share an administrator key, and external credentials must not be included in prompts. Which approach is most appropriate?",
+        "options": [
+          "Ingest all external tickets into one index and do not enforce per-user permissions from the external service on search results.",
+          "Obtain an employee-specific OAuth access token and put it in model instructions for external API authentication.",
+          "Give the tool a shared external administrator key and restrict ticket visibility only through model instructions.",
+          "Use employee-delegated OAuth with AgentCore Identity and keep credentials in the tool layer, outside model input."
+        ],
+        "rationales": [
+          "The index would not enforce the signed-in user's entitlement to individual tickets.",
+          "This puts external credentials into model input and may expose the token.",
+          "The external service cannot enforce individual access, and the shared administrator key grants excess privilege.",
+          "The external service enforces per-user permissions, and credential retrieval remains separate from model text generation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore — Identity",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/identity.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Gateway の外向き認証",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-outbound-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-23",
+      "task": "2.1",
+      "stem": "同じ EKS クラスターの Linux EC2 ノード上に、請求処理と公開サイトの二つのアプリがある。請求の Pod（コンテナを置く単位）だけが S3 の請求書を読み取る。Identity 管理部門の方針でクラスターごとに IAM の OIDC プロバイダーを作れず、アプリにアクセスキーも置けない。ノードの認証情報へのアクセスは制限できる。どうすべきか。",
+      "options": [
+        "Pod Identity Agentを用意して請求用サービスアカウントにだけロールを関連付け、ノード認証情報は制限する。",
+        "ノードロールに請求書のS3読み取りを追加し、同じノードのアプリは共通の認証情報でアクセスする。",
+        "請求用IAMユーザーのアクセスキーをKubernetes Secretに保存し、請求用Podだけに渡す。",
+        "IRSAで請求用サービスアカウントにロールを与え、クラスター用OIDCプロバイダーをIAMへ登録する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "Pod Identity はクラスターごとの IAM OIDC プロバイダーを使わない。指定されたサービスアカウントに IAM ロールの短期認証情報を渡せる。",
+        "ノード単位の権限になるため、請求の Pod だけへの許可にならない。",
+        "アプリに長期アクセスキーを置かない要件に反する。",
+        "Pod ごとの制御はできるが、クラスターごとの IAM OIDC プロバイダーを作れない条件に反する。"
+      ],
+      "en": {
+        "stem": "Billing and a public website run as applications on Linux EC2 nodes in the same EKS cluster. Only billing pods may read invoices in S3. Identity policy prohibits an IAM OIDC provider per cluster and prohibits access keys in applications. Access to node credentials can be restricted. What should the team do?",
+        "options": [
+          "Deploy the Pod Identity Agent, associate a role only with the billing service account, and restrict access to node credentials.",
+          "Add invoice reads to the node role and let applications on that node access S3 using the shared node credentials.",
+          "Store a billing IAM user's access keys in a Kubernetes Secret and inject them only into billing Pods.",
+          "Use IRSA for the billing service account and register an IAM OIDC provider for the cluster."
+        ],
+        "rationales": [
+          "Pod Identity does not require a per-cluster IAM OIDC provider. It supplies temporary IAM role credentials to the associated service account.",
+          "This grants at node scope rather than restricting access to billing pods.",
+          "This violates the prohibition on storing access keys for applications.",
+          "This can scope credentials to pods but requires the prohibited per-cluster IAM OIDC provider."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS — Pod Identity",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
