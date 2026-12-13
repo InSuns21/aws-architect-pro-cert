@@ -4,71 +4,366 @@
   "flashcards": [
     {
       "id": "02-F01",
-      "prompt": "SQS FIFOの順序保証の単位は？",
-      "answer": "同一Message Group ID内。",
-      "distinction": "キュー全体で全メッセージの順序を保証するとは限らない。",
+      "prompt": "注文IDごとの処理順は守りたいが、異なる注文は並行処理したい。SQS FIFOで順序を保証する単位は何か。",
+      "answer": "同じ MessageGroupId 内。",
+      "distinction": "注文IDをグループIDにする。全注文に同じIDを割り当てると異なる注文まで直列化する。",
       "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
       "sources": [
         {
-          "title": "FIFO delivery logic",
+          "title": "Amazon SQS：FIFOキューの配信ロジック",
           "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html",
           "checked": "2026-12-13"
         }
-      ],
-      "serviceIds": [
-        "S20"
       ]
     },
     {
       "id": "02-F02",
-      "prompt": "SQS Standardの配送モデルは？",
-      "answer": "少なくとも1回（at-least-once）。",
-      "distinction": "重複や順序逆転に備える。",
+      "prompt": "注文イベントを送るSNSの購読先にSQS標準キューを使う。キューの配信モデルとして、同じ注文が再び届く前提で設計すべきか。",
+      "answer": "はい。標準キューは少なくとも1回の配信で、重複し得る。",
+      "distinction": "購読先を分けるのは障害隔離のためであり、個々のキューで重複しなくなるわけではない。",
       "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
       "sources": [
         {
-          "title": "Standard queues",
+          "title": "Amazon SQS：標準キュー",
           "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html",
           "checked": "2026-12-13"
         }
-      ],
-      "serviceIds": [
-        "S20"
       ]
     },
     {
       "id": "02-F03",
-      "prompt": "複数の処理系が同じイベントを独立して処理する構成は？",
-      "answer": "SNS + 購読者ごとのSQSキュー。",
-      "distinction": "1つの共有SQSキューでは競合消費となる。",
+      "prompt": "在庫・配送の両方にすべての注文を渡し、配送担当の停止時も在庫処理を続けたい。キューはどう配置するか。",
+      "answer": "SNSトピックを1つ作り、処理系ごとに専用SQSキューを購読させる。",
+      "distinction": "1つのSQSキューを2処理系で共有するとメッセージを競合消費し、両者に同じ注文を配る構成にはならない。",
       "task": "1.1",
+      "serviceIds": [
+        "S21",
+        "S20"
+      ],
       "sources": [
         {
-          "title": "SNS fanout",
-          "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
+          "title": "Amazon SNS：SQSをトピックにサブスクライブ",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
           "checked": "2026-12-13"
         }
-      ],
-      "serviceIds": [
-        "S20",
-        "S21"
       ]
     },
     {
       "id": "02-F04",
-      "prompt": "SQSで処理失敗が続くメッセージを隔離する機能は？",
-      "answer": "Dead-letter queue（DLQ）。",
-      "distinction": "リドライブポリシーで最大受信回数を設定する。",
+      "prompt": "注文の処理が繰り返し失敗する。一定の受信回数を超えるものを通常処理から隔離するには何を設定するか。",
+      "answer": "送信元キューのリドライブポリシーに、DLQと maxReceiveCount を指定する。",
+      "distinction": "可視性タイムアウトは一時的にメッセージを隠すだけで、失敗メッセージの隔離ルールではない。",
       "task": "1.1",
-      "sources": [
-        {
-          "title": "SQS dead-letter queues",
-          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
-          "checked": "2026-12-13"
-        }
-      ],
       "serviceIds": [
         "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：デッドレターキュー",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon SQS：可視性タイムアウト",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F05",
+      "prompt": "特定のSNSトピックからだけ、購読先のSQSキューへメッセージを送信できるようにする。キュー側の許可に必要な絞り込みは何か。",
+      "answer": "キューポリシーでSNSに sqs:SendMessage を許可し、aws:SourceArn を対象トピックのARNに限定する。",
+      "distinction": "SNSに購読設定を作るだけでなく、SQS側でも配送元を許可する。送信元トピック以外のSNS呼び出しまで広く許可しない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20",
+        "S21"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SNS：SQSをトピックにサブスクライブ",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F06",
+      "prompt": "注文の初回送信が成功したか分からず、送信者がSQS FIFOに同じ MessageDeduplicationId で再送する。キュー側で送信重複を除く期間は何分か。",
+      "answer": "5分。",
+      "distinction": "この期間を越える送信再試行や、受信後に副作用が起きて削除に失敗した場合まで、業務上の重複実行を防ぐものではない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：FIFOキューの用語",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-key-terms.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon SQS：FIFOキューの配信ロジック",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F07",
+      "prompt": "SQS FIFOでコンテンツベース重複排除を有効にした。本文が同じでメッセージ属性だけが異なり、明示的な重複排除IDは指定しない。同じ重複排除IDになるか。",
+      "answer": "なる。自動生成IDのハッシュ対象は本文であり、メッセージ属性を含めない。",
+      "distinction": "属性の違いを新しいイベントとして区別したいなら、業務イベントごとに異なるIDを設計して明示的に渡す。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：FIFOキューの用語",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-key-terms.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F08",
+      "prompt": "SQSから受信した後、処理完了前に可視性タイムアウトが切れ、メッセージも削除していない。そのメッセージはどうなるか。",
+      "answer": "再び受信可能になり、別ワーカーが取得し得る。",
+      "distinction": "タイムアウトはメッセージの有効期限ではなく、一時的な不可視期間。処理完了後に削除し、再配信に備えて冪等にする。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：可視性タイムアウト",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F09",
+      "prompt": "SQSワーカーの処理は通常すぐ終わるが、時々長引くことが分かる。キュー全体の設定を変えず、処理中の1件の不可視期間を延ばすAPIは何か。",
+      "answer": "ChangeMessageVisibility。",
+      "distinction": "処理中のメッセージにだけ使える。延長を繰り返しても受信時からの最大可視性時間はリセットされない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：可視性タイムアウト",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F10",
+      "prompt": "障害原因の修正後、大量のDLQメッセージを本来のキューに戻す。後続処理を再び過負荷にしないため、リドライブはどの速度で開始するか。",
+      "answer": "カスタム最大速度を低めに設定し、処理状況を見て上げる。",
+      "distinction": "修復したことと、滞留分を一度に処理できることは別。戻したイベントは通常処理の新規イベントと競合し得る。",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon SQS：DLQリドライブの設定",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F11",
+      "prompt": "アカウントAのEventBridgeルールで、Bのイベントバスへイベントを送る。受信側で送信を許可するのは何のポリシーか。",
+      "answer": "Bのイベントバスのリソースベースポリシー。",
+      "distinction": "受信側の許可に加えて、送信側にもターゲットへの送信権限が必要。BのIAMロールをAのルールに直接割り当てる話ではない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "Amazon EventBridge：アカウント間のイベント送受信",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon EventBridge：ターゲット送信に使うIAMロール",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-events-iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F12",
+      "prompt": "新規EventBridgeルールのターゲットを別アカウントのイベントバスにする。送信側の実行ロールへ付与するアクションは何か。",
+      "answer": "ターゲットのイベントバスに対する events:PutEvents。",
+      "distinction": "ロールの引き受けをEventBridgeに許可する。受信バスが送信元を許可するポリシーも別に必要。",
+      "task": "1.1",
+      "serviceIds": [
+        "S22",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Amazon EventBridge：アカウント間のイベント送受信",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon EventBridge：ターゲット送信に使うIAMロール",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-events-iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F13",
+      "prompt": "EventBridgeでAから受信したBが、受け取ったイベントをルールでCのイベントバスへそのまま再転送できるか。",
+      "answer": "できない。受信したクロスアカウントイベントの第三アカウントへのルール再転送は制限される。",
+      "distinction": "Bの受信権限を追加するだけでは直らない。AからCにも直接送るなど、転送経路を見直す。",
+      "task": "1.1",
+      "serviceIds": [
+        "S22"
+      ],
+      "sources": [
+        {
+          "title": "Amazon EventBridge：アカウント間のイベント送受信",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F14",
+      "prompt": "Kinesisで特定の大口顧客の書き込みに偏りが出ている。Kinesisがパーティションキーをハッシュして選ぶものは何か。",
+      "answer": "レコードの書き込み先シャード。",
+      "distinction": "同じキーの過度な集中はシャード数を増やすだけでは分散しない場合がある。順序を守る単位を変えてよいか確認してからキー設計を見直す。",
+      "task": "1.1",
+      "serviceIds": [
+        "S32"
+      ],
+      "sources": [
+        {
+          "title": "Kinesis Data Streams：PutRecord",
+          "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecord.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F15",
+      "prompt": "Kinesisの新規コンシューマーを作り、保持されている過去レコードをシャードの先頭から再処理したい。開始位置は何を使うか。",
+      "answer": "TRIM_HORIZON。",
+      "distinction": "保持範囲内で最も古い位置から読む。新着を待つ LATEST や、既に保持期限を過ぎたレコードを復元する設定ではない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S32"
+      ],
+      "sources": [
+        {
+          "title": "Kinesis Data Streams：GetShardIterator",
+          "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_GetShardIterator.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F16",
+      "prompt": "複数のKinesisコンシューマーが同じシャードの共有読み出し帯域を奪い合っている。コンシューマーごとに読み出し帯域を確保する機能は何か。",
+      "answer": "Enhanced Fan-Out。",
+      "distinction": "共有読み出しのコンシューマーを増やすだけでは競合は解消しない。拡張ファンアウトの追加料金と読み出し要件を比較する。",
+      "task": "1.1",
+      "serviceIds": [
+        "S32"
+      ],
+      "sources": [
+        {
+          "title": "Amazon Kinesis：専用スループットの拡張ファンアウト",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F17",
+      "prompt": "同じ注文のイベントが2ワーカーに届いた。DynamoDBに注文IDを主キーとして、同じ注文を新規作成で上書きしないための書き込み条件は何か。",
+      "answer": "条件付き PutItem で、同じ主キーの項目が存在しないことを要求する。",
+      "distinction": "先に読み取ってから無条件で書くと同時処理で競合する。この条件はDynamoDB上の作成を守るもので、別サービスで行う副作用まで自動で守らない。",
+      "task": "1.1",
+      "serviceIds": [
+        "S30",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "Amazon DynamoDB：条件式の例",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F18",
+      "prompt": "RDBの注文更新とイベント送信を別々に実行すると、片方だけ失敗して状態が食い違う。注文更新と同じDBトランザクションに何を書き込むか。",
+      "answer": "送るべきイベントをアウトボックス表に書き込む。",
+      "distinction": "確定したアウトボックスを後続処理が配送し、送信失敗を再試行できるようにする。再配送され得るので、受信側の冪等性は別に確保する。",
+      "task": "1.1",
+      "serviceIds": [
+        "S28",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "AWS Prescriptive Guidance：Transactional outbox",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F19",
+      "prompt": "一時障害の後、全ワーカーが同じ間隔で再試行し、下流に処理が集中する。再試行時刻の同期を崩すには何を加えるか。",
+      "answer": "指数バックオフにジッター（待機時間のばらつき）を加える。",
+      "distinction": "指数バックオフだけでは同時に失敗したワーカーが同時に再試行し得る。再試行回数にも上限を設け、永続的な入力エラーは繰り返さない。",
+      "task": "5.4",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "AWS Well-Architected：再試行回数の制御",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp03.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-F20",
+      "prompt": "LambdaがSQS FIFOのメッセージを処理し、部分バッチ応答を有効にしている。最初の失敗で処理を止めたとき、batchItemFailures に何を返すか。",
+      "answer": "失敗したメッセージと、まだ処理していないメッセージの両方のID。",
+      "distinction": "失敗分のみを返すと未処理分を成功扱いする。FIFOで順序を保つため、最初の失敗以降を処理せず報告する。",
+      "task": "1.1",
+      "serviceIds": [
+        "S15",
+        "S20"
+      ],
+      "sources": [
+        {
+          "title": "AWS Lambda：SQSイベントソースのエラー処理",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+          "checked": "2026-12-13"
+        }
       ]
     }
   ]
