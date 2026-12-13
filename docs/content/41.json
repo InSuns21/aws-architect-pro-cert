@@ -1,0 +1,595 @@
+{
+  "id": "41",
+  "status": "complete",
+  "summary": "安全な配備、構成統制、分散計測、利用者品質、容量と修復、AI評価をつなぎ、異常時の判断と運用範囲を設計します。",
+  "sections": [
+    {
+      "title": "1. CodeCommit・CodePipeline：変更、検査、署名、配備を区別",
+      "body": "CIは変更をたびたび作り直して試す工程、CDは検証済みの成果物を配備に運ぶ工程です。DevSecOpsはその流れに検査と承認を組み込み、後から確認できるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "部品",
+              "担当すること"
+            ],
+            [
+              "CodeCommit、CodePipeline、CodeBuild、CodeDeploy",
+              "CodeCommitはGitの保存先、CodePipelineは工程の調整、CodeBuildは構築と検査、CodeDeployは対応する実行先への配備。CodeCommitは2025年11月25日から新規利用が再開。"
+            ],
+            [
+              "ECRとAmazon Inspector",
+              "ECRはイメージを保存する。拡張スキャンではInspectorが対象とするOS・言語パッケージを評価する。スキャン頻度、未評価、更新後の検出を考慮する。"
+            ],
+            [
+              "AWS Signerと署名検証",
+              "署名は対象成果物が改変されていないことや署名者の確認に使う。署名済みというだけでは脆弱性が無いとは言えず、配備側の署名検証と許可規則も必要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "本番には検査した同じイメージだけを送る",
+          "items": [
+            "一度構築し、内容の識別子であるダイジェストを追跡する。検査結果と署名が同じイメージのダイジェストに紐づくことを確かめる。",
+            "脆弱性の基準と承認を独立に設定し、信頼するSignerの署名を配備時にも検証する。変更可能なタグだけを根拠に許可しない。",
+            "対象チームの例外は期限と責任者を残す。後から新しい脆弱性が判明した場合は再評価し、既に稼働中の版も更新する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "署名はスキャンでも自動許可でもない",
+          "text": "署名されていても中身は安全とは限りません。スキャン、署名、実行先の許可、再評価をそれぞれ検証します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ECR拡張スキャン＋署名＋配備時検証",
+          "由来と安全性を別々に確認",
+          "スキャン対象、署名者の規則、検証が必要",
+          "再評価と例外・配備ポリシーを管理",
+          "試作の検査のみで配備を扱わない"
+        ],
+        [
+          "構築時だけスキャン",
+          "早いフィードバックが欲しい",
+          "配備時まで同じ内容かは別",
+          "CIルールと修正",
+          "実行先で出所を強制したい"
+        ]
+      ]
+    },
+    {
+      "title": "2. Hooks・Aspects・StackSets：点検する時点と範囲を分ける",
+      "body": "IaCは構成をコードで記述します。同じ規則でも、コードからテンプレートを作る時点、本番の配備前、稼働中では使える仕組みと効果が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "仕組み",
+              "いつ、何を行うか"
+            ],
+            [
+              "CDK Aspects",
+              "Constructのツリーを合成時に確認できる。CDK以外の変更やStage境界まで自動で対象になると考えない。"
+            ],
+            [
+              "CloudFormation Hooks",
+              "対象のCloudFormation操作の前に検証し、WARNなら継続、FAILなら拒否できる。CloudFormationを使わない操作にはそのまま適用されない。"
+            ],
+            [
+              "StackSets・Config・SCP",
+              "StackSetsは複数アカウント・地域にスタックを配る。Configルールは記録済み構成を評価し、修復の実行は別設定。SCPは権限の上限を定める。"
+            ],
+            [
+              "秘密の参照",
+              "AWS Secrets ManagerやSystems Manager Parameter Storeに秘密を置き、権限と参照先を分離する。CloudFormationのSecrets Manager動的参照は、値の更新だけで関連リソースを自動再適用しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "検証用OUから安全な構成を事業部へ広げる",
+          "items": [
+            "コードのAspectsで書き直しが安い段階にミスを検出し、既存ツールで生成したテンプレートにはHooks等で配備前の規則を適用する。",
+            "StackSetsで対象OUに検証から配布し、配備先の範囲、CloudFormation外の変更を許す権限、Config評価と修復手順を決める。",
+            "Secrets Managerの版やParameter Storeの利用方法を確認する。秘密をログ・テンプレートの値に埋め込まず、アプリの取得、再読込、切替を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "配備の拒否と、既存の逸脱を直すことは別",
+          "text": "Hooksが拒否しても既存資源は修復されません。実際の構成と期待した状態の差は検出し、承認・権限・影響範囲のある手順で直します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CDK Aspects＋CloudFormation Hooks",
+          "合成時と配備直前の規則確認",
+          "StageとCloudFormation経路に依存",
+          "規則の例外とテストを管理",
+          "既存構成を修復する必要"
+        ],
+        [
+          "StackSets＋Config",
+          "安全設定を多数配布し、稼働中も評価",
+          "評価・自動修復は別に構成",
+          "展開波、適用結果、アクセス権",
+          "単一アプリのコード検査だけ"
+        ]
+      ]
+    },
+    {
+      "title": "3. X-Ray・OpenTelemetry・Container Insights：原因の場所を絞る",
+      "body": "オブザーバビリティは、メトリクス、ログ、トレースを手掛かりに環境の状態を調べる考え方です。メトリクスは数値、ログは個別記録、トレースは処理が経由した区間のつながりです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "観点",
+              "配置する測定"
+            ],
+            [
+              "OpenTelemetryとX-Ray",
+              "OpenTelemetryは計測の仕様とツール、ADOTはAWS向け配布。各処理区間の同じトレース文脈を伝え、計測結果をX-Rayなどへ転送する。旧X-Ray SDK・デーモンは2026年2月25日からメンテナンスモード。"
+            ],
+            [
+              "ECS/EKS Container Insights",
+              "クラスター、サービス・タスクやPodなどのメトリクスを得る。利用構成で収集方法・拡張監視の粒度・料金が異なる。"
+            ],
+            [
+              "ログとの関連付け",
+              "リクエストIDやトレースIDを確認できるようにする。リクエスト本文や種類が極端に多いラベルを不用意に収集しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "決済の一部だけが遅くなった原因を診断する",
+          "items": [
+            "Container InsightsでPod・タスクの集中や再起動、CPU・メモリの不足を確認し、アプリのログと照合する。",
+            "処理先を跨ぐ遅延は、OpenTelemetryで文脈を引き渡してトレースする。既存SDKの移行中は識別子、サンプリング、権限の整合を検査する。",
+            "全件の詳細記録が費用・機密要件に合わなければ、必要な指標を常に取得し詳細は設計した割合と範囲で保持する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "数値の悪化を見ただけでは、どの呼び出しが詰まったか分からない",
+          "text": "タスクのリソース不足と外部依存の応答遅延は別です。稼働全体を数値で把握し、遅い要求の経路やログで原因を絞ります。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Container Insights",
+          "コンテナ運用の異常を粒度別に観測",
+          "個別呼び出しの因果関係ではない",
+          "指標・ログ量と収集設定",
+          "分散経路の時間だけが必要"
+        ],
+        [
+          "ADOT＋X-Ray",
+          "要求別の各処理区間を分析",
+          "計測と文脈伝達が必要",
+          "採取率、送信権限、量",
+          "CPU等の集計のみで足りる"
+        ]
+      ]
+    },
+    {
+      "title": "4. Synthetics・RUM・Application Signals：利用者とサービスを分けて測る",
+      "body": "どこで測るかによって見つかる問題が違います。Syntheticsは動作を定期的に模擬し、RUMは実際のブラウザー体験を測り、Application Signalsはアプリ運用側の依存と品質を調べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "方式",
+              "得られる証拠"
+            ],
+            [
+              "CloudWatch Synthetics",
+              "カナリアでURLや購入手順などを継続的に試す。利用者がいない時間でも測れるが、実利用者の多様な環境は再現し切れない。"
+            ],
+            [
+              "CloudWatch RUM",
+              "実ブラウザーのセッションから画面速度やエラーを測る。収集対象、割合、プライバシー、計測不能な利用者を考慮する。"
+            ],
+            [
+              "CloudWatch Application Signals",
+              "計測したアプリや依存ごとの応答、エラーなどを用いて、サービス品質指標（SLI）と目標（SLO）を追跡する。期間単位と要求単位を分ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "買い物の完了が一部端末で落ちる",
+          "items": [
+            "常時の失敗は代表シナリオのカナリアで検出し、端末種別・地域・画面固有の不調はRUMで検討する。テスト利用者に適切な権限だけ与える。",
+            "購入要求が時間内に成功した割合などをSLIにし、期間と目標を設定する。失敗予算の消費速度と当番通知を設計する。",
+            "調査では利用者側信号とアプリ側信号の時間を照合する。一方に異常が見えないときも、計測範囲や低頻度の利用環境を見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "定期テスト成功は全ユーザーの成功を意味しない",
+          "text": "固定した経路はあるブラウザーや時間帯に偏ります。実利用とサーバー側、どの観測に基づいた判断かを明確にします。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Synthetics＋RUM",
+          "常時の代表動作と実環境の差を調べる",
+          "対象ブラウザーとプライバシーに配慮",
+          "スクリプト、割合、レポートを管理",
+          "ブラウザーが無く内部APIだけ"
+        ],
+        [
+          "Application Signals＋SLO",
+          "アプリの応答・品質を継続運用",
+          "計測範囲と期間/要求の定義が必要",
+          "指標、閾値、当番通知",
+          "端末固有の問題だけを見たい"
+        ]
+      ]
+    },
+    {
+      "title": "5. Service Quotas・容量計画・段階的な自動復旧",
+      "body": "クォータはアカウントや地域などに適用される利用上限です。変更できる上限と、実際に用意できる物理的な容量を混同しないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "判断項目",
+              "設計時に見る情報"
+            ],
+            [
+              "Service Quotas",
+              "対象上限、使用量、適用される地域・アカウント、申請可能かを確認する。対応範囲では自動管理や通知が利用できるが、全上限を自動拡大しない。"
+            ],
+            [
+              "容量と検出",
+              "復旧先も含む必要数・成長幅、上限と現在使用量、供給制約を分ける。CloudWatchとEventBridgeなどで対応担当へ伝える。"
+            ],
+            [
+              "安全な運用自動化",
+              "Systems Manager Automationで対象資源、同時実行、許容エラーと担当の承認を定義する。停止後も進行中の操作を戻せるとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "イベント前に処理上限と障害復旧を準備する",
+          "items": [
+            "負荷見積りと現行クォータを比較し、不足なら早めに申請する。クォータ増加と必要な計算容量の確保・試験は分ける。",
+            "単純な過負荷に対しスケールと流量制御を比較し、自動復旧は想定エラーの場合だけ小規模に実行する。",
+            "失敗が連続する、進行中の復旧が多い等の場合を中止条件に含め、通知・手動介入・戻し方を定める。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "上限が上がっても障害時に希望容量が用意できるとは限らない",
+          "text": "回復を保証するには、想定するリージョン・時間帯で実行可能な構成を用意し、予備容量、代替構成、実測を組み合わせます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "クォータ使用量監視＋事前増枠",
+          "イベント前に利用上限を確認",
+          "承認と実容量は別",
+          "対応可否と試験を管理",
+          "容量不足の原因が上限ではない"
+        ],
+        [
+          "制限付きランブック",
+          "既知の異常を所定条件で修復",
+          "同時実行、停止、進行済みを考慮",
+          "監査、段階実行、承認",
+          "操作の影響を制限できない"
+        ]
+      ]
+    },
+    {
+      "title": "6. Bedrock Evaluationsとドリフト：安全な再試行と品質評価",
+      "body": "モデル品質のドリフトは、入力の分布や実際の品質が基準からずれていくことです。リリース前の評価、本番の監視、失敗時の再試行は別の設計です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "観点",
+              "計測・制御の例"
+            ],
+            [
+              "Bedrock Evaluations",
+              "代表シナリオ、参照回答、規準を定め、対応するモデル評価で人や評価モデルを使う。評価モデルの傾向や偏りを検証し、合否だけではなく誤りの種類を確認。"
+            ],
+            [
+              "本番のモデル・エージェント",
+              "Bedrockの推論遅延、スロットリング、エージェントの対応メトリクスと、サンプル品質の評価を分ける。レイテンシだけで品質は分からない。"
+            ],
+            [
+              "経時変化",
+              "同じ評価セット、入力分布、業務KPIや参照回答を比較する。SageMaker Model Monitorは公式に新規顧客受付停止、既存は継続可。新規では利用可能な監視方式を選ぶ。"
+            ],
+            [
+              "再試行と障害の隔離",
+              "指数バックオフとランダムな待ち（ジッター）、回数・全体時間制限を使う。持続エラーはサーキットブレーカーで呼出しを抑え、独立した容量枠で影響を局所化する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "新版の問い合わせエージェントで品質低下と過負荷を区別する",
+          "items": [
+            "本番前は代表質問と失敗例、参照回答、ツール実行後の業務結果を比較し、重要な結果は人でも確認する。",
+            "本番では遅延と拒否を計測し、同じ基準で少量の承認済み例を評価する。機密入力を無条件に収集しない。入力の偏りとモデル品質を別に見る。",
+            "一時的なエラーに限って再試行し、ツールが外部を書き換えるなら同じ依頼を重複実行しない仕組みを入れる。続く異常は利用部位を隔離する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "再試行を増やすだけでは信頼性は改善しない",
+          "text": "既に外部で成功した要求を再試行すると二重処理になり得ます。再試行の対象、期限、依頼IDと許可範囲を定めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "事前評価＋本番の品質と稼働監視",
+          "出力と運用の変化を別々に検出",
+          "代表例、基準、データ制約を明確に",
+          "評価・監視・版切替の運用",
+          "システムの稼働だけしか責任を持たない"
+        ],
+        [
+          "上限のある再試行＋遮断と隔離",
+          "過負荷の伝播を抑える",
+          "再実行安全性と止める条件",
+          "待ち時間、成功率、上限を監視",
+          "恒久エラーを無条件に再試行"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/41/verified-image-pipeline.svg",
+      "alt": "CodeCommitの変更からCodePipelineで構築を起動して成果物をECRへ保管する。同じダイジェストにInspectorの検査結果とSignerの署名を対応づけ、配備先で検証する。",
+      "caption": "署名とスキャンは別の証拠です。配備先まで検査した同一のダイジェストを維持します。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/41/three-observation-views.svg",
+      "alt": "定期カナリアからSynthetics、利用者のブラウザーからRUM、アプリの計測からApplication Signalsにそれぞれ観測情報を送り、CloudWatchで監視する。",
+      "caption": "定期試験、実環境、サービス内部の三つの信号を同じものとせず、利用できる範囲に応じて比較します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.1/5.2/5.3/5.4"
+    },
+    {
+      "title": "CodeCommitの履歴と新規受付",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/history.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "AWS CodePipelineとは",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "ECRの拡張スキャン",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "ECRのイメージ署名",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-signing.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "EKSの配備時イメージ署名検証",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/image-verification.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "CDK Aspects",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "CloudFormation Hooks",
+      "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-concepts.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "CloudFormation StackSetsの組織内配備",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-associate-stackset-with-org.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "CloudFormationでSecrets Managerの値を参照",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "CloudFormationのParameter Store SecureString参照",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-ssm-secure-strings.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "Configルールの修復",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/remediation.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "X-Ray SDKからOpenTelemetryへ",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "X-Ray SDKとデーモンのタイムライン",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "ECS拡張Container Insights",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Container-Insights-enhanced-observability-metrics-ECS.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "EKS拡張Container Insights",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Container-Insights-metrics-enhanced-EKS.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Syntheticsとカナリア",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch RUMの測定",
+      "url": "https://docs.aws.amazon.com/cloudwatchrum/latest/APIReference/Welcome.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Application SignalsのSLO",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Service Quotasの自動管理",
+      "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/automatic-management.html",
+      "checked": "2026-12-13",
+      "task": "5.4"
+    },
+    {
+      "title": "Systems Manager Automationの同時実行とエラーの制御",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+      "checked": "2026-12-13",
+      "task": "5.4"
+    },
+    {
+      "title": "Bedrockモデル評価の品質指標",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-metrics.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "Bedrockの人による評価データ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets-custom-human.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "Bedrockの推論運用指標",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Bedrock Agentsの運用指標",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-agents-cw-metrics.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "SageMaker Model Monitorの状態と適用範囲",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "再試行と指数バックオフ",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html",
+      "checked": "2026-12-13",
+      "task": "5.4"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "5.2/5.3"
+    }
+  ]
+}
