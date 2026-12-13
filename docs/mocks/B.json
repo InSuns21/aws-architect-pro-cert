@@ -2065,6 +2065,147 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-43",
+      "task": "3.2",
+      "stem": "調査会社は、3つのアベイラビリティーゾーン（AZ）の EC2 からインターネット上のデータ提供元へ継続的に大容量の接続を行う。現在は全AZが1つのゾーン型 NAT ゲートウェイを経由し、AWS請求ではAZ間転送費が大きい。外部接続とAZ障害時の他AZの継続を維持する。増やす時間料金よりAZ間転送費の削減が大きいことは確認済み。どの設計が適切か。",
+      "options": [
+        "すべての既定経路を S3 ゲートウェイエンドポイントへ送り、一般インターネットの提供元にも接続する。",
+        "各 AZ にゾーン型 NAT ゲートウェイを置き、各プライベートサブネットの既定経路を同じ AZ のものへ設定する。",
+        "パブリックIPのない EC2 の既定経路だけをインターネットゲートウェイに変更する。",
+        "NAT ゲートウェイを今の AZ の別サブネットへ移し、全 AZ が引き続き同じゲートウェイを使う。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "S3 のエンドポイントは任意の提供元へ出る経路にならない。",
+        "各AZの通信が別AZのNATを経由しなくなり、ゲートウェイ単位の時間料金と引き換えにAZ間転送と単一AZ依存を抑える。",
+        "プライベート IPv4 の EC2 のインターネット接続を確立するには他の設定が必要。既定経路だけで NAT の代わりにはならない。",
+        "同じAZに残るなら他AZからの転送と単一AZ依存を解消しない。"
+      ],
+      "en": {
+        "stem": "A research company continuously transfers large amounts of data from EC2 in three Availability Zones (AZs) to internet data providers. All zones currently route through one zonal NAT gateway, and inter-AZ transfer charges are significant. Preserve external access and continued service in other AZs during a zonal outage. The team has confirmed inter-AZ savings exceed the extra hourly charges. Which design is appropriate?",
+        "options": [
+          "Send all default traffic to an S3 gateway endpoint, including requests to arbitrary internet providers.",
+          "Deploy a zonal NAT gateway in each AZ. Route each private subnet's default traffic to the gateway in the same AZ.",
+          "Change only the default route for EC2 instances without public IP addresses to point to an internet gateway.",
+          "Move the single NAT gateway to another subnet in its current AZ and continue sharing it across all zones."
+        ],
+        "rationales": [
+          "The S3 endpoint is not a general internet egress path.",
+          "Traffic avoids crossing zones to reach NAT, reducing cross-zone transfer and zonal dependency in exchange for gateway hourly charges.",
+          "A default route alone is not a replacement for NAT for IPv4 instances without public addressing.",
+          "Keeping one gateway in one AZ does not eliminate other AZs' data transfer or single-zone dependency."
+        ]
+      },
+      "sources": [
+        {
+          "title": "NAT ゲートウェイの課金",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NAT とアベイラビリティーゾーン",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-44",
+      "task": "3.2",
+      "stem": "工場の高頻度 TCP 収集アプリを Network Load Balancer（NLB）で2つのAZに配置している。両AZのターゲットに十分な台数があり、クライアントが入る NLB ノードから別AZのターゲットへ送る通信が、AZ間転送費の大きな部分を占める。別AZのNLBノードに接続するクライアントも存在する。データ転送費を評価し、対象の通信を減らすにはどの施策が適切か。",
+      "options": [
+        "対象ターゲットグループのクロスゾーン負荷分散を無効にし、各AZの処理容量と正常性を検証する。クライアントからNLBまでのAZ間通信は別に測定する。",
+        "一方のAZのターゲットをすべて削除すれば、残るNLBノードとクライアントの通信は常に同一AZになるとみなす。",
+        "NLB のアイドルタイムアウトだけを長くし、通信のAZ境界が変わったとみなす。",
+        "クロスゾーン負荷分散を有効にし続ける。Application Load Balancer と同じように、NLBと対象間のクロスゾーン転送が無償になるとみなす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ターゲットへの経路は同一AZに寄るが、クライアントからNLBノードの経路まで自動で変えるわけではない。AZ単位の処理余力を確認する。",
+        "NLBノードまでのクライアント経路を変えるものではなく、複数AZの稼働も損なう。",
+        "接続時間の設定は、どのAZのターゲットを選ぶかを決めない。",
+        "NLB におけるAZ間経路の料金は ALB と同じ前提ではない。"
+      ],
+      "en": {
+        "stem": "A high-throughput TCP data collector uses a Network Load Balancer (NLB) in two AZs. Each AZ has sufficient targets. Traffic from the NLB node to targets in the other AZ makes up a large part of inter-AZ transfer charges. Some clients also connect to NLB nodes in a different AZ. Which action evaluates and reduces the targeted transfer cost?",
+        "options": [
+          "Disable cross-zone load balancing for the target group and validate capacity and health in each AZ. Measure client-to-NLB cross-zone traffic separately.",
+          "Delete all targets in one AZ and assume the remaining client-to-NLB connections will always be local to each client.",
+          "Increase only the NLB idle timeout and treat it as a change to AZ routing.",
+          "Leave cross-zone load balancing on and assume the NLB target path is free across AZs, as with an Application Load Balancer."
+        ],
+        "rationales": [
+          "Targets are selected locally, but this does not automatically change which load balancer nodes clients reach. Validate capacity per AZ.",
+          "This cannot ensure local client-to-node flows and reduces multi-AZ operation.",
+          "Connection timeout does not determine a target's AZ.",
+          "NLB inter-AZ traffic should not be costed using ALB assumptions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "NLB ターゲットグループのクロスゾーン設定",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS NLB の転送費最適化",
+          "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/optimizing-data-transfer-costs-when-using-aws-network-load-balancer/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-45",
+      "task": "3.3",
+      "stem": "多部門企業がアカウントを共用しており、費用の集計上は既存の登録済み Cost Category（費用を社内の分類へ対応付ける仕組み）の `BusinessUnit` で部門を判別している。部門の月予算を超えていなくても、平常と異なる増加を検出したら該当担当者に知らせたい。既存分類を再利用する。最も適切な方法はどれか。",
+      "options": [
+        "AWS Cost Explorer でグラフを一度表示し、担当者のアラート購読は作らない。",
+        "各部門で AWS Budgets に月額予算だけを設定し、超過予測をいつも平常からの逸脱と同一とみなす。",
+        "管理アカウントで BusinessUnit を対象にする AWS Cost Anomaly Detection のモニターを作り、検出結果を担当先につなぐアラート購読を構成する。",
+        "EC2 CPU 使用率の CloudWatch アラームを使い、全サービスの分類別費用の異常を判定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "集計結果は見られるが、自動の異常判定と通知は設定されない。",
+        "予算未達での急増と予算超過予測は別の条件であり、前者を直接判定しない。",
+        "モニターは費用の傾向から異常を検出し、分類単位で平常からの逸脱を通知できる。月間予算の到達とは別の判定。",
+        "EC2 の資源指標は、分類内で利用される全サービスの費用を代理しない。"
+      ],
+      "en": {
+        "stem": "Several departments share AWS accounts. The existing BusinessUnit cost category maps expenses to the departments' internal structure. Notify the responsible team if spending deviates from its normal pattern, even below the monthly department budget. Reuse the existing classification. What is MOST appropriate?",
+        "options": [
+          "View an AWS Cost Explorer chart once and do not configure alert subscriptions.",
+          "Create only monthly budgets and treat a forecast overrun as equivalent to unusual spend in every case.",
+          "In the management account, create an AWS Cost Anomaly Detection monitor for BusinessUnit and configure alert subscriptions that route findings to the responsible teams.",
+          "Use CloudWatch alarms on EC2 CPU utilization to represent anomalous category-level spending across all services."
+        ],
+        "rationales": [
+          "A chart does not set up automatic anomaly detection and notifications.",
+          "Budget overruns and unusual increases below budget are different conditions.",
+          "This detects deviations from normal patterns using the existing cost category. It does not depend on exceeding a monthly budget.",
+          "An EC2 resource metric is not a proxy for total classified service spend."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Cost Anomaly Detection の設定",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Cost Categories",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
