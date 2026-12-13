@@ -1,8 +1,10 @@
 {
   "id": "S21",
   "status": "complete",
-  "overview": "Amazon SNS は、トピックに発行したイベントを、それぞれの購読先へプッシュ配信するサービス。用途は同じイベントを複数の独立した処理系へ通知することと、購読条件に応じた配信先の選別。処理速度の差や長い停止を吸収したい購読先には専用SQSを置く。一つの仕事を競合するワーカーの誰かが処理するだけならSQS単独が自然。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
+  "overview": "Amazon SNS は、一度送った通知を複数の受け手へ非同期に届けるサービス。例えば注文確定を請求・出荷の両方に知らせる。通知を受けた各業務の完了までSNSが待つわけではない。まず送信元・トピック・購読・受信先のつながりを覚え、次に選別、失敗時の隔離、順序の条件を確認する。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
   "understanding": [
+    "基本用語：発行者（publisher）は通知の送信元。トピックは発行先になる名前付きの通信路。エンドポイントは受信先そのもの（例：SQSキュー）。購読（subscription）はトピックと特定の受信先を結びつける設定で、配信方式・フィルタ・配信不能時の隔離先などを定める。トピックのARNは送信先、購読のARNはその受信設定の識別子で、役割が異なる。",
+    "最初の1件を追う：注文アプリが注文確定メッセージをトピックへPublishする。SNSは確立済みの購読を調べ、条件に一致した請求用・出荷用キューへそれぞれプッシュする。各ワーカーは自分のSQSから取り出して処理し、結果を保存してから削除する。一つのSQSに二つのワーカーをつなぐだけでは、両方が同じ注文を受け取る同報にはならない。",
     "ファンアウトの単位：一度の発行を、許可された複数の購読へ分配する。業務の進捗や再試行を独立させるには、担当アプリごとにキューを置き、処理完了・滞留・消費失敗を各担当で管理する。Publish の成功はトピックが受理したことを示し、全購読先での配信完了・業務完了は示さない。",
     "フィルタの置き場：購読ごとに FilterPolicy を付けて、不要なイベントをコンシューマーへ送らない。発行側が小さなメッセージ属性を契約にできるなら MessageAttributes、既存JSONのイベント種別やネストした項目を利用するなら MessageBody を選ぶ。対象外イベントを復旧対象に混ぜない。複数システムのイベントを集約し、統一ルールで多くのターゲットへ流すなら EventBridge も比較する。",
     "配信完了と処理完了は異なる状態：SNSがSQSへ送信できなかった失敗にはSNS購読DLQ、SQS受信後にワーカーが処理・削除できなかった失敗にはSQS消費DLQ。購読フィルタの不一致は正常な未配信であって、DLQへは入らない。監視も配信・フィルタ・キュー滞留・業務処理を区別する。",
@@ -23,7 +25,7 @@
   "comparisons": [
     "SNS＋購読者別SQS vs SQS単独：同じ出来事を請求・配送へ各1コピーならSNS＋専用キュー。同種のワーカーならSQS単独で競合消費。前者では購読・キューをチームごとに独立管理できるが、発行・配信・SQS操作などの費用とポリシー確認が増える。",
     "SNS＋SQS vs SNS→Lambda：消化速度を制御し、対象コンシューマーが停止しても独立したバックログを保つならSQSを介す。直結は中間資源を減らせるが、SNS配信後のLambda非同期実行の失敗処理とSNS配信自体の失敗を分け、長期滞留の管理手段も別に設計する。",
-    "SNS vs EventBridge：単一の出版主題の同報と購読者ごとの条件付けならSNS。多数のAWS/SaaS/独自イベントをバスで受け、イベントパターンや異なるターゲットを管理するならEventBridge。リプレイを使う場合はSNS FIFOの購読再生とEventBridgeのイベントバスへの再生の境界が違う。バスはFIFOの代替として選ばない。",
+    "SNS vs EventBridge：一つの通知主題から購読先へ同報するならSNS。AWS・SaaS・自社のイベントを条件で広く振り分けるならEventBridgeを検討する。EventBridgeの既定バスとCustom Event Bus - ClassicはRule／Targetを使い、厳密なFIFO配送を前提にしない。拡張Custom Event BusではSubscriberを使い、保持済みイベントの開始点を購読ごとに指定できる。FIFO Subscriberと送信時のEventGroupIdを組み合わせると、発行アカウントごとの同じグループ内で順序配送できる。順序を消費処理まで保つなら、SQS FIFOなどの対応先と処理方式も選ぶ。SNS FIFO→SQS FIFOでは同じトピックの通知を順序つきで同報でき、SNSの購読再生はトピックのアーカイブから行う。必要な保持・配信・再生、利用リージョン、権限、費用を条件として比較する。",
     "SNS Standard vs SNS FIFO：宛先の自由度や厳密な順序不要を優先するならStandard。製品や注文など業務キー内の順序を複数の下流処理系で維持するならFIFO＋宛先SQS FIFO。配信先の要件ごとにキュー種別を分け、ホットなメッセージグループと重複処理の対策を別に設計する。"
   ],
   "cases": [
@@ -165,6 +167,46 @@
     {
       "title": "AWS Architecture Icons — 2026-07-31 公式パッケージ",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNSの概要：発行者・トピック・購読者・受信先",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SNS Subscribe：受信先・方式・確認・購読ARN",
+      "url": "https://docs.aws.amazon.com/sns/latest/api/API_Subscribe.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 分野1：イベント駆動アーキテクチャ",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeの構成：Default/Classicと拡張バス",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張EventBridge Custom Event Bus：購読・保持・Classicとの違い",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張EventBridge：FIFO Subscriberと発行アカウントごとの順序",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-ordering.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "拡張EventBridge：保持済みイベントからの購読開始",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-replay.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EventBridge 料金",
+      "url": "https://aws.amazon.com/eventbridge/pricing/",
       "checked": "2026-12-13"
     }
   ]
