@@ -1,0 +1,212 @@
+{
+  "id": "30",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "30-F01",
+      "task": "5.4",
+      "serviceIds": [
+        "S22"
+      ],
+      "prompt": "EventBridge Schedulerで一度だけ実行する処理を数千個登録する。呼び出しが終わったスケジュールを削除し忘れ、登録数の上限を消費し続けないようにしたい。作成時に何を設定するか。",
+      "answer": "実行完了後の動作 `ActionAfterCompletion` を `DELETE` に設定する。",
+      "distinction": "呼び出しが1回で終わる指定と、実行後にスケジュールの設定自体を消す指定は別。",
+      "sources": [
+        {
+          "title": "EventBridge Schedulerの完了後の自動削除",
+          "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-schedule-delete.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F02",
+      "task": "1.3",
+      "serviceIds": [
+        "S22"
+      ],
+      "prompt": "EventBridgeのAPI送信先（API Destinations）で外部処理を呼びたいが、そのAPIは処理を終えてから30秒後に初めてHTTP応答を返す。今の同期応答方式を変更せずに直接ターゲットにできるか。",
+      "answer": "直接は適さない。API送信先の応答待ちは最大5秒なので、5秒以内に受け付けを返し処理を後で行う方式などに変える。",
+      "distinction": "再試行を増やしても1回あたりの待ち時間は伸びない。最初の要求で外部処理が始まっているなら、再試行での二重処理にも備える。",
+      "sources": [
+        {
+          "title": "EventBridgeのAPI送信先のタイムアウト",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-api-destinations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F03",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "S3で大きな動画を分割してアップロードしていたが途中で中止し、完了リクエストを送らなかった。オブジェクトとして表示されていないので、転送済みパートのストレージ料金もかからないとみなせるか。",
+      "answer": "みなせない。アップロードを完了または中止するまで、転送済みパートの保存は課金される。",
+      "distinction": "通常のオブジェクトの期限切れとは別。放置された分割アップロードは、不完全なアップロードを中止するライフサイクル規則で掃除できる。",
+      "sources": [
+        {
+          "title": "S3マルチパートアップロードの保存費",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F04",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBのグローバルテーブルで、MREC（リージョン間で非同期に複製する方式）と項目の自動期限切れを使う。期限切れによる削除は、削除を受け取るすべての複製先でも書き込み枠を消費しないか。",
+      "answer": "消費する。元のリージョンでの期限切れ削除は書き込み枠を消費しないが、削除を受け取る各リージョンは複製書き込み枠を消費する。",
+      "distinction": "元で利用量に加算されない削除と、削除を別リージョンへ反映する処理の費用は別。",
+      "sources": [
+        {
+          "title": "DynamoDBのグローバルテーブルとTTL削除の料金",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-blocks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F05",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S24"
+      ],
+      "prompt": "S3のバケットポリシーで、承認ロールを `NotPrincipal` に入れた `Deny` 文を使い、それ以外を拒否した。承認ロールには権限境界（許可の上限）が付く。承認ロールに対して、この拒否は除外されるか。",
+      "answer": "除外されない。`Deny` と `NotPrincipal` の組み合わせは、権限境界のあるIAM主体を例外に記載しても拒否する。",
+      "distinction": "AWSは `aws:PrincipalArn` と `ArnNotEquals` を使う条件を推奨する。拒否の例外に入ることと、読み取りが許可されることは別。",
+      "sources": [
+        {
+          "title": "IAMのNotPrincipalと権限境界の制約",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F06",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "prompt": "誤って削除予約した対称KMSキーを待機期間中に見つけ、削除予約を取り消した。取り消しだけで、そのキーを使うアプリは直ちに復号を再開できるか。",
+      "answer": "再開できない。削除予約を取り消すとキーは無効状態になるため、復号にはキーを再度有効にする。",
+      "distinction": "予約の取り消しは削除を止める操作で、暗号処理の再開とは別。期限を過ぎて削除されたキーは復元できない。",
+      "sources": [
+        {
+          "title": "KMSキーの削除予約取り消し後の無効状態",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys-cancelling-key-deletion.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F07",
+      "task": "1.4",
+      "serviceIds": [
+        "S08"
+      ],
+      "prompt": "Route 53のプライベートDNSゾーンで公開DNSへのフォールバック（名前がなければ公開側に再照会）を有効にした。対象名には非公開のIPv4用Aレコードだけがあり、IPv6用AAAAレコードは公開側にだけある。VPC内から同じ名前のAAAAを引くと公開側へ再照会するか。",
+      "answer": "再照会しない。名前自体は非公開ゾーンに存在するため、要求された種類のレコードがない `NODATA` を返す。",
+      "distinction": "公開側へ再照会できるのは非公開ゾーンで名前自体が見つからない場合。機能はAdvancedゾーンで設定し、既定は無効。",
+      "sources": [
+        {
+          "title": "Route 53の公開DNSフォールバックとNODATA",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F08",
+      "task": "1.4",
+      "serviceIds": [
+        "S10"
+      ],
+      "prompt": "Global Acceleratorのカスタムルーティングで、利用者の接続先を個別のサーバーとポートへ割り当てた。ある割り当て先が停止すると、標準アクセラレーターのように別の正常な割り当て先へ自動切替するか。",
+      "answer": "自動切替しない。カスタムルーティングには宛先のヘルスチェックと正常な宛先への自動切替がない。",
+      "distinction": "個別接続先を決める機能と、接続先の状態でAWSが自動振り分けする機能は別。",
+      "sources": [
+        {
+          "title": "Global Acceleratorのカスタムルーティングの制約",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-custom-routing-guidelines.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F09",
+      "task": "4.2",
+      "serviceIds": [
+        "S65"
+      ],
+      "prompt": "AWS Backupの継続バックアップに対応するDBを、任意の秒を指定して40日前まで復元できるよう求められた。AWS Backupの継続バックアップだけで40日の保持を満たせるか。",
+      "answer": "満たせない。AWS Backupの継続バックアップは最大35日。",
+      "distinction": "より長い保持には定期バックアップを組み合わせられるが、定期バックアップは作成時点だけを復元するので40日間の任意時点を保証しない。",
+      "sources": [
+        {
+          "title": "AWS Backupの継続バックアップと最大保持日数",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/point-in-time-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F10",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "prompt": "AWS DMSを使う移行の前に、対応するデータベースで、現在の移行タスクでは主キー形式や列の型を移せない表を事前に知りたい。移行後の行照合ではなく何を実行するか。",
+      "answer": "移行前評価（premigration assessment）を実行する。現在のタスク構成で移せない要素などを先に確認できる。",
+      "distinction": "移行前評価は構成上のリスクを見つける。移行後にデータが一致するかは別のデータ検証で調べる。",
+      "sources": [
+        {
+          "title": "AWS DMSの移行前評価",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.PremigrationAssessmentRuns.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F11",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "prompt": "Bedrock Knowledge Basesが参照するS3文書を1冊更新し、別の1冊を削除した。データソースを同期すると、変更していない全冊も再び取り込まれるか。",
+      "answer": "取り込まれない。同期は増分処理で、前回から追加・変更・削除のあった文書だけを反映する。",
+      "distinction": "ファイルをS3で変更しただけでは検索用の索引は更新されない。同期を実行し、古い文書が検索に出なくなったか確認する。",
+      "sources": [
+        {
+          "title": "Bedrock Knowledge Basesのデータソース増分同期",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-ds-update.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-F12",
+      "task": "5.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "prompt": "Bedrock Prompt managementで、承認したモデルへの指示文（プロンプト）を本番アプリから参照し続ける。編集担当が作業中の下書きを変更しても、本番の指示を勝手に変えないためには何を参照するか。",
+      "answer": "承認時のプロンプト版を作り、本番アプリはその版を参照する。版は作成時点の内容の写し。",
+      "distinction": "下書きは次の変更を試す場所。新しい変更を反映するには新しい版を作成し、アプリの参照先を変更する。",
+      "sources": [
+        {
+          "title": "Bedrock Prompt managementで固定版を配備する",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-management-deploy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
