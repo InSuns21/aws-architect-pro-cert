@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const base=process.env.MOCK_BROWSER_URL||'http://127.0.0.1:8781/';
+(async()=>{const browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage']});try{
+const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();assert(await page.locator('.lesson-toc a').count()>=7);
+assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasText:'注文ファンアウト'})}).locator('figure').count()>=1);
+await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services h3').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
+await page.goto(base+'#day-02/section-4');await page.locator('#lesson-section-4').waitFor();assert(await page.locator('#lesson-section-4').isVisible());
+await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();
+assert(!/採点に反映される設問/.test(await page.locator('.flash-list').textContent()));
+const first=await page.locator('.flash-prompt').textContent();
+await page.getByRole('button',{name:'次 →',exact:true}).click();assert.notEqual(await page.locator('.flash-prompt').textContent(),first);
+await page.getByRole('button',{name:'← 前',exact:true}).click();assert.equal(await page.locator('.flash-prompt').textContent(),first);
+await page.locator('.flash-list button').nth(3).click();const fourth=await page.locator('.flash-prompt').textContent();assert.match(await page.locator('.flash-position').textContent(),/^4 \/ \d+$/);
+await page.getByRole('button',{name:'答えを見る',exact:true}).click();await page.getByRole('button',{name:'覚えた',exact:true}).waitFor();
+await page.locator('.flash-list button').nth(3).click();assert.equal(await page.locator('.flash-prompt').textContent(),fourth);assert.equal(await page.getByRole('button',{name:'覚えた',exact:true}).count(),0);
+await page.reload();await page.locator('.flash-prompt').waitFor();assert.equal(await page.locator('.flash-prompt').textContent(),fourth);
+await page.setViewportSize({width:360,height:800});await page.goto(base+'#day-02');await page.locator('.lesson-section').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));assert.deepEqual(errors,[]);
+console.log('service deep links, section TOC, figure placement, free card navigation, reveal reset, resume and mobile width passed');
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
