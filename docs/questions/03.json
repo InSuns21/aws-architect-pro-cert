@@ -4,35 +4,35 @@
   "questions": [
     {
       "id": "03-01",
-      "stem": "文書管理会社が ECS/Fargate の集計サービスを更新する。タスクは同じアカウントのプライベート ECR からイメージを取得し、awslogs ドライバーでログを送る。コンテナ内のアプリだけが、指定の S3 プレフィックスのオブジェクトを読む。すべての接続経路は設定済み。静的な認証情報を配布せず、イメージ取得権限をアプリに渡さない設定はどれか。",
+      "stem": "文書管理会社は ECS の集計サービスを Fargate（サーバーの管理を AWS に任せる実行基盤）で動かす。タスク（コンテナを動かす単位）は同じアカウントのプライベート ECR から実行用イメージを取得し、awslogs で CloudWatch Logs へログを送る。アプリだけが Amazon S3 の指定プレフィックス（データ名の先頭部分）を読み取る。ネットワークは設定済み。固定アクセスキーを配らず、アプリにイメージの取得権限を渡さない方法はどれか。",
       "options": [
-        "アプリ用のタスクロールに ECR と CloudWatch Logs の権限を、タスク実行ロールに S3 の権限を設定する。",
-        "一つのロールにすべての権限をまとめ、タスクロールとタスク実行ロールの両方に指定する。",
-        "タスク実行ロールで ECR からの取得と指定ロググループへの送信を許可し、タスクロールで指定 S3 プレフィックスへの読み取りだけを許可する。",
-        "S3 バケットポリシーだけを変更し、ECR からの取得とログ送信もバケットポリシーで許可する。"
+        "アプリが使うタスクロールに ECR と CloudWatch Logs の権限を、起動時などに ECS が使うタスク実行ロールに S3 の読み取り権限を設定する。",
+        "ECR、CloudWatch Logs、S3 の権限を一つのロールにまとめ、タスクロールにもタスク実行ロールにもそのロールを指定する。",
+        "タスク実行ロールには ECR からのイメージ取得と指定ロググループへの送信を許可する。タスクロールでは、指定の S3 プレフィックスにあるデータの読み取りだけを許可する。",
+        "S3 バケットポリシー（保管先に付ける権限の設定）だけを変更し、ECR からの取得とログ送信も同じ設定で許可する。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "ロールの対象が逆。イメージ取得とログ送信を行うエージェント用ロールと、アプリの AWS API 呼び出し用ロールを分ける。",
-        "機能は実現できても、タスクロールを通じてアプリにも基盤用の権限が渡る。",
-        "タスクとは、コンテナを実行する単位。起動・ログ処理の認証は ECS エージェント側で、S3 読み取りの認証はコンテナ内の SDK 側で行う。タスクロールの許可対象を S3 オブジェクト ARN で限定する。",
-        "S3 のリソースポリシーは S3 に対するアクセスを制御する。他サービスからのイメージ取得やログ作成を許可できない。"
+        "二つのロール（AWS の操作を許可する権限のまとまり）に渡す権限が逆。アプリは、タスク実行ロールではなくタスクロールを使って S3 にアクセスする。",
+        "動作しても、同じロールをアプリに渡すため、アプリに不要なイメージ取得権限まで与えてしまう。",
+        "起動時のイメージ取得とログ送信の権限は ECS 側に渡す。ECR はイメージの保管先であり、取得するのは起動を担当する ECS 側。アプリには S3 の読み取りだけを許可し、対象のオブジェクトを指す AWS の識別子（ARN）に絞る。",
+        "S3 の設定で制御できるのは S3 の操作。ECR のイメージ取得や CloudWatch Logs への送信は別のサービスの操作なので許可できない。"
       ],
       "en": {
-        "stem": "A document management company is updating an ECS service on Fargate. Tasks pull from private ECR in the same account and send logs using the awslogs driver. Only the application inside the container must read objects under a specified S3 prefix. Network connectivity is already configured. Which configuration avoids static credentials and does not give the application image-pull permissions?",
+        "stem": "A document management company runs an ECS aggregation service on Fargate, where AWS manages the servers. Each task (a unit that runs containers) pulls its image from private ECR in the same account and sends logs to CloudWatch Logs using awslogs. Only the application reads Amazon S3 objects under the specified prefix (the start of an object key). Networking is configured. Which setup avoids distributing long-term access keys and does not give the application image-pull permissions?",
         "options": [
-          "Grant ECR and CloudWatch Logs permissions to the task role and S3 permissions to the task execution role.",
-          "Combine all permissions in one role and assign it as both the task role and the task execution role.",
-          "Allow ECR pulls and delivery to the designated log group through the task execution role. Grant only the required S3 prefix reads through the task role.",
-          "Change only the S3 bucket policy, using it to authorize ECR pulls and log delivery as well."
+          "Grant ECR and CloudWatch Logs permissions to the task role used by the application, and S3 read permissions to the task execution role used by ECS at startup and for platform operations.",
+          "Combine ECR, CloudWatch Logs, and S3 permissions in one role and assign it as both the task role and the task execution role.",
+          "Allow image pulls from ECR and delivery to the designated log group through the task execution role. Use the task role to allow only reads of the S3 objects under the specified prefix.",
+          "Change only the S3 bucket policy (the access policy attached to the storage bucket), using it to authorize image pulls and log delivery as well."
         ],
         "rationales": [
-          "The roles are reversed. The platform agent's image-pull and log-delivery role is distinct from the application's AWS API role.",
-          "This can function, but the task role also exposes platform permissions to the application.",
-          "A task is the execution unit for containers. The ECS agent authenticates startup and log delivery, while the SDK in the container authenticates S3 reads. Scope the task role to the relevant S3 object ARN.",
-          "An S3 resource policy controls access to S3. It cannot authorize image pulls or log creation in other services."
+          "The permissions in the two roles (sets of AWS permissions that can be assumed) are reversed. The application accesses S3 using the task role, not the task execution role.",
+          "This can work, but giving the same role to the application grants it image-pull permissions it does not need.",
+          "Give ECS permissions for startup image pulls and log delivery. ECR stores the image, and ECS pulls it for startup. Give the application only permission to read S3, scoped to the AWS resource identifier (ARN) for the required objects.",
+          "An S3 policy controls S3 actions. It cannot grant ECR image pulls or CloudWatch Logs delivery, which are actions in other services."
         ]
       },
       "task": "1.1",
@@ -51,40 +51,45 @@
           "title": "Amazon ECS タスクロール",
           "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR：コンテナイメージを保存するレジストリ",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "03-02",
-      "stem": "複数 AZ の管理対象 Linux EC2 ノードで動く EKS クラスターに、同じノードに共存し得る二つの Deployment がある。片方だけが DynamoDB テーブルを読み取る。ノード交換と Pod 再配置のたびに設定を更新したくない。チームは EKS Pod Identity を標準化し、Kubernetes の ServiceAccount ごとに AWS 権限を管理したい。ノード上の他のアプリには同じ権限を与えない設計はどれか。",
+      "stem": "Amazon EKS に、同じリージョン内で分離された複数の設備群（AZ）に分散した Linux EC2 の実行ノードがある。二つの Deployment（必要な数の Pod を維持する設定）の Pod（コンテナを配置する単位）は、同じノードで動くことがある。一方のアプリにだけ DynamoDB テーブルの読み取りを許可したい。Pod の移動やノード交換で設定を変えず、EKS Pod Identity で ServiceAccount（Pod が使う Kubernetes 上の身元）ごとに権限を分けるにはどうするか。",
       "options": [
-        "Pod Identity Agent を対象ノードで稼働させ、対象 Deployment の専用 ServiceAccount と最小権限 IAM ロールを関連付ける。アプリに互換 SDK を用い、ワークロードのノードメタデータへのアクセスは制限する。",
-        "すべてのノードのインスタンスプロファイルに対象テーブルの読み取りを付け、二つの Deployment を別 namespace にする。",
-        "両 Deployment に同じ ServiceAccount を指定し、一方の Pod ラベルにだけ IAM ロール ARN を記述する。",
-        "DynamoDB の読み取りを Kubernetes RBAC Role に書き、その Role を対象 Deployment の ServiceAccount に結び付ける。"
+        "対象ノードで Pod Identity Agent（Pod に一時認証情報を渡す仕組み）を動かす。目的のアプリ専用の ServiceAccount に、必要な権限だけを持つ IAM ロールを関連付ける。アプリは対応する AWS 用ライブラリ（SDK）を使い、Pod からノードの認証情報を取得できる経路を制限する。",
+        "すべてのノードに同じ IAM ロールを渡すインスタンスプロファイルに、テーブルの読み取り権限を設定する。二つの Deployment を別の名前空間に置く。",
+        "両方の Deployment で同じ ServiceAccount を使い、一方の Pod にだけ IAM ロールの識別子（ARN）をラベルとして付ける。",
+        "Kubernetes 側の権限を定める RBAC Role に DynamoDB の読み取りを書き、対象 Deployment の ServiceAccount に結び付ける。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "Pod はコンテナのスケジューリング単位、ServiceAccount は Pod が利用する Kubernetes 上の主体。関連付けはクラスター内の名前空間と ServiceAccount に対して行うので、ノードや Pod の入れ替えで変更しない。メタデータを制限し、ノードロールで回避されないようにする。",
-        "名前空間で分けても、共通のノード認証情報の AWS 権限は変わらない。",
-        "Pod Identity で割当先になるのは名前空間と ServiceAccount。Pod ラベルの違いでは同一 ServiceAccount の権限を分離できない。",
-        "Kubernetes RBAC は Kubernetes API の操作を許可する仕組み。DynamoDB API の IAM 認可にはならない。"
+        "ロールを結び付ける対象はクラスター内の名前空間（リソースを区分する範囲）と ServiceAccount。特定の Pod やノードではないため、交換や再配置で設定し直さない。実行ノード用の認証情報を取得できるメタデータへのアクセスも絞る。",
+        "名前空間を分けても、共有のノード認証情報を使うアプリの AWS 権限は分かれない。",
+        "Pod Identity の割当先は名前空間と ServiceAccount。ラベルは分類用の目印で、共通の ServiceAccount の権限を分離しない。",
+        "Kubernetes RBAC は Kubernetes API で何をできるかを制御する。DynamoDB は AWS の API なので、この設定では読み取りを許可できない。"
       ],
       "en": {
-        "stem": "An EKS cluster uses managed Linux EC2 nodes across multiple Availability Zones. Two Deployments may share a node, but only one needs read access to a DynamoDB table. The team must not update permissions whenever a node is replaced or a Pod is rescheduled. The team standardizes on EKS Pod Identity and needs AWS permissions bound to Kubernetes service accounts. Which design avoids granting the same access to other applications on the node?",
+        "stem": "Amazon EKS runs on Linux EC2 nodes across multiple Availability Zones (separate infrastructure locations in one Region). Two Deployments (configurations that maintain a desired number of Pods) can run their Pods (units for placing containers) on the same node. Permit DynamoDB table reads for only one application. How can EKS Pod Identity separate permissions by service account (a Pod's Kubernetes identity) without changes when Pods move or nodes are replaced?",
         "options": [
-          "Run the Pod Identity Agent on eligible nodes and associate a dedicated service account for the Deployment with a least-privilege IAM role. Use a compatible SDK and restrict workload access to node instance metadata.",
-          "Grant table reads to every node's instance profile and move the two Deployments into separate namespaces.",
-          "Use the same service account for both Deployments and put the IAM role ARN in only one Pod's label.",
-          "Define DynamoDB reads in a Kubernetes RBAC Role and bind it to the Deployment's service account."
+          "Run the Pod Identity Agent, which delivers temporary credentials to Pods, on eligible nodes. Associate a dedicated service account for the application with a least-privilege IAM role. Use a compatible AWS SDK in the application, and restrict Pod access to the node credentials endpoint.",
+          "Grant table reads through the instance profile that supplies an IAM role to each node, and put the two Deployments in separate namespaces.",
+          "Use the same service account for both Deployments, and put the IAM role ARN (resource identifier) in a label on only one Pod.",
+          "Define DynamoDB reads in a Kubernetes RBAC Role, which grants Kubernetes permissions, and bind it to the Deployment's service account."
         ],
         "rationales": [
-          "A Pod is the scheduling unit for containers; a service account is its Kubernetes identity. The association targets a namespace and service account in a cluster, rather than a node or Pod instance. Restrict node metadata so workloads cannot fall back to the node role.",
-          "Namespaces do not change the AWS permissions available through shared node credentials.",
-          "Pod Identity associates a role to the namespace and service account. A Pod label does not separate permissions for workloads sharing that account.",
-          "Kubernetes RBAC grants access to the Kubernetes API. It does not grant IAM permissions to call DynamoDB."
+          "The role association identifies a namespace (a group of Kubernetes resources within the cluster) and a service account, not a particular Pod or node. It survives rescheduling and node replacement. Also restrict access to instance metadata, which can supply node credentials.",
+          "Separate namespaces do not separate the AWS permissions of applications that use shared node credentials.",
+          "Pod Identity associates roles with namespaces and service accounts. A label marks or groups resources but does not separate permissions within a shared service account.",
+          "Kubernetes RBAC authorizes actions on the Kubernetes API. DynamoDB uses an AWS API, so that role does not grant table reads."
         ]
       },
       "task": "1.1",
@@ -108,40 +113,40 @@
     },
     {
       "id": "03-03",
-      "stem": "映像配信会社は ECS で二つの処理を移行する。公開 API は短い CPU 処理に限られ、ホスト OS の管理は避けたい。えんコード処理は、既存実装が CUDA に依存し、稼働中のジョブに Spot の容量回収による中断は許容できない。サービスごとの実行環境を選べる。両方の要件を満たす構成要素を二つ選べ。",
+      "stem": "動画配信会社が二つの処理を Amazon ECS へ移す。公開 API は CPU だけで短時間に応答するため、アプリを載せるサーバーの OS は管理したくない。一方、動画の変換（エンコード）は既存の CUDA（NVIDIA の GPU を利用する仕組み）を使い続ける。AWS が余剰の計算容量を取り戻すことで実行が止まる Spot の中断は許容できない。処理ごとに実行環境を選べる。条件を満たす二つの構成はどれか。",
       "options": [
-        "公開 API を ECS on EC2 に固定し、各ホストの OS パッチを運用チームが実行する。",
-        "公開 API は通常の Fargate キャパシティーで実行し、タスク数をサービスとして管理する。",
-        "中断を許容しない GPU エンコードを、Fargate Spot キャパシティーのみで実行する。",
-        "GPU エンコードを Fargate に置き、タスク CPU を増やして CUDA 命令をそのまま実行する。",
-        "GPU 対応 AMI とインスタンス種別を使う ECS on EC2 の非 Spot 容量を別に用意し、タスク定義で GPU を要求する。"
+        "公開 API を ECS on EC2 で動かし、運用チームがサーバーごとに OS の更新を行う。",
+        "公開 API は Spot ではない通常の Fargate で動かし、ECS サービスで必要なタスク数を管理する。",
+        "GPU を使う動画変換を、Fargate Spot のみで実行する。",
+        "動画変換を Fargate で動かし、タスクの CPU を増やして既存の CUDA コードをそのまま使う。",
+        "GPU に対応した EC2 の機種と、GPU 対応の起動用イメージ（AMI）を使う。Spot を使わない ECS on EC2 の実行基盤を別に用意し、タスクの設定で GPU を指定する。"
       ],
       "correct": [
         1,
         4
       ],
       "rationales": [
-        "コンテナの配置は ECS に任せられるが、この設計では API 側のホスト管理を残している。",
-        "Fargate はタスクの実行基盤を AWS が管理する。利用者はコンテナ、CPU・メモリ、権限、ネットワークとタスク数を設定する。",
-        "Fargate の ECS タスクは GPU が必要な構成に対応しない。Spot は容量事情で中断される可能性もある。",
-        "CPU の増加はコンテナに CUDA 対応 GPU を提供しない。既存実装を変えないので GPU が必要。",
-        "ECS は GPU リソースを要求するタスクを対応インスタンスに配置する。EC2 側の AMI や容量を管理する必要は残る。非 Spot は Spot の中断を避けるが、障害への復旧対策は別に設計する。"
+        "ECS にコンテナの配置は任せられるが、公開 API のサーバー OS を管理しない要件に反する。",
+        "Fargate では、タスク（コンテナを動かす単位）の実行基盤を AWS が管理する。利用者はコンテナ、CPU・メモリ、権限、ネットワーク、タスク数を設定する。",
+        "Fargate の ECS タスクには GPU を割り当てられない。さらに Spot は AWS が余剰容量を取り戻す際に停止し得る。",
+        "CPU を増やしても GPU は使えるようにならない。既存の CUDA コードを残す以上、GPU が必要。",
+        "ECS は GPU が必要なタスクを対応する EC2 に割り当てる。EC2 側の起動イメージや容量の管理は残る。Spot による中断は避けられるが、障害時の復旧は別に設計する。"
       ],
       "en": {
-        "stem": "A video platform is moving two workloads to ECS. The public API runs short CPU-only operations and the team wants to avoid managing its hosts. The existing encoding implementation requires CUDA and in-progress GPU jobs must not be interrupted by Spot capacity reclamation. The runtime may differ by service. Which TWO choices meet these requirements?",
+        "stem": "A video platform is moving two workloads to Amazon ECS. The public API uses only a CPU and responds quickly, so the team does not want to manage the OS of its servers. Video conversion (encoding) must keep its existing CUDA implementation, which uses NVIDIA GPUs. Interruptions due to AWS reclaiming spare Spot capacity are not acceptable. The workloads can run on different infrastructure. Which TWO choices meet the requirements?",
         "options": [
-          "Run the public API only on ECS on EC2 and have the operations team patch each host OS.",
-          "Run the public API on regular Fargate capacity and manage the task count at the service level.",
-          "Run non-interruptible GPU encoding entirely on Fargate Spot capacity.",
-          "Put GPU encoding on Fargate and increase task CPU to run the existing CUDA code unchanged.",
-          "Provision separate non-Spot ECS on EC2 capacity with GPU-capable instance types and an appropriate AMI, and request GPUs in the task definition."
+          "Run the public API on ECS on EC2 and have the operations team patch each server OS.",
+          "Run the public API on regular Fargate capacity, not Spot, and manage task count through the ECS service.",
+          "Run GPU video encoding exclusively on Fargate Spot.",
+          "Run encoding on Fargate, raise the task's CPU setting, and use the existing CUDA code unchanged.",
+          "Use GPU-capable EC2 instance types and a compatible machine image (AMI). Provision separate ECS on EC2 capacity without Spot and request GPUs in the task configuration."
         ],
         "rationales": [
-          "ECS can schedule the containers, but this design retains host administration for the API.",
-          "AWS manages the infrastructure that runs Fargate tasks. The customer configures containers, CPU and memory, permissions, networking, and task count.",
-          "ECS tasks on Fargate do not support a GPU workload configuration, and Spot can be interrupted.",
-          "More CPU does not attach a CUDA-capable GPU to a container. The unchanged implementation requires a GPU.",
-          "ECS places tasks requesting GPUs on suitable instances. AMI and capacity management remain on the EC2 side. Non-Spot avoids Spot interruptions but still requires failure recovery design."
+          "ECS can schedule the containers, but this approach violates the requirement to avoid managing the public API's server OS.",
+          "With Fargate, AWS manages the infrastructure that runs tasks (units that run containers). The customer configures the containers, CPU and memory, permissions, networking, and task count.",
+          "ECS tasks on Fargate cannot request a GPU. Spot can also stop when AWS reclaims spare capacity.",
+          "Increasing CPU does not attach a GPU. The unchanged CUDA implementation still requires one.",
+          "ECS places GPU tasks on suitable EC2 instances. Managing the EC2 machine images and capacity remains necessary. This avoids Spot interruptions, but recovery from failures must be designed separately."
         ]
       },
       "task": "1.1",
@@ -170,35 +175,35 @@
     },
     {
       "id": "03-04",
-      "stem": "ウェブ事業者は、一つのホスト名で動く ECS の検索 API とアカウント API を公開する。既存クライアントの URL は変えず、HTTPS のパスでサービスを振り分け、各サービスに対応した準備状態の HTTP エンドポイントに失敗したターゲットには、ほかに正常なターゲットがある限り転送したくない。追加の独自リバースプロキシは運用しない。最適な構成はどれか。",
+      "stem": "ウェブ事業者は、Amazon ECS で動く検索 API とアカウント API を一つのホスト名で公開する。利用者の URL は変えず、HTTPS のパス（たとえば /search と /account）で処理先を振り分ける。サービスごとに確認用の HTTP URL があり、正常に応答しない処理先には、ほかに正常な処理先がある限り送らない。自作の中継サーバー（リバースプロキシ）は追加しない。どの構成が最適か。",
       "options": [
-        "NLB の TCP リスナーを一つ作り、二つのターゲットグループを URL のパスで選択する。",
-        "一つの ALB ターゲットグループに両サービスを登録し、同じヘルスチェックを設定する。",
-        "二つのロードバランサーに別のホスト名を与え、利用者側に適切なホスト名を指定してもらう。",
-        "ALB に HTTPS リスナーを置き、パス条件ごとに専用ターゲットグループに転送する。各グループにサービス固有のヘルスチェックパスを設定する。"
+        "Network Load Balancer（NLB）の TCP リスナーを一つ作り、URL のパスで転送先のグループを選ぶ。",
+        "Application Load Balancer（ALB）の一つのターゲットグループに両サービスを登録し、同じ確認用 URL で正常性を調べる。",
+        "ロードバランサーを二つ作ってそれぞれに別のホスト名を付け、利用者にサービスごとのホスト名を使ってもらう。",
+        "ALB に HTTPS リスナーを置く。パスに応じた振り分けルールでサービスごとに別のターゲットグループへ送り、各グループに専用の確認用 URL のパスを設定する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "TCP リスナーは接続を扱い、HTTP パスを読んで振り分けない。NLB に HTTP ヘルスチェックを設定できても、それはパスベースのルーティングとは別。",
-        "ターゲットグループとは転送先の集合。同じグループにまとめると、サービス別の転送先とヘルスチェックを分けられない。",
-        "サービスを分けられるが、既存クライアントの URL を変えない条件に反する。",
-        "リスナーは接続を受け付け、ルールで転送先を選ぶ。ALB は HTTP のパスを判定し、ターゲットグループ単位にヘルスチェックを設定できる。複数の正常ターゲットを維持し、全ターゲット異常時の振る舞いには別途備える。"
+        "TCP リスナー（TCP 接続の受付口）は接続を扱い、HTTP の URL パスを読んで振り分けるものではない。NLB が HTTP を使った正常性確認を行えることとは別。",
+        "ターゲットグループはリクエストを送る処理先の集合。二つのサービスを一つにまとめると、処理先も正常性の確認もサービスごとに分けられない。",
+        "処理先は分けられるが、既存 URL のホスト名を変えないという条件に反する。",
+        "HTTPS リスナーはリクエストを受け付け、ALB のルールがパスを見て処理先を選ぶ。各グループが別々に正常性を調べる。全ターゲットが異常になると ALB が転送を続ける場合があるため、そのケースへの備えは別に設計する。"
       ],
       "en": {
-        "stem": "A web company exposes ECS search and account APIs under one hostname. Keep current client URLs, route the services by HTTPS path, and stop forwarding to targets that fail a service-specific HTTP readiness endpoint while healthy targets remain. The team will not run a separate custom reverse proxy. Which configuration is BEST?",
+        "stem": "A web company exposes search and account APIs running on Amazon ECS under one hostname. Existing URLs must not change, and HTTPS paths such as /search and /account must route to the appropriate service. Each service has an HTTP URL that checks readiness; avoid sending requests to an unhealthy backend while healthy backends remain. Do not add a custom reverse proxy. Which configuration is BEST?",
         "options": [
-          "Create one NLB TCP listener and choose between two target groups based on URL path.",
-          "Register both services in one ALB target group and configure one shared health check.",
-          "Use two load balancers with distinct hostnames and require clients to choose the correct hostname.",
-          "Use an ALB HTTPS listener with path rules forwarding to separate target groups. Configure a service-specific health check path for each group."
+          "Create one TCP listener on a Network Load Balancer (NLB) and use it to select a target group by URL path.",
+          "Register both services in a single target group on an Application Load Balancer (ALB), and use one health check URL for both.",
+          "Use two load balancers with different hostnames and require clients to use the hostname of the service they want.",
+          "Use an HTTPS listener on an ALB. Use path rules to forward to a separate target group for each service, and configure the path of that service's health check URL on each group."
         ],
         "rationales": [
-          "A TCP listener handles connections, not HTTP path routing. An NLB can use HTTP health checks, but checks do not make it an HTTP path router.",
-          "A target group is a set of forwarding destinations. A shared group does not split forwarding targets and health checks per service.",
-          "This separates services but violates the requirement to preserve existing client URLs.",
-          "A listener accepts connections and its rules choose a forwarding target. ALB can match HTTP paths and configure health checks per target group. Maintain healthy redundancy and plan separately for the all-targets-unhealthy behavior."
+          "A TCP listener accepts TCP connections but does not read HTTP paths to route requests. The NLB's ability to use HTTP health checks is separate from request routing.",
+          "A target group is a set of backends that receive requests. A shared group does not separate backend routing or health checks by service.",
+          "This separates the backends, but violates the requirement not to change the hostname in existing URLs.",
+          "The HTTPS listener accepts requests, and ALB rules select a backend group by path. Each group runs independent health checks. An ALB can continue routing if all targets are unhealthy, so address that case separately."
         ]
       },
       "task": "1.1",
@@ -227,35 +232,35 @@
     },
     {
       "id": "03-05",
-      "stem": "小売企業の社内 API は同じリージョンの複数アカウントに分散し、ECS と EKS のチームで構築方式が異なる。必要なのは、許可した VPC から社内サービスを見つけ、呼び出し元の IAM 主体ごとに API 利用を制御し、サービス別のメトリクスとアクセスログを確認すること。クライアントは AWS リクエスト署名に対応する。全サービスを同一クラスターへ移さない構成はどれか。",
+      "stem": "小売企業の社内 API が、同じリージョンの複数アカウントに分散している。API の実行基盤は Amazon ECS と Amazon EKS の両方を使う。許可した VPC（AWS 内で区切った仮想ネットワーク）から API を見つけられるようにし、呼び出しに使う IAM ロールなどの身元ごとに利用を許可したい。サービスごとの応答時間などの測定値とアクセス記録も必要。クライアントは AWS の認証情報を使ってリクエストに署名できる。全サービスを一つのクラスターに移さずに要件を満たす方法はどれか。",
       "options": [
-        "Amazon ECS Service Connect のショートネーム設定だけで EKS の Pod を ECS サービスとして登録し、VPC 間 IAM 認可も適用する。",
-        "VPC Lattice のサービスネットワークに API を登録し、共有と各クライアント VPC の関連付けを行う。AWS_IAM の認証方式とポリシーを設定し、必要なメトリクス・アクセスログを取得する。",
-        "すべての VPC にピアリングと DNS を追加し、セキュリティグループだけで AWS IAM 主体ごとの API 許可を表す。",
-        "全 API をパブリックな DNS 名で公開し、サービスログだけで事後監査する。"
+        "Amazon ECS Service Connect で短い名前を設定するだけで、EKS の Pod を ECS サービスとして登録し、VPC 間の呼び出しを IAM で許可する。",
+        "API を Amazon VPC Lattice のサービスネットワークに登録して共有し、許可するクライアント VPC を関連付ける。AWS_IAM とアクセス許可のポリシーを設定し、サービスごとの測定値とアクセスログを収集する。",
+        "VPC 同士の直接接続（ピアリング）と名前解決（DNS）を設定し、セキュリティグループだけで IAM の身元ごとに API 呼び出しを許可する。",
+        "全 API をインターネットから利用できる DNS 名で公開し、サービスのログだけで後から監査する。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "Service Connect は ECS サービスの接続を簡素化する。短い名前を設定するだけで、混在する ECS/EKS 全体のサービス登録とリクエスト単位の IAM 認可にはならない。",
-        "サービスネットワークは参加 VPC とサービスの接続範囲を表し、VPC を関連付けること自体と署名済みリクエストを IAM で許可することは別。両者を設定し、サービスごとの観測データを得る。",
-        "経路やポートを限定できても、ネットワーク制御はリクエストの IAM 主体を判定しない。",
-        "公開と事後ログだけでは、許可した VPC と IAM 主体にアクセスを制限する要件を満たさない。"
+        "Service Connect は ECS サービス間の通信設定を簡単にする。短い名前を付けるだけでは EKS 側の実行単位（Pod）を ECS サービスとして登録したり、個々の API 呼び出しを IAM で認可したりできない。",
+        "サービスネットワークはどの VPC とサービスを接続するかを定める。接続できることと、特定の身元が API を呼び出せることは別。署名を AWS_IAM で確かめ、呼び出しの許可をポリシーで判断する。",
+        "セキュリティグループは送受信元やポートを制御するが、API リクエストの署名や呼び出した IAM の身元は調べない。",
+        "公開して記録するだけでは、利用できる VPC や IAM の身元を限定できない。"
       ],
       "en": {
-        "stem": "A retailer runs internal APIs across accounts in one Region, using both ECS and EKS. It needs service discovery from authorized VPCs, caller-by-caller IAM authorization to APIs, and per-service metrics and access logs. Clients support AWS request signing. Which design avoids moving all services into one cluster?",
+        "stem": "A retailer runs internal APIs on both Amazon ECS and Amazon EKS, distributed across accounts in one Region. Authorized VPCs (logically isolated AWS networks) must be able to find the APIs, and access must be decided by the IAM identity used for each request, such as an IAM role. The company needs per-service metrics such as response times and access logs. Clients can sign requests using AWS credentials. Which design meets the requirements without moving all services into one cluster?",
         "options": [
-          "Use only ECS Service Connect short names to register EKS Pods as ECS services and apply cross-VPC IAM authorization.",
-          "Register the APIs with a VPC Lattice service network, share it and associate client VPCs. Enable AWS_IAM authentication, configure auth policies, and collect the required metrics and access logs.",
-          "Add VPC peering and DNS everywhere and use security groups alone to express per-caller AWS IAM permissions for API requests.",
-          "Publish every API under a public DNS name and perform retrospective audits from service logs alone."
+          "Use only short names in Amazon ECS Service Connect to register EKS Pods as ECS services and grant IAM authorization for cross-VPC requests.",
+          "Register the APIs with an Amazon VPC Lattice service network, share the network, and associate authorized client VPCs. Set AWS_IAM and configure auth policies, then collect metrics and access logs for each service.",
+          "Connect the VPCs directly through peering and configure name resolution through DNS. Use only security groups to authorize API requests per IAM identity.",
+          "Publish all APIs under internet-accessible DNS names, and audit them after the fact using only service logs."
         ],
         "rationales": [
-          "Service Connect simplifies communication for ECS services. Short names alone do not register a mixed ECS/EKS estate and provide request-level IAM authorization.",
-          "The service network describes connectivity among associated VPCs and services. Association is distinct from IAM authorization of a signed request. Configure both and collect service-level telemetry.",
-          "Network controls can restrict paths and ports, but they do not evaluate the IAM principal of an API request.",
-          "Public exposure and retrospective logs alone do not restrict access to authorized VPCs and IAM principals."
+          "Service Connect simplifies communication setup for ECS services. Configuring names alone does not register EKS Pods as ECS services or authorize individual API requests using IAM.",
+          "A service network determines which VPCs and services can connect. Connectivity is distinct from permission for a particular identity to invoke an API. AWS_IAM verifies the signed request, and authorization policies determine which calls are allowed.",
+          "Security groups control network traffic, such as its source and port. They do not validate the request signature or the caller's IAM identity.",
+          "Publishing and logging alone cannot restrict access to authorized VPCs and IAM identities."
         ]
       },
       "task": "1.1",
@@ -284,40 +289,40 @@
     },
     {
       "id": "03-06",
-      "stem": "開発アカウントの Amazon ECR でビルドしたコンテナを、別リージョン・別アカウントの本番 ECS に展開する。新規イメージを本番レジストリに複製し、脆弱性検査に合格した同一イメージだけを展開したい。本番への切替時に複製が遅れていてはならず、後で前の承認済みイメージへ戻せる。目的を満たす二つの施策を選べ。",
+      "stem": "開発チームはアプリを実行するためのファイル一式（コンテナイメージ）をビルドし、開発アカウントの Amazon ECR（イメージの保管先）に登録する。別リージョン・別アカウントの本番 Amazon ECS で動かすため、新しいイメージを本番側の保管先にコピーする。脆弱性検査に合格したものと同じ内容だけを使い、コピーの完了を待ってから本番に反映する。前に承認したイメージへも戻せるようにする。条件を満たす二つの方法はどれか。",
       "options": [
-        "送信元 ECR で複製ルールを設定し、送信先レジストリで開発側からの複製を許可する。展開を開始する前に、送信先に対象イメージのダイジェストが存在することを確認する。",
-        "開発レジストリのイメージスキャンと保持設定が複製によって本番側へ継承されると仮定し、本番側には一切設定をしない。",
-        "最新の `latest` タグだけを使い、スキャン結果を確認する前に本番サービスを強制デプロイする。",
-        "検査対象のダイジェストで拡張スキャン結果が基準を満たすことをリリースゲートで確認し、本番タスク定義は検証済みのダイジェストを参照する。ロールバック対象が残るライフサイクルポリシーを送信先で検証する。",
-        "本番レジストリではイメージを実行中の一世代しか保持せず、必要時に同じタグで前世代を再ビルドする。"
+        "開発側の ECR に複製ルールを設定し、本番側の保管先で開発アカウントからの複製を許可する。本番への反映前に、対象イメージの内容を一意に特定する値（ダイジェスト）が本番側に存在するかを確認する。",
+        "開発側の脆弱性検査の設定と保存期間のルールがコピー先へ自動で引き継がれると考え、本番側では何も設定しない。",
+        "最新版を表す latest タグ（参照用の名前）だけを使い、検査結果を確認する前に本番へ反映する。",
+        "本番に反映する前の判定で、対象ダイジェストの ECR 拡張スキャン結果が基準を満たしたことを確認する。本番のタスク設定にはそのダイジェストを指定し、古いイメージの自動削除ルール（ライフサイクルポリシー）で戻し先が消えないことも確かめる。",
+        "本番側では現在実行中の一世代だけを残す。前の版へ戻すときは、同じタグを付けてビルドし直す。"
       ],
       "correct": [
         0,
         3
       ],
       "rationales": [
-        "送信元がコピー先を指定し、送信先がクロスアカウント複製を許可する。複製は非同期で、設定前からあるイメージの一括移行でもない。本番 ECS の取得ロールは別途送信先リポジトリへの権限が必要。ダイジェストの存在確認により複製の完了を展開の前提にする。",
-        "イメージのコピーと、レジストリ・リポジトリのスキャンおよび保持ルールの設定は別。送信先の保持とアクセスも明示的に管理する。",
-        "タグは内容そのものではなく参照名。検査前に進めるうえ、再利用したタグでは検査済みのイメージとの一致とロールバック対象を確かめられない。",
-        "ダイジェストはイメージ内容を特定する識別子。タグの移動に依存せず検査済みの内容を指定できる。ECR のライフサイクルはイメージを期限切れにできるので、プレビューでロールバック候補が消えないことを確認する。",
-        "再ビルドの内容は以前の承認済みダイジェストと一致するとは限らない。残していない内容には確実に戻せない。"
+        "開発側でコピー先を指定し、本番側で別アカウントからのコピーを許可する。コピーは後から完了し、設定前からあるすべてのイメージが自動でコピーされるわけではない。ECS が本番側からイメージを取得する権限も別に設定する。",
+        "コピーされるイメージの内容と、保管先で検査や保持をどう行うかの設定は別。コピー先では保存期間やアクセス権限も別に管理する。",
+        "タグは別のイメージの名前として再利用できる。検査結果を待たずに進めると、合格済みと同じ内容であることを保証できず、戻すときの対象もその名前だけでは分からない。",
+        "ダイジェストなら検査済みの内容を、タグの付け替えに影響されず指定できる。削除ルールは本番側で確認し、事前表示（プレビュー）で過去の承認済みイメージが削除対象にならないことを確かめる。",
+        "ビルドし直しても、依存ファイルなどが変わると以前のダイジェストとは一致しない。前に承認した内容を保持しなければ、同じ内容に戻せるとは限らない。"
       ],
       "en": {
-        "stem": "Images built in a development account's Amazon ECR registry are deployed to production ECS in another account and Region. New images must replicate into the production registry, and only the exact image that passed vulnerability checks may be deployed. Production rollout must not start before replication completes, and rollback to a previously approved image must remain possible. Which TWO actions meet these requirements?",
+        "stem": "The development team builds container images (packages of the files needed to run an application) and pushes them to Amazon ECR, the image registry, in its development account. New images must be copied to a production registry to run on Amazon ECS in another account and Region. Production must use the exact image that passed vulnerability scanning and must wait until the copy is available before deploying. It must also be possible to return to a previously approved image. Which TWO actions meet the requirements?",
         "options": [
-          "Configure replication on the source ECR registry and authorize replication from development in the destination registry. Verify that the expected digest exists in the destination before starting rollout.",
-          "Assume development scanning and retention settings transfer to production automatically through replication. Apply no destination configuration.",
-          "Use only the latest tag and force a production deployment before checking the scan result.",
-          "Gate the release on enhanced scan findings for the approved digest and pin the production task definition to that digest. Validate the destination lifecycle policy against the required rollback images.",
-          "Retain only the running generation in production and rebuild the older image with its previous tag for rollback."
+          "Configure replication on the development ECR registry and allow it from the development account on the production registry. Before deploying, verify that the digest, which identifies the exact image content, exists in the production registry.",
+          "Assume vulnerability scanning and image retention settings are automatically inherited from the development registry, and configure nothing in production.",
+          "Use only the latest tag (a reference name) and deploy to production before checking the scan result.",
+          "Before releasing, verify that ECR enhanced scanning results for the intended digest satisfy the release criteria. Specify that digest in the production task definition and verify that the lifecycle policy (automatic image expiration rules) retains the rollback images.",
+          "Keep only the currently running image version in the destination. To roll back, rebuild the earlier version and reuse its tag."
         ],
         "rationales": [
-          "The source chooses the destination, and the destination authorizes cross-account replication. Replication is asynchronous and does not backfill existing images on configuration. The production ECS pull role separately needs access to the destination repository. Checking the digest makes replication readiness a rollout prerequisite.",
-          "Copying image content is distinct from configuring registry or repository scanning and retention. Destination retention and access must be deliberately managed.",
-          "A tag is a name, not the content itself. This deploys before approval, and reusing a tag does not prove the deployed image matches the scanned or rollback image.",
-          "A digest identifies image content and does not move with a tag. It ties deployment to the exact inspected image. ECR lifecycle policies can expire images, so preview the rules to verify they retain rollback candidates.",
-          "A rebuild may not match the previously approved digest. Rollback to content that was not retained is not assured."
+          "The development registry chooses its destination, and the production registry authorizes replication across accounts. Copies complete asynchronously; not all existing images are automatically copied when replication is enabled. ECS also needs separate pull permissions in the destination.",
+          "The copied image content is separate from scanning and retention settings in a registry or repository. Manage retention and access in the destination explicitly.",
+          "A tag can be reused for other image contents. Deploying without checking results cannot ensure that the image is the approved one, and the name alone cannot establish which image to roll back to.",
+          "A digest pins the verified content even if a tag moves. Check deletion rules in the destination and preview their effects to ensure previously approved rollback images are not selected for deletion.",
+          "A rebuild can produce a different digest if dependencies or other content change. Without preserving the approved image, rollback to its exact content is not assured."
         ]
       },
       "task": "1.1",
@@ -350,6 +355,11 @@
         {
           "title": "ECS タスク定義の image 指定",
           "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR：コンテナイメージを保存するレジストリ",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html",
           "checked": "2026-12-13"
         }
       ]
