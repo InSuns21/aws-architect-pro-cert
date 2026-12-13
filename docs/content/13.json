@@ -1,0 +1,605 @@
+{
+  "id": "13",
+  "status": "complete",
+  "summary": "指定リージョンに原本を置くだけでは、処理・ログ・バックアップ・障害切替まで制御できません。配置と権限、残す証拠、脅威からの守り方を一つずつ設計します。",
+  "sections": [
+    {
+      "title": "1. データレジデンシー：保存だけでなく、処理・転送・アクセスを棚卸し",
+      "body": "データレジデンシーはデータをどの地理的な範囲に置くかの要件です。データ主権は、そのデータにどの法域や管理権限が及ぶかも扱います。契約と運用の条件を分けて読みます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じデータが残る場所",
+          "rows": [
+            [
+              "観点",
+              "確認するもの"
+            ],
+            [
+              "保存する場所",
+              "原本、DB、オブジェクト版、検索索引、バックアップ、スナップショットのリージョンとアカウント。"
+            ],
+            [
+              "処理する場所",
+              "アプリ処理、機械学習の推論、キャッシュ、一時ファイル、障害切替先。"
+            ],
+            [
+              "出ていくデータ",
+              "ログ、トレース、監視、障害調査資料、外部共有。集計でも小さな集団から個人を推測できないかを見る。"
+            ],
+            [
+              "アクセスの主体",
+              "運用者、委託先、AWSサービスが代理で使う経路。アクセス元の国や管理主体も契約条件にあれば別に制御する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：自治体の原本と同内容のログを指定リージョンから出さない",
+          "items": [
+            "住民データを含む原本、同内容のログ、一時保存、バックアップを、対象範囲に登録する。通常・障害・調査・復元の流れを並べる。",
+            "指定リージョンで処理・保存し、鍵と監査の権限を分離する。海外担当には原文や識別子を含めず、契約で認められた必要最小限の集計指標だけを出す。",
+            "アプリ・バックアップ・監査ログの配置と転送先を構成で検査し、想定外リージョンへ保存・複製されないか試す。法解釈と承認は所管者へ確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "暗号化は転送先を変えない",
+          "text": "暗号化したデータも、契約が対象と定めるなら許可外への複製は不可です。個人情報を含まない指標と原文を同じ扱いにしないよう、分類の根拠を記録します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "単一リージョンで処理＋保存",
+          "契約が区域外処理や複製を認めない",
+          "リージョン全断時に移せない",
+          "同一リージョンの復元を試験",
+          "契約が明示で区域外切替を認め可用性要求が上回る"
+        ],
+        [
+          "承認済み複数リージョン",
+          "契約が複数の配置を認める",
+          "許可した範囲と扱うデータが限定",
+          "配置・同期・監査の費用",
+          "単一リージョン指定"
+        ]
+      ]
+    },
+    {
+      "title": "2. リージョン制限とSCP：APIを拒否する範囲、転送を防ぐ範囲",
+      "body": "SCP（Service Control Policy）は組織のメンバーアカウントに対する権限の上限です。リージョン条件でサービスAPIを制限しても、許可されたAPIが行う処理や複製をすべて把握できるわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "制御する境界",
+          "rows": [
+            [
+              "設定",
+              "制約と補助策"
+            ],
+            [
+              "`aws:RequestedRegion`",
+              "要求が向くAWSサービスのリージョン（エンドポイント）を比較。API操作の結果が影響するすべてのリージョンを意味しない。"
+            ],
+            [
+              "SCPの例外（NotAction）",
+              "IAMなど必要なグローバルサービスの操作を当該Denyの対象から外す。例外は権限付与ではない。要求によって利用するリージョン・操作を棚卸しする。"
+            ],
+            [
+              "サービスごとの制約",
+              "S3複製やAWS Backupコピー、Bedrockの推論先など、許可リージョンのAPIでも別の宛先へ作用する機能を個別に制約・監査する。"
+            ],
+            [
+              "組織単位（OU）",
+              "複数アカウントへ制約を適用する単位。管理アカウントにはメンバー用SCPは効かないため、業務を分離し別の管理策を持つ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：本番OUで指定外リージョンを原則使わせない",
+          "items": [
+            "必要なグローバル操作とリージョン固有操作を列挙し、検証用OUでSCPを試す。正常な業務として必要な操作だけを例外にする。",
+            "別リージョンへ作用するサービスは、対象ロール・資源側・構成の制約も設計する。コピーや推論指定を両方向試し、構成監視と警報も用意する。",
+            "想定した拒否と業務の正常動作を確認してから本番へ展開する。例外、責任者、有効期限、緊急復帰方法を記録する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "リージョン制限と所在地保証は同じではない",
+          "text": "RequestedRegionだけでは指定外への転送を防げない場合があります。ログやバックアップ、推論プロファイルの配置と宛先を構成で照合します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SCP＋個別サービス制約",
+          "組織内の利用リージョンを統制",
+          "対象操作と例外を事前確認",
+          "段階導入と自動監査",
+          "管理アカウントのみをSCPで制限したい"
+        ],
+        [
+          "構成の検出だけ",
+          "予防制御が難しい挙動を把握",
+          "違反の実行を止めない",
+          "通知・是正を運用",
+          "一度の転送も許されない"
+        ]
+      ]
+    },
+    {
+      "title": "3. 監査ログ：取得、消させない保管、改ざん確認を分ける",
+      "body": "監査証拠には、いつ、誰が、どの操作をしたかの記録が要ります。CloudTrailで活動を記録しても、保管中の削除防止や提出時の完全性の証明は別の設定です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの役割",
+          "rows": [
+            [
+              "目的",
+              "使う仕組み"
+            ],
+            [
+              "収集",
+              "CloudTrailの組織証跡で対象アカウントのログをまとめる。管理イベントと、必要なリソースのデータイベントを区別し、組織やリージョンでの対象を確かめる。"
+            ],
+            [
+              "保管",
+              "ログ専用アカウントのS3へ権限を限定して書く。元ログ・ダイジェスト（検証用の要約ファイル）の保管期間にObject Lockと鍵の管理を適用する。"
+            ],
+            [
+              "完全性の確認",
+              "CloudTrailのログファイル検証を有効にすると、署名付きのダイジェストを生成する。提出前にログと検証ファイルを実際に検証する。"
+            ],
+            [
+              "検索と提出",
+              "CloudTrail Lake等の検索や監視は、原本の保存と別。提出時の証跡には対象期間・範囲・検証記録を添える。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：監査でCloudTrailの原本と完全性の証拠を出す",
+          "items": [
+            "収集すべきアカウント・操作・期間を決める。原本は契約上許可されたリージョンのS3へ配信し、書込側と削除・閲覧側の権限を分ける。",
+            "保持期間を満たすObject Lockを指定し、元ログとダイジェストを保護。検証を有効化した後の期間について、CloudTrailの検証手順で欠落・変更を確認する。",
+            "元ログに機密が含まれる場合、共有先へは要求・契約に必要な範囲だけを切り出し、提出物と元ログの扱いを分ける。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "Object Lockは完全性検証、ダイジェストは削除防止を代替しない",
+          "text": "両方必要な要件では保護された元ログと検証結果を残します。ログを出す設定が止まれば記録がないので、配信の失敗や証跡の停止も別に検出します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "組織証跡＋ロック＋検証",
+          "原本を保持し完全性を第三者へ示す",
+          "イベント選定・検証期間・鍵",
+          "保管、問い合せ、検証",
+          "活動要約だけが要件"
+        ],
+        [
+          "検索だけを集中管理",
+          "運用調査を速くする",
+          "長期の改変防止・提出証明は別",
+          "検索と閲覧権限",
+          "原本保護が独立要件"
+        ]
+      ]
+    },
+    {
+      "title": "4. Artifactと責任共有：第三者報告書と、自社の証拠",
+      "body": "責任共有モデルでは、AWSの基盤運用と、利用者の構成・アクセス・アプリ運用を分けます。監査人へ同じ資料を一つ渡すだけでは、両方の実施を示せません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰の実施を示すか",
+          "rows": [
+            [
+              "資料・サービス",
+              "役割と限界"
+            ],
+            [
+              "AWS Artifact Reports",
+              "AWS側の統制について、AWSが提供する第三者の報告書等を取得する。対象サービス、リージョン、期間、利用条件を確認する。"
+            ],
+            [
+              "AWS Artifact Agreements",
+              "利用可能なAWS契約を確認・管理する機能。自社の運用手順や実施履歴の証拠ではない。"
+            ],
+            [
+              "自社の運用証拠",
+              "担当者のアクセスレビュー、承認記録、CloudTrail、構成の変更履歴、是正前後、復旧試験。対象アカウント・期間・責任者と対応させる。"
+            ],
+            [
+              "AWS Audit Manager",
+              "対応するクラウド上の証拠収集と評価準備を支援。自社の手動証拠や監査・認証を代替しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：監査人へAWSの統制と、自社の権限レビューを別々に提出",
+          "items": [
+            "対象サービスと期間に合うAWS側の報告書をArtifactで取得し、共有の利用条件を確認する。",
+            "自社側は運用手順と実施記録を揃える。例：権限レビューで見つかった過剰権限への是正、変更が反映した検証、承認者。",
+            "各資料がどの統制と責任者の作業を示すか一覧化する。証拠に抜けがあれば補助資料を集め、監査人の確認範囲を合わせる。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "AWSの報告書が顧客システムの準拠を保証するわけではない",
+          "text": "自社の権限、ログ、暗号化と運用が契約を満たすかは自社の証跡で確認します。サービス名や報告書名を並べるだけでは不足です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Artifactを取得し自社証跡と対応付け",
+          "AWS側と自社側の両方を監査",
+          "対象と共有条件が異なる",
+          "目録・承認・保管",
+          "自社記録を代替したい"
+        ],
+        [
+          "Audit Manager＋手動証拠",
+          "複数アカウントから定期収集",
+          "対象外は手動、評価は監査人と整合",
+          "評価と証拠整備",
+          "証拠数が少なく手動で足りる"
+        ]
+      ]
+    },
+    {
+      "title": "5. 脅威モデルとデータ境界：何を守り、どこで止めるか",
+      "body": "脅威モデリングは守る資産と信頼境界を図にし、起きてほしくない事象を洗い出して対策に優先順位を付ける作業です。製品の追加から始めません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "予防と検出を分ける",
+          "rows": [
+            [
+              "観点",
+              "例"
+            ],
+            [
+              "資産と信頼境界",
+              "個人データ、機密の元ファイル、処理ロール、認められた出力先。組織やアカウント、VPCの境界を通る時に権限を確認する。"
+            ],
+            [
+              "最小権限と資源境界",
+              "処理の読取元・書込先を別々に限定する。対応する要求では`aws:ResourceOrgID`などを使って組織外資源へのアクセスを抑止する。必要なサービス所有資源と代理経路は限定例外とする。"
+            ],
+            [
+              "経路と監査",
+              "必要に応じエンドポイントポリシーや資源ポリシーで通れる経路と資源を限定し、CloudTrail等で拒否・例外・設定変更を把握。"
+            ],
+            [
+              "残るリスク",
+              "対策がある場合も、使える正規経路、障害時の例外、担当者と見直し周期を明示して承認を得る。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：医療データを扱うETLの書込み先を境界内に制限",
+          "items": [
+            "ETL（データの抽出・変換・格納）が受け取る原本、使うロール、承認済みS3出力、外部共有を図と一覧にする。重要データが許可外に出る事象をリスクとして扱う。",
+            "読取権限を原本だけ、書込みを指定先だけに絞り、組織外資源を組織・エンドポイント側でも制約する。必要なAWSサービス連携は正規の条件に限定する。",
+            "隔離した検証環境で正規の読取・書込は通り、承認外の宛先は拒まれることを確認する。設計変更で新しく生じた経路をレビューする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "検出だけでは越境を防げない",
+          "text": "Access Analyzerやログは意図しない許可を見つける材料です。契約上1回も越境を許さない場合は、事前に行動を拒む仕組みと、動作を確認する試験を組み合わせます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "最小権限＋データ境界",
+          "信頼された主体・資源・経路を強制",
+          "正規の代理呼出し等を確認",
+          "否定テスト・変更監査",
+          "監査可視化だけが要件"
+        ],
+        [
+          "検出と人による是正のみ",
+          "過剰な設定の発見",
+          "事前拒否はできない",
+          "対応時間と責任を決める",
+          "許可外に出てはいけない"
+        ]
+      ]
+    },
+    {
+      "title": "6. AI推論とバックアップ：越境する経路を既定値まで調べる",
+      "body": "AIでは入力・出力だけでなく、検索資料、加工データ、推論ログ、バックアップでも元データを扱います。呼んだリージョンと、実際にモデルが処理するリージョンを分けて確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "別のリージョンへ動く条件",
+          "rows": [
+            [
+              "対象",
+              "設計と確認"
+            ],
+            [
+              "Bedrockのリージョン内推論",
+              "選んだリージョンで対応モデルを直接使えるなら、リージョン内への処理限定に適する。モデル・方式ごとの対応を確認する。"
+            ],
+            [
+              "地理／グローバル クロスリージョン推論",
+              "推論プロファイルが複数の候補へ処理を振り分ける。地理的範囲が限定されても単一リージョンへの限定ではない。グローバルはさらに候補範囲が広い。"
+            ],
+            [
+              "モデル呼出しのログ",
+              "記録設定により入力・出力等をCloudWatch LogsやS3へ保存する。記録の要否・配置・アクセス・保持、転送先と元データを別に確認する。"
+            ],
+            [
+              "バックアップ・復元",
+              "単一リージョン厳守なら同一リージョンのコピー・復元先を選ぶ。対応する別アカウントの隔離は、リージョンを変えずに構成できる場合に検討する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：個人データの推論と原文を含むログを指定リージョンに限る",
+          "items": [
+            "対応するリージョン内のモデルを使い、クロスリージョン推論プロファイルを採らない。検索データ・出力の保存先・ログの置き場も合わせる。",
+            "原文を含むログを不必要に集約せず、監査に必要なログを許可されたリージョンで保護。監視向けに境界外へ出す場合は承認済みの集計値だけに分ける。",
+            "バックアップのコピー先、鍵、復元先を同リージョンに制約し、復元を検証する。その地域全体が停止する場合の残存リスクは承認を取る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "規約の『地理的範囲』をサービス名の印象で決めない",
+          "text": "C03は2.4.1のデータ保護、2.4.2の法域・統制、2.4.4の配置と転送、2.4.6のリスク評価を切り分けます。監査ログとArtifactは証拠確認に使います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "リージョン内Bedrock＋同リージョン復元",
+          "入力・処理・出力の越境禁止",
+          "対応モデル・区域内の復旧が要る",
+          "処理先・ログ・コピー先を検証",
+          "複数リージョン必須で契約が許可"
+        ],
+        [
+          "地理プロファイル／複数リージョン復旧",
+          "契約が特定の広域を許し容量・継続性を向上",
+          "候補リージョンを実際に照合",
+          "経路監査、復旧・費用",
+          "単一リージョン厳守"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/13/audit-retention.svg",
+      "alt": "各アカウントの操作を組織CloudTrailで取得し、ログ用アカウントのS3でログとダイジェストをロックして保管する。監査時は保管した両方から完全性を検証する。",
+      "caption": "取得、削除できない保管、完全性検証を分けます。データイベントの対象とログ保管リージョンは契約に合わせて別途指定します。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/13/regional-inference.svg",
+      "alt": "入力を許可リージョン内のBedrockに渡し、S3の出力とCloudWatchのログ、AWS Backupの復元先も同リージョンに置く。リージョン外へは承認済みの集計値だけ出す。",
+      "caption": "単一リージョンに限定する例。推論プロファイル、ログの転送、バックアップのコピー先を別々に確認します。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.4"
+    },
+    {
+      "title": "AWSのデータプライバシー",
+      "url": "https://aws.amazon.com/compliance/data-privacy-faq/",
+      "checked": "2026-12-13",
+      "task": "2.4.2"
+    },
+    {
+      "title": "AWS責任共有モデル",
+      "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "checked": "2026-12-13",
+      "task": "2.4.1"
+    },
+    {
+      "title": "IAMのグローバル条件キー",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "指定外リージョンの拒否例",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "AWS Organizations SCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "AWS Control Tower：OUのリージョン拒否",
+      "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/ou-region-deny.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "CloudTrail組織証跡",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+      "checked": "2026-12-13",
+      "task": "2.4.3"
+    },
+    {
+      "title": "CloudTrailのイベント",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-events.html",
+      "checked": "2026-12-13",
+      "task": "2.4.3"
+    },
+    {
+      "title": "CloudTrailログファイル完全性検証",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+      "checked": "2026-12-13",
+      "task": "2.4.3"
+    },
+    {
+      "title": "AWS CloudTrailの安全な運用",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/best-practices-security.html",
+      "checked": "2026-12-13",
+      "task": "2.4.3"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13",
+      "task": "2.4.3"
+    },
+    {
+      "title": "AWS Artifact",
+      "url": "https://aws.amazon.com/artifact/",
+      "checked": "2026-12-13",
+      "task": "2.4.5"
+    },
+    {
+      "title": "AWS Audit Manager",
+      "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/what-is.html",
+      "checked": "2026-12-13",
+      "task": "2.4.5"
+    },
+    {
+      "title": "AWS Well-Architected：統制目的",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp02.html",
+      "checked": "2026-12-13",
+      "task": "2.4.2"
+    },
+    {
+      "title": "AWS Well-Architected：脅威モデル",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp06.html",
+      "checked": "2026-12-13",
+      "task": "2.4.6"
+    },
+    {
+      "title": "IAM：データ境界",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+      "checked": "2026-12-13",
+      "task": "2.4.6"
+    },
+    {
+      "title": "AWSのデータ境界を実装する",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/building-a-data-perimeter-on-aws/perimeter-implementation.html",
+      "checked": "2026-12-13",
+      "task": "2.4.6"
+    },
+    {
+      "title": "VPCエンドポイントポリシー",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+      "checked": "2026-12-13",
+      "task": "2.4.6"
+    },
+    {
+      "title": "IAM Access Analyzer",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+      "checked": "2026-12-13",
+      "task": "2.4.6"
+    },
+    {
+      "title": "Bedrockのクロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "Bedrockの地理プロファイル",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "Bedrockのグローバル推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "Bedrockのモデル呼出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13",
+      "task": "2.4.1"
+    },
+    {
+      "title": "AWS Backupの別アカウントコピー",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "AWS Backupの別リージョンコピー",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+      "checked": "2026-12-13",
+      "task": "2.4.4"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
