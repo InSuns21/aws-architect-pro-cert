@@ -1,0 +1,353 @@
+{
+  "id": "41",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "41-F01",
+      "task": "5.2",
+      "serviceIds": [
+        "S86",
+        "S60"
+      ],
+      "prompt": "CodeCommitをソースとするCodePipelineから、コミット履歴を読むビルドを別アカウントのCodeBuildで実行する。ソース出力をFull cloneにすれば、その組み合わせで取得できるか。",
+      "answer": "できない。Full cloneでCodeCommitと下流のCodeBuildを組み合わせる場合、両アクションは同一アカウントに置く。",
+      "distinction": "パイプライン一般に別アカウントのアクションを配置できることと、Git参照を受け渡すFull cloneの条件は別。",
+      "sources": [
+        {
+          "title": "CodeCommitソースのFull clone条件",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/tutorials-codecommit-gitclone.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F02",
+      "task": "5.2",
+      "serviceIds": [
+        "S86"
+      ],
+      "prompt": "CodeCommitの既定ブランチを保護したい。AWSコンソールやAPIによるDeleteBranchを拒否すれば、Gitクライアントによるブランチ削除も拒否されるか。",
+      "answer": "されない。Gitプロトコルでの削除はGitPush権限の対象。保護する参照に対してGitPush側も制御する。",
+      "distinction": "同じ『ブランチ削除』でも、Git操作とAWSのAPI操作では対応する権限が違う。",
+      "sources": [
+        {
+          "title": "CodeCommitのGit操作とAPI権限",
+          "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/auth-and-access-control-permissions-reference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F03",
+      "task": "5.2",
+      "serviceIds": [
+        "S19"
+      ],
+      "prompt": "Amazon ECRのマネージド署名で、レジストリ設定も署名プロファイルも正しい。イメージをプッシュするCIロールに署名権限がなくても、ECR固有の名前で自動署名してくれるか。",
+      "answer": "してくれない。マネージド署名はプッシュした主体の権限を使うため、そのロールに対象プロファイルで署名する権限が必要。",
+      "distinction": "署名を管理するレジストリの設定と、プッシュ時に署名できるIAM権限を分けて確認する。",
+      "sources": [
+        {
+          "title": "ECRマネージド署名のIAM要件",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/managed-signing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F04",
+      "task": "5.2",
+      "serviceIds": [
+        "S59"
+      ],
+      "prompt": "CloudFormation Hookで、対象をスタック名やスタック用IAMロールに絞った。同じHookをCloud Control API経由の対象リソース操作に適用すると、この絞り込みも効くか。",
+      "answer": "効かない。Cloud Control API操作にはスタック単位のフィルターは適用されない。",
+      "distinction": "リソースの種類や対象操作の条件と、スタック名・ロールの絞り込みを分ける。",
+      "sources": [
+        {
+          "title": "CloudFormation Hooksのスタック単位フィルター",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-stack-level-filtering.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F05",
+      "task": "5.2",
+      "serviceIds": [
+        "S59"
+      ],
+      "prompt": "AWS CDKアプリに本番と検証のStageがある。Stageの親のスコープだけにAspects（構成をまとめて検査・加工する仕組み）を追加すれば、両Stage内にも伝わるか。",
+      "answer": "伝わらない。AspectsはStage境界をまたがないため、対象Stageまたはその内側に適用する。",
+      "distinction": "アプリの構造での親子関係と、CDK合成時に検査が届く範囲は一致しないことがある。",
+      "sources": [
+        {
+          "title": "CDK AspectsのStage境界",
+          "url": "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F06",
+      "task": "5.2",
+      "serviceIds": [
+        "S59"
+      ],
+      "prompt": "CloudFormation StackSetsで、競合しない別々の操作を同時に進め、競合する操作だけを待たせたい。操作内で展開するアカウント数ではなく、どの設定を選ぶか。",
+      "answer": "ManagedExecutionを有効にする。競合しない操作を並行し、競合するものをキューに入れる。",
+      "distinction": "操作どうしの並列実行と、単一の操作内で何アカウントを並列展開するかは別。",
+      "sources": [
+        {
+          "title": "StackSetsのManagedExecution",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_ManagedExecution.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F07",
+      "task": "5.1",
+      "serviceIds": [
+        "S88"
+      ],
+      "prompt": "アプリの計測をX-Ray SDKからOpenTelemetryに替えると、すでに集めているX-Rayの表示先も捨てる必要があるか。",
+      "answer": "ない。OpenTelemetryで計測し、トレースをX-Rayへ送り続けられる。",
+      "distinction": "アプリ側で記録するSDKと、保存・検索・可視化する側のサービスは別。",
+      "sources": [
+        {
+          "title": "X-Ray計測からOpenTelemetryへの移行",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F08",
+      "task": "5.1",
+      "serviceIds": [
+        "S88"
+      ],
+      "prompt": "OpenTelemetryのスパン（処理区間）に検索用の属性を付けた。X-Rayに転送するだけで、その属性のキーが自動で検索用の索引に入るか。",
+      "answer": "入らない。既定では索引に入らないメタデータになる。検索したいキーをaws.xray.annotationsに指定する。",
+      "distinction": "スパンに値を記録することと、X-Rayがその値で絞り込めることは別。",
+      "sources": [
+        {
+          "title": "OpenTelemetry属性をX-Rayの注釈に変換",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F09",
+      "task": "5.1",
+      "serviceIds": [
+        "S17",
+        "S57"
+      ],
+      "prompt": "Amazon EKSでContainer Insightsの拡張可観測性をClassic方式からOpenTelemetry方式に替える。メトリクス料金はどちらも同じ観測件数ベースか。",
+      "answer": "違う。拡張可観測性のClassic方式は観測件数、OpenTelemetry方式のメトリクスは取り込みGBで課金される。",
+      "distinction": "『Container Insightsを使う』だけでは料金の計算方法は決まらない。収集方式を確認する。",
+      "sources": [
+        {
+          "title": "EKS CloudWatch Observabilityアドオンの料金方式",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F10",
+      "task": "5.1",
+      "serviceIds": [
+        "S17",
+        "S57",
+        "S117"
+      ],
+      "prompt": "Amazon EKSのCloudWatch ObservabilityアドオンだけにAWS権限を渡したい。EC2ワーカーノード全体のIAMロールに収集権限を付けずに構成できるか。",
+      "answer": "できる。EKS Pod Identityを使い、アドオンのサービスアカウントに必要なIAMロールを関連付ける。",
+      "distinction": "ノードへ権限を広げる方法と、収集を担当するPodに権限を限定する方法を分ける。",
+      "sources": [
+        {
+          "title": "CloudWatch ObservabilityアドオンとEKS Pod Identity",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F11",
+      "task": "5.1",
+      "serviceIds": [
+        "S113"
+      ],
+      "prompt": "CloudWatch Syntheticsで初回は失敗し、自動再試行で成功した。再試行を許した後の成功率を表示するときは、どのメトリクスを使うか。",
+      "answer": "SuccessPercentWithRetries。自動再試行の結果を含めて成功を判定する。",
+      "distinction": "初回の成功率と、再試行を含む最終成功率を混ぜると一時エラーが見えにくくなる。",
+      "sources": [
+        {
+          "title": "Synthetics Canaryの自動再試行",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries_autoretry.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F12",
+      "task": "5.1",
+      "serviceIds": [
+        "S113",
+        "S57"
+      ],
+      "prompt": "CloudWatch RUM（実利用者監視）のデータを3か月保管したい。RUMデータの組み込み保持期間をそのまま使えば足りるか。",
+      "answer": "足りない。CloudWatch Logsにコピーし、そのロググループの保持期間を3か月に設定する。",
+      "distinction": "RUM内の通常の保持期間と、コピー先ロググループの保持設定は別で、保存にはLogsの費用がかかる。",
+      "sources": [
+        {
+          "title": "CloudWatch RUMのコピーと保持期間",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM-get-started-create-app-monitor.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F13",
+      "task": "5.1",
+      "serviceIds": [
+        "S113"
+      ],
+      "prompt": "CloudWatch Application Signalsで、ブラウザーの実測をもとにRUMアプリモニターのSLO（サービス水準の目標）を設定する。時間枠単位でなく、どの評価方式になるか。",
+      "answer": "要求単位。RUMアプリモニターのSLOでは、全要求に対する基準を満たした要求の割合を使う。",
+      "distinction": "サービス側のSLOで方式を選べるケースを、RUMアプリモニターのSLOにそのまま当てはめない。",
+      "sources": [
+        {
+          "title": "RUMアプリモニターのSLO",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F14",
+      "task": "5.3",
+      "serviceIds": [
+        "S89",
+        "S52"
+      ],
+      "prompt": "AWS OrganizationsでService Quotasの引き上げリクエストテンプレートを使う。テンプレートを有効にすれば組織にすでにある全アカウントにも個別申請なしで適用されるか。",
+      "answer": "されない。テンプレートは新規アカウントに対する引き上げ申請を助ける。既存アカウントのクォータは別に確認する。",
+      "distinction": "作成時の申請の標準化と、既存アカウントへの一括設定は別。",
+      "sources": [
+        {
+          "title": "Service Quotasの組織用テンプレート",
+          "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/organization-templates.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F15",
+      "task": "5.3",
+      "serviceIds": [
+        "S89",
+        "S57"
+      ],
+      "prompt": "Service Quotas Automatic Managementで、使用率がしきい値を超えた。Notify and Auto-Adjustを有効にしている場合、上限の引き上げはすでに承認済みとみなせるか。",
+      "answer": "みなせない。対応する調整可能な上限について申請を自動送信する設定で、承認の保証ではない。",
+      "distinction": "使用量の検出・リクエスト送信・実際に適用された上限の確認を分ける。",
+      "sources": [
+        {
+          "title": "Service Quotas自動管理のFAQ",
+          "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/automatic-management-faq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F16",
+      "task": "5.3",
+      "serviceIds": [
+        "S58"
+      ],
+      "prompt": "Systems Manager Automationで複数の対象を自動修復する。失敗数のしきい値を超えると、すでに実行中の対象もまとめて取り消されるか。",
+      "answer": "取り消されない。しきい値の超過は新しい対象への配信を止める。実行中の処理は完了し得る。",
+      "distinction": "厳しく失敗件数を抑えたい場合は、しきい値に加えて同時実行数も絞る。",
+      "sources": [
+        {
+          "title": "Systems Manager Automationの失敗しきい値",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F17",
+      "task": "5.4",
+      "serviceIds": [
+        "S115"
+      ],
+      "prompt": "Bedrockで、すでに保存した外部モデルの回答を採点したい。モデルを判定役にする評価ジョブは、回答を生成した外部モデルを呼び直す必要があるか。",
+      "answer": "ない。回答済みデータを評価用データに含めると、生成モデルの呼び出しを省いてその回答を評価する。",
+      "distinction": "回答を作る生成モデルと、既存の回答を採点する判定モデルの実行を分ける。",
+      "sources": [
+        {
+          "title": "Bedrockモデル判定と既存応答データ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-judge.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F18",
+      "task": "5.4",
+      "serviceIds": [
+        "S115"
+      ],
+      "prompt": "Bedrockの組み込み指標で文章要約の正確さを評価する。独自データセットに入力文だけを入れれば足りるか。",
+      "answer": "足りない。期待する要約をreferenceResponse（比較に使う正解例）として含める。",
+      "distinction": "要約の参照回答を使う精度評価と、入力・生成結果だけを見る評価を分ける。",
+      "sources": [
+        {
+          "title": "Bedrockの組み込み評価用データセット",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F19",
+      "task": "5.4",
+      "serviceIds": [
+        "S41"
+      ],
+      "prompt": "SageMaker Model Monitorを既存利用している。データ品質の監視で、収集した入力を比較する基準はモデルの正解ラベルだけで作るのか。",
+      "answer": "違う。基準となるデータセットから統計量と制約を作成し、収集した入力をその基準と比較する。",
+      "distinction": "入力分布の変化を検知する基準と、実際の予測精度を測るための正解ラベルは別。Model Monitorは新規顧客向けの提供を終了。",
+      "sources": [
+        {
+          "title": "SageMaker Model Monitorのデータ品質",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-data-quality.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "41-F20",
+      "task": "5.4",
+      "serviceIds": [
+        "S23"
+      ],
+      "prompt": "AWS Step FunctionsのStandardワークフローで、外部サービスの一時障害でTaskの再試行を使い切った。失敗した実行をredrive（失敗箇所からの再実行）してTaskをやり直すと、以前の試行数を引き継ぐか。",
+      "answer": "引き継がない。redriveでTaskを再実行する場合、その再試行回数は0に戻る。",
+      "distinction": "最初の実行で設定した試行上限を超えて副作用が起こり得るため、結果を書き込む処理は同じ依頼IDで重複しないようにする。",
+      "sources": [
+        {
+          "title": "Step Functionsのredriveと再試行",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
