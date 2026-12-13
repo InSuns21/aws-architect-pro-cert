@@ -2399,6 +2399,204 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-50",
+      "task": "4.1",
+      "stem": "小売の会計処理を Oracle から Amazon RDS for PostgreSQL へ移す。移行期限を決める前に、ストアドプロシージャ、型、組み込み機能のうち自動変換できないものを特定する。DMS で表の明細を転送する工程は別途計画済みである。適切な進め方はどれか。",
+      "options": [
+        "表の行数が一致すれば、ストアドプロシージャの動作も同じと判断する。",
+        "DMS の全件ロードだけを行えば、すべてのプロシージャも同時に等価な PostgreSQL へ変換されると仮定する。",
+        "PostgreSQL を空で始め、Oracle のソースコードは変換せず、ストアドプロシージャを初回実行時に自動生成させる。",
+        "DMS Schema Conversion で変換評価レポートを生成する。自動変換結果をレビューし、要対応項目を修正して、対象DBで挙動を検証する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "行数の照合はデータ転送の補助であり、処理の意味やトランザクションの違いを確かめない。",
+        "データ転送は異種エンジンのプログラム部品の移植や検証の代わりではない。",
+        "対象エンジンはソース固有のコードの意味を自動的に移植しない。",
+        "異種エンジンの変換をレポートで把握できる。自動変換結果と手動対応の両方をレビューし、データ転送とは別に検証する。"
+      ],
+      "en": {
+        "stem": "A retailer is migrating accounting from Oracle to Amazon RDS for PostgreSQL. Before committing to a deadline, identify the stored procedures, data types, and built-ins that cannot be converted automatically. A DMS task to transfer table data is already planned separately. Which approach is appropriate?",
+        "options": [
+          "Treat matching row counts as proof that the stored procedures behave identically.",
+          "Use DMS full load alone and assume it also converts every stored procedure to equivalent PostgreSQL code.",
+          "Start with an empty PostgreSQL database and have the first procedure calls generate procedures from unchanged Oracle code automatically.",
+          "Generate an assessment report in DMS Schema Conversion. Review automatic conversions, resolve action items, and test behavior in the target database."
+        ],
+        "rationales": [
+          "Row counts help assess data movement, not behavior or transaction differences.",
+          "Moving table data is not equivalent to translating and testing program objects.",
+          "The target engine does not automatically preserve the semantics of source-specific code.",
+          "The report identifies heterogeneous conversion work. Review the automated and manual changes independently of data transfer."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DMS の変換評価レポート",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DMS Schema Conversion",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-51",
+      "task": "4.1",
+      "stem": "工場の新システムは Amazon EFS を使う。オンプレミス NFS のファイルを AWS DataSync で移し、元の数値ユーザーID・グループID・アクセス権を保持しなければならない。新システムへの切替は短くし、初回転送後の差分だけを最終停止時に転送する。二つの対策はどれか。",
+      "options": [
+        "試験前にファイルのアクセス権を全員書き込み可に変える。",
+        "最終切替時にだけ全ファイルのコピーを開始する。",
+        "稼働中に初回転送し、変更分のみを転送する設定で最終書き込み停止後に追加実行し、差分と権限を確認する。",
+        "NFS 源から EFS へのタスクで POSIX 所有権とアクセス権の保持を設定する。EFS への接続に、利用者IDを強制するアクセスポイントを使わない。",
+        "EFS アクセスポイントですべてのユーザーIDとグループIDを固定し、元の値も同時に保持する。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "元のアクセス権を保持する要件に反し、安全な検証手順でもない。",
+        "停止中に全量転送するため、停止時間を短くする設計ではない。",
+        "大部分を先に転送し、最後に変化を止めて残りを反映すると停止区間を短くできる。",
+        "ID 強制のアクセスポイントは所有者を置換し得るので、保持するなら適切な権限を持つ接続を用意する。",
+        "アクセスポイントが固有IDを強制すると、異なる元の所有者を忠実に保持できない。"
+      ],
+      "en": {
+        "stem": "A factory's new system uses Amazon EFS. Migrate files from on-premises NFS using AWS DataSync and preserve numeric user IDs, group IDs, and permissions. Keep the cutover brief by transferring only changes during the final write freeze after the initial transfer. Which TWO actions meet these requirements?",
+        "options": [
+          "Set universal write permissions before testing.",
+          "Wait until final cutover to start copying all files.",
+          "Run the first transfer while the source is live, rerun for changed data after stopping final writes, and verify changes and permissions.",
+          "Configure POSIX ownership and permission preservation on the NFS-to-EFS task. Do not access EFS through an access point that enforces a different identity.",
+          "Set an EFS access point to a fixed user and group ID for all entries and assume original IDs will also be preserved."
+        ],
+        "rationales": [
+          "This violates preservation of source permissions and is not a safe test plan.",
+          "Copying everything during the outage lengthens the cutover.",
+          "Most data moves before downtime; freezing writes lets the final task catch up.",
+          "An identity-enforcing access point can replace ownership. Use an appropriately authorized path that permits preserving original IDs.",
+          "Forcing one identity cannot faithfully retain multiple original owners."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DataSync の EFS 設定",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-efs-location.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync のメタデータ設定",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-52",
+      "task": "4.1",
+      "stem": "研究会社が数年前から蓄積した S3 オブジェクトを同じリージョンの分離された S3 バケットへ移す。新しいデータは既存の S3 レプリケーションルールで既に届いているが、ルール作成より前の既存対象が未転送である。アプリでオブジェクトを読み書きする独自バッチを作らず、失敗分を追跡したい。適切な方法はどれか。",
+      "options": [
+        "S3 バージョニングを停止し、古いバージョンを削除して複製を起動する。",
+        "対象オブジェクトの一覧やレプリケーション状態に基づいて S3 Batch Replication を実行する。Batch Operations の実行ロールと完了レポートを設定する。",
+        "新規書き込みをすべて停止し、CloudFront のキャッシュ無効化ジョブを使って移動する。",
+        "既存ルールを無効化と有効化し、作成前の全対象オブジェクトへ自動的に再適用されると見なす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "複製元・先の要件を損ない、既存データの保持条件も満たせない。",
+        "既存ルールの対象だった過去分を指定でき、完了レポートで成功・失敗を追跡できる。",
+        "キャッシュ無効化はS3オブジェクト複製ではない。",
+        "通常の S3 レプリケーションを有効にしただけでは、過去の対象を遡って複製する処理は開始されない。"
+      ],
+      "en": {
+        "stem": "A research company is moving years of S3 objects to an isolated bucket in the same Region. New objects already reach the destination through an existing S3 replication rule, but matching older objects remain unreplicated. Avoid custom code that reads and writes each object and track failures. Which approach is appropriate?",
+        "options": [
+          "Disable S3 Versioning and delete old versions to start replication.",
+          "Run S3 Batch Replication against an object list or replication-status selection. Configure a Batch Operations role and completion report.",
+          "Stop all writes and use a CloudFront invalidation job to move objects.",
+          "Disable and re-enable live replication and assume it automatically applies to all previous objects."
+        ],
+        "rationales": [
+          "This violates replication prerequisites and does not preserve historical objects.",
+          "A batch job can target matching historical objects and report successes and failures.",
+          "Cache invalidation does not replicate S3 objects.",
+          "Enabling live replication does not start retrospective copying of existing objects."
+        ]
+      },
+      "sources": [
+        {
+          "title": "既存ルールの S3 Batch Replication",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-existing-config.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Batch Replication の IAM",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-53",
+      "task": "4.1",
+      "stem": "映像スタジオはオンプレミスの NetApp ONTAP から Amazon FSx for NetApp ONTAP へ大規模ボリュームを移す。データは既に重複排除・圧縮されており、その利点を転送でも使いたい。切替までは元で書き込みを続け、最終更新後にだけ移行先を新しい書き込み先として公開する。二つの策はどれか。",
+      "options": [
+        "ネットワークを確立して NetApp SnapMirror を構成し、初回転送と増分更新で元の効率化済みデータを移行先へ送る。",
+        "稼働中の元に対する最後の差分は確認せず、最初のコピーの完了だけでクライアントを切り替える。",
+        "複製の初回実行中に移行先を書き込み可能にして、両方への書き込みを許可する。",
+        "全ファイルを S3 へ読み出して再構成し、ネットワーク転送でも元の圧縮・重複排除の状態を確実に保つ。",
+        "切替時は元への書き込みを停止して最終更新を適用し、フェーズを確認してから複製関係をブレークし、移行先を読み書き可能にしてクライアントを切り替える。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "同方式は重複排除・圧縮済みブロックの状態を保った転送に対応し、毎回の全量転送を必要としない。",
+        "初回コピー後に受理した元の更新が反映されない可能性がある。",
+        "二つの書き込み元へ分けると差分が競合し、安全な移行手順にならない。",
+        "ファイルを論理的に読み書きする方式は、ONTAPのブロック効率化状態を保持する SnapMirror の転送と異なる。",
+        "最終転送後に移行先を開放することで、書き込み元が競合したり、元で受理した最新の変更を失ったりする危険を抑える。"
+      ],
+      "en": {
+        "stem": "A video studio moves a large volume from on-premises NetApp ONTAP to Amazon FSx for NetApp ONTAP. Data is already deduplicated and compressed, and the transfer should benefit from that. Continue source writes until cutover and expose the destination as the new write target only after the final update. Which TWO steps are appropriate?",
+        "options": [
+          "Establish connectivity and configure NetApp SnapMirror for initial and incremental transfers of the storage-efficient source data.",
+          "Redirect clients when the first copy ends without checking for final source changes.",
+          "Make the target writable during initial replication and allow both sides to take writes.",
+          "Read all files into S3 and rebuild them, assuming this preserves the source's block-level deduplication and compression during transfer.",
+          "At cutover, stop source writes and apply and verify the final update. Break the relationship, make the destination writable, and redirect clients."
+        ],
+        "rationales": [
+          "SnapMirror preserves data-reduction efficiencies in transfer and does not require repeated full copies.",
+          "Writes accepted after the initial copy may be absent.",
+          "Two writers may generate conflicting changes and cannot ensure a controlled cutover.",
+          "Logical file copies do not provide SnapMirror's preservation of ONTAP data-reduction properties in flight.",
+          "Switching after the final transfer limits dual-writer conflicts and loss of recent accepted changes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "FSx for ONTAP への SnapMirror 移行",
+          "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/migrating-fsx-ontap-snapmirror.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for ONTAP データ移行",
+          "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/migrating-fsx-ontap.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
