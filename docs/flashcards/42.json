@@ -1,0 +1,354 @@
+{
+  "id": "42",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "42-F01",
+      "task": "1.4",
+      "serviceIds": [
+        "S03"
+      ],
+      "prompt": "AWS PrivateLinkのリソースエンドポイントで、別VPCのデータベースへクライアントから接続した。提供側のデータベースが同じエンドポイントを通ってクライアントへ新規接続を開始できるか。",
+      "answer": "できない。新規接続を開始できるのはリソースエンドポイントを持つ利用側。",
+      "distinction": "開始済み接続での応答と、提供側からの新規接続を分ける。PrivateLinkは両VPCを相互接続するVPCピアリングではない。",
+      "sources": [
+        {
+          "title": "PrivateLinkでのVPCリソースアクセス方向",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F02",
+      "task": "5.2",
+      "serviceIds": [
+        "S86",
+        "S60"
+      ],
+      "prompt": "CodeCommitのコミット通知でCodePipelineをPARALLELモードで起動する。コミットを明示して上書き指定しない場合、ソースアクションは必ず通知を出したコミットを取得するか。",
+      "answer": "しない。CodeCommitソースはアクション開始時の対象ブランチのHEAD（先頭コミット）を取得する。",
+      "distinction": "イベントの原因になったコミットと、並行実行が実際に取得したコミットを同一とみなさない。",
+      "sources": [
+        {
+          "title": "CodePipeline並行実行でのCodeCommitの取得",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F03",
+      "task": "2.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBのグローバルテーブルで、非同期複製のMRECを使う。あるリージョンのトランザクションで2項目を更新した。他リージョンの読み取りに、その2項目は必ず同時に反映されるか。",
+      "answer": "されない。トランザクションの原子性は実行したリージョン内だけで、他リージョンでは部分的な反映が見えることがある。",
+      "distinction": "一括で成功・失敗する範囲と、各リージョンが複製された値を観測するタイミングは別。",
+      "sources": [
+        {
+          "title": "DynamoDBグローバルテーブルのトランザクション範囲",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F04",
+      "task": "1.4",
+      "serviceIds": [
+        "S05",
+        "S03"
+      ],
+      "prompt": "VPCピアリングやTransit Gatewayを経由した利用側が、接続先VPCのVPC Latticeサービスネットワークを使う。接続先VPCをサービスネットワークに直接関連付けるだけで到達できるか。",
+      "answer": "できない。この経路を通るクライアント向けには、サービスネットワーク型のVPCエンドポイントを使う。",
+      "distinction": "同じVPCからの直接関連付けと、別VPCから経由して入る接続方式を分ける。",
+      "sources": [
+        {
+          "title": "VPC Latticeの関連付けと経由アクセス",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-associations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F05",
+      "task": "1.5",
+      "serviceIds": [
+        "S43",
+        "S45"
+      ],
+      "prompt": "KMSキーポリシーがIAM Identity CenterのAWSReservedSSOロールの完全なARNを参照している。対象アカウントで権限セットの割り当てをすべて外してから再作成すると、同じARNを使い続けられるか。",
+      "answer": "使い続けられない。割り当てがゼロになるとロールが削除され、再作成時にARNの接尾辞が変わる。",
+      "distinction": "キーポリシーにこのロールだけを残すと復旧に困る。独立した管理用IAMロールも用意する。",
+      "sources": [
+        {
+          "title": "Identity Center権限セットのロール参照",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F06",
+      "task": "2.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "アカウントを分離したままDynamoDBのグローバルテーブルを複製したい。複数アカウントをまたいでMRSC（リージョン間で強い整合性を保つ方式）を使えるか。",
+      "answer": "使えない。MRSCのグローバルテーブルは同一アカウント内でのみ使える。",
+      "distinction": "リージョン分離を実現できることと、アカウント分離まで同じ整合性方式で扱えることは別。",
+      "sources": [
+        {
+          "title": "DynamoDBグローバルテーブルのアカウント境界",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F07",
+      "task": "5.1",
+      "serviceIds": [
+        "S39",
+        "S57"
+      ],
+      "prompt": "Bedrockの推論をbedrock-runtimeからbedrock-mantleへ移した。従来のモデル呼び出しログの設定で、移行先の要求も捕捉できるか。",
+      "answer": "できない。Bedrockのモデル呼び出しログはbedrock-mantleでの呼び出しを対象にしない。",
+      "distinction": "同じサービスや互換APIでも、エンドポイントごとに監視方法を確認する。",
+      "sources": [
+        {
+          "title": "Bedrockモデル呼び出しログの対象",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F08",
+      "task": "2.5",
+      "serviceIds": [
+        "S39"
+      ],
+      "prompt": "Amazon Bedrock Agentsの下書きを変更した。公開エイリアスがすでに指している番号付きバージョンの動作も自動で変わるか。",
+      "answer": "変わらない。番号付きバージョンは固定されたスナップショット。公開するには新しいバージョンを使うようエイリアスを更新する。",
+      "distinction": "下書きを指す試験用エイリアスと、番号付きバージョンを指す公開用エイリアスを分ける。",
+      "sources": [
+        {
+          "title": "Bedrockエージェントのバージョンとエイリアス",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/deploy-agent.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F09",
+      "task": "2.5",
+      "serviceIds": [
+        "S115"
+      ],
+      "prompt": "Bedrock Guardrailsで、生成した回答が提示した資料に基づき、利用者の質問に合うかを検査する。回答だけを渡せば、文脈に基づく検査を行えるか。",
+      "answer": "行えない。根拠資料・利用者の質問・検査する回答の3つが必要。",
+      "distinction": "有害表現などを回答単体から検査することと、提示された資料・質問との照合は別。",
+      "sources": [
+        {
+          "title": "Bedrock Guardrailsの文脈照合",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F10",
+      "task": "2.5",
+      "serviceIds": [
+        "S39"
+      ],
+      "prompt": "BedrockのIntelligent Prompt Routing（質問に応じたモデル振り分け）で、異なるモデルファミリーを一つのルーターの候補にできるか。",
+      "answer": "できない。対応する同じモデルファミリー内のモデルを振り分ける。",
+      "distinction": "質問の難しさなどによる振り分けと、異なるモデル系列を切り替える独自の設計を混同しない。",
+      "sources": [
+        {
+          "title": "Bedrockのモデル振り分けの条件",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F11",
+      "task": "3.2",
+      "serviceIds": [
+        "S24",
+        "S45"
+      ],
+      "prompt": "SSE-KMSで暗号化したS3の費用を減らすため、S3 Bucket Keyを新規オブジェクトで使う。KMSキーポリシーをオブジェクトARNの暗号化コンテキストで絞ったまま運用できるか。",
+      "answer": "できない。Bucket Key使用時の暗号化コンテキストにはバケットARNが使われる。",
+      "distinction": "KMS要求を減らす設定の変更は、既存キーポリシーの条件にも影響する。オブジェクト単位の認可は別に維持する。",
+      "sources": [
+        {
+          "title": "S3 Bucket Keyと暗号化コンテキスト",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F12",
+      "task": "3.1",
+      "serviceIds": [
+        "S17"
+      ],
+      "prompt": "EKS Auto Modeで固定台数のノードプールを作った。夜間にPodが減れば、ノード集約で固定台数を自動的に下回るか。",
+      "answer": "下回らない。固定台数のプールは需要によるノード集約の対象外。",
+      "distinction": "必要台数の確保を優先する固定プールと、Pod需要に応じて増減する動的プールを分ける。",
+      "sources": [
+        {
+          "title": "EKS Auto Mode固定台数プール",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/auto-static-capacity.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F13",
+      "task": "3.1",
+      "serviceIds": [
+        "S15",
+        "S13"
+      ],
+      "prompt": "Lambda Event Functionを通常のオンデマンド実行からLambda Managed Instancesへ移す。従来と同じく、呼び出しの実行時間だけで計算料を見積もってよいか。",
+      "answer": "よくない。Managed Instancesはインスタンスを基準とする料金モデル。稼働させるEC2や管理料金を含めて見積もる。",
+      "distinction": "呼び出し単位の変動費と、確保したインスタンスを動かす費用を比べる。",
+      "sources": [
+        {
+          "title": "Lambda Managed Instancesの料金モデル",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-managed-instances.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F14",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "prompt": "AWS Backupの論理的に隔離した保管庫を所有するアカウントへ入れない。事前に複数者承認（MPA）を関連付けていれば、別の復旧経路から保管庫のバックアップを取り戻せるか。",
+      "answer": "取り戻せる。事前に構成した承認を経てアクセスできる。所有アカウントが閉鎖された場合は閉鎖後の利用可能期間まで。",
+      "distinction": "削除から守る設定と、平時の管理アカウントへ入れないときの復旧権限は別。",
+      "sources": [
+        {
+          "title": "論理的に隔離したAWS Backup保管庫の複数者承認",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F15",
+      "task": "4.3",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "S3マルチリージョンアクセスポイントで旧リージョンをパッシブにした。その時点ですでに旧側で進行中だったアップロードや削除も、即座に止まるか。",
+      "answer": "止まらない。既存の操作は成功または失敗に至るまで旧側で続く。",
+      "distinction": "新規の送信先を変える操作は、すでに処理中の書き込みを止める手段ではない。",
+      "sources": [
+        {
+          "title": "S3マルチリージョンアクセスポイントの処理中操作",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_SubmitMultiRegionAccessPointRoutes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F16",
+      "task": "4.2",
+      "serviceIds": [
+        "S61",
+        "S24"
+      ],
+      "prompt": "AWS DMSの移行先がS3で、初期全量と後続の変更を取り込んでいる。全量用の検証専用タスクに合格したら、後続の変更分も検証済みか。",
+      "answer": "検証済みではない。S3向けの全量検証専用タスクは初期全量のデータを比較し、変更データ取り込み（CDC）分は対象に含めない。",
+      "distinction": "初期コピーの検証と、切替までに増えた変更の検証結果を分ける。",
+      "sources": [
+        {
+          "title": "AWS DMSのS3移行先データ検証",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating_S3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F17",
+      "task": "1.3",
+      "serviceIds": [
+        "S15",
+        "S03"
+      ],
+      "prompt": "VPCからインターネットを通さずにLambda Event Functionの応答をストリーミングしたい。VPC内からLambda関数URLを使う構成で実現できるか。",
+      "answer": "できない。LambdaのインターフェイスVPCエンドポイントを経由し、SDKでInvokeWithResponseStream APIを呼ぶ。",
+      "distinction": "関数URLでのストリーミングと、VPC内からのプライベートなAPI呼び出しは接続先が異なる。",
+      "sources": [
+        {
+          "title": "LambdaのVPC内レスポンスストリーミング",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-response-streaming.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F18",
+      "task": "1.3",
+      "serviceIds": [
+        "S12"
+      ],
+      "prompt": "API GatewayのリージョナルREST APIで、統合先の応答をまとめて待つ。従来の既定値29秒は絶対に伸ばせない上限か。",
+      "answer": "絶対ではない。リージョナルREST APIでは統合タイムアウトの引き上げを申請できる。アカウントのリージョン別スロットリング上限の引き下げを求められる場合がある。",
+      "distinction": "エンドポイント種別やREST/HTTP APIで条件が異なる。バックエンドの実行時間だけを延ばしても待機時間は変わらない。",
+      "sources": [
+        {
+          "title": "API Gateway REST APIの統合タイムアウト",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F19",
+      "task": "2.2",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "汎用S3バケットでListObjectsV2の結果をキーの辞書順と仮定している。S3 Express One Zoneのディレクトリバケットへ移しても、その前提は維持されるか。",
+      "answer": "維持されない。ディレクトリバケットのListObjectsV2はキーの辞書順を保証しない。",
+      "distinction": "同じAPI名でもバケット種別で並び順が異なる。必要な順序はアプリ側で明示的に扱う。",
+      "sources": [
+        {
+          "title": "S3 ListObjectsV2のバケット種別別の並び順",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "42-F20",
+      "task": "5.4",
+      "serviceIds": [
+        "S23"
+      ],
+      "prompt": "Step Functionsの同期Express実行をStartSyncExecutionで呼び出し、HTTP 200を受け取った。ワークフロー内の処理も成功と判断してよいか。",
+      "answer": "判断できない。レスポンス本文のstatusを確認し、SUCCEEDED、FAILED、TIMED_OUTを区別する。",
+      "distinction": "APIが要求を受け付けた結果と、同期実行の業務処理が成功した結果は別。",
+      "sources": [
+        {
+          "title": "Step Functions StartSyncExecutionのレスポンス",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartSyncExecution.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
