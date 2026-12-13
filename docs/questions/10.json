@@ -1,0 +1,338 @@
+{
+  "id": "10",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "10-01",
+      "stem": "研究所の同じ AWS アカウント内に S3 監査バケットがある。バケットポリシーは保存済みデータの削除を明示的に拒否している。新たに承認された廃棄専用ロールには、承認済みの保存期限切れデータだけを削除させる。他の利用者の拒否は維持する。Object Lock などの別の制限はなく、廃棄専用ロールの引き受けは別途管理済みである。どの変更で実現できるか。",
+      "options": [
+        "廃棄用ロールに、対象データの削除を許可する IAM ポリシーだけを追加する。",
+        "バケットポリシーの拒否から、指定ロールによる承認済みデータ範囲の削除だけを除外する。ロールの IAM ポリシーでも対応する削除だけを許可する。",
+        "バケットポリシーの拒否は残し、同じバケットポリシーの末尾に廃棄用ロールへの許可を追記する。",
+        "バケットポリシーの拒否を維持し、専用ロールの一時認証情報を発行するセッションポリシーで削除を許可する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "バケット側の明示的な拒否は別の許可より優先される。ロールに許可を足すだけでは削除できない。",
+        "拒否の例外は許可そのものではない。その範囲だけ明示的な拒否を外して必要な許可を与え、ほかの主体やデータには拒否を維持できる。",
+        "最後に記載したポリシー文が勝つ仕組みではない。該当する明示的拒否が優先される。",
+        "セッションポリシーは一時権限を絞るもので、バケット側の拒否を取り消すものではない。"
+      ],
+      "en": {
+        "stem": "A laboratory's S3 audit bucket is in the same account as its operators. Its bucket policy explicitly denies deletion. A newly approved disposal role should delete only designated expired data, while denial for all other principals remains. No Object Lock or other restrictions apply, and assumption of the role is already controlled separately. Which change meets the requirements?",
+        "options": [
+          "Add only an IAM policy allowing the disposal role to delete the target data.",
+          "Exclude only deletion of approved data by the designated role from the bucket denial. Permit only the corresponding deletion in the role's IAM policy.",
+          "Keep the denial and append an Allow for the disposal role at the end of the same bucket policy.",
+          "Keep the bucket denial and allow deletions in a session policy when issuing temporary credentials for the disposal role."
+        ],
+        "rationales": [
+          "The explicit bucket denial overrides an allow. Adding only an allow to the role does not enable the operation.",
+          "An exception to a deny is not itself an allow. Removing only the applicable denial and adding the narrow permission keeps the other denials intact.",
+          "Statement order does not make the last statement win. An applicable explicit denial prevails.",
+          "A session policy scopes session permissions and cannot override the bucket denial."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM policy evaluation",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Explicit and implicit denial",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_AccessPolicyLanguage_Interplay.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-02",
+      "stem": "監査会社は、複数の顧客を扱う外部 SaaS に自社 AWS アカウントの一部を読み取らせる。SaaS は同一の実行ロールで各顧客の IAM ロールを一時的に引き受ける。別の顧客が自社のロール識別子を SaaS に渡しても、自社のロールで処理をさせてはいけない。長期アクセスキーは渡さない。どの設定が最適か。",
+      "options": [
+        "外部 SaaS の実行ロールだけを信頼し、どの顧客の要求かは AssumeRole で確認しない。",
+        "自社の AWS アカウント番号を外部 ID にし、それを SaaS の全顧客で共通の値にする。",
+        "専用 IAM ユーザーを作成して長期キーを渡し、SaaS 側でアクセス期間を管理する。",
+        "信頼ポリシーで SaaS の実行ロールを指定し、SaaS が自社用に一意に割り当てる `sts:ExternalId` を必須にする。引き受け後の権限は必要な読み取りだけに絞る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "正規の SaaS からの呼び出しかどうかは確認できるが、同じ呼び出し元がどの顧客のために処理するかを区別しない。",
+        "全顧客に共通の値では、顧客の取り違えを防ぐ条件として使えない。",
+        "長期キーを渡さない条件に反する。別の顧客の要求との突き合わせも IAM ロールの信頼条件で行えない。",
+        "SaaS が顧客ごとに付ける識別子を信頼条件で照合する。利用者の申告した識別子をそのまま使わず、正規 SaaS と正しい顧客文脈の両方を確認できる。外部 ID は秘密鍵の代用ではない。"
+      ],
+      "en": {
+        "stem": "An audit firm authorizes a multi-customer SaaS to read narrowly scoped AWS data. The SaaS uses the same execution role to assume each customer's IAM role temporarily. Another customer must not induce the SaaS to use the firm's role by supplying its identifier. Do not issue long-term access keys. Which configuration is BEST?",
+        "options": [
+          "Trust only the SaaS execution role, with no customer-specific check in AssumeRole.",
+          "Use the firm's AWS account number as a common external ID across all SaaS customers.",
+          "Create a dedicated IAM user, give it long-term keys, and let the SaaS manage access duration.",
+          "Trust the SaaS execution role and require an sts:ExternalId uniquely assigned by the SaaS to the firm. Scope the assumed role to required reads."
+        ],
+        "rationales": [
+          "This verifies the SaaS caller but does not distinguish the customer on whose behalf it is acting.",
+          "A shared value does not distinguish the customer context.",
+          "This violates the no-long-term-credentials constraint and does not bind the request through a role trust condition.",
+          "Check the SaaS-specific customer identifier in the trust policy. Use the SaaS's per-customer mapping, not an arbitrary client value, to bind the authorized caller and customer context. The external ID is not a substitute for a secret credential."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Third-party AWS access and the external ID",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-03",
+      "stem": "企業は既存の社員 ID 基盤から、複数 AWS アカウントの管理コンソールへ一度のログインで入れるようにしたい。社員の認証は既存基盤で行い、入社・異動・退職に伴う利用者とグループの変更を自動同期する。AWS では担当グループに応じて、使用できるアカウントと操作を管理する。必要な二つの設定はどれか。",
+      "options": [
+        "IAM Identity Center の外部認証元として既存基盤を登録し、SAML 2.0 で社員のログインを連携する。",
+        "各社員に IAM ユーザーを作り、アクセスキーを各 AWS アカウントへ配る。",
+        "SCIM だけを設定し、社員のサインインも SCIM の API が処理するよう構成する。",
+        "SCIM（アカウント情報の自動連携規格）で利用者とグループを同期する。IAM Identity Center のアクセス許可セットを各 AWS アカウントの対象グループへ割り当てる。",
+        "社員が OIDC トークンを受け取れば、Identity Center のアカウント割り当てなしで全対象コンソールを利用できるようにする。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "SAML によって既存認証基盤からの認証結果を受け取れる。SAML ログインはグループの自動同期を兼ねない。",
+        "既存ログイン基盤での一元管理と異なる。コンソール向けの社員連携やグループ同期も行わない。",
+        "SCIM は利用者とグループの登録・更新に使う。認証結果を AWS に渡すサインイン連携ではない。",
+        "同期はメンバー情報を保つ。アクセス許可セットは対象アカウントで許す操作を定義する。SAML と SCIM の同一ユーザーの識別子も一致させる。",
+        "認証されたことと、特定 AWS アカウントでの操作が許可されることは別。ここでは外部 IdP の SAML 連携とアカウント割り当てが必要。"
+      ],
+      "en": {
+        "stem": "An enterprise wants employees to sign in once with its existing identity provider and access consoles in multiple AWS accounts. Keep authentication at that provider and automatically synchronize user and group lifecycle changes. In AWS, assign accessible accounts and actions by group. Which TWO configurations are required?",
+        "options": [
+          "Configure the existing provider as an external identity source for IAM Identity Center and federate workforce sign-in with SAML 2.0.",
+          "Create an IAM user per employee and distribute access keys for each AWS account.",
+          "Configure only SCIM and use its API to authenticate employee sign-ins.",
+          "Provision users and groups using SCIM, then assign IAM Identity Center permission sets to the relevant groups for each AWS account.",
+          "Treat possession of an OIDC token as sufficient for any target console, without Identity Center account assignments."
+        ],
+        "rationales": [
+          "SAML conveys the authentication assertion from the existing provider, but does not automatically provision group membership.",
+          "This does not centralize sign-in at the existing provider or synchronize group lifecycle changes.",
+          "SCIM provisions user and group records. It does not federate employee sign-in.",
+          "Provisioning maintains membership records. Permission sets control actions in assigned accounts. Match the identifiers used for the same user in SAML and SCIM.",
+          "Identity authentication does not grant permissions in a particular AWS account. This design needs the external IdP SAML integration and account assignments."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using SAML and SCIM with external identity providers",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/other-idps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Provision users and groups via SCIM",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Center permission sets",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-04",
+      "stem": "個人用文書アプリは Amazon Cognito ユーザープールでサインインしている。サインインした端末が S3 へ直接アップロードする機能を追加する。長期認証情報は置かず、各利用者が書ける範囲を自分用の S3 キーの接頭辞に限定する。既存のログイン方式と非公開バケットを維持する。最も直接的な構成はどれか。",
+      "options": [
+        "Cognito ユーザープールのサインイン用 JWT を、そのまま S3 API へ AWS 認証情報として渡す。",
+        "全端末にアクセスキーを配り、アプリ画面で他人の接頭辞を入力できないようにする。",
+        "ユーザープールを Cognito ID プールの認証元として設定し、認証済み利用者に期限付き AWS 認証情報を発行する。付与する IAM ロールで、ID プールの利用者識別子に応じた接頭辞への書き込みだけを許可する。",
+        "S3 を公開書き込み可能にして、キーの接頭辞を長い乱数にする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "JWT は利用者のサインインを示すが、そのまま S3 の署名付き AWS API 呼び出しに使う認証情報ではない。",
+        "長期認証情報が端末に残り、画面上の制限は S3 側の権限として働かない。",
+        "ユーザープールがログイン、ID プールが一時 AWS 認証情報への交換を担う。ポリシーには ID プール側の識別子を使用し、ユーザープールのユーザー ID と混同しない。",
+        "推測しにくい接頭辞はアクセス権限の強制にはならず、非公開バケットを維持する条件に反する。"
+      ],
+      "en": {
+        "stem": "A personal document app signs users in through an Amazon Cognito user pool. Add direct uploads from signed-in devices to S3 without long-term credentials. Each user must be allowed to write only under their own S3 object key prefix. Keep the existing sign-in flow and a private bucket. Which design is most direct?",
+        "options": [
+          "Send the user pool sign-in JWT directly as AWS API credentials to S3.",
+          "Issue access keys to all devices and hide other prefixes in the app UI.",
+          "Configure the user pool as an identity provider for a Cognito identity pool. Issue temporary AWS credentials to authenticated users and restrict the IAM role to writing only the prefix corresponding to the identity pool identity.",
+          "Make S3 publicly writable and use long random prefixes."
+        ],
+        "rationales": [
+          "The JWT identifies a signed-in user but is not itself AWS credentials for signing S3 API calls.",
+          "This leaves long-term credentials on devices and UI restrictions do not enforce S3 authorization.",
+          "The user pool handles sign-in; the identity pool exchanges the result for temporary AWS credentials. Use the identity pool identifier in the policy, not the user pool's user identifier.",
+          "Hard-to-guess prefixes do not enforce authorization, and public writes violate the private bucket requirement."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Integrate user pools and identity pools",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-integrating-user-pools-with-identity-pools.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito identity pool security",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools-security-best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito identity pool IAM policies",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-05",
+      "stem": "気象会社は AWS サービスへアクセスする二種類の処理を持つ。一つは Amazon EKS の Linux EC2 ワーカーノード上の Pod（Kubernetes の配置単位）で、既に EKS Pod Identity Agent が動いている。もう一つは拠点の物理サーバーで、社内の認証局が発行した機器証明書を使える。どちらも長期の AWS キーを保存せず、処理ごとに必要な権限だけ付ける。最適な改修はどれか。",
+      "options": [
+        "EKS 側はサービスアカウントを EKS Pod Identity で専用 IAM ロールに関連付ける。拠点側は IAM Roles Anywhere に社内認証局を信頼元として登録し、対象の証明書で専用ロールの一時認証情報を取得する。",
+        "EKS 側はノードロールに全 Pod の権限を集約する。拠点側は同じ権限の IAM ユーザーのキーを保存する。",
+        "拠点サーバーへ EKS Pod Identity Agent だけを入れ、Kubernetes や EKS と関係なく一時認証情報を受け取る。",
+        "拠点証明書を EKS のノードロールに登録し、二種類の処理で同じ一時認証情報を共有する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "それぞれの実行環境に合う一時認証を使い、ロールの権限を分ける。拠点のロールや証明書の条件は対象処理に限る。",
+        "Pod 単位で権限を分けず、拠点に長期キーを残すので両方の要件に反する。",
+        "Pod Identity は EKS のサービスアカウントとロールを結び付ける。エージェント単体は汎用の拠点認証基盤ではない。",
+        "この方法では証明書を Roles Anywhere の信頼元・プロフィール・ロールとして扱わず、処理ごとの最小権限も満たさない。"
+      ],
+      "en": {
+        "stem": "A weather company has two workloads that call AWS services. One runs in Kubernetes pods on Linux EC2 workers in Amazon EKS, where the EKS Pod Identity Agent is already installed. The other runs on physical on-premises servers with certificates issued by the corporate CA. Do not store long-term AWS keys, and scope permissions to each workload. Which change is BEST?",
+        "options": [
+          "Associate the Kubernetes service account with a dedicated IAM role using EKS Pod Identity. For on premises, configure the corporate CA as a Roles Anywhere trust anchor and use the workload certificate to obtain temporary credentials for a separate role.",
+          "Aggregate all pod permissions in the EKS node role and store equivalent IAM user keys on premises.",
+          "Install only the EKS Pod Identity Agent on physical servers and obtain credentials without Kubernetes or EKS.",
+          "Attach the on-premises certificate to the EKS node role and reuse the same temporary credentials in both workloads."
+        ],
+        "rationales": [
+          "Each environment uses a suitable temporary identity and separate permissions. Restrict the on-premises role and certificate conditions to the intended workload.",
+          "This does not isolate pod permissions and leaves long-term credentials on premises.",
+          "Pod Identity associates an EKS service account and role; its agent alone is not a general-purpose on-premises credential service.",
+          "This does not configure the Roles Anywhere certificate trust chain and fails workload-specific least privilege."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS Pod Identity",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Roles Anywhere",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-06",
+      "stem": "開発会社では、担当者が自分のプロジェクトに属する EC2 インスタンスだけを停止・起動できるようにする。所有プロジェクトは信頼できる運用者だけが設定し、新規インスタンスのたびに IAM ポリシーの対象 ARN（AWS リソース識別子）を列挙し直したくない。別途、組織外に公開され得る S3 バケットポリシーや IAM ロールの信頼設定を検出したい。要件を満たす二つの策はどれか。",
+      "options": [
+        "IAM ポリシーに全インスタンスの識別子を列挙し、作成のたび変更する。",
+        "全利用者に任意のプロジェクトタグを自分と対象インスタンスへ付け直す権限を渡す。",
+        "プロジェクトを IAM の実行主体と EC2 のタグに付け、両者の値が一致する場合だけ起動・停止を許可する。権限判定に使うタグの付け替えを制限する。",
+        "未使用アクセス分析だけを有効にし、組織外へのアクセス許可も検出できるとみなす。",
+        "組織を信頼境界とする IAM Access Analyzer の外部アクセス分析を構成し、対応リソースの検出結果を確認する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "細かく指定できるが、対象を毎回列挙しない条件に反する。",
+        "権限の判断基準を利用者自身が変更できると、所属プロジェクトだけに閉じる制約を強制できない。",
+        "属性ベースのアクセス制御（ABAC）はタグの一致で権限を決める。信頼されたタグを維持すれば、インスタンス追加のたびに個別の識別子を追加しない。",
+        "未使用分析は期間内に使われなかった権限などを探す。組織の外に公開し得る設定の分析とは異なる。",
+        "ポリシー上、組織の外から利用できる可能性を示す。結果は実際に外部からアクセスがあったというログではない。"
+      ],
+      "en": {
+        "stem": "A software company lets operators stop and start only EC2 instances for their projects. A trusted administrator controls project membership. Avoid adding a resource ARN to IAM policy for each new instance. Separately detect S3 bucket policies and IAM role trust settings that potentially grant access outside the organization. Which TWO measures meet the requirements?",
+        "options": [
+          "List every instance ARN in IAM and update the policy for each new instance.",
+          "Allow every user to change their own project tag and the tags on instances arbitrarily.",
+          "Tag IAM principals and EC2 instances with the project, allow start and stop only when the tag values match, and restrict changes to authorization tags.",
+          "Enable only an unused access analyzer and assume it detects external permissions.",
+          "Configure an IAM Access Analyzer external access analyzer with the organization as its zone of trust, and review findings for supported resources."
+        ],
+        "rationales": [
+          "This can be restrictive but violates the no-per-instance policy update requirement.",
+          "If users can change the authorization attributes themselves, project isolation cannot be enforced.",
+          "Attribute-based access control (ABAC) uses tag matches. With trusted tags, a new instance need not be added by ARN to the policy.",
+          "Unused access analysis looks for inactive access or unused permissions, not policies that expose resources to the outside.",
+          "The analyzer identifies policy grants that may allow access from outside the organization; a finding is not evidence of actual external use."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM ABAC tutorial",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_attribute-based-access-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 tag-matching IAM example",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_ec2-start-stop-tags.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Access Analyzer findings",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-findings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
