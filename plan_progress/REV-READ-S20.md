@@ -9,3 +9,9 @@ INFRA-READ-SERVICE後に着手。カテゴリ・個別URLを守る。公式AWS�
 
 - [ ] 初出定義・AWS一次資料の裏付け・内容を削らない再構成
 - [ ] 該当する実ブラウザ確認・CI・レビュー・plan_doneへの移動
+
+## Claim
+- 担当: Dot / REV-READ-S20
+- 実装ブランチ予定: `dot/rev-read-s20-sqs`
+- 着手: 2026-12-13 13:31 JST
+- 依存判断: 依頼者がS20/S21を優先。構造化節・図配置の表示基盤は既にmainにあり、INFRA-READ-SERVICEの追加改善は待たない。
