@@ -1,0 +1,376 @@
+{
+  "id": "07",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "07-F01",
+      "prompt": "VPC AとVPC B、VPC BとVPC Cだけがピアリング（2つのVPCの直接接続）でつながる。AとCの通信をB経由にするには、ピアリングの経路追加だけで足りるか。",
+      "answer": "足りない。VPCピアリングに中継はない。複数VPCの間を中継したいならTransit Gatewayのようなネットワークの中継を設ける。",
+      "distinction": "単純な2つのVPCをつなぐ直接接続と、接続先の間で通信を中継する構成を区別する。",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S02"
+      ],
+      "sources": [
+        {
+          "title": "VPC ピアリングの仕組み",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway の接続と経路",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F02",
+      "prompt": "取引先と自社のVPCでIPv4の範囲が重なっている。取引先が自社の特定APIだけを非公開の経路で呼ぶには、VPCピアリングとPrivateLinkのどちらか。",
+      "answer": "AWS PrivateLink。利用側VPCのインターフェイスエンドポイント（サービスに入るためのVPC内の接続口）から自社サービスへつなぐ。",
+      "distinction": "VPCピアリングは重複したアドレス範囲を接続できない。PrivateLinkはVPC全体への双方向接続を提供する方式ではない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S03"
+      ],
+      "sources": [
+        {
+          "title": "VPC ピアリングの仕組み",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "PrivateLink を使う構成",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/integrate-third-party-services/architecture-1.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F03",
+      "prompt": "VPC Latticeのサービスで、サービスネットワーク側の認可ポリシーがある要求を明示的に拒否している。個別サービス側でその要求を許可すれば通るか。",
+      "answer": "通らない。サービスネットワーク側の明示的な拒否は、個別サービス側の許可で上書きできない。",
+      "distinction": "同じ接続経路を使えることと、特定のサービスへの要求が認可されることは別。",
+      "task": "1.4",
+      "serviceIds": [
+        "S05"
+      ],
+      "sources": [
+        {
+          "title": "VPC Lattice の認可ポリシー",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F04",
+      "prompt": "Cloud WANで本番系と検証系を別セグメント（独立した経路表を使う区画）に分けた。セグメント間で経路を共有する設定がないとき、両者はそのまま通信できるか。",
+      "answer": "できない。セグメントを分けた状態では経路を分離し、必要な通信だけ経路共有などで有効にする。",
+      "distinction": "VPCを同じCloud WANのコアネットワークに接続するだけでは、別セグメントの経路を使えるようにはならない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S04"
+      ],
+      "sources": [
+        {
+          "title": "Cloud WAN の経路制御",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F05",
+      "prompt": "複数アカウントの新しいVPC接続を、接続に付けた Env=prod のタグ（分類用のラベル）からCloud WANの本番セグメントに振り分けたい。どの設定を使うか。",
+      "answer": "アタッチメントポリシー（接続を割り当てる規則）で、接続のタグを条件に本番セグメントへの割り当てを設定する。",
+      "distinction": "セグメント間の経路を共有するセグメントアクションと、接続の所属先を決める処理は別。",
+      "task": "1.4",
+      "serviceIds": [
+        "S04",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Cloud WAN のアタッチメントポリシー",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-attachments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F06",
+      "prompt": "Cloud WANのセグメント間で share アクションの attachment-route モードを使う。共有元セグメントに手動で追加した静的経路は、共有先にも伝わるか。",
+      "answer": "伝わらない。このモードが共有するのは接続から学習した経路であり、セグメントの静的経路は対象外。",
+      "distinction": "手動で指定した宛先も共有先に必要なら、そのセグメント側にもルーティングを明示的に設定する。",
+      "task": "1.4",
+      "serviceIds": [
+        "S04"
+      ],
+      "sources": [
+        {
+          "title": "Cloud WAN のセグメント間経路共有",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network-actions-routes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cloud WAN の経路制御",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F07",
+      "prompt": "互いに接続しない事業部間で、同じプライベートIPv4の範囲を別々に割り当てたい。Amazon VPC IPAM（IPアドレスの管理機能）のどの単位を分けるか。",
+      "answer": "プライベートスコープ（独立したアドレス空間として管理する単位）を分ける。",
+      "distinction": "同じスコープに複数のプール（配布元のアドレス範囲）を作っても、独立したアドレス空間にはならない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S103",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "IPAM スコープの追加",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F08",
+      "prompt": "重複したIPv4範囲のVPC同士をTransit Gatewayで接続する。IPを全面変更せず、相手には別のアドレス範囲として見せたい。どの変換機能を使うか。",
+      "answer": "Transit Gatewayの1:1 NAT。接続ごとに元のIPv4範囲と重複しない変換先を対応づける。",
+      "distinction": "IPAMで別々に管理するだけでは実際の通信アドレスは変換されない。この機能の変換元と変換先の範囲は同じ大きさにする。",
+      "task": "1.4",
+      "serviceIds": [
+        "S02",
+        "S01",
+        "S103"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway の 1:1 NAT",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F09",
+      "prompt": "パブリックIPv6のアドレスを持つVPC内の機器からインターネットへ接続したいが、外部からの新規IPv6接続は受けたくない。どの出口を使うか。",
+      "answer": "出口専用インターネットゲートウェイ（egress-only internet gateway）へIPv6の既定経路を向ける。戻りの通信だけを受け付ける。",
+      "distinction": "通常のインターネットゲートウェイは出口専用ではない。出口専用ゲートウェイはIPv4への変換も行わない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "IPv6 の出口専用インターネットゲートウェイ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F10",
+      "prompt": "IPv6だけを使うサブネットから、DNS名しか分からないIPv4専用サービスへ接続したい。DNS64がIPv6の形式で応答した後、実際の通信を何がIPv4へ変換するか。",
+      "answer": "NATゲートウェイのNAT64。DNS64が作った宛先を持つ通信を、NAT64に送ってIPv4へ変換する。",
+      "distinction": "DNS64は名前に対する応答を書き換えるもので、通信本体は変換しない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S01",
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "DNS64 と NAT64",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F11",
+      "prompt": "複数のVPCから、別の検査用VPCに置いたAWS Network FirewallへTransit Gatewayで通信を送る。往復で同じ検査経路を使うために、どこで何を有効にするか。",
+      "answer": "検査用VPCをTransit Gatewayへ接続するアタッチメントで、アプライアンスモード（通信の往復で同じ検査先を使うための設定）を有効にする。",
+      "distinction": "経路表で検査機能を通す設定も必要。通信元・先それぞれのVPCの接続にこのモードを付けるのではない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S02",
+        "S93",
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "Network Firewall の Transit Gateway 接続",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-tgw-multi-az.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F12",
+      "prompt": "複数VPCの通信をTransit Gateway経由でAWS Network Firewallに通したいが、自前の検査用VPCの管理を避けたい。Transit Gatewayのどの種類の接続を使うか。",
+      "answer": "Network Firewallのネットワーク機能アタッチメント（network function attachment）。Transit Gatewayとファイアウォールを直接つなぐ。",
+      "distinction": "通常のVPCアタッチメントで自前の検査用VPCへ振る構成とは別。検査へ送る経路は別途設定する。",
+      "task": "1.4",
+      "serviceIds": [
+        "S02",
+        "S93"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway のネットワーク機能接続",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F13",
+      "prompt": "Gateway Load Balancerの背後に他社製の仮想ファイアウォールを置く。検査対象のIPパケットを包んで渡すため、ファイアウォールが対応すべき通信方式は何か。",
+      "answer": "GENEVEを使うUDPの6081番ポート。元のパケットを包んで機器に渡す。",
+      "distinction": "利用者のアプリ通信は任意のポートでも、Gateway Load Balancerと検査機器の間はこの方式で受け渡す。",
+      "task": "1.4",
+      "serviceIds": [
+        "S118"
+      ],
+      "sources": [
+        {
+          "title": "Gateway Load Balancer の動作",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F14",
+      "prompt": "Route 53のDNSフェイルオーバーで、権威DNSの回答が切替先に変わったのに、利用者の一部がもとの接続先へ向かう。DNS側で確認すべき値は何か。",
+      "answer": "TTL（DNS回答を保存してよい時間）。途中のDNSの保存内容が有効なら、切替後も古い回答を使い得る。",
+      "distinction": "正常性チェックで新しい回答を切り替えるタイミングと、利用者が新しい回答を取り直すタイミングは別。",
+      "task": "1.4",
+      "serviceIds": [
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "Route 53 DNS の設計指針",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-dns.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F15",
+      "prompt": "接続先をIPアドレスで許可する取引先に、複数リージョンのアプリを提供する。リージョンを切り替えても取引先の許可IPを変えずに済む入口は何か。",
+      "answer": "AWS Global Acceleratorの標準アクセラレーター。公開された固定IPはそのままで、裏側の正常な宛先へ通信を送る。",
+      "distinction": "Route 53のDNSによる切替では、問い合わせへの回答として返す接続先を変える。",
+      "task": "1.4",
+      "serviceIds": [
+        "S10",
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "Global Accelerator の標準アクセラレーター",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F16",
+      "prompt": "Global Acceleratorで東京リージョンのトラフィックダイヤル（リージョンに通す割合）を10%にした。全世界から届く通信の10%を東京へ送る設定か。",
+      "answer": "いいえ。東京へ向かうように選ばれた通信に対し、その10%を通す設定。",
+      "distinction": "世界全体の通信量の割合や、同じリージョンの接続先どうしの比率を直接指定する仕組みではない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S10"
+      ],
+      "sources": [
+        {
+          "title": "Global Accelerator のトラフィックダイヤル",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F17",
+      "prompt": "社内ネットワークからDirect Connect経由でVPCに入り、S3へ私設経路で接続したい。S3のゲートウェイエンドポイントだけで足りるか。",
+      "answer": "足りない。社内から使えるS3のインターフェイスエンドポイントを検討する。",
+      "distinction": "ゲートウェイエンドポイントはVPC内の経路表に設定して使うもの。社内からその入口を使うことはできない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S24",
+        "S03",
+        "S06"
+      ],
+      "sources": [
+        {
+          "title": "S3 のゲートウェイエンドポイント",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F18",
+      "prompt": "S3のVPCエンドポイントポリシー（その入口を通れる操作や主体の制限）で書き込みを許可した。S3バケット側の明示的な拒否も無効になるか。",
+      "answer": "ならない。エンドポイントポリシーはIAMやバケットポリシーとは別の制御で、他の明示的な拒否を上書きしない。",
+      "distinction": "入口を通ることの許可と、S3上の資源を操作する許可は別。",
+      "task": "1.4",
+      "serviceIds": [
+        "S03",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "VPC エンドポイントポリシー",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F19",
+      "prompt": "インターネット向けアプリのHTTPリクエストをAWS WAFで調べたい。WAFの規則をNetwork Load BalancerとApplication Load Balancerのどちらに関連付けられるか。",
+      "answer": "Application Load Balancer（ALB）。AWS WAFをALBに関連付けてHTTPリクエストを検査する。",
+      "distinction": "Network Load Balancer（NLB）にはAWS WAFを直接関連付けられない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S48"
+      ],
+      "sources": [
+        {
+          "title": "AWS WAF が保護できる資源",
+          "url": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-F20",
+      "prompt": "東京リージョンの配信元を使うCloudFrontにAWS WAFを関連付けたい。WAFの保護規則を作るリージョンも東京にするか。",
+      "answer": "いいえ。CloudFront用として、米国東部（バージニア北部、us-east-1）で作成する。",
+      "distinction": "リージョン内のALBへ関連付けるWAFとは作成場所が異なる。CloudFrontの配信元の場所で決めるのではない。",
+      "task": "1.4",
+      "serviceIds": [
+        "S48",
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "AWS WAF が保護できる資源",
+          "url": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
