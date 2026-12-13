@@ -1,0 +1,383 @@
+{
+  "id": "03",
+  "status": "sample",
+  "summary": "イメージ・タスク・Podから復習し、計算基盤、権限、入口、サービス間通信、イメージ配布を別々に選ぶ。C03では、オーケストレーションの選択に加えて、通信の観測、イメージの安全性と保存、イングレスの設計を説明できることが目標。",
+  "sections": [
+    {
+      "title": "0. 基礎を復習：イメージ、コンテナ、管理する層",
+      "body": "イメージは実行に必要なアプリと依存物をまとめた成果物、コンテナはそのイメージから起動した実行単位。ECRのリポジトリはイメージを保存する。ECSではタスク定義が実行設定、タスクがその実行、サービスが必要数のタスクを維持する。EKSはKubernetesの管理サービス。PodはKubernetesで配置する単位で、Deploymentが通常のアプリのレプリカ数と更新を管理し、Serviceが入れ替わるPodへの安定した接続先を提供する。FargateはECS/EKSの代替オーケストレーターではなく、対応するタスクやPodを実行する計算基盤。ホスト運用をAWSに任せても、イメージの更新、権限、アプリ設定、負荷試験は利用者側の仕事として残る。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ECS",
+          "AWSへの統合を優先し、Kubernetes要件なし",
+          "タスク定義・サービスで運用",
+          "学習・運用対象をAWS中心に絞る",
+          "Kubernetes APIや既存コントローラーが必須"
+        ],
+        [
+          "EKS",
+          "既存のKubernetesマニフェストや運用知識を活用",
+          "AWS管理のコントロールプレーンと計算ノードの責任を分ける",
+          "クラスタ設定、更新、アドオンの責任を確認",
+          "Kubernetesが要件でなく同等機能をもっと単純に提供できる"
+        ],
+        [
+          "Fargate",
+          "自分でEC2ホストを保守したくない",
+          "タスク・Podはサポートするリソース構成に収める",
+          "実行中に確保したリソースに対する課金を比較",
+          "ホストへのアクセスや特定ハードウェアが必須"
+        ]
+      ]
+    },
+    {
+      "title": "1. ECSタスク権限とイメージ取得（1.1.6）",
+      "body": "閉域サブネット上のECS/Fargateで、アプリだけが帳票バケットを読める構成を考える。実行ロールはECS側がコンテナを起動するための権限で、プライベートECRからの取得やLog DriverでのCloudWatch Logs送信に使う。タスクロールはコンテナ内のアプリがAWS APIを呼ぶための権限で、対象バケットだけに絞る。通常のプライベートECRからFargate（Linuxプラットフォーム1.4.0以降）がNATなしで取得するなら、ECR API／DockerのインターフェイスエンドポイントとS3ゲートウェイエンドポイントを用意する。ログやSecrets Managerも使うなら各サービスへの経路を別に確認する。IAMを許可するだけでは通信経路はできないし、ログのためにアプリへECR権限を与える必要もない。外部公開パッケージも直接取得するなら、承認された出口経路や事前格納を設計し直す。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "実行ロール＋タスクロール",
+          "起動処理とアプリ権限を分離",
+          "別アカウントのECRならリポジトリ側の許可も確認",
+          "ログ用途と業務アクセスを独立監査",
+          "両者に管理者権限をまとめる案は不可"
+        ],
+        [
+          "VPCエンドポイント",
+          "通常のプライベートECR取得にNATを使わない",
+          "DNS、HTTPSのセキュリティグループ、S3ルート・ポリシーも必要",
+          "接続先・AZとエンドポイント費用を確認",
+          "外部レジストリへの一般的なインターネット出口にはならない"
+        ]
+      ]
+    },
+    {
+      "title": "2. EKS Pod Identityと分離（1.1.6）",
+      "body": "KubernetesのサービスアカウントはPodが使うクラスタ内の識別子で、IAMロールとは別物。チームごとに別のS3プレフィックスを読ませたいなら、EKS Pod Identityでクラスタ・名前空間・サービスアカウントにロールを関連付け、対応ノードのエージェントと対応SDKで一時認証情報を使わせる。ノードの共通ロールに業務権限をまとめず、不要なIMDS（EC2インスタンスメタデータ）へのアクセスも制限する。Pod IdentityはAWS APIの権限分離であり、Pod間通信やカーネル分離は別。相互に信頼できない処理ならネットワーク制御とノード/クラスタ分離を追加評価する。EKS上のFargate PodにはPod Identityを選ばず、IRSA（IAM Roles for Service Accounts）でアプリ権限を付与し、FargateのPod実行ロールは起動用途のままにする。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "EKS Pod Identity",
+          "対応ノードでサービスアカウントごとにロール付与",
+          "Fargate Podでは非対応。エージェントとSDKに注意",
+          "関連付けをクラスタごとに管理",
+          "アプリがFargate Podで稼働する"
+        ],
+        [
+          "IRSA",
+          "Fargate Pod等でもPod単位のAWS権限が必要",
+          "クラスタのOIDCプロバイダーと信頼ポリシーを設定",
+          "対象の名前空間・サービスアカウントに信頼条件を絞る",
+          "ノードへのまとめた権限付与で代用しない"
+        ]
+      ]
+    },
+    {
+      "title": "3. FargateとEC2：計算基盤と費用・拡張性（1.1.6）",
+      "body": "APIの需要が昼だけ急増し、夜は閑散、専任のホスト運用担当がいないならFargateから比較する。タスクに指定したvCPU・メモリ等に基づく費用と、サービスの必要数を増やす設定は別の判断。ECSのサービス自動スケーリングはタスク数、EC2容量プロバイダーは関連Auto Scalingグループのインスタンス容量を調整する。後者では空きがないとタスクだけ増やしても配置されない。定常高負荷で複数サービスを高密度に詰められるなら、余剰容量・AZ配置・パッチ・障害時の確保工数まで含めEC2を比較する。専用GPUやホスト制御が要るなら対応計算基盤を確認する。中断を許せない処理をFargate Spotだけに寄せない。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ECS＋Fargate",
+          "需要変動、ホスト管理を減らす",
+          "タスクサイズ等の選択肢に収める",
+          "予約したCPU・メモリなどとタスク稼働を評価",
+          "専用GPUなど対応外の機能が必須"
+        ],
+        [
+          "ECS＋EC2容量プロバイダー",
+          "定常稼働やインスタンス選択が重要",
+          "タスク数とクラスタ容量を両方設計",
+          "インスタンスの余剰とホスト運用を含む総費用",
+          "ホスト保守の責任を取れない"
+        ],
+        [
+          "Fargate Spot",
+          "中断後リトライ可能なバッチ",
+          "容量の可用性と中断を前提",
+          "冪等性や再開地点を管理",
+          "中断が許されない主系のみで使う"
+        ]
+      ]
+    },
+    {
+      "title": "4. イングレス：ALB、NLB、API Gatewayと正常性（1.1.10）",
+      "body": "イングレスは外側からワークロードに入る経路。リスナーが受けた通信をターゲットグループの宛先へ渡す。HTTPのホストやパスごとに別アプリへ振るならALB、TCP/UDPレベルで転送したいならNLBを比較する。ECSのawsvpcタスクではターゲットタイプipを選び、FargateタスクのENIのIPに送る。EKSではAWS Load Balancer Controllerを使ってIngressのALBやLoadBalancer型ServiceのNLBをAWS側へ反映する（EKS Auto Modeの組み込み機能も別途確認）。公開APIに認証・流量管理等のAPI層を置き、内部ALBへはHTTP APIのプライベート統合とVPC Linkで到達させる構成もある。プライベート統合はバックエンド側の接続で、APIの入口自体が非公開になるわけではない。コンテナの生存判定とLBから通る受付可否を区別し、起動が遅い場合は猶予期間を測った起動時間に合わせる。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ALB",
+          "HTTP(S)をホスト/パス別に振分け",
+          "非HTTPの生TCPは処理しない",
+          "ターゲット別の正常性とルールを管理",
+          "非HTTPプロトコルが要件"
+        ],
+        [
+          "NLB",
+          "TCP/UDPなどL4経路が必要",
+          "ホスト/パスでアプリを選別しない",
+          "接続とヘルスチェックを観測",
+          "HTTPの経路制御が主目的"
+        ],
+        [
+          "API Gateway HTTP API＋VPC Link",
+          "API管理を入口に置き内部ALBへ接続",
+          "プライベート統合、API公開範囲、認可を別に設定",
+          "追加のAPIレイヤの費用・遅延を比較",
+          "LBだけで要件を満たしAPI管理が不要"
+        ]
+      ]
+    },
+    {
+      "title": "5. サービス発見・通信・観測：Service ConnectとVPC Lattice（1.1.7）",
+      "body": "サービス発見は変動するインスタンス宛先に名前で到達する仕組み。サービス間通信では、名前解決・接続・認可・観測を別々に決める。同一チームのECSサービス同士ならService Connectを候補にし、Cloud Map名前空間の短い名前、ECSタスク内プロキシでの接続と負荷分散、CloudWatchでの通信指標を使う。名前空間だけではVPC間の経路やセキュリティグループは用意されない。別アカウントのECS/EKS間で特定のサービスだけ共有したいならVPC Latticeのサービスネットワークに関連付け、リスナー・ターゲット・認可ポリシーを設定する。関連付けだけで認可が付くと考えず、CloudWatchの指標やアクセスログで応答コード・遅延・失敗の偏りを見て、必要ならアプリ側のトレースで内部依存を追う。ケースを選ばず同じメッシュに寄せない。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ECS Service Connect",
+          "ECSサービスの短い名前と統一したプロキシ観測",
+          "基本的にECS間のサービス通信、経路とSGは別",
+          "プロキシのCPU・メモリと接続失敗を監視",
+          "異なる計算基盤・アカウントへのサービス公開が主目的"
+        ],
+        [
+          "Amazon VPC Lattice",
+          "VPCやアカウントにまたがるサービスの接続・認可",
+          "サービス/クライアント側の関連付けとポリシーが必要",
+          "アクセスログと通信量などを管理",
+          "ECS内だけの単純な名前解決で足りる"
+        ]
+      ]
+    },
+    {
+      "title": "6. ECRのスキャン、保存、複製、リリース（1.1.8）",
+      "body": "タグはイメージの別名、ダイジェストは内容を識別する値。複数リージョンへ同じバージョンを配る場合は、まずECRのスキャン方式を選ぶ。Basicでは手動またはpush時のOSパッケージ検査を選択し、EnhancedではAmazon InspectorでOSと言語パッケージを検査し、構成に応じ継続再スキャンできる。結果は公開を自動で止めないため、パイプラインで基準を評価する。保存はライフサイクルポリシーのプレビューで削除候補を確認し、ロールバック用の現行・直前イメージを残す。複製は別リージョン/アカウントへ配布する機能で、過去の既存イメージが設定だけで一括移行されると仮定せず、宛先の受入れポリシーと必要ダイジェストの存在を確認してから展開する。停止に厳しいAPIは新旧を並行稼働させるblue/greenを比較し、健全性やアラームで新しい方を評価してから本番を切り替える。アプリのロールバックだけでは互換性のないDB変更は戻らない。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "BasicまたはEnhanced scanning",
+          "イメージを脆弱性評価してから昇格",
+          "検出とデプロイ可否の判定は別",
+          "調査・更新・再スキャン範囲を管理",
+          "イメージを保管するだけで検査済みとみなす"
+        ],
+        [
+          "ライフサイクルポリシー",
+          "過去のイメージを整理",
+          "プレビューで現行・ロールバック版が消えないか確認",
+          "保存量と復旧期間の両方を評価",
+          "再デプロイに必要な版まで一括で消す"
+        ],
+        [
+          "ECR複製＋ダイジェスト固定",
+          "別リージョン・アカウントへ同じ内容を展開",
+          "非同期。先に宛先存在を確認",
+          "配布・スキャン・保持の責任を宛先でも確認",
+          "堅牢な供給経路が不要な単一リージョン構成"
+        ],
+        [
+          "Blue/green",
+          "旧環境を残して新環境を評価",
+          "評価期間中は新旧への容量が必要",
+          "負荷、アラーム、経路切替、データ互換性を検証",
+          "表示影響が小さく順次置換で要件を満たす"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/03/ecs-startup.svg",
+      "alt": "閉域VPCのECS Fargateタスク。イメージ取得は実行ロールでECRとS3のVPCエンドポイントを利用し、アプリのS3アクセスはタスクロールを利用する。",
+      "caption": "ECS/Fargate：起動用とアプリ用のIAMロールは分ける。図の通信は同一リージョンの例。"
+    },
+    {
+      "src": "diagrams/03/lattice-flow.svg",
+      "alt": "別アカウント・VPCのクライアントが、同じVPC Latticeサービスネットワークに関連付けられたサービスへ、認可を通って接続する。ログと指標は通信経路とは別。",
+      "caption": "VPC Lattice：アプリ間通信、サービスへの認可、ログ・指標の観測を別に考える。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式：分野1の全スキル",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6 / 1.1.7 / 1.1.8 / 1.1.10"
+    },
+    {
+      "title": "SAP-C02/C03公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "ECSクラスターと計算基盤",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/clusters.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "ECSサービスとスケジューラ",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "ECSのIAMロール",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-iam-role-overview.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "ECRインターフェイスVPCエンドポイント",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "EKS Pod Identity",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "EKS Pod Identity Agent",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "EKS Fargate Podの実行ロール",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-execution-role.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "ECSクラスター容量の設計",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/capacity-cluster-best-practice.html",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "Fargate料金の仕組み",
+      "url": "https://aws.amazon.com/jp/fargate/pricing/",
+      "checked": "2026-12-13",
+      "task": "1.1.6"
+    },
+    {
+      "title": "ECSのALB",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb.html",
+      "checked": "2026-12-13",
+      "task": "1.1.10"
+    },
+    {
+      "title": "ECSのNLB",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/nlb.html",
+      "checked": "2026-12-13",
+      "task": "1.1.10"
+    },
+    {
+      "title": "EKSのAWS Load Balancer Controller",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html",
+      "checked": "2026-12-13",
+      "task": "1.1.10"
+    },
+    {
+      "title": "API Gateway HTTP APIのプライベート統合",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html",
+      "checked": "2026-12-13",
+      "task": "1.1.10"
+    },
+    {
+      "title": "ECSロードバランサーのヘルスチェック",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/load-balancer-healthcheck.html",
+      "checked": "2026-12-13",
+      "task": "1.1.10"
+    },
+    {
+      "title": "ECS Service Connectの仕組みと観測",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect.html",
+      "checked": "2026-12-13",
+      "task": "1.1.7"
+    },
+    {
+      "title": "VPC Latticeのサービスネットワーク",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/what-is-vpc-lattice.html",
+      "checked": "2026-12-13",
+      "task": "1.1.7"
+    },
+    {
+      "title": "Amazon ECRのイメージスキャン",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html",
+      "checked": "2026-12-13",
+      "task": "1.1.8"
+    },
+    {
+      "title": "ECRライフサイクルポリシーの評価",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+      "checked": "2026-12-13",
+      "task": "1.1.8"
+    },
+    {
+      "title": "ECRのレジストリ複製",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "1.1.8"
+    },
+    {
+      "title": "ECS Blue/green配置の仕組み",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/blue-green-deployment-how-it-works.html",
+      "checked": "2026-12-13",
+      "task": "1.1.8"
+    },
+    {
+      "title": "AWS Architecture Icons 公式配布",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
