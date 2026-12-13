@@ -3276,6 +3276,54 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-03",
+      "task": "1.1",
+      "stem": "解析センターはAWS Batchの一つの計算環境とジョブキューを4部門で共用する。ある部門が先に大量のジョブを入れても、新たに仕事を出した部門が処理機会を得られるようにしたい。実行中ジョブを中断せず、部門別に長期固定容量を確保しない。過去の計算資源使用が時間とともに選定へ与える影響を弱め、一部の資源はまだ活動していない部門向けに残す。どの設定を2つ組み合わせるか。",
+      "options": [
+        "フェアシェア方式のキューを用意し、部門ごとに同じ識別子を各ジョブに指定する。使用量を考慮する時間を設定する。",
+        "フェアシェア方式のキューで全ジョブに一つの共通識別子を与え、部門ごとの使用量が同じグループに入るようにする。",
+        "非活動の識別子向けにフェアシェアの計算資源予約を設定する。",
+        "FIFOキューだけを使い、現在待機中のジョブがない新規部門を常に先に実行する。",
+        "部門別に専用の計算環境を作り、使用していない時間も固定容量を取り置く。"
+      ],
+      "rationales": [
+        "部門を識別できれば、フェアシェアが過去の使用量を部門別に評価する。`shareDecaySeconds` は使用量を評価する期間を制御する。",
+        "全ジョブを同じ識別子にすると、フェアシェアは部門単位で計算量を区別できない。",
+        "`computeReservation` は非活動の識別子へ計算資源を残し、最初の1部門が利用可能な計算資源を全て占有するのを避ける。",
+        "提出順だけのFIFOは、後から投入した部門を過去の使用量で優遇しない。",
+        "部門別の固定容量と別環境は共用しながら固定枠を持たない条件に反する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "An analytics center shares one AWS Batch compute environment and job queue among four departments. When one department submits a backlog first, another that starts later must still get processing opportunities. Do not interrupt running jobs or hold permanently dedicated compute for each department. Older usage should have declining influence, and some compute should remain available to departments not yet active. Which two settings should be combined?",
+        "options": [
+          "Use a fair-share queue and set the same share identifier for jobs within each department. Configure the usage accounting period.",
+          "Use a fair-share queue with one common identifier for all jobs so that usage from all departments belongs to the same share.",
+          "Configure fair-share compute reservation for inactive share identifiers.",
+          "Use FIFO alone and expect it to schedule a new department with no waiting jobs first.",
+          "Give each department a dedicated compute environment, reserving fixed capacity even while idle."
+        ],
+        "rationales": [
+          "With separate identifiers, fair-share can account for each department's historical usage. shareDecaySeconds controls the accounting period."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Batchのフェアシェア方式、使用量の計算と計算資源の予約",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/fair-share-scheduling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Batchのアクティブ・非アクティブな識別子の扱い",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/scheduling-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
