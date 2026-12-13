@@ -1,0 +1,348 @@
+{
+  "id": "40",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "40-01",
+      "stem": "調査会社が VMware 上のサーバーを AWS Transform の移行単位（ウェーブ）ごとに EC2 へ再ホストしている。あるウェーブで、他から独立した閲覧サーバー 4 台は AWS Transform MGN を使った試験に合格した。残る集計サーバーは接続設定の再試験が必要で、現環境で更新を続けなければならない。閲覧サーバーの切替期限は今日で、集計サーバーの継続複製は止めたくない。どの手順が適切か。",
+      "options": [
+        "ウェーブ全体の切替インスタンスを起動し、閲覧サーバーだけを現行の入口に登録する。ウェーブ全体の切替を確定する。",
+        "閲覧サーバーを指定して切替用 EC2 を起動する。検証してその 4 台だけ確定し、集計サーバーは未確定のまま再試験する。",
+        "閲覧サーバーが合格した試験インスタンスを本番に登録し、同じ 4 台について AWS Transform MGN の試験を確定する。",
+        "閲覧サーバーだけ先に切替を確定し、複製を停止した後、保存済みの試験データから本番用 EC2 を起動する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "配信先の登録範囲では確定の対象を制御できない。全体を確定すると集計サーバーの複製も停止する。",
+        "切替起動も確定も対象を絞れる。未確定の集計サーバーは元から複製を続けながら試験をやり直せる。",
+        "試験の確定は切替準備状態に進めるが、最新複製から本番切替用インスタンスを起動する工程の代わりではない。",
+        "確定は切替起動と検証の後に行う。試験時点のデータでは切替の時点と一致するとは限らない。"
+      ],
+      "en": {
+        "stem": "A research company is rehosting VMware servers to EC2 in AWS Transform migration groups, called waves. Within one wave, four independent read-only servers have passed testing using AWS Transform MGN. The remaining reporting servers need to retest their network settings and must continue receiving updates at the source. The read-only servers must cut over today, while continuous replication must not stop for the reporting servers. Which approach is appropriate?",
+        "options": [
+          "Launch cutover instances for the full wave and register only the read-only servers at the existing entry point. Finalize cutover for the full wave.",
+          "Select the read-only servers to launch their cutover EC2 instances. Validate and finalize those four only. Leave reporting servers unfinalized for retesting.",
+          "Register the passing read-only test instances in production and mark testing complete for those four in AWS Transform MGN.",
+          "Finalize cutover only for the read-only servers first, then launch production EC2 instances from saved test data after replication stops."
+        ],
+        "rationales": [
+          "Registration scope does not control finalization scope. Finalizing the entire wave also stops replication for the reporting servers.",
+          "Both cutover launch and finalization can be selective. The unfinalized reporting servers can continue source replication while retesting.",
+          "Completing the test moves servers toward cutover readiness but is not the cutover launch from current replicated data.",
+          "Finalization comes after cutover launch and validation. Data from the test run does not necessarily match the cutover state."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform cutover",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-vmware-ms-cutover.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN test finalization",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/finalizing-test.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-02",
+      "stem": "鉄道の保守台帳は、主リージョンの障害時に AWS Elastic Disaster Recovery（DRS）で同じアカウントの予備リージョンに復旧した。復旧インスタンスは 3 日間、新しい作業記録を保存している。主リージョンは復旧したが、元インスタンスのディスクは障害発生時点のままだ。記録を失わずに主リージョンへ戻り、最後の切替に限り書き込みを停止できる。どの手順が適切か。",
+      "options": [
+        "元インスタンスを起動して DNS を戻し、業務再開後に元の主リージョンから予備リージョンへの DRS 複製を再開する。",
+        "予備側で書き込みを続けた状態で時点スナップショットを 1 回コピーし、コピーが完了したら書き込みを停止して直ちに切り替える。",
+        "現在の復旧インスタンスから逆方向複製を始め、そのジョブの開始直後に DNS を元インスタンスに戻す。",
+        "予備の復旧インスタンスから主リージョンへ逆方向複製する。最終切替で書き込みを止め、最終同期と戻し先の稼働を確認し、DNS を切り替える。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "元インスタンスには 3 日分の更新がない。元から予備への複製は、今回必要なデータの向きと逆。",
+        "スナップショットの取得後、書き込み停止までに入った記録がコピーに含まれない。コピーの完了は最終更新の反映を示さない。",
+        "逆方向は正しいが、同期を待たずに旧環境へ書き込みを戻すと記録が欠けたり、両側で書き込みが競合したりする。",
+        "稼働中の予備側が最新の書き込み元。DRS で新しい記録を主リージョンへ戻し、切替先の検証後に別途 DNS を変更する。"
+      ],
+      "en": {
+        "stem": "A railway maintenance ledger recovered into a standby Region in the same AWS account using AWS Elastic Disaster Recovery (DRS). The recovery instances have saved new work records for three days. The primary Region is available again, but the original instances’ disks are still at their state at the time of the outage. The team can pause writes during the final switch only, and must not lose records. Which approach is appropriate?",
+        "options": [
+          "Start the original instances, switch DNS back, and resume DRS replication from the original primary Region to the standby after business resumes.",
+          "Copy a point-in-time snapshot once while the standby remains writable. When the copy completes, stop writes and switch immediately.",
+          "Start reverse replication from the current recovery instances and switch DNS back to the original instances as soon as replication begins.",
+          "Replicate from the standby recovery instances back to the primary Region. During cutover, pause writes, verify final synchronization and readiness of the failback instances, and switch DNS."
+        ],
+        "rationales": [
+          "The original instances lack three days of updates. Replicating from original to standby is the opposite direction from what is needed.",
+          "Records written after the snapshot and before the write pause are not included. Completion of the copy does not prove the final writes are present.",
+          "The replication direction is correct, but switching writes before synchronization can leave missing records or conflicting writes.",
+          "The active standby is the current writer. DRS returns the new data to the primary Region; DNS is changed separately after verifying the target."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using DRS for recovery and failback",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DRS failback planning",
+          "url": "https://docs.aws.amazon.com/guidance/latest/deploying-cross-region-disaster-recovery-with-aws-elastic-disaster-recovery/failback-planning.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-03",
+      "stem": "営業部門は、主リージョンにある ECS サービスを、予定保守のため予備リージョンへ切り替える。予備サービスは小さな構成で待機中で、本番処理に必要な数までタスクを増やす必要がある。切替は正常な主環境から計画的に実施する。担当者が予備側の業務チェックに合格した後、承認者の操作があるまで本番の DNS を切り替えてはならない。独自の切替プログラムを極力持たないには、Amazon Application Recovery Controller（ARC）でどの二つを選ぶか。",
+      "options": [
+        "Region switch の正常系の切替手順で、予備側 Amazon ECS サービスのスケーリングブロックを入口の切替より先に設定する。",
+        "Route 53 の自動フェイルオーバーを ECS タスク数のアラームにつなぎ、必要数に達した時点を承認として扱う。",
+        "ARC の readiness check だけを使い、判定が Ready になったら、EC2 上の切替スクリプトで DNS を変更する。",
+        "Region switch で DNS を切り替えてから手動承認ブロックを置き、否認されたら切替手順を中止する。",
+        "予備増強と業務確認の後、DNS を変えるブロックの直前に手動承認ブロックを置き、承認者の IAM ロールを指定する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "切替手順の一部として予備の必要タスク数を用意する。タスク稼働だけは業務試験の合格とみなさない。",
+        "タスク数が足りることと、承認者が業務試験の結果を確認して操作したことは異なる。",
+        "準備状況は切替準備の監視で、タスクの増強や人の承認ではない。自前の保守対象も増える。",
+        "承認が下りる前に既に本番経路が変わる。中止しても実行済みの変更が自動で元に戻るとは限らない。",
+        "承認者の操作まで手順が停止し、承認後だけ DNS の切替へ進める。計画アカウント内の承認用ロールを設定する。"
+      ],
+      "en": {
+        "stem": "A sales department will move an ECS service from its primary Region to a standby Region for planned maintenance. The standby service runs at reduced capacity and must reach the required task count. The healthy primary is available for a planned switchover. Even after operators verify that business checks pass on the standby, production DNS must not switch until an authorized approver acts. Which two steps in Amazon Application Recovery Controller (ARC) minimize custom recovery code?",
+        "options": [
+          "In a graceful Region switch workflow, put an Amazon ECS service scaling block for the standby service before the entry-point switch.",
+          "Tie Route 53 automatic failover to an ECS task-count alarm and treat reaching the target task count as approval.",
+          "Use only an ARC readiness check and switch DNS with an EC2-hosted script when it reports Ready.",
+          "Put the manual approval block after the DNS change in Region switch, and cancel the workflow if approval is declined.",
+          "After standby scaling and business checks, put a manual approval block immediately before the DNS change and specify the approver IAM role."
+        ],
+        "rationales": [
+          "This brings the standby to the required task count as a workflow step. Running tasks alone do not establish that business checks passed.",
+          "Reaching the required task count is not explicit approval following verification of business results.",
+          "Readiness monitoring does not scale tasks or require human approval. This also adds custom code to maintain.",
+          "Production routing changes before approval. Cancelling the workflow does not necessarily roll back completed actions.",
+          "The workflow waits for an approver’s action before changing DNS. Configure the approval role in the account that owns the plan."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC ECS service scaling block",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/ecs-service-scaling-block.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC manual approval block",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/manual-approval-block.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC readiness and recovery",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-04",
+      "stem": "ある工場は EKS 上の業務アプリと EBS 永続ボリュームを AWS Backup で保護している。予備リージョンの EKS へ復元したとき、既存のコンテナイメージを同じダイジェスト（内容の識別値）のまま使いたい。イメージは主リージョンの ECR にあり、障害時はそこへ接続できない。対象の EKS と EBS はリージョン間コピーに対応しており、予備側のネットワークと復元権限は準備済み。ECR のリージョン間複製はまだ設定しておらず、既存イメージの一部は再ビルドできない。どの設計が適切か。",
+      "options": [
+        "EKS の複合復旧ポイントを予備リージョンにコピーし、元リージョンのイメージ URI を残す。EKS 復元後はバックアップからイメージが配布される。",
+        "EKS の複合復旧ポイントをコピーする。ECR のリージョン間複製を有効にして、障害時は復元先 ECR の URI に差し替える。",
+        "EKS の複合復旧ポイントをコピーする。ECR 複製と既存イメージの一括複製（backfill）を行い、復元するイメージ参照を予備 URI と対応するダイジェストに差し替える。",
+        "ECR の既存イメージを予備へ一括複製し、デプロイ定義だけを Git から復元する。EBS ボリュームは予備で空のまま作成する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "EKS バックアップには ECR のイメージ本体が含まれない。元 URI のままでは、予備のノードが主リージョンへ取りに行く。",
+        "通常の複製設定だけでは設定前のイメージはさかのぼって移らない。復元で必要な既存のダイジェストが予備側にそろわない。",
+        "クラスターデータとイメージは別々に備える。既存ダイジェストも複製先で照合し、EKS 復元時に Kubernetes オブジェクトを書き換える機能などで参照を切り替える。",
+        "イメージは確保できるが、空の EBS ではアプリが保存した状態を復元できない。"
+      ],
+      "en": {
+        "stem": "A factory protects its business application on EKS and its persistent EBS volumes with AWS Backup. When restoring into EKS in a standby Region, it must use the existing container images with the same digests, which identify their content. The images are in ECR in the primary Region, which cannot be reached during a failure. The EKS and EBS resources support cross-Region copy, and the standby network and restore permissions are ready. Cross-Region ECR replication is not configured, and some existing images cannot be rebuilt. Which design is appropriate?",
+        "options": [
+          "Copy the EKS composite recovery point to the standby Region and retain the source image URIs. The EKS restore distributes the images from the backup.",
+          "Copy the EKS composite recovery point. Enable cross-Region ECR replication and switch the restored workloads to destination ECR URIs during a failure.",
+          "Copy the EKS composite recovery point. Configure ECR replication and run an image replication backfill. Rewrite restored image references to the standby URIs and matching digests.",
+          "Backfill existing ECR images to the standby and restore only deployment definitions from Git. Provision empty EBS volumes in the standby."
+        ],
+        "rationales": [
+          "The EKS backup does not include ECR image contents. Leaving the original URIs directs standby nodes to the primary Region.",
+          "Standard replication does not retroactively copy images that predate the configuration. Required existing digests may still be missing from the standby registry.",
+          "Prepare cluster data and images separately. Verify that the existing digests are available at the destination, and switch references using EKS restore resource modifiers or equivalent configuration.",
+          "The images are available, but empty EBS volumes do not recover persisted application state."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon EKS backups",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/eks-backups.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Restore an Amazon EKS cluster",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-eks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR replication backfill",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication-backfill.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-05",
+      "stem": "保険会社は、見積もりと契約登録が一体のメインフレームを刷新する。入口の API で二つの操作を識別できる。最初に見積もりだけを AWS へ移し、契約登録と契約データの更新は移行中も旧環境に残す。新しい見積もり機能が契約情報を参照するときは、既存の項目形式を新版の内部へ持ち込みたくない。旧クライアントとの接続は維持する。どの設計が最適か。",
+      "options": [
+        "共通入口で見積もりだけを新サービスへ振り分ける。見積もりからの契約参照は旧形式を変換するアダプターを介し、契約登録は旧環境へ送る。",
+        "入口は全操作をメインフレームへ送り、新サービスを並走させる。見積もりと契約の新版が双方完成した日に全操作を一度に振り替える。",
+        "入口を共通化し、見積もりと登録の操作を同じ重みで新旧へ振り分ける。新版に到着した登録は変換して AWS の DB に書く。",
+        "共通入口で見積もりだけを切り替え、新サービスがメインフレームのレコード形式をそのまま内部の型として使う。登録は旧環境に残す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "旧クライアントを接続したまま、操作単位で置き換えるストラングラーフィグ方式。変換の境界で旧形式を閉じ込め、契約更新元は変更しない。",
+        "並走試験にはなるが、見積もりを先に本番で移す要件を満たせない。",
+        "利用割合による振り分けでは登録を旧環境だけに限定できない。移行期間中の書き込み元も分かれてしまう。",
+        "経路と書き込み元は正しいが、旧形式への依存が新版に持ち込まれる。後から旧環境を外すときに内部改修が増える。"
+      ],
+      "en": {
+        "stem": "An insurer is modernizing a mainframe that handles both quotes and policy registration. The entry API can distinguish the two operations. Only quotes should move to AWS first; registration and policy-data writes must remain on the mainframe during migration. When the new quote service reads policy data, the legacy field format must not leak into its internals. Existing clients must continue to connect. Which design best meets these requirements?",
+        "options": [
+          "Route only quote calls to the new service at the existing entry point. Read policy data through a legacy-format adapter and keep registration on the mainframe.",
+          "Keep all operations routed to the mainframe and run the new service in parallel. Switch all operations together once the new quote and registration implementations are ready.",
+          "Use one entry point and split both quotes and registrations by traffic weight. Transform registrations that arrive at the new version and write them to an AWS database.",
+          "Switch only quotes at the existing entry point, reuse the unchanged mainframe record format as the new service’s internal model, and keep registration on the mainframe."
+        ],
+        "rationales": [
+          "This is an incremental strangler fig cutover by operation without changing clients. The adapter contains the legacy format, and the owner of policy writes remains unchanged.",
+          "This supports parallel testing, but does not put the new quote operation into production first.",
+          "A traffic-weight split does not keep all registrations on the mainframe. It also creates multiple writers during migration.",
+          "Routing and write ownership are correct, but the new service is coupled to the legacy format. Removing the mainframe later would require internal changes."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Strangler fig pattern and anti-corruption layer",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Strangler fig modernization steps",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/strangler-fig.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-06",
+      "stem": "医療機器会社は、監査用の EBS スナップショットに削除を防ぐコンプライアンスのロックを設定済みである。別の AWS Backup プランで業務用 EBS の復旧ポイントを作っている。毎月、その復旧ポイントから隔離環境にボリュームを戻せることと、戻したボリュームをつないだテストアプリが短時間の I/O 停止を検知・回復できることを、独立して確認したい。本番のディスクや監査コピーには触れない。どの二つの操作が適切か。",
+      "options": [
+        "監査スナップショットのロック期限を月次で取得し、期間内なら業務ボリュームの復元試験も合格として記録する。",
+        "EBS を対象に AWS Backup の復元テストを定期実行する。検証時間内に復元ボリュームを隔離したテストアプリへ接続し、既知のデータを読み取る。",
+        "バックアップ成功のイベントを CloudWatch で監視し、月次に成功イベントがあれば一時的な I/O 停止後の回復も合格とする。",
+        "AWS Fault Injection Service で復元済みのテストボリュームだけに I/O 一時停止を適用する。CloudWatch の停止条件を設け、アプリが検知と回復を行うことを確認する。",
+        "AWS Fault Injection Service で本番ボリュームの I/O を短く停止し、エラー増加の停止条件を設定して本番影響を避ける。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "ロックは削除を防ぐもので、別の業務用復旧ポイントを復元できる証拠ではない。",
+        "復元ジョブと読み取りによって、バックアップの存在と実際の復元・利用を分けて確認できる。検証が終わったらテスト用の接続を解除する。",
+        "バックアップ成功時にはアプリの I/O を止めていない。障害を検知し、復旧する時間や手順は検証されない。",
+        "対象を隔離環境に限定したまま、実際の I/O 停止への反応を測れる。停止条件と範囲は別々に設定する。",
+        "停止条件はしきい値に達した実験を止めるもので、本番への最初の影響を防がない。対象が本番なので制約に反する。"
+      ],
+      "en": {
+        "stem": "A medical device company already uses compliance locks to protect audit EBS snapshots from deletion. A separate AWS Backup plan produces operational EBS recovery points. Every month it wants separate evidence that a recovery point can be restored into an isolated test environment and that a test application attached to the restored volume detects and recovers from a brief I/O pause. Production disks and audit copies must remain untouched. Which two actions are appropriate?",
+        "options": [
+          "Retrieve the audit snapshot lock expiration every month and treat an active lock as evidence that the operational volume restore test passed.",
+          "Schedule an AWS Backup restore test for EBS. During its validation window, attach the restored volume to the isolated test application and read known data.",
+          "Monitor backup success events in CloudWatch and treat a monthly success event as evidence of recovery after a temporary I/O pause.",
+          "Use AWS Fault Injection Service to pause I/O only on the restored test volume. Add a CloudWatch stop condition and verify application detection and recovery.",
+          "Use AWS Fault Injection Service to pause I/O briefly on the production volume and set an error-spike stop condition to avoid production impact."
+        ],
+        "rationales": [
+          "The lock prevents deletion. It is not evidence that a separate operational recovery point can be restored.",
+          "The restore job and read check distinguish backup existence from successful restore and use. Detach the test attachment after validation.",
+          "Successful backup does not interrupt application I/O. It does not test fault detection, recovery time, or recovery behavior.",
+          "This measures behavior under a real I/O pause with targets restricted to the isolated environment. Configure target scope and experiment stop conditions separately.",
+          "A stop condition stops an experiment when a threshold is reached. It does not prevent the initial production impact, and the target violates the requirement."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup restore testing",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS fault testing",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fis.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FIS stop conditions",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS snapshot lock concepts",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lock-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
