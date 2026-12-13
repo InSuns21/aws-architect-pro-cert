@@ -1,0 +1,76 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const m=require('../docs/mock.js');
+const q=(id,correct,task)=>({
+  id:'A-'+id,stem:'問題',options:Array(correct.length===1?4:5).fill('選択肢'),correct,task,
+  rationales:Array(correct.length===1?4:5).fill('解説'),
+  en:{stem:'Question',options:Array(correct.length===1?4:5).fill('Option'),rationales:Array(correct.length===1?4:5).fill('Rationale')},
+});
+const paper={id:'A',status:'complete',questions:[q('01',[1],'1.1'),q('02',[0,2],'4.1')]};
+const start=1700000000000;
+function fakeStorage() {
+  const map=new Map();
+  return {map,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+}
+test('fixed clock and 180-minute absolute deadline survive an inactive tab',()=>{
+  const s=m.create(paper,start);
+  assert.equal(m.deadline(s),start+10_800_000);
+  assert.equal(m.timeLabel(m.remaining(s,start)),'03:00:00');
+  assert.equal(m.remaining(s,start+40*60*1000),8400);
+  assert.equal(m.remaining(s,start-60_000),10800);
+  assert.equal(m.remaining(s,m.deadline(s)-1),1);
+  assert.equal(m.remaining(s,m.deadline(s)),0);
+  assert.equal(m.reconcile(s,m.deadline(s)-1),s);
+  const finished=m.reconcile(s,m.deadline(s)+60_000);
+  assert.equal(finished.submittedAt,m.deadline(s));
+  assert.equal(finished.reason,'expired');
+  assert.equal(m.reconcile(finished,m.deadline(s)+120_000),finished);
+});
+test('manual submission preserves answers and cannot later become expired',()=>{
+  const s=m.create(paper,start);
+  s.answers['A-02']=[2,0];
+  const done=m.finish(s,start+60_000);
+  assert.equal(done.reason,'manual');
+  assert.equal(done.submittedAt,start+60_000);
+  assert.deepEqual(done.answers,{'A-02':[2,0]});
+  assert.equal(m.finish(done,start+20_000_000),done);
+});
+test('resume persisted selections, navigation, marks and wall-clock start',()=>{
+  const fs=fakeStorage(), store=m.storage(()=>fs), s=m.create(paper,start);
+  assert.deepEqual(store.load(paper),{state:null,error:null});
+  s.answers['A-02']=[2,0];s.position=1;s.marked=['A-01'];
+  assert.equal(store.save(s),true);
+  assert.deepEqual(m.storage(()=>fs).load(paper),{state:s,error:null});
+  assert.equal(m.deadline(store.load(paper).state),start+10_800_000);
+  const changed={...paper,questions:[{...paper.questions[0],correct:[2]},paper.questions[1]]};
+  assert.deepEqual(store.load(changed),{state:null,error:'invalid'});
+});
+test('unavailable or malformed storage does not crash the mock',()=>{
+  const closed=m.storage(()=>{throw new Error('security');});
+  assert.deepEqual(closed.load(paper),{state:null,error:'blocked'});
+  assert.equal(closed.save(m.create(paper,start)),false);
+  const limited = m.storage(()=>({getItem:()=>null,setItem:()=>{throw new Error('quota');}}));
+  assert.equal(limited.load(paper).error,null);
+  assert.equal(limited.save(m.create(paper,start)),false);
+  const fs=fakeStorage(), store=m.storage(()=>fs);
+  fs.map.set('sap03-mock-v1-A','{');
+  assert.deepEqual(store.load(paper),{state:null,error:'invalid'});
+  assert.equal(m.validState({...m.create(paper,start), answers:{'A-01':[7]}},paper),false);
+  assert.equal(m.validState({...m.create(paper,start), marked:['A-99']},paper),false);
+});
+test('scoring requires the exact selection set and groups by exam domain',()=>{
+  assert.equal(m.score(paper,{'A-02':[0]}).correct,0);
+  assert.equal(m.score(paper,{'A-02':[0,2,3]}).correct,0);
+  assert.deepEqual(m.score(paper,{'A-01':[1],'A-02':[2,0]}),{
+    correct:2,total:2,domains:[{correct:1,total:1},{correct:0,total:0},{correct:0,total:0},{correct:1,total:1},{correct:0,total:0}],
+  });
+});
+test('production cannot start a sample, truncated, or malformed paper',()=>{
+  assert.equal(m.usablePaper(paper,'A'),false);
+  const full={...paper,questions:Array.from({length:75},(_,i)=>q(String(i+1),[1],'1.1'))};
+  assert.equal(m.usablePaper(full,'A'),true);
+  assert.equal(m.usablePaper({...full,status:'sample'},'A'),false);
+  assert.equal(m.usablePaper({...full,questions:[full.questions[0],...full.questions.slice(0,74)]},'A'),false);
+  assert.equal(m.usablePaper(full,'B'),false);
+});
