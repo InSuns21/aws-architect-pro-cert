@@ -1,0 +1,625 @@
+{
+  "id": "34",
+  "status": "complete",
+  "summary": "ストレージはアクセスの形・頻度・性能で選び、データベースは可用性・読み取り・状態の保証を分けて設計します。キャッシュや複製をバックアップと混同せず、復元まで確かめます。",
+  "sections": [
+    {
+      "title": "1. S3：いつ読むか、何を守るかでクラスを選ぶ",
+      "body": "Amazon S3ではファイル本体と付随情報をオブジェクトとして保存し、バケット（保管先）のキー（名前）で取得します。共有ディスクのように途中の部分だけは書き換えません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "アクセス頻度と復元時間で選ぶ",
+          "rows": [
+            [
+              "方式",
+              "適用条件と注意"
+            ],
+            [
+              "S3 Standard／Intelligent-Tiering",
+              "頻繁に読むならStandard。データによって頻度が変わるならIntelligent-Tieringを検討し、監視費用・任意のアーカイブ層の取出し待ちを確認する。"
+            ],
+            [
+              "Standard-IA／One Zone-IA",
+              "たまに読むがすぐ取得したい。取出し料金や最低保管期間に注意。One Zone-IAは1AZなので、別に原本や再作成手段があるデータに限定する。"
+            ],
+            [
+              "S3 Glacier ストレージクラス群",
+              "Instant Retrieval／Flexible Retrieval／Deep Archiveで読み出し条件が異なる。後者2つは復元要求からの待ち時間を要件と照合する。"
+            ],
+            [
+              "S3 Express One Zone",
+              "単一AZに置く低遅延のクラスでディレクトリバケットを利用。一般用途バケットと機能・障害境界が同じではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：契約書を7年間保管し、最近分だけすぐに読む",
+          "items": [
+            "最近分をStandardに置き、頻度の低い古い版はライフサイクル規則で移行する。最低保管期間や取出し費用を含め、監査時に必要な時間内に復元できるか試す。",
+            "S3 Block Public Accessで意図しない公開を抑止し、バケットポリシーとAWS IAMでアクセスを絞る。保存時暗号化は既定のSSE-S3と、鍵の管理・監査要件に応じたSSE-KMSを区別する。",
+            "別リージョンにもコピーが必要なら一般用途バケットで両側のバージョニング（世代管理）を有効にし、レプリケーションロール・鍵権限を設定する。既存物はS3 Batch Replicationで扱い、複製失敗と遅延を監視する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "複製は削除耐性や保存期間の保証ではない",
+          "text": "複製は別バケットへの配送、バージョニングは以前の世代の保持です。改変・永久削除の防止が要件ならObject Lockの保持モードと保護対象も別に設計します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Standard・低頻度クラス",
+          "すぐに取得する",
+          "取出し料金とAZの選択",
+          "利用履歴と総費用を比較",
+          "長期保管が主で復元待ちを許す"
+        ],
+        [
+          "Glacier系＋定期復元試験",
+          "長期保管、アクセスが稀",
+          "クラス別に復元時間・最低期間",
+          "取出しと復元の費用",
+          "全件に即時アクセスが必要"
+        ]
+      ]
+    },
+    {
+      "title": "2. EBS・EFS・FSx：ブロック、共有ファイル、専用ファイルを区別",
+      "body": "ブロックストレージはOSからディスクとして、ファイルストレージはフォルダーと共有ファイルとして利用します。S3のオブジェクトAPIとは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を共有するか",
+          "rows": [
+            [
+              "候補",
+              "仕組みと制約"
+            ],
+            [
+              "Amazon EBS",
+              "EC2に接続するブロックディスク。ボリュームは1AZ。スナップショットを使い別AZで新ボリュームに復元できる。性能は容量、IOPS（1秒当たり入出力回数）、帯域で確認。"
+            ],
+            [
+              "Amazon EFS",
+              "Linux等のNFS（ネットワークファイル共有）を複数クライアントで共有する。Regionalでは複数AZにデータを格納でき、要件に応じ各AZのマウント先を用意する。One Zoneは障害範囲が異なる。"
+            ],
+            [
+              "Amazon FSx",
+              "特定のファイル方式を必要とする場合の管理サービス。Windows File ServerはSMB、Lustreは並列処理向け。ONTAPやOpenZFSも必要な機能・プロトコルから選ぶ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：Linuxの複数EC2で処理結果を同時に共有する",
+          "items": [
+            "複数AZのEC2が同じディレクトリを使うならRegional EFSを選び、ネットワークと権限を設定する。単独のDBのディスクならEBSの性能設計を比較する。",
+            "Windowsアプリが既存のSMB共有やMicrosoft ADを必要とするならFSx for Windows File Server。並列計算で高帯域が支配的ならFSx for Lustreを比較する。",
+            "可用性とバックアップは別。EBSスナップショット、対応するEFS/FSxでのAWS Backupやサービス標準バックアップの範囲を確認し、別の場所への実復元を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "EBSを複数AZの共有ディスクだと思わない",
+          "text": "対応するEBS Multi-Attachは同一AZ側の機能です。複数の書込側でデータを壊さない仕組みも必要です。複数AZの共有ファイルをそのまま代替しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "EBS",
+          "単独EC2のブロック入出力",
+          "1AZ、復元は別操作",
+          "スナップショットと性能を管理",
+          "複数AZの共有ファイルが必要"
+        ],
+        [
+          "EFS／用途に合うFSx",
+          "共有ファイルや専用プロトコル",
+          "クライアント・対応AZ・方式を確認",
+          "容量・転送・バックアップを管理",
+          "ディスクとしての低レベルアクセスが必須"
+        ]
+      ]
+    },
+    {
+      "title": "3. RDS・Aurora：可用性と読み取り容量は同じではない",
+      "body": "高可用性（HA）は障害時の継続を目指します。読み取り用レプリカは読み取り処理を分担する複製です。書込障害、読取増加、リージョン停止を別の要件にします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "可用性と読み取りの選択",
+          "rows": [
+            [
+              "方式",
+              "何ができるか／注意"
+            ],
+            [
+              "RDS Multi-AZ DBインスタンス",
+              "別AZに同期スタンバイ（待機系）を置き、自動切替に使う。単一スタンバイを読取分散には使えない。"
+            ],
+            [
+              "RDS Multi-AZ DBクラスター",
+              "1書込＋2読取の構成。読取とAZ障害耐性を得られるが、エンジンや対応範囲を確認する。"
+            ],
+            [
+              "RDS読み取りレプリカ",
+              "読み取りを分ける非同期複製。遅延があり、必要な場合の昇格は可用性向けの自動切替と別。"
+            ],
+            [
+              "Aurora",
+              "DBクラスターストレージを複数AZにまたがって持つ。書込用エンドポイントと読取用を分け、別AZのAurora Replicaを切替候補にする。"
+            ],
+            [
+              "Aurora Global Database",
+              "二次リージョンへ複製し、近くで読む／リージョン障害に備える。計画切替と障害時切替のデータ損失・手順を分け、障害時は遅延を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：注文確定を失わず、レポートによる遅延を減らす",
+          "items": [
+            "単一AZ障害への自動切替を先に設計する。書込用の接続先、再接続、二重確定を防ぐ業務IDを確認する。",
+            "集計が書込直後の反映を必要としないなら、読み取り先を別にする。直後の残高確認などは書込先で読む等、業務ごとに許容遅延を決める。",
+            "リージョン停止の要件があればAurora Global等を比較し、RTO（復旧までの時間）とRPO（戻る時点）の実測、DNS・アプリ切替と復帰まで試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "可用性構成では誤操作を巻き戻せない",
+          "text": "複製先にも誤更新が伝わり得ます。時点復元と長期の復元点を分け、定期的に別の環境へ復元します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Multi-AZ DBインスタンス",
+          "第一要件が自動切替",
+          "単一スタンバイは読取不可",
+          "再接続を検証",
+          "読み取り分散も必須"
+        ],
+        [
+          "Aurora／Global Database",
+          "読取／複数AZ、さらに必要なら複数リージョン",
+          "用途ごとの接続と複製遅延",
+          "費用とリージョン切替を検証",
+          "一リージョン内の構成で可用性要件を満たせる"
+        ]
+      ]
+    },
+    {
+      "title": "4. DynamoDB：先に検索方法を決めて、キーと整合性を選ぶ",
+      "body": "DynamoDBの項目（Item）は1件のデータです。パーティションキーは配置と検索の基本、ソートキーは同じパーティションキー内での並び・絞り込みに使います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "容量・索引・読み取り整合性",
+          "rows": [
+            [
+              "要素",
+              "使い方"
+            ],
+            [
+              "オンデマンド／プロビジョンド",
+              "予測しにくい負荷なら要求ベースで支払うオンデマンド、予測しやすい負荷はプロビジョンド容量と自動伸縮を比較する。いずれも特定キーへの集中を対策する。"
+            ],
+            [
+              "GSI／LSI",
+              "GSI（グローバルセカンダリインデックス）は別のパーティションキーで引けるが結果整合性のみ。LSI（ローカルセカンダリインデックス）は元と同じパーティションキーで別のソートキーを使い、強い整合性を選択できる。"
+            ],
+            [
+              "結果整合性／強い整合性",
+              "結果整合性では直前の更新がまだ見えない場合がある。単一リージョンの表・LSIで強い整合性を指定すると、成功済みの更新を反映した結果を要求できる。GSIでは不可。"
+            ],
+            [
+              "グローバルテーブル MREC／MRSC",
+              "MRECはリージョン間の結果整合性、MRSCは対応構成でリージョンをまたぐ強い整合性を選べる。モードは作成後に変更できず、利用可能なリージョンの組合せ、機能、遅延の制約を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：顧客別に直近の注文を出し、重複注文を防ぐ",
+          "items": [
+            "顧客IDをパーティションキー、日時と注文IDをソートキーにして、一覧はQuery（キーで絞る検索）で取得する。全件を読むScanで毎回集計しない。",
+            "注文確定は業務IDを条件に書き込み、同じIDを再作成しない。最新確認はベース表を強い整合性で読む。表示用の別索引は遅れ得るものとして設計する。",
+            "複数リージョンで操作させるなら、確定結果を即座に他リージョンへ見せる必要、複製の遅延と衝突、リージョンの対応条件でMRECとMRSCを選ぶ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "複製モードの変更と索引の仕様を混同しない",
+          "text": "グローバルテーブルにしてもGSIを強い整合性で読めません。MRSCの選択はリージョン間の保証を変えるもので、すべての索引読み取りを変えるわけではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "オンデマンド＋Query",
+          "変動需要や立ち上げ、キー検索が明確",
+          "偏ったアクセスは対処が必要",
+          "要求とスロットリングを観測",
+          "予測可能な負荷で固定容量が安い"
+        ],
+        [
+          "プロビジョンド＋自動伸縮",
+          "周期的で基準負荷が読みやすい",
+          "伸縮が追いつかない急増も対策",
+          "容量と利用率を監視",
+          "急変が大きく容量計画しにくい"
+        ]
+      ]
+    },
+    {
+      "title": "5. ElastiCache・DAX・MemoryDB：速いことと失わないことを分ける",
+      "body": "キャッシュは、再利用する結果を一時的に保管して正本の読み取りを減らします。速い一次データストアが必要なら、成功した書き込みを障害後も保つ条件を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "読み取りの高速化と書き込みの耐久性",
+          "rows": [
+            [
+              "候補",
+              "選択の根拠"
+            ],
+            [
+              "ElastiCacheの一般的なキャッシュ構成",
+              "読み取り結果やセッションなどを低遅延で取得する。TTL（有効期間）、更新時の無効化、キャッシュなしでも正本へ戻れる手順を持つ。"
+            ],
+            [
+              "ElastiCache for Valkeyの耐久構成",
+              "対応するValkey 9.0以降のノード型。同期書込みは複数AZのログへ記録して応答。非同期は先に応答して低遅延だが、障害時に直近最大10秒の成功済み書込みを失い得る。対応構成を確認する。"
+            ],
+            [
+              "DynamoDB Accelerator（DAX）",
+              "DynamoDBの結果整合性読み取りを高速化する専用キャッシュ。強い整合性の読み取りはDynamoDBに渡し、キャッシュの結果は使わない。項目キャッシュとクエリ結果の失効を分けて考える。"
+            ],
+            [
+              "Amazon MemoryDB",
+              "書込みを複数AZのトランザクションログに保存してから成功を返す主データストアの候補。プライマリとレプリカで読み取りの整合性が異なる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：在庫画面とカートの保管を分ける",
+          "items": [
+            "一覧表示は短い遅延が許されるならキャッシュ化する。DynamoDBのAPIに寄せるならDAXを比較し、確定直後の在庫判定は必要な整合性を持つ正本へ。",
+            "カートが消えてはいけないなら、キャッシュの再構築に頼らず耐久要件を決める。対応ElastiCacheの同期耐久、MemoryDB、別の正本などを性能・障害時の挙動・費用で比較する。",
+            "ヒット率、TTLと更新反映、復旧後の書込み維持、キャッシュが一斉に失効した際のDB負荷を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "古い『ElastiCacheは常に非耐久』では判断しない",
+          "text": "キャッシュ用途の構成、対応するValkeyノード型の同期・非同期耐久、専用のMemoryDBを分けます。高可用性のレプリカと、成功済み書込みを失わない条件も別です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "DAX／キャッシュ構成",
+          "再取得できる読取結果を高速化",
+          "古い結果、無効化、障害時の読取先",
+          "追加容量とヒット率",
+          "すべての読取に直後の更新反映が必要"
+        ],
+        [
+          "同期耐久ElastiCache／MemoryDB",
+          "低遅延と書込みの耐久性を両立",
+          "対応構成、読取先、遅延を検証",
+          "障害時に確定データが残るか測定",
+          "既存の正本で十分かつキャッシュだけ欲しい"
+        ]
+      ]
+    },
+    {
+      "title": "6. スナップショットの自動化と、復元可能性を別に守る",
+      "body": "スナップショットは保存データのある時点の状態を残す復元元です。バックアップを作れたことと、必要な時間内にサービスを復元できることは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "作成・保持・復元を選び分ける",
+          "rows": [
+            [
+              "機能",
+              "どこを管理するか"
+            ],
+            [
+              "Amazon Data Lifecycle Manager（DLM）",
+              "タグなどで対象を選び、EBSスナップショットやEBSバックアップAMIの作成・保持・削除を自動化する。AWS全サービス横断の保管庫ではない。"
+            ],
+            [
+              "AWS Backup",
+              "対応サービス横断でバックアップ計画とバックアップ保管庫を管理する。対象サービスのコピーや復元試験の対応可否、別アカウントの鍵を確認する。"
+            ],
+            [
+              "時点復元（PITR）",
+              "RDSやDynamoDBなどで対応する期間内の時点へ戻す機能。スナップショットによる長期保存と復旧先の切替は別に設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：誤削除から4時間以内に業務を戻す",
+          "items": [
+            "時間と復元時点の条件から、取得頻度・保持期間・保管先のアカウントを決める。EBSだけで自動化するならDLM、複数サービスの統一保護ならAWS Backupを比較する。",
+            "暗号化したバックアップを別アカウント・リージョンに持つなら、対象サービスのコピー条件と鍵への権限、削除保護、古い版の取得を確認する。",
+            "別の復元先でデータ・アクセス権・アプリ接続を確かめ、復元から切替までの時間を計測する。EBS復元直後の性能が重要なら初期化やFast Snapshot Restoreの適用も比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "保持期間を長くするだけでは合格しない",
+          "text": "RPOに必要なのは障害前のどの時点まで戻れるか、RTOに必要なのは復元と切替にかかる時間です。1.5.4のDB可用性、1.5.5のストレージ選定、1.5.6のキャッシュと同様、費用は利用量と業務要件で判断します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "EBS DLM",
+          "EBS中心の作成と保持",
+          "汎用のデータ保護サービスではない",
+          "タグ、期限、復元試験",
+          "対応サービス全体の組織統制が必要"
+        ],
+        [
+          "AWS Backup＋サービスの時点復元",
+          "複数資源の保護計画と短期の復旧",
+          "対応機能、復元先、権限は資源ごと",
+          "コピー・長期保管・試験費用",
+          "復元要件がなく再作成で足りる"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/34/rds-ha-read.svg",
+      "alt": "RDS書き込み先と別AZの待機系は同期し、障害時に切り替える。別に作った非同期の読取レプリカは集計に使い、待機系は読取に使わない。",
+      "caption": "RDS Multi-AZ DBインスタンスと、別途用意する読取レプリカの概念図。Multi-AZ DBクラスターとは構成が異なります。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/34/cache-and-source.svg",
+      "alt": "アプリがElastiCacheで一覧を読む。値がなければDynamoDBから読み直し、キャッシュへ保存する。注文の確定はキャッシュでなくDynamoDBへ書く。",
+      "caption": "キャッシュにない場合に正本を読む方式（Cache-aside）。確定処理は正本に書き、キャッシュの更新や失効は別に管理します。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 試験ガイド：分野1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4–1.5.6"
+    },
+    {
+      "title": "S3ストレージクラス",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3の暗号化",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3パブリックアクセスのブロック",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3レプリケーション",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3 Batch Replication",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EBSボリューム",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EBS Multi-Attach",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EFSストレージクラス",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "Amazon FSx",
+      "url": "https://aws.amazon.com/fsx/",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "RDS Multi-AZ単一スタンバイ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "RDS Multi-AZ DBクラスター",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "RDS読み取りレプリカ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "Auroraの高可用性",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "Aurora Global Databaseの災害復旧",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBのキー",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDB読み取り整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBの容量モード",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DynamoDBグローバルテーブル",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+      "checked": "2026-12-13",
+      "task": "1.5.4"
+    },
+    {
+      "title": "DAXの整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "ElastiCacheのキャッシュ戦略",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "ElastiCache for Valkeyの耐久性",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "ElastiCache耐久性の制限",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "MemoryDB読み書き整合性",
+      "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/consistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5.6"
+    },
+    {
+      "title": "EBS Amazon Data Lifecycle Manager",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "AWS Backup対応機能",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-feature-availability.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EBS Fast Snapshot Restore",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html",
+      "checked": "2026-12-13",
+      "task": "1.5.5"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    },
+    {
+      "title": "RDSの時点復元",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+      "task": "1.5.4",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDBの時点復元",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.html",
+      "task": "1.5.4",
+      "checked": "2026-12-13"
+    }
+  ]
+}
