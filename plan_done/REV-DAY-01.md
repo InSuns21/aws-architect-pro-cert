@@ -12,6 +12,8 @@
 
 ## 完了監査（2026-12-13 JST）
 
+- 実装: [PR #47](https://github.com/InSuns21/aws-architect-pro-cert/pull/47)。
+
 - Claim: [PR #44](https://github.com/InSuns21/aws-architect-pro-cert/pull/44)、Validate run 49065180563 が成功後にマージ。
 - 追加した本文は Day 01 の0-1「AWSの境界」、0-2「責任・IAMとSCP」、0-3「負荷分離と復旧指標」。AWS責任共有モデル、AWSグローバル基盤、VPCサブネット、IAM/Organizations、Well-ArchitectedのAWSアカウント分離と復旧目標を2026-12-13に照合。障害時点14時・RTO60分・RPO15分の例、Day 31〜34からDay 02〜26へ戻る学習順を追加。
 - 元の6節・図2枚・出典・レッスンID・完了フラグは同一。問題、カード、保存機構、アプリ本体は差分なし。完成状態を重ねた実ツリーのPython validator（260計画）とNode構文検査、元データとの構造比較に合格。AWS実環境は対象外。
