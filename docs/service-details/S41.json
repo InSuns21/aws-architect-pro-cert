@@ -1,0 +1,456 @@
+{
+  "id": "S41",
+  "status": "complete",
+  "overview": "Amazon SageMaker AIはモデルの学習・配備・推論・監視のための管理型基盤です。入力が揃う時点、待てる時間、必要な機器・通信・監視、利用しないときの費用を基準に推論方式を選びます。",
+  "understanding": [
+    "学習ジョブ、モデル成果物、推論エンドポイントは異なる。AWSが基盤を管理し、利用者はモデル、データ、品質、配備、権限を判断する。",
+    "生成用の基盤モデルをすぐ使うならBedrock、独自モデルの学習・配備・運用の管理が必要ならSageMaker AIを比較する。"
+  ],
+  "memorization": [
+    "リアルタイム：各要求へ低遅延で応答し、継続した負荷やGPU（並列計算用の機器）を扱う。：通常は稼働させたインスタンスに課金。応答を一括で返すか順次返すか、呼び出しAPIによるサイズや待ち時間を確認。",
+    "非同期推論（Asynchronous Inference）：入力が届くたびに大きなファイルや長い処理を受け付けるが、呼び出し元はその場で待たない。：入力と出力はS3。処理は最大1 GB・最大60分の範囲。構成により計算資源をゼロまで縮小できるが、待っている要求の立ち上がりも設計する。",
+    "Batch Transform：入力が事前に揃う夜間予測など。要求を受け付け続ける入口は不要。：S3のデータをジョブでまとめて処理しS3へ出力。常設エンドポイントは不要で、ジョブで使う資源の費用。",
+    "サーバーレス推論：CPUで処理でき、要求が少ないか不規則。初回の起動待ちを許容できる。：オンデマンドは実行時間・処理データ等で課金。対応するメモリや要求サイズの制約があり、GPUやモデルコンテナのVPC設定は非対応。",
+    "非同期の受付：InvokeEndpointAsyncはS3入力の場所を指定して処理を受け付ける。受理と完了は別。結果・失敗出力の確認と任意のSNS通知を構成できる。",
+    "非同期のゼロからの起動：台数の下限を0にして、滞留があるのに処理能力が0なら起動する方針（HasBacklogWithoutCapacityなど）を決める。起動待ちも遅延に含む。",
+    "サーバーレスの対応範囲：文書の条件では入力データ最大4 MB。GPU、複数の本番配分先、Data Capture、Model Monitor、VPC設定などは非対応。",
+    "サーバーレスの準備枠：Provisioned Concurrency（準備済みの同時処理枠）を用意すると初回起動の遅延を抑えやすいが、枠の待機にも費用が発生する。",
+    "リアルタイムの負荷調整：推論の回数・遅延・使用量を観測し、方式に合う負荷指標で台数を調整。増設されるまでの余裕も取る。",
+    "バッチと非同期は別：バッチは締切時点に揃った入力全体が起点。非同期は個々の要求を受け付け続け、受付時刻と結果を追える。"
+  ],
+  "comparisons": [
+    "Amazon Bedrock：対応する基盤モデルで文章生成・検索拡張生成などを素早く提供。 主にトークン・処理能力などモデルと方式ごとの費用。モデルや地理・データ保持の条件を確認。",
+    "EC2 / EKSで自己運用：独自の実行基盤やネットワーク・機器構成を共通基盤でより細かく管理。 常時稼働・空き容量・パッチ・障害復旧を含む管理負荷。SageMaker AIの管理機能を採用できる場合は比較する。",
+    "既存システムのルール：決まった入力条件を判定するだけで、学習による予測は不要。 モデル評価や更新費用を避けられる。必要な挙動を業務規則として検証。"
+  ],
+  "cases": [
+    "大きな検査画像の個別要求はS3へ入力を置き、SageMaker AI非同期推論に渡す。出力先・通知・権限とゼロからの起動を設計する。",
+    "低遅延の需要予測はリアルタイム。学習結果を評価・承認し少量から切り替え、品質と遅延を測定して戻し方も用意する。"
+  ],
+  "pitfalls": [
+    "非同期推論は夜間に入力全体が揃ってからしか開始しない。 → 要求が来るたびに受付可能。入力が揃ってから一括処理ならBatch Transform。",
+    "サーバーレスならGPUとModel Monitorをいつでも使える。 → 非対応。必要条件を表で照合し、通常の推論エンドポイントなどを選択。",
+    "エンドポイントのVPC接続を設定すれば、コンテナの外向き通信も自動で隔離される。 → 利用側の接続と実行側ネットワークは別。必要な隔離と外部依存を確かめる。",
+    "モデルをRegistryへ登録すると自動的に本番になる。 → 版の登録・承認・配備は別。テストを経て切り替える。",
+    "異常な入力を検知したらモデルをすぐ再学習して公開する。 → 原因の確認、再評価、承認と戻し方を決める。入力の変化だけでは精度低下とは断定しない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "モデルの学習・配備・推論を分ける",
+      "body": "Amazon SageMaker AIは、機械学習モデルを作り、試し、公開するための管理型サービスです。Amazon Bedrockと比べ、学習・推論の計算資源やモデルの動かし方をきめ細かく選べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語と責任分担",
+          "rows": [
+            [
+              "用語・担当",
+              "意味と例"
+            ],
+            [
+              "学習（Training）",
+              "例を用いてモデルの内部パラメーターを調整する。評価用データは学習と分け、未知の入力に対する品質を測る。"
+            ],
+            [
+              "モデル成果物と推論（Inference）",
+              "学習済みの重みなどを成果物として保管する。推論は、そのモデルを使って新しい入力への予測を返す。"
+            ],
+            [
+              "学習ジョブと推論エンドポイント",
+              "ジョブは完了すれば終了する作業。エンドポイントは配備済みモデルを要求ごとに呼び出す接続口。"
+            ],
+            [
+              "推論コンテナ",
+              "モデルを読み込み、要求を処理して結果を返す実行環境。AWS提供の対応イメージまたは独自のコンテナなどを選ぶ。"
+            ],
+            [
+              "AWSと利用者の分担",
+              "AWSは設定されたジョブ・配備基盤を管理。利用者はデータ品質、アルゴリズム、イメージ、安全な権限、精度・遅延・費用を判断する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サービス名を混同しない",
+          "text": "Amazon SageMaker AIは機械学習の学習・推論基盤です。Amazon SageMaker Unified Studioは、データからAIまで各機能を利用するための統合された作業環境です。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "4種類の推論方式を選ぶ",
+      "body": "利用者が応答を待てるか、入力が一括で揃うか、待機している計算資源に料金を払えるかで絞り込みます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "推論方式の比較",
+          "rows": [
+            [
+              "方式",
+              "選ぶ条件",
+              "制約・課金の判断"
+            ],
+            [
+              "リアルタイム",
+              "各要求へ低遅延で応答し、継続した負荷やGPU（並列計算用の機器）を扱う。",
+              "通常は稼働させたインスタンスに課金。応答を一括で返すか順次返すか、呼び出しAPIによるサイズや待ち時間を確認。"
+            ],
+            [
+              "非同期推論（Asynchronous Inference）",
+              "入力が届くたびに大きなファイルや長い処理を受け付けるが、呼び出し元はその場で待たない。",
+              "入力と出力はS3。処理は最大1 GB・最大60分の範囲。構成により計算資源をゼロまで縮小できるが、待っている要求の立ち上がりも設計する。"
+            ],
+            [
+              "Batch Transform",
+              "入力が事前に揃う夜間予測など。要求を受け付け続ける入口は不要。",
+              "S3のデータをジョブでまとめて処理しS3へ出力。常設エンドポイントは不要で、ジョブで使う資源の費用。"
+            ],
+            [
+              "サーバーレス推論",
+              "CPUで処理でき、要求が少ないか不規則。初回の起動待ちを許容できる。",
+              "オンデマンドは実行時間・処理データ等で課金。対応するメモリや要求サイズの制約があり、GPUやモデルコンテナのVPC設定は非対応。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "暗記：方式を確定させる仕様",
+          "rows": [
+            [
+              "項目",
+              "覚えること"
+            ],
+            [
+              "非同期の受付",
+              "InvokeEndpointAsyncはS3入力の場所を指定して処理を受け付ける。受理と完了は別。結果・失敗出力の確認と任意のSNS通知を構成できる。"
+            ],
+            [
+              "非同期のゼロからの起動",
+              "台数の下限を0にして、滞留があるのに処理能力が0なら起動する方針（HasBacklogWithoutCapacityなど）を決める。起動待ちも遅延に含む。"
+            ],
+            [
+              "サーバーレスの対応範囲",
+              "文書の条件では入力データ最大4 MB。GPU、複数の本番配分先、Data Capture、Model Monitor、VPC設定などは非対応。"
+            ],
+            [
+              "サーバーレスの準備枠",
+              "Provisioned Concurrency（準備済みの同時処理枠）を用意すると初回起動の遅延を抑えやすいが、枠の待機にも費用が発生する。"
+            ],
+            [
+              "リアルタイムの負荷調整",
+              "推論の回数・遅延・使用量を観測し、方式に合う負荷指標で台数を調整。増設されるまでの余裕も取る。"
+            ],
+            [
+              "バッチと非同期は別",
+              "バッチは締切時点に揃った入力全体が起点。非同期は個々の要求を受け付け続け、受付時刻と結果を追える。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "API名と測定の基準を指定する",
+          "text": "リアルタイムは方式紹介の上限をそのまま使わず、実際のAPI・コンテナ・出力方式を確認します。例えばInvokeEndpointのAPIリファレンスは入力Bodyの上限を6,291,456バイトとしています。呼び出し元がより早く待機を打ち切る設計も別に確認します。"
+        }
+      ]
+    },
+    {
+      "key": "lifecycle",
+      "title": "検証済みのモデルだけを配備する",
+      "body": "学習が成功しても、品質や運用の条件を満たしたことにはなりません。公開前の判定と、公開後の監視を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "運用の設計",
+          "rows": [
+            [
+              "段階",
+              "対策"
+            ],
+            [
+              "学習・評価",
+              "データ準備・学習・評価をSageMaker Pipelinesなどで定義。再現にはコード、学習データ、設定、モデル成果物を記録。"
+            ],
+            [
+              "承認・配備",
+              "Model Registryに候補の版と情報を登録し、合格した版だけを承認して公開する。業務要件に応じて新旧版の段階公開と戻し方を定義。"
+            ],
+            [
+              "品質監視",
+              "対応方式でData Capture（推論の入力・出力の保存）を使い、Model Monitorなどで入力分布の変化や、正解データが揃った後の精度低下を確認する。"
+            ],
+            [
+              "接続と権限",
+              "呼び出す側からSageMaker API/Runtimeへ入る経路はVPCエンドポイントなどで制御。ジョブや推論コンテナから外へ出る経路、ネットワーク隔離、S3アクセスと実行ロールは別。"
+            ],
+            [
+              "費用と機密",
+              "待機時間・インスタンス数・保存量を測る。入力・出力を保存するなら、機密のマスキング・暗号化・閲覧権限・保持期限を決める。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年のHyperPod機能は別の配備方式",
+          "text": "大規模な学習・推論向けのHyperPodには、対象クラスタへ振り分けるGlobal Inference Gatewayが追加されました。通常のSageMaker AIエンドポイントが自動で多地域化されるわけではなく、対応構成と地理的条件を確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "Bedrock・独自実装との使い分け",
+      "body": "学習と推論に使いたい制御の深さ、保守の担当、必要な計算資源を比べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補と運用負荷",
+          "rows": [
+            [
+              "候補",
+              "適する要件",
+              "料金・運用の着眼点"
+            ],
+            [
+              "SageMaker AI",
+              "自社データで学習した分類・予測や、独自コンテナでモデルを配備する。",
+              "学習・推論資源や関連保存に支払い。モデルの更新、負荷、品質を設計。"
+            ],
+            [
+              "Amazon Bedrock",
+              "対応する基盤モデルで文章生成・検索拡張生成などを素早く提供。",
+              "主にトークン・処理能力などモデルと方式ごとの費用。モデルや地理・データ保持の条件を確認。"
+            ],
+            [
+              "EC2 / EKSで自己運用",
+              "独自の実行基盤やネットワーク・機器構成を共通基盤でより細かく管理。",
+              "常時稼働・空き容量・パッチ・障害復旧を含む管理負荷。SageMaker AIの管理機能を採用できる場合は比較する。"
+            ],
+            [
+              "既存システムのルール",
+              "決まった入力条件を判定するだけで、学習による予測は不要。",
+              "モデル評価や更新費用を避けられる。必要な挙動を業務規則として検証。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：アップロードされた検査画像を個別に判定",
+      "body": "大きな画像を受け付けても、利用者に長時間のHTTP接続を維持させません。画像を安全に置く場所、処理の受付、結果の公開を分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "非同期推論で受付と処理を切り離す",
+          "ordered": true,
+          "items": [
+            "入力の画像を非公開のS3に置き、認可したアプリから非同期エンドポイントへS3上の場所を指定して送る。受付済みの処理IDを記録し、画面へ返す。",
+            "必要な入力の読取、出力先への書込、暗号鍵の利用権限を、推論環境が使う実行ロールに限定。アプリの呼び出し権限と分ける。",
+            "結果はS3に保存。SNS通知は結果確認の合図として使い、結果自体を公開しない。タイムアウトや失敗出力を記録し、人による点検に切り替える条件を決める。",
+            "想定画像のサイズと処理時間で負荷を測定。繁忙時間には容量を確保し、待ってよい時間と費用の両方からゼロまで縮めるか判断する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-realtime",
+      "title": "設計例2：低遅延の需要予測モデルを更新する",
+      "body": "要求と同時に予測が必要な場合は、ジョブとしてまとめるより常設入口を選びます。新しい版は負荷と品質を見ながら配備します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "新旧モデルを段階的に切り替える",
+          "ordered": true,
+          "items": [
+            "最新データで学習し、別の評価データで時間帯や商品グループごとの誤差を評価。Model Registryに版と承認を記録する。",
+            "リアルタイムエンドポイントで計算資源と最小台数を決める。待機費用が重く低頻度ならサーバーレスも検討するが、入力サイズ、GPU、監視や通信の制約を照合する。",
+            "対応する配備機能で少量の要求を新版へ移し、エラー、遅延、精度を確認。品質が悪化したときは旧版へ戻す判断を準備する。",
+            "翌日の一括予測で十分なデータは、同じ常設入口に流さずBatch Transformも検討する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で迷いやすい選択を切り分ける",
+      "body": "『サーバーレス』『非同期』『一括』という言葉だけで選ばず、モデルと利用者の要件を対照します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "よくある誤り",
+              "正しい判断"
+            ],
+            [
+              "非同期推論は夜間に入力全体が揃ってからしか開始しない。",
+              "要求が来るたびに受付可能。入力が揃ってから一括処理ならBatch Transform。"
+            ],
+            [
+              "サーバーレスならGPUとModel Monitorをいつでも使える。",
+              "非対応。必要条件を表で照合し、通常の推論エンドポイントなどを選択。"
+            ],
+            [
+              "エンドポイントのVPC接続を設定すれば、コンテナの外向き通信も自動で隔離される。",
+              "利用側の接続と実行側ネットワークは別。必要な隔離と外部依存を確かめる。"
+            ],
+            [
+              "モデルをRegistryへ登録すると自動的に本番になる。",
+              "版の登録・承認・配備は別。テストを経て切り替える。"
+            ],
+            [
+              "異常な入力を検知したらモデルをすぐ再学習して公開する。",
+              "原因の確認、再評価、承認と戻し方を決める。入力の変化だけでは精度低下とは断定しない。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S41/async-inspection.svg",
+      "alt": "アプリが検査画像を入力用S3に保存し、その場所を示してSageMaker AIの非同期推論を要求する。推論は画像を取得し、処理結果を出力用S3に保存する。アプリは結果を別途確認する。",
+      "caption": "画像データをHTTP要求に含めて待ち続けるのではなく、S3上の入力を指定して受理と完了を分離します。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker AIの仕組み",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker Unified Studioの概要",
+      "url": "https://docs.aws.amazon.com/sagemaker-unified-studio/latest/userguide/what-is-sagemaker-unified-studio.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "推論方式の比較",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "機能・制約の一覧",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-deploy-feature-matrix.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "InvokeEndpointの制限と応答",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_runtime_InvokeEndpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ストリーミング推論APIの制限",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_runtime_InvokeEndpointWithResponseStream.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "非同期推論",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "非同期の出力設定と通知",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference-create-endpoint-create-endpoint-config.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "非同期のゼロからの起動",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference-autoscale.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Batch Transform",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サーバーレス推論の条件・費用と非対応機能",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サーバーレスのProvisioned Concurrency",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints-provisioned-concurrency.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker Pipelines",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/pipelines.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Model Registryの管理",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデルの承認状態",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry-approve.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "段階公開のガードレール",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deployment-guardrails.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Captureと保存先",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-data-capture.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Model Monitorと品質",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "閉域API・Runtimeの接続と隔離",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/interface-vpc-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデル外向き通信の隔離",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/mkt-algo-model-internet-free.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデルの実行ロール",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "HyperPod Global Inference Gateway（2026-11）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/sagemaker-hyperpod-global-gateway/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "生成AIサービスの選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker AIの料金",
+      "url": "https://aws.amazon.com/sagemaker/ai/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockの料金",
+      "url": "https://aws.amazon.com/bedrock/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
