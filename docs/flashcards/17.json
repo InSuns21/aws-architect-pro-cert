@@ -1,0 +1,354 @@
+{
+  "id": "17",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "17-F01",
+      "prompt": "リージョンNAT Gatewayを1つ作り、3つのAZ（障害を分離した区画）で有効になった。時間料金を見積もるとき、ゲートウェイIDは1つなので1 AZ分だけでよいか。",
+      "answer": "いいえ。リージョンNAT Gatewayの時間料金は、利用できるように構成されたAZごとにかかる。",
+      "distinction": "ゲートウェイの管理単位が1つになることと、固定費が1 AZ分になることは別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S01"
+      ],
+      "sources": [
+        {
+          "title": "VPC のリージョン NAT Gateway の料金",
+          "url": "https://aws.amazon.com/vpc/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F02",
+      "prompt": "社内からS3へは有料のインターフェイス型エンドポイント、VPC内からは追加料金のないゲートウェイ型でつなぐ。両方を作った後、S3用インターフェイスのプライベートDNSをどう設定するか。",
+      "answer": "Route 53のインバウンドResolverエンドポイント（社内からのDNS問い合わせを受ける入口）からの問い合わせにだけプライベートDNSを使う。",
+      "distinction": "VPC内の問い合わせまでインターフェイスに向けると、ゲートウェイ型で回避できた処理料も発生する。",
+      "task": "3.2",
+      "serviceIds": [
+        "S01",
+        "S24",
+        "S08",
+        "S03"
+      ],
+      "sources": [
+        {
+          "title": "S3 向けエンドポイントの DNS 設定と料金",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F03",
+      "prompt": "1つのAZに置いたゾーンNAT Gatewayを、別のAZのEC2から共用している。インターネット向けの料金とは別に、EC2からNAT Gatewayまでの経路で何を見積もるか。",
+      "answer": "EC2とNAT Gatewayの間のAZ間データ転送料を見積もる。",
+      "distinction": "NAT Gatewayのデータ処理料は、別AZを横切る転送料を含む料金ではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S01",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "NAT Gateway の料金と AZ 間転送",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F04",
+      "prompt": "同じリージョン内にある別VPCのEC2同士が、VPCピアリングを通じてプライベートIPで通信する。この2台が同じAZにいる場合、ピアリングのAZ間転送料はかかるか。",
+      "answer": "かからない。ピアリングは同じAZにある機器間の通信にデータ転送料を課さない。",
+      "distinction": "同じリージョンにあるだけでは不十分で、異なるAZを横切ればピアリングのAZ間転送料が発生する。",
+      "task": "3.2",
+      "serviceIds": [
+        "S01",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "VPC ピアリングのデータ転送料金",
+          "url": "https://aws.amazon.com/vpc/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F05",
+      "prompt": "同じリージョンの別のAZにあるEC2へVPCピアリングで1方向だけ送信する。返信データがない場合でも、そのデータの入方向と出方向のどちらを見積もるか。",
+      "answer": "両方。VPCピアリングのAZ間転送では、その送信データについて送信側と受信側の両方で転送費がかかる。",
+      "distinction": "受信者が返信で新たに送る通信量とは別。片道の移動でも入方向と出方向の課金を区別する。",
+      "task": "3.2",
+      "serviceIds": [
+        "S01",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "VPC ピアリングの AZ をまたぐ転送",
+          "url": "https://aws.amazon.com/vpc/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F06",
+      "prompt": "Application Load Balancerが、同じVPC内の別AZにいる登録済みEC2へリクエストを分散する。ALBとターゲット間の通信にAZ間データ転送料は別途かかるか。",
+      "answer": "かからない。ALBが別AZの登録済みターゲットへ分散する通信には、AZ間転送料が適用されない。",
+      "distinction": "アプリがその後に自分で別AZのキャッシュやDBへ行う通信や、ALB自体の使用料まで無料になるわけではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S11",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "ALB のリージョン内データ転送の課金例",
+          "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/exploring-data-transfer-costs-for-classic-and-application-load-balancers/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F07",
+      "prompt": "CloudFront配信の視聴者は主に米国にいるが、オリジン（配信元）は東京にある。Origin Shieldを置く地域は、視聴者に近い場所と配信元までの遅延が小さい場所のどちらを優先するか。",
+      "answer": "配信元までの遅延が小さい地域を選ぶ。",
+      "distinction": "視聴者に近い入口は通常の配信拠点が担当する。Origin Shieldは配信元の手前で取得をまとめる層。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "Origin Shield を置く AWS リージョンの選択",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F08",
+      "prompt": "CloudFrontのOrigin Shieldを有効にした従量課金の配信がある。視聴者のGETが最寄りの配信拠点のキャッシュで完結した場合にも、そのGETでOrigin Shieldの追加リクエスト料金が発生するか。",
+      "answer": "発生しない。そのGETはOrigin Shieldまで届かない。",
+      "distinction": "CloudFrontの通常のリクエスト料金と、実際にOrigin Shieldを使った経路の追加料金は別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "Origin Shield 料金の見積もり",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html#estimate-origin-shield-costs",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F09",
+      "prompt": "CloudFrontで gRPC（手続き呼び出し用の通信方式）を配信元へ中継する。Origin Shieldを同じ配信で有効にすると、gRPCのリクエストもそこを通るか。",
+      "answer": "通らない。CloudFrontはgRPCのリクエストをOrigin Shieldを経由せずに対応する配信元へ中継する。",
+      "distinction": "同じ配信設定に共存できることと、同じキャッシュ経路を通ることは別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "Origin Shield と gRPC の互換性",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F10",
+      "prompt": "従量課金のCloudFrontでキャッシュできない購入処理のPOSTを中継する。Origin Shieldを有効にした場合、この動的なリクエストの追加費用は、キャッシュできないので見積もりから除いてよいか。",
+      "answer": "除いてはいけない。Origin Shieldが有効なオリジンへの動的なPOSTにも追加リクエスト料金がかかる。",
+      "distinction": "キャッシュできないことは、Origin Shieldの追加料金がかからないことを意味しない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "Origin Shield の動的リクエスト料金",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html#estimate-origin-shield-costs",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F11",
+      "prompt": "Transit Gatewayを別リージョンのTransit Gatewayとピアリング（中継同士の接続）した。片道の通信を受信側Transit Gatewayがピアリング接続から受け取るとき、そこで2回目のデータ処理料金はかかるか。",
+      "answer": "かからない。ピアリング接続から受信側Transit Gatewayへ入る分にはデータ処理料金を課さない。",
+      "distinction": "送信側VPCからTransit Gatewayへ入る処理料や、リージョン間の送信転送料は別。返信は向きが逆になる。",
+      "task": "3.2",
+      "serviceIds": [
+        "S02"
+      ],
+      "sources": [
+        {
+          "title": "Transit Gateway のピアリング時のデータ処理料金",
+          "url": "https://aws.amazon.com/transit-gateway/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F12",
+      "prompt": "PrivateLinkのインターフェイス型エンドポイントで、別リージョンのサービスを利用する。クライアントは小さい要求を送り、大きい応答を受ける。リージョン間転送料を払うのは各送信元か。",
+      "answer": "いいえ。要求と応答の両方向のリージョン間転送料を、インターフェイス型エンドポイントの所有者が支払う。",
+      "distinction": "同リージョンでの通常の時間料金・処理料に加わる費用。サービス提供者へ応答の転送料が別途加算されるわけではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S03"
+      ],
+      "sources": [
+        {
+          "title": "PrivateLink のリージョン間の転送料負担",
+          "url": "https://aws.amazon.com/privatelink/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F13",
+      "prompt": "PrivateLinkの提供者として、遠隔の同じリージョンから接続するインターフェイス型エンドポイントが1個から5個へ増えた。提供者にかかる遠隔リージョンの時間料金も5倍になるか。",
+      "answer": "ならない。提供者の時間料金は、少なくとも1個の接続がある遠隔リージョンごとに計算される。",
+      "distinction": "提供者の遠隔リージョン時間料金を、利用者にかかるエンドポイントの時間料金と混同しない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S03"
+      ],
+      "sources": [
+        {
+          "title": "PrivateLink のサービス提供者の遠隔リージョン料金",
+          "url": "https://aws.amazon.com/privatelink/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F14",
+      "prompt": "S3のクロスリージョンレプリケーション（別地域への自動複製）で、通常の複製から S3 Replication Time Control（所定時間内の複製を監視・目標化する機能）へ切り替える。通常と同じ費用項目だけでよいか。",
+      "answer": "いいえ。通常の複製の費用とは別に、S3 Replication Time Controlのデータ転送料と複製メトリクス料金を見積もる。",
+      "distinction": "複製先の保存料やレプリカ書き込み費は、指定時間での複製を監視・管理する機能の料金とは別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 レプリケーションの料金",
+          "url": "https://aws.amazon.com/s3/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F15",
+      "prompt": "既存データをS3 Batch Replicationで複製する。元のオブジェクトはS3 Intelligent-Tieringの低頻度アクセス層にある。複製が行われると、コピー元の保管層はどうなるか。",
+      "answer": "高頻度アクセス層に戻る。S3 Batch Replicationはコピー元のオブジェクトへのアクセスとして扱われる。",
+      "distinction": "複製先の保存料だけでなく、元の保管層が変わる場合もある。S3 Intelligent-Tiering自体にデータ取り出し料金がないこととは別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Intelligent-Tiering とデータ取得時の階層",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F16",
+      "prompt": "AWS Backupが完全管理するEFSのバックアップを、別アカウント・別リージョンの保管庫へコピーする。リージョン間転送料とコピーの保管料は、どちらもコピー先のアカウントに付くか。",
+      "answer": "いいえ。この場合のリージョン間転送料はコピー元のアカウント、コピーしたバックアップの保管料はコピー先のアカウントに付く。",
+      "distinction": "完全管理されない種類のリソースでは転送料はコピー先のアカウントに付く。保管量と転送量を分けて見積もる。",
+      "task": "3.2",
+      "serviceIds": [
+        "S65",
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup のリージョン間コピー料金",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/metering-and-billing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F17",
+      "prompt": "Bedrockの推論プロファイルを使うと、Bedrockが入力を別リージョンへ振り分ける。その振り分けだけで追加のリージョン間ルーティング料金が発生するか。",
+      "answer": "発生しない。Bedrockのクロスリージョン推論に追加のルーティング料金はない。",
+      "distinction": "アプリが別途S3で資料を複製するなど、自分で構成した別の転送まで無料になるわけではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock クロスリージョン推論の費用",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F18",
+      "prompt": "同じモデルのBedrock地理範囲指定の推論プロファイルを呼び、複数の候補で処理させる。推論単価を調べるのは呼び出し元リージョンと実際の処理先のどちらか。",
+      "answer": "呼び出し元リージョン。推論プロファイルを呼んだリージョンに基づいて価格を計算する。",
+      "distinction": "実際の処理先は地理的要件の検証に必要だが、その処理先の単価にリクエストごとに切り替わるわけではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "地理範囲指定の Bedrock クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F19",
+      "prompt": "Bedrockで同じ地理範囲のプロファイルを使い続ける場合と、グローバルを使う場合では、AWSがあとから振り分け先リージョンを追加し得るのはどちらか。",
+      "answer": "グローバル。対応先のリージョンは将来増えることがある。",
+      "distinction": "同じ呼び出し元リージョンで比較すると、既存の地理範囲指定プロファイルは振り分け先リストが固定。対応先を増やした新プロファイルは別IDになり得る。",
+      "task": "3.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock 推論プロファイルの振り分け先",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-F20",
+      "prompt": "Bedrockのグローバル推論はトークン単価を下げられる場合がある。推論処理を特定の地理範囲内に限る契約をそのまま保ちたいが、呼び出し元をその範囲内に置くことだけでグローバルを採用できるか。",
+      "answer": "採用できない。グローバル推論は処理先を指定の地理範囲に限定しない。条件を満たす地理範囲指定の方式を比較する。",
+      "distinction": "呼び出し元は料金計算の基準だが、グローバル推論の処理先を制限する指定ではない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "グローバルクロスリージョン推論の費用と処理範囲",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
