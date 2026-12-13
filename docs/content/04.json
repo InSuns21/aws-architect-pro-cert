@@ -1,0 +1,653 @@
+{
+  "id": "04",
+  "status": "complete",
+  "summary": "サーバーレスではサーバーの管理が減っても、実行の進み具合、再試行、認可、データ分離は設計者の責任です。注文サービスを例に、長期審査、即時通知、エッジ配信、テナント分離を要件から選びます。",
+  "sections": [
+    {
+      "title": "1. Step Functions：1年続く処理と5分以内の処理を分ける",
+      "body": "ワークフローは処理の順序と分岐を定めた流れです。AWS Step Functionsでは、この設計図をステートマシン、設計図から始めた1回の実行をExecutionと呼びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に覚える用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "状態（State）",
+              "作業、分岐、待機などの1段階。Amazon States Language（ASL）で記述する。"
+            ],
+            [
+              "Retry / Catch",
+              "Retryは指定した種類の失敗を同じ段階で再試行する。Catchは対象の失敗を別の段階へ渡す。"
+            ],
+            [
+              "コールバック（Callback）",
+              "外部の作業を依頼し、完了の通知を待って次へ進む方式。"
+            ],
+            [
+              "冪等性（Idempotency）",
+              "同じ業務IDの処理を複数回試しても、二重請求などの追加の結果を生まない性質。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "実行の保証と課金の単位",
+          "rows": [
+            [
+              "方式",
+              "実行モデル",
+              "時間・料金・観測"
+            ],
+            [
+              "Standard",
+              "原則1回。明示したRetryは別。承認通知を待つ `.waitForTaskToken` や一部のサービスの完了待ち `.sync` を選べる。",
+              "最大1年。状態遷移の回数で課金。完了後の実行履歴はAPIから最大90日取得できる。"
+            ],
+            [
+              "非同期Express",
+              "少なくとも1回。処理が重複し得る。呼出元には完了を返さない。",
+              "最大5分。実行回数・時間・メモリで課金。履歴を調べるにはログを設定する。"
+            ],
+            [
+              "同期Express",
+              "多くても1回。呼出元は結果を待つ。",
+              "最大5分だが呼出元にも待てる上限がある。実行回数・時間・メモリで課金。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：注文審査で48時間以内の人手承認を待つ",
+          "items": [
+            "Standardから注文番号で審査を依頼し、承認の通知が戻るまで待つ。期限切れは保留解除や担当者への通知へ分岐する。",
+            "決済を進める前に注文番号を確認し、応答消失後に再試行しても同一取引として扱う。タイムアウト後に外部処理が完了していた場合の照合も用意する。",
+            "条件が『30秒以内に重複しても安全な通知形式へ変換する』へ変われば、非同期Expressを候補にする。その場で変換結果を返せる場合は同期Expressを比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "原則1回は外部処理の証明ではない",
+          "text": "Standardでも明示したRetryや、外部への送信成功後の応答消失で、同じ副作用をもう一度起こせます。Expressは同期版・非同期版とも `.sync` と `.waitForTaskToken` を使えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Standard",
+          "長期承認、監査履歴、外部コールバック",
+          "外部取引の重複防止は別",
+          "遷移回数・例外経路を測定",
+          "短時間・大量で全ステップが冪等"
+        ],
+        [
+          "Express",
+          "短時間・大量処理",
+          "5分上限、完了待ち統合に制約",
+          "回数・時間・メモリ・ログ",
+          "人手承認・長時間処理"
+        ]
+      ]
+    },
+    {
+      "title": "2. Lambda：同時実行枠と再試行の持ち主を決める",
+      "body": "同時実行数は、ある瞬間に処理中の呼び出しの数です。例えば毎秒100件かつ平均0.2秒なら、定常時は約20同時実行です。平均だけでなくピークや処理時間のばらつきも測ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの数を制御するか",
+          "rows": [
+            [
+              "設定",
+              "できること",
+              "できないこと"
+            ],
+            [
+              "予約済み同時実行（Reserved concurrency）",
+              "関数の専用枠を確保し、同時実行の上限にもする。下流の負荷を抑える。",
+              "初期化済みの実行環境を維持しない。他関数に使える枠は減る。"
+            ],
+            [
+              "プロビジョンド同時実行（Provisioned concurrency）",
+              "特定のバージョンまたはエイリアスに初期化済みの実行環境を用意し、コールドスタート（新規環境の初期化待ち）を減らす。",
+              "関数全体の上限ではない。超過分の遅延は別に考え、待機枠にも費用がかかる。"
+            ],
+            [
+              "SQSイベント元ごとの最大同時実行",
+              "受信キューごとにLambdaへ取り込む並行度を制限する。",
+              "関数の予約枠と別の設定。複数の経路が共有する予約枠を超えないよう調整する。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "誰が再試行するか",
+          "rows": [
+            [
+              "呼び出し方",
+              "失敗時の責任"
+            ],
+            [
+              "同期呼び出し",
+              "結果は呼出元へ返る。呼出元や統合側の再試行を確認し、エラーを無条件に再送しない。"
+            ],
+            [
+              "Lambda非同期呼び出し",
+              "Lambdaが内部キューから再試行する。関数エラーは既定で追加2回。スロットリング（実行制限）やシステムエラーは別の再試行規則。期限・再試行後の通知先も設定する。"
+            ],
+            [
+              "SQSイベントソースマッピング",
+              "Lambdaがキューを取得する。可視性タイムアウト後の再受信やSQSのDLQ（失敗を隔離するキュー）を使う。内部非同期キューの設定ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：受注ピークから注文DBを守る",
+          "items": [
+            "その場で必要なのは受付番号までとし、後続処理をSQSへ預ける。DBの接続・書き込み能力に合わせてSQS経路の最大同時実行を設定する。",
+            "一部だけ失敗したら、そのメッセージだけ返す `ReportBatchItemFailures` を有効にする。FIFOでは最初の失敗で処理を止め、失敗分と未処理分を返して順序を保つ。",
+            "受付APIの初回遅延が別の要件なら、その関数にプロビジョンド同時実行を比較する。キュー滞留、Lambdaの実行制限、DB接続数は別に監視する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "予約済み同時実行＋SQS",
+          "ピークを吸収しDBを保護",
+          "結果は後から確定",
+          "滞留と隔離先を監視",
+          "契約上、結果を直ちに返す必要がある"
+        ],
+        [
+          "プロビジョンド同時実行",
+          "同期APIの初期化待ちを減らす",
+          "設定枠の超過や下流遅延は別",
+          "維持費と応答時間を比較",
+          "主な問題がDB飽和や処理滞留"
+        ]
+      ]
+    },
+    {
+      "title": "3. API Gateway：入口の認証と購読者への即時通知",
+      "body": "認証は利用者が誰かを確かめること、認可はその人が何を操作できるかを判定することです。WebSocketは接続を維持し、利用者・サーバーのどちらからも送信できる通信方式です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入口別に使える認可",
+          "rows": [
+            [
+              "入口",
+              "代表的な選択肢"
+            ],
+            [
+              "HTTP API",
+              "外部のOpenID ConnectまたはOAuth 2.0のJWT（署名付きトークン）をJWTオーソライザーで検証する。必要に応じてルートに許可範囲を指定。IAMやLambdaオーソライザーも使える。"
+            ],
+            [
+              "REST API",
+              "Amazon Cognitoユーザープール、IAM（AWS署名）または独自ロジックのLambdaオーソライザーを選ぶ。APIキーは利用量識別用であり認証の代替ではない。"
+            ],
+            [
+              "WebSocket API",
+              "接続時の `$connect` でのみGatewayの認証・認可を設定できる。LambdaオーソライザーやIAMを使えるが、その後の業務操作はバックエンドでも認可する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "発行と購読の分離",
+          "text": "発行・購読（Publish–Subscribe）は、発行側が宛先を列挙せず出来事を送る方式です。通知側が登録済みの購読条件を照合し、それぞれの接続へ配ります。WebSocketの常時接続はその最後の経路であり、購読の権限管理や未達の補償は別です。"
+        },
+        {
+          "type": "list",
+          "title": "例：出荷状況を同じ注文の閲覧者へ通知",
+          "items": [
+            "`$connect`で利用者を検証し、接続IDと利用者・テナントをAmazon DynamoDBへ登録する。購読コマンドでは注文の閲覧権限を検査し、許可された注文だけを登録する。",
+            "業務側が出荷イベントを発行。配信側は注文に対応する接続IDを検索し、権限のある接続へ管理APIの `PostToConnection` で送る。配信ロールには対象APIの `execute-api:ManageConnections` を許可する。",
+            "`$disconnect` は必ず届くとは限らない。終了通知に加えて送信時の `GoneException` と期限による掃除で古い登録を除く。再接続では再認可し、取り逃がした変更は再取得できるようにする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "接続できた人全員が通知対象ではない",
+          "text": "利用者のテナントや購読先を検査せず全接続へ送る構成は不採用です。接続後に権限が変わる場合は配信前の再検査や切断を設けます。数分おきの取得で足りるならHTTP APIを繰り返し呼ぶ方が簡潔です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "WebSocket＋購読表",
+          "サーバーから即時に届ける",
+          "再接続・配送漏れ・権限変更はアプリが扱う",
+          "接続管理、メッセージ数、再取得",
+          "更新が疎で、数分の遅延が許される"
+        ],
+        [
+          "HTTP API＋定期取得",
+          "接続状態の管理を減らす",
+          "取得周期の遅延",
+          "クライアントごとの取得回数と費用",
+          "双方向・低遅延が必須"
+        ]
+      ]
+    },
+    {
+      "title": "4. CloudFront：配信元を閉じ、同じ応答だけを共有する",
+      "body": "エッジは利用者に近い配信拠点、オリジンは元の応答を返す配信元です。キャッシュキーは『どのリクエストの応答を再利用してよいか』を決める識別子です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配信経路で分ける三つの設定",
+          "rows": [
+            [
+              "設定",
+              "何を決めるか"
+            ],
+            [
+              "OAC（Origin Access Control、配信元アクセス制御）",
+              "CloudFrontが通常の非公開S3バケットへ署名してアクセスする。バケット側は配信のARNに絞って読み取りを許可。S3のウェブサイト用エンドポイントはカスタムオリジン扱いでOAC不可。"
+            ],
+            [
+              "キャッシュポリシー",
+              "ヘッダー、クエリ、Cookieのうち応答を変えるものをキャッシュキーに含める。表現を変えない追跡パラメーターまで含めるとキャッシュが分散する。"
+            ],
+            [
+              "配信元リクエストポリシー",
+              "キャッシュキーに入れなくても配信元へ追加で渡す値を指定する。応答がその値で異なるなら、同じ応答として共有しない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "どこでコードを実行するか",
+          "rows": [
+            [
+              "候補",
+              "実行する場面",
+              "選択の境界"
+            ],
+            [
+              "CloudFront Functions",
+              "閲覧者のリクエスト・レスポンス。URLの正規化や軽いリダイレクト。",
+              "利用者のリクエスト本文は読めない。現行仕様では同じ配信に設定されたオリジンへの1回のネットワーク呼び出しに限って使える。"
+            ],
+            [
+              "Lambda@Edge",
+              "閲覧者側に加え、オリジン向けのリクエスト・レスポンスを処理できる。",
+              "外部宛ての通信やオリジンイベントが必要なら候補。待ち時間、対応リージョン、運用制約も確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：共通画像と契約者別の応答を同じドメインで返す",
+          "items": [
+            "共通画像は非公開S3とCloudFront OACを使う。S3のブロックパブリックアクセスを維持し、バケットポリシーを該当配信のARNで絞る。SSE-KMSで暗号化していれば鍵の許可も確認する。",
+            "共通画像のキーは言語など実際に応答を変える項目に絞る。URLを整えるだけなら利用者側のCloudFront Functionsを選ぶ。",
+            "利用者固有の応答を共用キャッシュに入れない。まず別パス・別動作でキャッシュを無効にして安全に分け、外部照会が必要なときだけLambda@Edge等を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "配信元を閉じても閲覧者の権限は別",
+          "text": "OACはCloudFrontから配信元へのアクセス制御です。利用者ごとの配信許可、キャッシュの分離、署名付きURLやCookieの採否は別に決めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CloudFront Functions",
+          "閲覧者側で軽く変換",
+          "閲覧者本文不可、通信制約",
+          "低遅延を計測",
+          "外部宛て通信やオリジンイベントが必要"
+        ],
+        [
+          "Lambda@Edge",
+          "オリジン側処理や外部照会",
+          "応答が遅くなる可能性、運用条件",
+          "照会失敗・待ち時間を検証",
+          "URL正規化だけで足りる"
+        ]
+      ]
+    },
+    {
+      "title": "5. SaaS：テナントの境界を入口からデータまで保つ",
+      "body": "SaaSは利用者がネット経由で利用するソフトウェアです。テナントはそのSaaSを共同利用する会社などの契約・管理単位。誰か分かることと、その会社のデータだけに触れられることは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの資源を共有するか",
+          "rows": [
+            [
+              "方式",
+              "分離とトレードオフ"
+            ],
+            [
+              "プール（Pool）",
+              "同じ計算資源やDBを複数テナントが共有する。運用と費用をまとめられるが、全アクセスでテナント条件を適用する。"
+            ],
+            [
+              "サイロ（Silo）",
+              "テナントごとにアカウント、計算資源、DBなど必要な境界を専有させる。隔離しやすいが配備・監視・費用が増える。"
+            ],
+            [
+              "混合（Bridge）",
+              "共通APIの下で一般契約は共有、特定契約は専用DBなど、資源ごとに分離方式を変える。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：多数の小口顧客と、専用鍵・専用DBが契約条件の企業を扱う",
+          "items": [
+            "Amazon Cognitoの署名付きトークンを検証し、加入情報から利用者のテナントを確定する。カスタムクレーム（トークン内の付加情報）を使う場合は利用者が書き換えられないようにする。リクエスト内の tenantId をそのまま信用しない。",
+            "共有PostgreSQLではアプリの照会条件だけに頼らず、行レベルセキュリティ（RLS）でテナントごとに見える行・変更できる行を制限する。DB接続を使い回すときのコンテキスト残留を防ぎ、所有者やBYPASSRLSの扱いも確認する。",
+            "専用鍵の契約なら、AWS KMSの鍵をテナント単位で用意し、利用権限と鍵の失効・ローテーションを分離する。専用DBの条件があればDBも分離。単一のDB保存時暗号化鍵で行ごとの鍵分離はできないため、共有DBで必要ならアプリ側で対象データを別に暗号化する。",
+            "テナント境界をキャッシュ、非同期メッセージ、ログにも引き継ぐ。別テナントへの読み書きが拒否されることと、一社の過負荷が他社に波及しないことを別々に試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "暗号化だけでは誤配送を防げない",
+          "text": "テナント別鍵は暗号の境界であり、API・データアクセスの認可を代替しません。RLSは行の境界、アカウント分離は管理や障害の境界です。契約でどこまで専有するかを先に決めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "共有API＋RLS",
+          "多数の契約で費用を分担",
+          "行ポリシーと接続管理が必須",
+          "境界の否定テストを自動化",
+          "専用DBや専用アカウントが必須"
+        ],
+        [
+          "混合または専用構成",
+          "専用鍵・DBなどが契約条件",
+          "配備・監視が契約ごとに増える",
+          "標準化し運用を自動化",
+          "共有で契約を満たし専有コストを正当化できない"
+        ]
+      ]
+    },
+    {
+      "title": "6. 耐久実行：途中経過と業務上の確定を分ける",
+      "body": "耐久実行は、中断しても記録済みの進み具合から処理を継続する設計です。実行の途中経過と、注文DBに残る契約上の確定結果は別に持ちます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの状態をどこに置くか",
+          "rows": [
+            [
+              "状態",
+              "保存先と役割"
+            ],
+            [
+              "実行の途中経過",
+              "Step Functionsの状態遷移、またはLambda耐久関数（Durable functions）のチェックポイント（保存した進捗）に残す。"
+            ],
+            [
+              "注文の確定結果",
+              "Amazon DynamoDB等へ業務IDで保存。条件付き書き込みで、確定済みの注文を再確定しない。"
+            ],
+            [
+              "大きな成果物",
+              "Amazon S3などへ格納し、実行間では参照先を渡す。関数のメモリや一時ファイルは業務記録にしない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：納品処理をコードで書き、30日後の確認を待つ",
+          "items": [
+            "Lambda耐久関数で作業を`step`、待機を`wait`などの耐久操作に分ける。全体は複数回のLambda呼び出しをまたげ、耐久実行全体は最大1年。個々の呼び出しの期限は別に設定する。",
+            "再開時にコードは先頭から走るが、完了済みの段階は記録した結果を返す（リプレイ）。時刻、乱数、外部書込みを耐久ステップの外で実行しない。再開経路まで同じ入力から決まるようにする。",
+            "外部決済の直後かつ記録前に中断しても二重にならないよう業務IDを渡す。運用者が監査・分岐を一目で確認したい場合や、多数のAWSサービスの組み込み連携が主ならStandardも比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "SAP-C03で明示された判断軸",
+          "text": "C02時代に覚えたサービス名だけでは足りません。1.1.4は耐久実行のある複数段階、1.1.11は遅延要件からのエッジ選択、1.1.12はWebSocketと発行・購読、1.1.13はCognitoのテナント情報・行制御・専用暗号鍵まで設計として問います。Lambda同時実行の節はこの講義に必要な補足で、自動スケーリングの全範囲は扱いません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Lambda耐久関数",
+          "アプリのコードで分岐・待機・再開を管理",
+          "再実行時の決定性と副作用を設計",
+          "チェックポイント履歴と業務記録を区別",
+          "組み込み連携や可視化を優先"
+        ],
+        [
+          "Step Functions Standard",
+          "状態遷移と履歴、統合を明示",
+          "状態遷移とデータの境界を設計",
+          "再試行・失敗経路・遷移費用",
+          "薄い処理に重い構成が不要"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/04/websocket-order.svg",
+      "alt": "閲覧者のWebSocket接続をAPI Gatewayで認可。LambdaはDynamoDBにある注文購読と接続IDから宛先を選び、API Gateway経由で該当接続へ通知する。",
+      "caption": "接続時の認可と、注文の購読・配信時の認可は別。期限切れ／GoneExceptionの接続IDは登録から除く。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/04/cloudfront-oac.svg",
+      "alt": "閲覧者がCloudFrontへ共通画像を要求し、キャッシュがなければCloudFrontがOACで署名して非公開S3へ要求。バケットは該当配信ARNだけを許可する。",
+      "caption": "CloudFrontが通常の非公開S3バケットへ署名して取得。閲覧者の認可と利用者別応答のキャッシュ方針は別に指定する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 分野1：公式スキル",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4 / 1.1.11–1.1.13"
+    },
+    {
+      "title": "SAP-C02とSAP-C03の公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Step Functions：StandardとExpress",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "Step Functions：エラー処理",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "Lambda：同時実行の設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+      "checked": "2026-12-13",
+      "task": "1.1.9"
+    },
+    {
+      "title": "Lambda：呼出方式と再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-retries.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "Lambda：非同期呼出しのエラー",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "Lambda：SQS部分バッチ失敗",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "Lambda：SQSイベント元の最大同時実行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+      "checked": "2026-12-13",
+      "task": "1.1.9"
+    },
+    {
+      "title": "API Gateway：HTTP APIとREST APIの比較",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+      "checked": "2026-12-13",
+      "task": "1.1.12"
+    },
+    {
+      "title": "WebSocket API：接続と切断",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+      "checked": "2026-12-13",
+      "task": "1.1.12"
+    },
+    {
+      "title": "WebSocket API：接続への送信",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+      "checked": "2026-12-13",
+      "task": "1.1.12"
+    },
+    {
+      "title": "WebSocket API：IAMアクセス制御",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-control-access-iam.html",
+      "checked": "2026-12-13",
+      "task": "1.1.12"
+    },
+    {
+      "title": "CloudFront：OACでS3を制限",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+      "checked": "2026-12-13",
+      "task": "1.1.11"
+    },
+    {
+      "title": "CloudFront：キャッシュキー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html",
+      "checked": "2026-12-13",
+      "task": "1.1.11"
+    },
+    {
+      "title": "CloudFront：キャッシュ・配信元リクエストポリシー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-how-origin-request-policies-and-cache-policies-work-together.html",
+      "checked": "2026-12-13",
+      "task": "1.1.11"
+    },
+    {
+      "title": "CloudFront FunctionsとLambda@Edgeの違い",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+      "checked": "2026-12-13",
+      "task": "1.1.11"
+    },
+    {
+      "title": "CloudFront Functionsの実行制約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-function-restrictions.html",
+      "checked": "2026-12-13",
+      "task": "1.1.11"
+    },
+    {
+      "title": "SaaS Lens：テナント分離",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html",
+      "checked": "2026-12-13",
+      "task": "1.1.13"
+    },
+    {
+      "title": "Amazon Cognito：テナント属性の安全な設定",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/custom-attribute-based-multi-tenancy.html",
+      "checked": "2026-12-13",
+      "task": "1.1.13"
+    },
+    {
+      "title": "PostgreSQLの行レベルセキュリティ",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-multitenant-managed-postgresql/rls.html",
+      "checked": "2026-12-13",
+      "task": "1.1.13"
+    },
+    {
+      "title": "AWS：SaaSのテナント別暗号化と分離設計",
+      "url": "https://aws.amazon.com/blogs/security/security-practices-in-aws-multi-tenant-saas-environments/",
+      "checked": "2026-12-13",
+      "task": "1.1.13"
+    },
+    {
+      "title": "Amazon RDS：保存時暗号化",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+      "checked": "2026-12-13",
+      "task": "1.1.13"
+    },
+    {
+      "title": "Lambda耐久関数：チェックポイントと再開",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "DynamoDB：条件付き書き込み",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-13",
+      "task": "1.1.4"
+    },
+    {
+      "title": "AWS Architecture Icons：2026-07-31 公式配布",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
