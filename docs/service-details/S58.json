@@ -1,0 +1,337 @@
+{
+  "id": "S58",
+  "status": "sample",
+  "overview": "AWS Systems Managerは、サーバーの管理接続、定型作業、更新の適用を支えるサービスです。誰が許可し、どの権限が実行し、何が記録に残るかを分けて設計します。",
+  "understanding": [
+    "Systems Managerは管理対象ノードの接続、遠隔コマンド、承認付き作業とパッチ管理を提供する。ノード側の認証、操作者、Automation実行ロールは別。",
+    "Session Managerは着信用SSHポートを設けない運用接続。出力監査が必要なら通常のシェルを使い、CloudTrailとは別にCloudWatch LogsやS3を構成。",
+    "パッチ管理は基準・適用対象・保守時間・復旧条件を決める仕事。適合レポートは業務の動作確認や第三者製品の全脆弱性検出を代替しない。"
+  ],
+  "memorization": [
+    "SSM Agentで管理対象にするにはノードの権限とサービスへの送信経路が必要。2024年以降に開設されたリージョンではec2messagesではなくssmmessages。",
+    "Session ManagerでSSH・ポート転送を使う方式ではセッション内容ログが利用できない。",
+    "Run CommandのMaxConcurrency=1とMaxErrors=0は逐次配布し、最初のエラー結果の後の配布を止める。実行済みの変更を戻さない。",
+    "Automationのaws:approveは人間の判断で進める。承認待機と実行権限は別。",
+    "Patch ManagerのScanは判定、Installは適用。パッチ基準は承認・拒否する更新を定める。",
+    "NoRebootはOSの再起動を抑えるがサービスの再起動はあり得る。保留・再検査を管理する。",
+    "適合判定は最近の検査結果。対象のOS・更新元・ルールとサービス起動を別に確認。",
+    "Quick Setupのパッチポリシーは対応アカウント・リージョンへ配れる。対応OSと権限等が前提。",
+    "State Managerは定めた設定を維持、Maintenance Windowsは許可した時間帯に作業する。"
+  ],
+  "comparisons": [
+    "Session Managerと踏み台：標準のIAM認証と監査に寄せるか、専用経路・プロトコルが必要か。監査に必要な記録の種類を確認。",
+    "Run CommandとAutomation：単発コマンドを配るのか、AWS側操作・待機・承認を一緒に設計するか。",
+    "Patch ManagerとInspector：更新の適用・準拠確認をするのか、既知の脆弱性を検出するのか。広く保護するなら併用。",
+    "State ManagerとMaintenance Windows：繰り返す望ましい状態と、侵襲的な作業を許可する時間帯を分ける。"
+  ],
+  "cases": [
+    "プライベートEC2の遠隔保守：VPCエンドポイント、ノードロール、操作ロール、通常シェル文書、監査保管先を分離。権限のない対象・別のセッション方式を拒否することまで検証。",
+    "段階的パッチ：検証グループに先行適用し、メンテ時間に負荷分散から一台ずつ外しパッチ・復帰。再起動と業務状態を確認し広範囲への配信停止条件を置く。",
+    "違反の自動修復：EventBridgeの配送失敗とAutomation起動後の処理失敗を別々に監視し、状態が直っている対象へ追加変更しない。"
+  ],
+  "pitfalls": [
+    "セッション開始のCloudTrail監査は操作内容ログではない。SSHやポート転送で内容が残ると誤認しない。",
+    "実行ロールを用意しても、ノード側にエージェント、接続、パッチ取得先が必要。",
+    "MaxErrors=0だけでは並行実行中の作業を戻せない。MaxConcurrencyも設定する。",
+    "NoRebootはOSの再起動に限る。サービス起動と保留した再起動を管理する。",
+    "Patch Manager適合は脆弱性なしや全社のノード保護の保証ではない。インベントリ・更新・検出・疎通を分ける。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "基本と責任の境界",
+      "body": "SSHの入口を閉じて保守したい場合と、一群のサーバーに同じ更新を配りたい場合で使う機能を選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰がどこで実行するか",
+          "rows": [
+            [
+              "構成",
+              "役割・判断"
+            ],
+            [
+              "管理対象ノード",
+              "エージェント（管理命令を受ける常駐ソフト）と権限、Systems Managerへの送信経路を備えたEC2など。"
+            ],
+            [
+              "操作者のIAM権限",
+              "どのノードと文書を使って接続・起動できるかを制限する。ノードがAWSへ接続する権限とは別。"
+            ],
+            [
+              "Session Manager",
+              "対話式の管理経路。着信用のSSHポートを開けず通常シェルを操作できる。"
+            ],
+            [
+              "Run Command／Automation",
+              "Run Commandは登録ノードへのコマンド配布。Automationは待機・承認・AWS API操作などをランブック（手順定義）で運ぶ。"
+            ],
+            [
+              "Patch Manager",
+              "対応ノードの更新について、適用の基準・適合状態を管理する。アプリの配布やデータの復旧の代わりではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "適用条件を先に決める",
+          "items": [
+            "普段の保守はSSH接続用の公開入口を廃止できるか確認。対話操作より定型作業が中心なら、対象と実行内容を決めた文書で配布する。",
+            "検出から自動変更まで行うなら、変更可能な対象、承認が必要な処理、失敗時を限定する。診断だけなら変更権限を与えない。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "試験直前に覚える制約",
+      "body": "用語の名前だけでなく、どの場合に記録が取れないか、なぜ作業が止まらないかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "仕様・設定・境界",
+          "rows": [
+            [
+              "項目",
+              "覚える違い"
+            ],
+            [
+              "接続API",
+              "SSM Agentで管理対象にするにはノードの権限とサービスへの送信経路が必要。2024年以降に開設されたリージョンではec2messagesではなくssmmessages。"
+            ],
+            [
+              "セッションの記録",
+              "Session ManagerでSSH・ポート転送を使う方式ではセッション内容ログが利用できない。"
+            ],
+            [
+              "配布の停止",
+              "Run CommandのMaxConcurrency=1とMaxErrors=0は逐次配布し、最初のエラー結果の後の配布を止める。実行済みの変更を戻さない。"
+            ],
+            [
+              "承認",
+              "Automationのaws:approveは人間の判断で進める。承認待機と実行権限は別。"
+            ],
+            [
+              "ScanとInstall",
+              "Patch ManagerのScanは判定、Installは適用。パッチ基準は承認・拒否する更新を定める。"
+            ],
+            [
+              "再起動",
+              "NoRebootはOSの再起動を抑えるがサービスの再起動はあり得る。保留・再検査を管理する。"
+            ],
+            [
+              "適合判定",
+              "適合判定は最近の検査結果。対象のOS・更新元・ルールとサービス起動を別に確認。"
+            ],
+            [
+              "組織横断",
+              "Quick Setupのパッチポリシーは対応アカウント・リージョンへ配れる。対応OSと権限等が前提。"
+            ],
+            [
+              "定期と作業時間",
+              "State Managerは定めた設定を維持、Maintenance Windowsは許可した時間帯に作業する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "暗記と検証の組み合わせ",
+          "text": "NoRebootを選んでもサービスの再起動はあり得る。重要な処理は負荷分散から外すなどの手順を先に設計する。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "似た手段との比較",
+      "body": "選ぶための質問は、どの主体に操作を任せるか、処理がいつ走るか、監査データに何が残るかです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件と制約で選ぶ",
+          "rows": [
+            [
+              "候補",
+              "要件",
+              "制約",
+              "費用・運用"
+            ],
+            [
+              "Session Manager／既存の踏み台",
+              "原則は一時権限の接続と記録。専用プロトコルの要件があれば別案",
+              "通常シェルとSSH・ポート転送のログ差。踏み台の保守も必要",
+              "セッションと保存先の費用を分ける。踏み台の更新を別に運用"
+            ],
+            [
+              "Run Command／Automation",
+              "台数を絞った単発実行／AWS操作・人の承認を含む手順",
+              "非対応文書・対象・承認者・実行ロールを確認",
+              "運用自動化でもログ・各AWS操作・課金対象を確認"
+            ],
+            [
+              "Patch Manager／Inspector",
+              "承認した更新を適用／脆弱性を検出",
+              "検出から適用まで自動で成立するとは限らない",
+              "対象台数、処理、再起動と保守枠を管理"
+            ],
+            [
+              "State Manager／Maintenance Windows",
+              "繰り返す設定維持／許可された時間帯の作業",
+              "起動条件と対象の状態を確認。依存アプリの停止条件も別途決定",
+              "定期実行・失敗の追跡と作業枠を運用"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "具体例：接続・パッチ・イベント修復",
+      "body": "構成を置く前に、失敗したときに何を止めて誰に知らせるかを決めます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：踏み台をなくし、操作を監査",
+          "items": [
+            "閉域のEC2は必要なVPCエンドポイント等を通してSystems Managerへ接続。対応エージェントの状態・IAMロール・名前解決を確認する。",
+            "運用者に対象ノードの通常セッションだけ許す。CloudTrailのAPI記録とCloudWatch Logsなどへの内容保存を試し、中央保存先の読み書きを分ける。",
+            "対象外ロールでの接続、SSH・ポート転送文書の使用、ログを残せない条件を検証する。通常経路が使えないときは事前承認の予備経路と、その監査を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "ケース2：パッチを一台ずつ適用",
+          "items": [
+            "開発でScanから始め、許可した更新をテスト。本番の作業枠では一台を負荷分散から外してからInstallする。",
+            "再起動・業務疎通が完了してから戦力に戻す。失敗したら対象を隔離し、同じジョブで残りを進めない。最初の失敗で配布を止めるには実行幅とエラー上限を組み合わせる。",
+            "組織でポリシーを配る場合は対象OU・リージョン・OSを検証し、構成が届いていても更新できなかった対象を別に調べる。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "障害対応の補足",
+          "text": "EventBridgeから起動する手順では、起動前の配送失敗と起動後の修復失敗を別に監視する。現在状態を読み直し、修復済みなら二重実行しない。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "誤認と試験の落とし穴",
+      "body": "次の誤認を見たら、運用・通信・許可・ログがそれぞれ成立するかを確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "正誤を反転して覚える",
+          "items": [
+            "セッション開始のCloudTrail監査は操作内容ログではない。SSHやポート転送で内容が残ると誤認しない。",
+            "実行ロールを用意しても、ノード側にエージェント、接続、パッチ取得先が必要。",
+            "MaxErrors=0だけでは並行実行中の作業を戻せない。MaxConcurrencyも設定する。",
+            "NoRebootはOSの再起動に限る。サービス起動と保留した再起動を管理する。",
+            "Patch Manager適合は脆弱性なしや全社のノード保護の保証ではない。インベントリ・更新・検出・疎通を分ける。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "note",
+          "title": "C03との関連",
+          "text": "公式2.3.6は脆弱性検査とパッチ管理、5.4.1と5.4.5は運用応答と自動化された手順を扱う。仕組みが異なるので一つの製品名で両方説明しない。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "Systems Manager公式概要",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "対応OSとマシン",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/operating-systems-and-machine-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ノードのメッセージAPI",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-setting-up-messageAPIs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCエンドポイント",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Session Manager",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Session Managerログ",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Run Commandの同時数とエラー",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automation実行権限",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-setup-iam.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Automation承認",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EventBridgeから起動",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Patch Manager",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS-RunPatchBaseline詳細",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Quick Setup組織パッチポリシー",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/quick-setup-patch-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "State ManagerとMaintenance Windows",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-vs-maintenance-windows.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon Inspector",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 2.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 5.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Systems Manager料金",
+      "url": "https://aws.amazon.com/systems-manager/pricing/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
