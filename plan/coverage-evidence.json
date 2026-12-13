@@ -4,57 +4,57 @@
     "1.1.1": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "7cf5d72f15df4c9d152f3e7be87c7c805cdd149b",
-      "summary": "SNSと独立SQS、EventBridgeのイベント選別、FIFOの順序と重複排除の単位、Kinesisのシャードとパーティションキー、業務処理の冪等性を、講義・日英の設計問題・技術カードで確認。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "SNSと独立SQS、EventBridgeのイベント選別、FIFOの順序と重複排除の単位、Kinesisのシャードとパーティションキー、業務処理の冪等性を、講義・日英の設計問題・技術カードで確認。 改訂Day02の各注文例・倉庫センサー例で再照合。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "1. 注文ファンアウト：請求と在庫に別々に届ける",
-          "explains": "SNSと独立したSQSキューで下流の停止や処理速度の影響を分離する。",
-          "sha256": "728684c173753030d3c01da5d249a906fb81b34d340869380a1f03a3453bf658"
+          "explains": "停止中の請求と稼働中の在庫に独立して同じ注文を渡す。単一SQSをワーカーで取り合う場合には二部門にそれぞれ届かない。",
+          "sha256": "d2161a7dd11577de24c7d2b105684264fd7f659c8cd9304e200247602c8cba50"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "2. SQS FIFO：順序を守る範囲と二重登録を分ける",
-          "explains": "FIFOで順序を保証する範囲と重複排除の範囲を区別する。",
-          "sha256": "5ca4ba00bdac6a6224fe918b20e037d119f43e4744aee8f9241502ae325c8b32"
+          "explains": "注文番号ごとに受付順を守り、送信の5分間の重複排除、業務処理の再実行を別に考える。",
+          "sha256": "16392879103d13316e3a6751a66fb9043b038d278dd845fafdcc3f2ad533a4b4"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "5. Kinesis：どの位置から読み直すかを決める",
-          "explains": "Kinesisのパーティションキー、シャード、コンシューマー別の読み直しの判断。",
-          "sha256": "b2b6b946c5ea9cb34888c0a7613e391e7330e86df59274388aa6c77596940edf"
+          "explains": "警報と分析が同じ倉庫温度を独立して読む。端末ID別のシャード負荷と保持期間、SQSとの用途の違い。",
+          "sha256": "4e61d739ea6f99324f7454d88c58cf088f3ef38be1a2add7bb5ae83acbb3e2bd"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "6. 冪等性：配送と外部システムへの書き込みは別",
-          "explains": "条件付き書き込みと業務上の冪等性。",
-          "sha256": "b8b19fb85b4ba17d9a7a7e0f5a7bf1b9257c8563b4a7f3e15920bf1904d35324"
+          "explains": "成功後に応答を失った請求には業務識別子と照合を使う。Lambda/SQSの部分失敗報告と二重請求防止を分ける。",
+          "sha256": "559e602a7d6f0d3180d40ece468d10828aba55e8695cf437850bf43eb9d14235"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "0. 基礎：イベント、メッセージ、配送と処理",
-          "explains": "届けた事実と、処理先が確定した業務結果は別。必要な処理と記録に応じて配布方式を選ぶ。",
-          "sha256": "acdf4631ac30070aed6e9d813de41dfd55bbd2bff92d772c7c5f3956ece0d327"
+          "explains": "受付番号の即時応答、イベントの配送、請求業務の完了を区別し、後段の目的から入口を選ぶ。",
+          "sha256": "5fd5b279bd802a2e37941718baf81775b95a7ae4c9b8881e689696a0ba0b57e9"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "3. 受信後に隠す時間と失敗を隔離するキュー",
-          "explains": "再受信と削除を区別し、個別の処理失敗を隔離して復旧する。",
-          "sha256": "e55a61dcc2ae0acb2d4ca1f340bafe6b1ea6dc4c15ac027e88aeb93bbd657bbf"
+          "explains": "請求成功後に削除し、処理中の再受信と繰り返す失敗の隔離を区別。順序必須のFIFOでは隔離が後続を進める影響も確認。",
+          "sha256": "4e99c5c4b4ec9b8e8a2c4b553e8ee8f7a792f09e31201cbac6fff4d59de8b809"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
-          "explains": "条件に合うイベントを選んで送り、バスの種類と順序の前提を区別する。",
-          "sha256": "efb52193e275b2ed47684746c5d8b5de0a04d1009be8b059bb032d6a398232d4"
+          "explains": "Aの注文から監査対象だけをBに送り、転送の権限・バス種・送り先の地域と順序の前提を分ける。",
+          "sha256": "41557dfd16a8a41100f94b0790a8197561ee9a52a2b72a439b6aa15378145705"
         },
         {
           "role": "quiz",
@@ -124,15 +124,15 @@
     "1.1.5": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "7cf5d72f15df4c9d152f3e7be87c7c805cdd149b",
-      "summary": "公式スキル1.1.5と、別アカウント・別リージョンをまたぐ設計、送受信双方の権限、宛先バスの制約を講義・図・日英問題・カードで確認。送信ルールの限定、中継制約、配送失敗と処理失敗の区別も確認。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "公式スキル1.1.5と、別アカウント・別リージョンをまたぐ設計、送受信双方の権限、宛先バスの制約を講義・図・日英問題・カードで確認。送信ルールの限定、中継制約、配送失敗と処理失敗の区別も確認。 Day02の監査用A/Bの例で再照合。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
-          "explains": "送信ルール、実行ロール、受信バス方針、対応リージョン、拡張バスと転送制約の切り分け。",
-          "sha256": "efb52193e275b2ed47684746c5d8b5de0a04d1009be8b059bb032d6a398232d4"
+          "explains": "送信Aのルールとロール、受信Bのバス方針と選別、対応リージョンおよび拡張Custom非対応、監査転送と本番の切替を区別。",
+          "sha256": "41557dfd16a8a41100f94b0790a8197561ee9a52a2b72a439b6aa15378145705"
         },
         {
           "role": "quiz",
@@ -302,8 +302,8 @@
     "1.3.4": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "0ee05108cc924dcef8e5e5ceb54f42ee242dc284",
-      "summary": "公式1.3.4のハイブリッドDNSについて、担当講義Day 32とDay 06の実例・日英演習・カードを照合。公開/私設ゾーン、両方向の条件付き転送、AZ、ポートとアプリへの到達性を区別。実AWSは未検証。 Day06/32とS08の公開改訂で、公開DNSフォールバックを既定無効・ADVANCED明示、NXDOMAINのみ、DNS Firewall・同名の転送規則とTTLから照合した。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "公式1.3.4のハイブリッドDNSについて、担当講義Day 32とDay 06の実例・日英演習・カードを照合。公開/私設ゾーン、両方向の条件付き転送、AZ、ポートとアプリへの到達性を区別。実AWSは未検証。 Day06/32とS08の公開改訂で、公開DNSフォールバックを既定無効・ADVANCED明示、NXDOMAINのみ、DNS Firewall・同名の転送規則とTTLから照合した。 Day06の新ケースと図、保存されたADVANCED条件表を再照合。",
       "references": [
         {
           "role": "lesson",
@@ -316,8 +316,8 @@
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "3. Resolver：複数VPCと社内DNSで問い合わせを振り分ける",
-          "explains": "中央の受信VPCへのゾーン関連付け、送信ルールを各VPCへ適用しRAMで共有する設計、相互転送ループ回避。 同名の内部ゾーンで名前だけがない場合のNXDOMAINと、名前はあるが型がないNODATAを分ける。",
-          "sha256": "f6cd58691a6f69ae5fbcd14899dfd1a611fad6067f4c8e2a7e9984eb61c26018"
+          "explains": "社内配送名はInboundから内部ゾーン、AWSから社内ログイン名は指定のOutboundルール。既存のNXDOMAINのみフォールバック等の比較・条件は改訂前後で再照合。",
+          "sha256": "e94c875a9c48f54b5d28b095454299a7818b043a955100b8f58a2c3336886515"
         },
         {
           "role": "quiz",
@@ -359,22 +359,22 @@
     "1.3.1": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "4cc969e1a1ff715f55321ba2518553c7470ddec8",
-      "summary": "ハイブリッドの冗長接続と障害切替について、物理/論理境界、DX/IPsec、2本のVPNトンネルと二重ルーター、BGP/ECMPをDay 06の図・日英2ケースとカードでAWS公式と照合。実AWS検証なし。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "ハイブリッドの冗長接続と障害切替について、物理/論理境界、DX/IPsec、2本のVPNトンネルと二重ルーター、BGP/ECMPをDay 06の図・日英2ケースとカードでAWS公式と照合。実AWS検証なし。 Day06の契約・物理障害/トンネル障害の例を再照合。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "1. Direct Connect：回線・拠点・暗号区間を別々に設計",
-          "explains": "ロケーション、機器・回線分離と残り容量、transit VIF/DXGW/TGW、MACsecとPrivate IP VPNの区別。",
-          "sha256": "387b155e8c177f7dca91ee2a47a97fcbd66cb25ef7b284ca0dcc53650d5ca72f"
+          "explains": "決済接続を公衆網に出さず拠点障害にも備える。DX機器・経路、transit VIF/DXGW/TGW、Private IP VPN、リンク暗号のMACsec、アプリTLSを分離。",
+          "sha256": "fd65901cf743113ad307d43b58a2a49b2b3b219666b7fd48e4751dfcfef7d102"
         },
         {
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "2. VPN・TGW・BGP：どの障害でどの経路に変わるか",
-          "explains": "単一ルーターと2トンネル、別VPN接続、動的経路の取下げ・TGW経路表・ECMP経路/フローを比較。",
-          "sha256": "614b9e053ed1aba7bd391603b3a205d3f3949b792a7fbaa71d813d42a1b244d2"
+          "explains": "2台の拠点ルーター、各VPNの2トンネル、動的経路と復路、ECMPと単一フロー、契約が異なるDX主系＋VPN予備を比較。",
+          "sha256": "c259144608024364dccf040b7612373174388dfeeed234ccc8251947819464d3"
         },
         {
           "role": "quiz",
@@ -700,8 +700,8 @@
     "1.3.2": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "20f68e98a53b9ee3a426c4830bb19cfff3fb6168",
-      "summary": "SAP-C03のハイブリッドデータ同期を、DataSync/Storage Gateway/Transfer Familyの公式資料とDay 37/06本文、日英演習全肢、暗記カードで照合。ファイル受付、常用共有、移行と最終同期の条件を区別。AWS実環境は未構築。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "SAP-C03のハイブリッドデータ同期を、DataSync/Storage Gateway/Transfer Familyの公式資料とDay 37/06本文、日英演習全肢、暗記カードで照合。ファイル受付、常用共有、移行と最終同期の条件を区別。AWS実環境は未構築。 Day06の出版素材の移行と日常連携の例を再照合。",
       "references": [
         {
           "role": "lesson",
@@ -721,8 +721,8 @@
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "4. DataSync・Storage Gateway・Transfer Family：移行と日常連携を分ける",
-          "explains": "初回転送・差分・最終同期、日常のNFS/SMBとローカルキャッシュ、取引先のSFTPを要件から選び分ける。",
-          "sha256": "9c3b6052a47b67d0df4e7f47d9fdab1c34bd1cf71b07547a86b5c00508f645d9"
+          "explains": "出版素材の初回と差分および最終同期をDataSync。日常の社内SMB入口はS3 File Gateway、印刷会社のSFTP入口はTransfer Family。",
+          "sha256": "da96206265e9713f7d437245a7e0eb9c72b32bf73c84154e0727b4155c06880e"
         },
         {
           "role": "quiz",
@@ -757,8 +757,8 @@
     "1.3.5": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "db73256953a58d307ba35def82800ecac2a0b790",
-      "summary": "AWS公式のハイブリッド計算をDay37/06の本文、日英演習全肢、暗記カードで照合。設備を置く場所、AWSまたは利用者の管理境界、通信を失ったときの事前検証を扱う。AWS実環境は未構築。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "AWS公式のハイブリッド計算をDay37/06の本文、日英演習全肢、暗記カードで照合。設備を置く場所、AWSまたは利用者の管理境界、通信を失ったときの事前検証を扱う。AWS実環境は未構築。 Day06の工場例で断線中に残る処理と停止する管理操作を再照合。",
       "references": [
         {
           "role": "lesson",
@@ -778,8 +778,8 @@
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "5. Outposts・Local Zones・Anywhere：設置場所と運用責任",
-          "explains": "工場内EC2と都市部利用者への近接、ローカル管理とリージョン管理の責務を比較する。",
-          "sha256": "a49e6ed8b0df5407fdb132a158ed97bef98fbe6e193c632c19b26830c8ade374"
+          "explains": "工場内の画像処理で物理配置とリージョン管理を分け、Outposts・Local Zones・ECS/EKS Anywhereを断線条件と運用責任から選ぶ。",
+          "sha256": "08aefe926a7cd99bbc655be4df02de1d17112d2e38b119b42e7a5843995699a5"
         },
         {
           "role": "quiz",
@@ -814,8 +814,8 @@
     "1.3.3": {
       "status": "partial",
       "checked": "2026-12-13",
-      "commit": "f178d40936d1b29ffa9f89f014b717f01af64e65",
-      "summary": "既存ブローカーの互換性・切替・再接続と、RESTの要求/応答の変換、Lambdaの業務検証、Amazon MQからの取り込み・変換をDay37/06本文と一次資料で照合。AWS実環境は未構築。",
+      "commit": "7e46ea2c3d19e06b6b73e41e6207f6f68e4381fe",
+      "summary": "既存ブローカーの互換性・切替・再接続と、RESTの要求/応答の変換、Lambdaの業務検証、Amazon MQからの取り込み・変換をDay37/06本文と一次資料で照合。AWS実環境は未構築。 Day06改訂の既存ActiveMQ接続維持・再接続・二重登録防止の例を再照合。",
       "references": [
         {
           "role": "lesson",
@@ -828,8 +828,8 @@
           "role": "lesson",
           "path": "docs/content/06.json",
           "anchor": "6. Amazon MQ：既存プロトコルとメッセージの保証を残す",
-          "explains": "既存プロトコルを維持して障害・再試行に備える判断を示す。",
-          "sha256": "bc226a0adb174681e97982e7a5434a72f351d73c2cdceb713979647ce22a1bb2"
+          "explains": "受発注で変更できないJMS/OpenWireをAmazon MQで維持し、クライアント再接続と滞留・重複登録を設計。形式変換はDay37の別根拠。",
+          "sha256": "7eca5a658d991fc9520f50dcb1469bd683a6c34de9d12d624ed4c2620e5208a3"
         },
         {
           "role": "quiz",
