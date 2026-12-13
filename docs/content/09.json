@@ -1,0 +1,515 @@
+{
+  "id": "09",
+  "status": "complete",
+  "summary": "配送ログを例に、Amazon S3への保存、AWS Glueによる整形、AthenaとIcebergの検索、別アカウントへの共有までを設計する。後半では、すでにあるRedshiftの表、連続データ、社外との集計結果だけの共有を別の仕組みとして比較する。",
+  "sections": [
+    {
+      "title": "1. Glue：データを置く、変換する、表として見せる（1.1.3・1.5.1）",
+      "body": "例：複数の配送拠点がJSONログを送る。監査用の元データは残し、分析者は日付・配送区分がそろった表として検索したい。ひとつの処理に見えても、保存・変換・表の定義は別だ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "初めて出る用語",
+          "rows": [
+            [
+              "用語",
+              "意味・具体例"
+            ],
+            [
+              "データレイク",
+              "生データや分析用データを一か所に集め、必要なときに読めるようにした保存基盤。ここではAmazon S3を利用。"
+            ],
+            [
+              "レイクハウス",
+              "データレイクのファイルを、更新や版管理が可能な表としても扱う構成。第3節のApache Icebergが一例。"
+            ],
+            [
+              "ETL",
+              "データを抽出（Extract）、変換（Transform）、保存（Load）する処理。ここでは型をそろえ、変換済みの領域に書く。"
+            ],
+            [
+              "メタデータ／スキーマ",
+              "メタデータは保存先や読み方の情報。スキーマは列名・型など表の取り決め。Glue Data Catalogはその目録、クローラーは入力を調べて定義登録を助ける機能。"
+            ],
+            [
+              "Parquet",
+              "列ごとにまとめて保存するファイル形式。必要な列だけ読む分析に向き、圧縮も利用できる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "元データを残したまま整える",
+          "items": [
+            "生データのS3領域と、分析用Parquetの領域を別にする。AWS GlueのETLジョブで、型の変換、項目名の統一、読みやすいファイルへの出力を行う。",
+            "分析側の保存先と列の定義をGlue Data Catalogに登録する。AWS Glueクローラーはファイルを調べて定義を作れるが、入力の内容をParquetへ変換しない。定義が固定なら明示登録も選べる。",
+            "対応するS3入力ではジョブブックマーク（処理済み範囲の記録）を利用できる。同じ名前のオブジェクトでも更新時刻で再処理の対象になり得る。元の状態を監査に残すならファイル名を使い回さない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "過去分を再処理する前に",
+          "text": "ブックマークのリセットは処理済み記録を戻すだけで、前回の出力は削除しない。出力の別領域、期間を限定した置き換え、または同じ入力を二度処理しても結果が変わらない構成にする。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AWS Glue ETL＋Data Catalog",
+          "定期処理で元ファイルと変換後を分ける",
+          "ジョブの権限、入力差分、失敗時の再処理が必要",
+          "処理時間や出力設計を最適化",
+          "変換不要の単発SQL"
+        ],
+        [
+          "Amazon Athenaで既存データを直接検索",
+          "一時的な調査で変換済みコピーが不要",
+          "型や形式が読め、表の定義があること",
+          "常時の分析サーバー不要。読み取る量に注意",
+          "大量の繰り返し検索で毎回生データを全走査"
+        ]
+      ]
+    },
+    {
+      "title": "2. Lake Formation：別アカウントに表と列を共有（1.5.7）",
+      "body": "例：中央の品質データに、個人情報と集計用の列が混在する。別アカウントの分析担当には必要な列だけ見せ、元S3オブジェクトは直接読ませない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "権限を判定する場所",
+          "rows": [
+            [
+              "担当",
+              "設定するもの",
+              "抜けるとどうなるか"
+            ],
+            [
+              "データ所有側",
+              "AWS Lake Formationで元データの場所を管理し、対象表・列のSELECT（読み取り）だけ付与",
+              "目録が見えてもデータを読めない、または不必要な列を許可する"
+            ],
+            [
+              "アカウント間の共有",
+              "AWS Resource Access Manager（RAM、他アカウントと資源を共有する仕組み）。組織外の共有では必要に応じ招待を受領",
+              "相手側に共有が見えない"
+            ],
+            [
+              "分析側の目録",
+              "Athenaから使うリソースリンク（共有表を指すローカルの名前）を作成し、利用者にリンクのDESCRIBE（定義参照）を許可",
+              "リンクの名前が見つからない"
+            ],
+            [
+              "分析側の実行権限",
+              "元の共有表／列へのLake Formation許可、必要なAthena・Glue・lakeformation:GetDataAccessのIAM許可、結果保存先を確認",
+              "リンクの参照だけでは元表を読めない"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "許可経路と迂回経路を試す",
+          "items": [
+            "元のS3バケットの直接読み取りを分析ロールに与えない。列を制限した仕組みを正しく置いても、生ファイルへ別の権限があると制限を迂回できる。",
+            "共有表のうち許可列が読め、禁止列は読めないことを、管理者でなく利用者ロールで試す。クエリ結果のS3と復号権限も元データと分ける。",
+            "少数の表なら表・列名で指定。多数の表を機密区分に沿って共有するなら、LFタグ（Lake Formationで使う分類ラベル）による割り当てを検討。既存IAM方式と段階併用する場合はハイブリッドアクセスモードの権限境界を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "リソースリンクはコピーでも権限でもない",
+          "text": "リンクは名前を指す目録の参照。リンクのDESCRIBEだけでは、共有元のSELECTは得られない。共有組織・権限方式に応じ、RAM招待の要否と利用者に委任できる権限も確認する。"
+        }
+      ]
+    },
+    {
+      "title": "3. AthenaとIceberg：検索範囲、ファイルサイズ、履歴の管理（1.5.1）",
+      "body": "例：設備データを一日単位で探す一方、誤記を訂正した後にも当時の値を監査できる必要がある。大きな表全体を毎回読むのではなく、探す範囲と過去版の保持を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "似ている言葉を分ける",
+          "rows": [
+            [
+              "用語",
+              "意味・具体例"
+            ],
+            [
+              "Apache Iceberg",
+              "多数のデータファイルと過去の版を、S3上の一つの表として扱うための形式。Parquetはファイル形式、Icebergはどのファイルが表を構成するかの管理。"
+            ],
+            [
+              "パーティション（分割）",
+              "検索対象を狭めるための区分。day(event_time)なら時刻列から日ごとの区分を作り、表に専用の日付列を足す必要がない。"
+            ],
+            [
+              "スナップショット",
+              "表のある時点のファイルと状態を示す版。Amazon Athenaでは時刻または保持されたスナップショットIDを指定して過去版を読む。"
+            ],
+            [
+              "パーティションの絞り込み",
+              "クエリ条件から不要な区分を読まないこと。UTCの日境界なら開始以上・翌日開始未満の時刻条件を使い、読み取ったデータ量で確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "保守作業を分けて設計",
+          "items": [
+            "日付を条件に探すなら日単位で分ける。更新でファイルが増えても、Icebergが表のメタデータを更新する。Hive型の表に対する MSCK REPAIR TABLE で日付のフォルダーを再発見させる方式とは異なる。",
+            "小さいファイルが増えて遅いときは Athena の OPTIMIZE を使い、必要な区分のファイルを書き直してまとめる。書き直しにも処理と費用がかかるため、頻度を計測で決める。",
+            "過去版の保存期間と必要な最小版数を決め、VACUUM で古い版と不要ファイルを整理する。履歴確認に使う版は、その版と参照ファイルが保持される必要がある。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "履歴参照を壊さない",
+          "text": "Athenaエンジン3では時刻なら FOR TIMESTAMP AS OF、厳密な版なら FOR VERSION AS OF を使う。単純なS3の期限切れで、まだ表が参照しているファイルを消さない。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "標準のS3＋Parquet表",
+          "追加中心で訂正履歴が不要",
+          "更新や過去版の扱いは別途設計",
+          "管理は比較的単純",
+          "表の版を指定した監査が必要"
+        ],
+        [
+          "Athena＋Iceberg",
+          "訂正・表の版管理・日付での絞り込み",
+          "対応するエンジン、目録、保持設定が必要",
+          "書き直しと不要ファイル処理を運用",
+          "一度しか検索しない小データ"
+        ]
+      ]
+    },
+    {
+      "title": "4. Redshift：生のS3を読むのか、確定した表をライブ共有するのか（1.5.2・1.5.7）",
+      "body": "例：本部の売上表を別アカウントの分析者が使う。本部と同じ計算資源には載せず、日次コピーの遅れも避ける。分析側からの更新は不要だ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "共有側と利用側の担当",
+          "rows": [
+            [
+              "用語",
+              "意味・設定"
+            ],
+            [
+              "提供側（Producer）",
+              "元のデータを管理する。データ共有（Datashare）に承認済みの表やビューを選び、相手アカウントに許可する。"
+            ],
+            [
+              "利用側（Consumer）",
+              "別アカウントで共有を利用する。共有を対象クラスター・作業環境に関連付け、共有を基にDBを作り、利用者の権限を制御する。"
+            ],
+            [
+              "WITH PERMISSIONS",
+              "利用側でデータベースを作る際のオブジェクト単位制御。DBにUSAGE（利用権限）を与えただけでは個々の表へのSELECTは得られない。"
+            ],
+            [
+              "Redshift Spectrum",
+              "RedshiftからAmazon S3の外部データをSQLで読む仕組み。別のRedshiftの内部表をライブ共有する機能とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "共有条件を検証",
+          "items": [
+            "両側がデータ共有に対応し、別アカウント間の暗号化要件を満たすことを確認する。提供側が対象と取得可能な操作を限定する。",
+            "利用側に必要な読み取りだけを付ける。アカウントをまたぐ書き込み共有も対応条件下では可能だが、提供側の許可、書き込み可能な関連付け、対象の書き込み権限が必要。読み取り用の共有を受け手のINSERTだけで書き込み可能にはできない。",
+            "本部の変更が確定してから、相手側のクエリで見えることを試す。新しいデータを使いつつ、分析処理の負荷は利用側の計算環境に分ける。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "定期コピーを選ぶ条件",
+          "text": "元の障害や共有停止から独立させたい場合、一定時点の保存や分離したコピーに意義がある。ライブ共有を独立したバックアップとみなさない。"
+        }
+      ]
+    },
+    {
+      "title": "5. Kinesis、MSK、EMR：収集と分析を別々に選ぶ（1.1.3・1.5.2）",
+      "body": "例：鉄道車両が連続してイベントを送る。送信側はApache Kafkaの接続方式を変えられず、解析側も既存のApache Sparkで書いた処理を保ちたい。データを受ける仕組みと分析する仕組みを一つにしない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と運用責任",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "ストリーム",
+              "データが継続して到着する流れ。処理済みの場所を記録して、障害後はそこから読み直す設計が必要。"
+            ],
+            [
+              "Kafka／トピック",
+              "Kafkaは連続データの受け渡し基盤。トピックはデータを分類する名前、パーティションは並列処理用の分割。Amazon MSKはAWS管理のKafka。"
+            ],
+            [
+              "シャード",
+              "Kinesis Data Streamsで読み書きを分担する単位。オンデマンドではAWSが容量を調整するが、偏ったキーへの書き込みは点検する。"
+            ],
+            [
+              "Apache Spark",
+              "データを並列処理する分析エンジン。Structured Streamingは、連続データをこのエンジンで処理する方式。Amazon EMR Serverlessで実行できる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "接続・再開・料金を切り分ける",
+          "items": [
+            "Kafkaの方式を維持するなら Amazon MSK にトピックを作り、Spark Structured Streaming を Amazon EMR Serverless で動かす。社内ネットワークの到達性、MSKが要求する認証とKafkaの権限を確認する。",
+            "処理の進捗を耐久性のある保存先に置き、入力の保持期間を長めの障害から再開できる設定にする。書き込み先でも重複しても結果が変わらないかを試す。実行基盤の再起動だけでは重複がない保証にならない。",
+            "Kafka互換が不要でAWS APIを選べるなら Amazon Kinesis Data Streams。複雑なSpark処理を持たず、単純な変換と蓄積で足りる場合はAWS Glueのストリーミング処理等との管理・費用を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "C02からの更新点",
+          "text": "C03 1.1.3でサーバーレスのデータ処理・分析を扱う。AWS公式比較では、レイクハウス（1.5.1）、リアルタイム・一括分析（1.5.2）、目録とアカウント間共有（1.5.7）がC03の追加内容。サービス名だけでなく、収集・処理・検索・許可の責任を分ける。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Kinesis Data Streams",
+          "AWS APIでイベントを送る、Kafka不要",
+          "書き込みの分散、保持、消費側の処理能力",
+          "オンデマンドでシャード数を個別管理しない",
+          "既存のKafka接続を変更できない"
+        ],
+        [
+          "Amazon MSK",
+          "Kafkaのプロトコルやライブラリを維持",
+          "対応バージョン、認証、トピック、到達性",
+          "基盤は管理されるが方式ごとの容量・設定を確認",
+          "分析基盤だけを求める"
+        ],
+        [
+          "Amazon EMR Serverless",
+          "既存Spark処理を固定クラスターなしで実行",
+          "入力基盤・権限・処理の再開設定が別途必要",
+          "連続実行は稼働時間と処理能力で費用が変わる",
+          "イベントを貯めるだけ"
+        ]
+      ]
+    },
+    {
+      "title": "6. AppFlowとClean Rooms：データ転送と共同分析を分ける（1.5.2・1.5.7）",
+      "body": "例：小売と広告会社が施策の成果を比較する。小売側の顧客管理システムから必要な項目だけ取り込み、相手には元ファイルや顧客ごとの行を開示せず、合計だけを見せたい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこまで他社に見せるか",
+          "rows": [
+            [
+              "手段",
+              "担う役割",
+              "選ぶ条件"
+            ],
+            [
+              "Amazon AppFlow",
+              "対応するSaaS（外部の業務サービス）から、自社のAmazon S3などにデータを転送",
+              "Salesforceなど対応する接続先から、必要な項目を定期・手動・対応イベントで取り込む"
+            ],
+            [
+              "AWS Clean Rooms：集計ルール",
+              "選んだ列の結合や件数・合計・平均などの結果を許可",
+              "行単位の出力を認めず、十分な人数の集計だけ渡す"
+            ],
+            [
+              "AWS Clean Rooms：一覧ルール",
+              "複数表で一致する行の一覧を、許された列に絞って出す",
+              "一致した行の一覧を共有できる契約がある。集計結果限定の要件には使わない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "元ファイルの共有なしに集計を作る",
+          "items": [
+            "Amazon AppFlowで必要な項目だけを自社バケットへ転送し、Glue Data Catalogに表を登録する。定期の差分転送では、対応する変更日時を選び、失敗後の再実行で欠損と重複がないか確認する。",
+            "Salesforceの変更で即時に起動する案では、AppFlow側のイベント起動に加え、Salesforceの変更データキャプチャ（CDC、変更通知）を対象に設定する。締切に余裕があれば定期処理のほうが扱いやすい。",
+            "両社で AWS Clean Rooms の共同作業を作り、表と結合できる列・集計に使える列・出力制約を設定。各社が自社の表と保存先を読めるサービスロールを AWS Clean Rooms に渡す。相手の利用者には元バケットの権限を与えない。件数が少ない結果を除くには、例として顧客IDの重複を除いた人数を数える。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "結果に10行あっても10人とは限らない",
+          "text": "集計制約 COUNT(DISTINCT customer_id) >= X は同じ顧客の複数の購買を一人として数える。単純な行数を代用しない。また、繰り返し条件を変えた分析による推測のリスクも別途評価する。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/09/catalog-etl.svg",
+      "alt": "原本S3をGlue ETLで変換し、別のS3へ出力。AthenaはGlue Data Catalogで列と保管場所を参照し、変換済みS3を読む。",
+      "caption": "同一アカウントの分析基盤。目録の登録とファイルの変換は別の仕事。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/09/lake-formation-share.svg",
+      "alt": "提供側がLake Formationで原本S3を登録し、元表の一部列にSELECTを付与してAWS RAMで共有。利用側はAthenaからローカルの表リンクを参照する。",
+      "caption": "元データを複製せずに共有する。同一AWS組織外などでは、利用側でRAM招待の承諾が必要。",
+      "section": 2
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 Domain 1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C02／C03公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Glue：目録・クローラー・ETL",
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Glue：ジョブブックマーク",
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：S3の直接分析",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lake Formation：共有",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lake Formation：リンク",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：Icebergの作成と分割",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-creating-tables.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：Icebergの最適化",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-data-optimization.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：過去版の検索",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-time-travel-and-version-travel-queries.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Redshift：データ共有",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Redshift：別アカウントへの共有",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/across-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Redshift：読み書き共有の考慮事項",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Redshift：利用側の権限",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/writes-granting.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Redshift Spectrum：S3の分析",
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/c-using-spectrum.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kinesis Data Streams：容量モード",
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MSK：Kafkaの管理",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EMR Serverless：連続処理",
+      "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/jobs-streaming.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon AppFlow：起動方式",
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon AppFlow：Salesforce接続",
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/salesforce.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Clean Rooms：表とルール",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/working-with-configured-tables.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Clean Rooms：分析ルールの比較",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Clean Rooms：集計の最小人数",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：Lake FormationのIAM権限",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/lf-athena-user-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Clean Rooms：データを読むサービスロール",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/setting-up-roles.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
