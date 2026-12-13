@@ -1,0 +1,365 @@
+{
+  "id": "S70",
+  "status": "complete",
+  "overview": "Amazon OpenSearch Serviceは商品やログなどの文書を検索用に保存し、語句、集計、意味の似た候補を検索する。業務の値を確定する正本とは別に運用する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "検索に使う写しと、値を確定する正本",
+      "body": "商品担当は型番でも用途の言い換えでも商品を探したい。注文や価格の正しい値はAmazon DynamoDB等の正本に残し、検索のためだけに読みやすい写しを作る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検索で共有するものと正本に残すもの",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "インデックス（索引）",
+              "文書を検索しやすい形式で持つ。写しが遅れるため、検索に出た価格が最新とは限らない。"
+            ],
+            [
+              "ドキュメント（文書）",
+              "一件の商品などの項目をまとめたもの。型番や権限の条件に使う項目も、取り込み時に用途を決める。"
+            ],
+            [
+              "シャードと複製",
+              "シャードは索引を分けて持つ単位、複製は同じ内容の写し。負荷を分散できるが、細かく分けすぎると検索・管理の負担が増える。"
+            ],
+            [
+              "責任の境界",
+              "AWSが選んだ方式の基盤を運用する。利用者は索引の項目、検索品質、権限、取り込み遅延、復旧を検証する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "管理型ドメインとServerlessの採否",
+      "body": "運用担当は、文書単位の制限や細かい設定が要るか、利用量の変動をAWSに任せたいか、その条件から方式を選ぶ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検索方式を決める条件",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "管理型ドメイン",
+              "ノードの種類・容量・構成や対応エンジン版を選ぶ。文書や項目単位の権限を要件にできる。Multi-AZ with Standbyは対応リージョンの3AZと対応構成を必要とする。"
+            ],
+            [
+              "OpenSearch Serverless",
+              "同じ用途の索引をまとめたコレクションを作る。対応API、権限の粒度と費用の単位を確認。ドメインの設定をそのまま移せるとは限らない。"
+            ],
+            [
+              "Amazon DynamoDBやRDSの正本検索",
+              "IDを指定する確定読取りや更新を行う。語句、類似度、自由な検索を増やすなら別の索引を比較する。"
+            ],
+            [
+              "S3＋Athena",
+              "稀に見る長期ログを保管しSQLで調べる。常時の検索応答や品質調整が必要ならOpenSearchを比較。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Serverlessの世代、課金、反映時間",
+      "body": "夜間は利用が少ない文書検索を運用する。『サーバーを選ばない』ことと『常に計算料金がゼロになる』ことは違う。 AWS KMSは暗号鍵を管理するサービス。グループは計算容量の割当をまとめる単位と考える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "サーバーを選ばない方式の容量と待ち時間",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "NextGenとClassic",
+              "NextGenは対応するコレクショングループで取り込みと検索を別々に最小0へ縮小できる。Classicは0非対応。最初の操作の待ち時間が厳しければ最小容量を残す。"
+            ],
+            [
+              "OCUとコレクショングループ",
+              "OCUは利用する検索・取り込みの計算容量。対応するグループは異なるKMS鍵を使うコレクションで容量を共用可能。共有時は容量上限と影響分離も確認する。"
+            ],
+            [
+              "検索・ベクトル・時系列",
+              "用途に応じたコレクションを選ぶ。NextGenの時系列には低頻度向けの温層があるが、ClassicにNextGen向け設定を転用しない。"
+            ],
+            [
+              "反映の時間",
+              "2026年10月から検索・ベクトルの既定の再表示間隔は5秒。これは取り込みから検索可能になるまでの総時間の保証ではない。"
+            ],
+            [
+              "版と検証",
+              "管理型ではOpenSearch 3.9が提供され、16ビット等のベクトル保存を選べる場合がある。精度・メモリ・時間を実測し、公開ベンチマークと同じ結果とはみなさない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "permissions",
+      "title": "入口、鍵、データ権限を分ける",
+      "body": "社内向け検索はインターネットを通らない入口を使い、読取担当と索引更新担当を分ける。接続できてもデータの権限が自動で付くわけではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続・本人・操作・暗号化の確認",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "ドメインの3段",
+              "VPC等の到達性、ドメインのアクセスポリシー、索引・文書・項目ごとの権限は別。AWS IAM（利用者・役割と権限を管理）を資源ポリシーに指定すると、APIの呼び出しにSigV4（AWSの要求署名）を使う。"
+            ],
+            [
+              "Serverlessの入口",
+              "コレクションAPIと検索画面（Dashboards）を区別し、用途ごとにネットワークポリシーで範囲を確認。同じ入口に公開設定も一致すれば、非公開指定を足しても公開は閉じない。"
+            ],
+            [
+              "Serverlessの操作",
+              "APIの呼び出しにはIAM側の aoss:APIAccessAll、Dashboardsにはさらに aoss:DashboardsAccessAll を確認。実際の索引・文書操作をデータアクセスポリシーで許可する。別アカウントの利用者はコレクション所有側の利用可能なロールを引き受ける。"
+            ],
+            [
+              "Serverlessの保管",
+              "暗号化は保存データの保護で、検索権限の代わりではない。暗号化ポリシーを変えるだけでは、既存コレクションの鍵は切り替わらない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：商品検索と運用調査",
+      "body": "よく使う検索と、どの元データへ戻るかを明確にしてから作る。検索精度、障害時に再作成できること、権限漏れを別々に試す。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "商品名と用途の検索",
+          "ordered": true,
+          "items": [
+            "型番は語句の一致、用途は文や商品を数値列（ベクトル）にして似た候補を検索。両方を混ぜる方式も、実際の検索語で比較する。",
+            "DynamoDBの更新を索引に送り、未公開の文書を索引から検索できないよう対象の権限を設計。価格表示や購入確定では正本の値を確かめる。",
+            "更新遅れ、削除、許可されない部門からの検索が失敗することを明示的に試す。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "障害を調べるログ検索",
+          "ordered": true,
+          "items": [
+            "最近のログは検索用索引へ、長期保存が必要な原本はAmazon S3へ残す。稀な古い検索ならAthena等を比較する。",
+            "APIと検索画面の公開範囲、保持期間、索引が増えた時の費用を分けて設定。保存年数や可用性を決めて、対応する構成を比較。",
+            "送信漏れ、遅延、大量の同時検索、復旧先での再構築を試す。割引単価より、保持・計算・復旧の総額を測る。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pipeline",
+      "title": "取り込み経路と検索結果の整合",
+      "body": "既存の商品と、今後の変更の両方を検索できる必要がある。先に全件を取り込み、後から差分を反映する流れと、索引直前の整形を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "全件取り込み・継続更新・検索前の変換",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "既存分＋継続更新",
+              "DynamoDBからOpenSearch Ingestionへ。過去を含む初期エクスポートにはPITR（指定時点へ戻す機能）、継続にはDynamoDB Streams（変更記録）が必要。"
+            ],
+            [
+              "変更だけ取り込む",
+              "初期エクスポートを使わない場合は既存全件がそろわない。処理失敗を監視し、追加・更新・削除が検索結果に反映されるまでを測る。"
+            ],
+            [
+              "取り込みと整形",
+              "OpenSearch Ingestionはデータを受け取り、変換して送り出す。Serverlessの取り込み処理（ingest pipeline）も対応するプロセッサーによって索引化前に項目の加工やベクトル化を行える。"
+            ],
+            [
+              "結果を確定する",
+              "注文時の価格などは正本を読み直す。検索の表示自体に秘匿要件があれば、検索時の認可と取り込む項目の制限も必要。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験前に整理する間違い",
+      "body": "サービス名ではなく、守りたい条件を一つに絞る。索引・データ保護・可用性・権限・費用を別の判断として扱う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "似ている条件を見分ける",
+          "rows": [
+            [
+              "論点",
+              "確認すること"
+            ],
+            [
+              "ベクトルが近いなら正確・閲覧可",
+              "似た文書が見つかるだけ。対象範囲を絞り、権限と答えの根拠を検査する。"
+            ],
+            [
+              "容量自動調整＝無料",
+              "選んだ世代、最小容量、保存、持続的な利用を確認。NextGenで最小容量を0にしても保存料金までなくなるわけではない。"
+            ],
+            [
+              "索引は正本のバックアップ",
+              "検索用の項目しか入っていない場合や反映が遅れる場合がある。原本と復元手順を別に持ち、再構築を試す。"
+            ],
+            [
+              "VPCの内側なら読める",
+              "到達性・呼び出し権限・データの操作権限は別。拒否すべき利用者でもテストする。"
+            ],
+            [
+              "高可用性＝消したデータを戻せる",
+              "複数の可用性ゾーンを使うことと、削除や誤更新に対する世代保存・復元は別。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "検索索引は探す写しで、正本とは別。",
+    "管理型かServerlessかを設計・運用・権限から選ぶ。"
+  ],
+  "memorization": [
+    "3AZ対応のMulti-AZ with Standbyとほかの配置を区別。",
+    "NextGenグループの最小OCU 0はClassicに適用できない。",
+    "検索・ベクトルコレクションの既定更新間隔は総反映保証ではない。",
+    "Serverlessのネットワーク、IAM、データ、暗号化を別々に設定。",
+    "別アカウントは所有側ロール経由。",
+    "PITRを使う全件取り込みとStreamsの変更反映は別。"
+  ],
+  "comparisons": [
+    "管理型ドメインとServerlessを機能・権限・容量・費用で比較。",
+    "キー確定読取は正本、長期低頻度分析にはAmazon S3とAthenaを比較。"
+  ],
+  "cases": [
+    "商品検索で型番、用途、権限、最新の価格を区別。",
+    "障害時のログ検索を早くし、長期保管は別にする。"
+  ],
+  "pitfalls": [
+    "類似度は正確性と許可を示さない。",
+    "Serverlessが常にゼロ費用になるわけではない。",
+    "入口を制限しても索引の操作は別の権限設定。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S70/search-copy.svg",
+      "alt": "DynamoDBの商品データをOpenSearch Ingestion経由でOpenSearchに反映。利用者はOpenSearchを検索し、購入時の価格はDynamoDBの正本で確定する。",
+      "caption": "索引は候補を探すための写し。価格、削除済みかどうか、閲覧してよいかを確定する場面では正本を確認する。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サービスと管理責任",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "管理型ドメインとServerless",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "マルチAZの管理型ドメイン",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-multiaz.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "管理型の細かな権限",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/fgac.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Serverlessのネットワークアクセス",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-network.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Serverlessのデータ権限とIAM",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-data-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Serverlessの暗号化",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-encryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NextGenの最小OCUとゼロへの縮小",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scale-to-zero.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "グループの容量制限",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/collection-groups-capacity-limits.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NextGenの時系列の温層",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-warm-after.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Serverlessの取り込み時処理",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-ingest-pipelines.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDBの初回全件・継続更新",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/configure-client-ddb.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NextGen一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-opensearch-serverless-next-generation-generally-available/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "検索とベクトルの5秒再表示間隔",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/amazon-opensearch-serverless-supports-5-second-refresh-interval/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OpenSearch 3.9",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-opensearch-opensearch-3-9/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "料金の比較項目",
+      "url": "https://aws.amazon.com/opensearch-service/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
