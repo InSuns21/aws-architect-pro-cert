@@ -2958,6 +2958,50 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-07",
+      "task": "1.2",
+      "stem": "動画サイトはAmazon S3へアップロード済みの素材を検査し、ラベルと動画中の出現時刻を索引に保存する。長い素材もあるため、受付処理を待たせず、解析完了時だけ結果を取得したい。通知の重複や受付処理の再試行でも、同じ受付番号の索引を重複登録しない。画像フレームへの分割を各制作会社に求めない。どんなパイプラインを作るか。",
+      "options": [
+        "動画をStartLabelDetectionへ渡し、受付番号に対応するJobIdを保存する。成功通知後にGetLabelDetectionでページを読み、受付番号で重複なく保存する。",
+        "S3作成通知を受けたらGetLabelDetectionへ動画のキーを渡す。取得失敗時は同じキーで再試行し、受付番号で保存する。",
+        "動画をStartLabelDetectionへ渡し、受付リクエストを開いたままGetLabelDetectionを繰り返す。最初に得た結果を受付番号で保存する。",
+        "動画をStartLabelDetectionへ渡し、完了時のSNSメッセージをそのまま索引に書く。通知の配信IDで索引の重複を判断する。"
+      ],
+      "rationales": [
+        "保存済み動画の解析は非同期で、成功通知は結果を取得する合図。JobIdを使ってGetLabelDetectionの各ページを取得し、受付番号をキーに索引への重複登録を防ぐ。開始要求の再試行には同じClientRequestTokenも利用できる。",
+        "GetLabelDetectionには開始処理で返ったJobIdが必要で、S3キーを指定して解析を起動する操作ではない。",
+        "受付を開いたままでは非同期受付の要件を満たさない。結果も複数ページに分かれる場合がある。",
+        "SNSはジョブの状態や識別情報を通知する。時刻付きラベルの結果一式はGetLabelDetectionで取得する。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A video site processes media already uploaded to Amazon S3 and indexes detected labels and their timestamps. Some videos are long, so intake must not wait for analysis; fetch results only after completion. Duplicate notifications and retried intake must not create multiple index records for one intake ID. Do not require studios to extract image frames. Which pipeline meets these requirements?",
+        "options": [
+          "Send the video to StartLabelDetection and keep the JobId associated with the intake ID. On success, page through GetLabelDetection and upsert by intake ID.",
+          "On S3 object creation, pass the video key to GetLabelDetection. Retry failures with the same key and index by intake ID.",
+          "Send the video to StartLabelDetection and leave the intake request open while polling GetLabelDetection. Index the first result by intake ID.",
+          "Send the video to StartLabelDetection and write the SNS completion message directly to the index. Deduplicate by delivery ID."
+        ],
+        "rationales": [
+          "Stored-video analysis is asynchronous. A successful notification triggers paginated GetLabelDetection by JobId, and an intake key prevents duplicate index records. Use the same ClientRequestToken to retry job creation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Rekognition Videoのラベル検出と完了通知",
+          "url": "https://docs.aws.amazon.com/rekognition/latest/dg/labels-detecting-labels-video.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "StartLabelDetectionの再試行と通知設定",
+          "url": "https://docs.aws.amazon.com/rekognition/latest/APIReference/API_StartLabelDetection.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
