@@ -97,7 +97,7 @@
 
   const panel = document.getElementById('mock');
   const language = document.getElementById('question-lang');
-  const routeMatch = /^#mock(?:-([AB]))?$/;
+  const routeMatch = /^#mock(?:-(A2|A|B))?$/;
   const papers = new Map(), attempts = new Map();
   const persist = storage(() => window.localStorage);
   const labels = ['クラウドアーキテクチャ', 'セキュリティ・ガバナンス', 'コスト最適化', '回復力・移行・事業継続', '運用・自動化'];
@@ -175,11 +175,29 @@
     if (!id) {
       heading(panel,'総合模試');
       const ul = make(panel,'ul');
-      for (const x of ['A','B']) link(make(ul,'li'),'模試 ' + x, '#mock-' + x);
+      const legacy = link(make(ul,'li'),'模試 A','#mock-A');
+      link(make(ul,'li'),'模試 B','#mock-B');
+      // Check the new edition separately. An unpublished or unavailable edition does not hide A/B.
+      void getPaper('A2').then(({paper})=>{
+        if (!paper || h !== activeHash || !ul.isConnected) return;
+        legacy.textContent = '模試 A（初版）';
+        const fresh = document.createElement('li');
+        link(fresh,'模試 A（改訂版）','#mock-A2');
+        ul.prepend(fresh);
+      });
       return;
     }
-    const top = heading(panel,'模試 ' + id);
-    link(panel,'← 総合模試','#mock');
+    const top = heading(panel,id === 'A2' ? '模試 A（改訂版）' : '模試 ' + id);
+    const back = link(panel,'← 総合模試','#mock');
+    if (id === 'A') {
+      void getPaper('A2').then(({paper})=>{
+        if (!paper || h !== activeHash || !back.isConnected) return;
+        top.textContent = '模試 A（初版）';
+        const alternate = document.createElement('p');
+        link(alternate,'模試 A（改訂版）','#mock-A2');
+        back.after(alternate);
+      });
+    }
     const pending = make(panel,'p','読み込み中', {role:'status'});
     const {paper, error} = await getPaper(id);
     if (h !== activeHash || !pending.isConnected) return;

@@ -66,7 +66,7 @@ for t in tasks:
         continue
     x=load(path);complete=x['status']=='complete'
     assert x['status'] in ('sample','complete') and complete==loc[2].exists(),id
-    expected=id.removeprefix('SERVICE-') if kind=='service' else id[-1] if kind=='mock' else t['day']
+    expected=id.removeprefix('SERVICE-') if kind=='service' else id.removeprefix('MOCK-') if kind=='mock' else t['day']
     assert x['id']==expected,id
     if kind=='lesson':
         assert x['summary']; sources(x['sources'])
