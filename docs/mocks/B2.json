@@ -312,10 +312,10 @@
     {
       "id": "B2-19",
       "task": "1.5",
-      "stem": "保守会社は Amazon DynamoDB の作業履歴を機械IDで参照している。全体の0.1%未満が要対応で、担当班ごとに対応期限順で一覧したい。元の読み取りパターンを変えず、テーブル全体を毎回走査せずに参照したい。一覧は数秒の遅れを許容し、実際の更新は元の項目に対して行う。適切なデータ設計はどれか。",
+      "stem": "保守会社は Amazon DynamoDB の作業履歴を機械IDで参照している。全体の0.1%未満が要対応で、担当班ごとに対応期限順で一覧したい。元の読み取りパターンを変えず、テーブル全体を毎回走査せずに参照したい。一覧は数秒の遅れを許容し、実際の更新は元の項目に対して行う。追加索引に不要な履歴を格納したり読み取ったりする費用も抑えたい。適切なデータ設計はどれか。",
       "options": [
         "Scan で担当班と要対応の状態を絞り、毎回テーブル全体を読む。",
-        "全履歴を担当班IDと期限の GSI に入れ、検索後に要対応だけ残す。",
+        "全履歴を班と期限で GSI に入れ、取得後に要対応だけに絞る。",
         "機械IDを共有する LSI を作り、担当班IDだけで全機械を検索する。",
         "班ID・期限を要対応の項目だけに持たせ、スパース GSI を検索する。"
       ],
@@ -324,21 +324,21 @@
       ],
       "rationales": [
         "Scan は絞り込み前に項目を読み取るため、該当項目だけを効率的に読む設計にならない。",
-        "対象外も索引に入るため、必要な少数項目だけを索引にする案より容量と読み取り負荷が増える。",
+        "一覧は作れるが全履歴が索引を消費し、絞り込み前に余分な読み取りが発生する。",
         "LSIのパーティションキーは元テーブルと同じ機械IDであり、担当班だけで全機械を横断する Query はできない。",
         "索引キーのない項目はGSIに入らず、要対応だけを班別・期限順で検索できる。GSIの読み取りは結果整合性で、遅れを許容する要件に合う。"
       ],
       "en": {
-        "stem": "A maintenance provider reads Amazon DynamoDB work history by machine ID. Fewer than 0.1% of items need action, and dispatchers need a due-date-ordered list by team. Preserve the existing access pattern without scanning the table for each list. The list tolerates a few seconds of delay, and updates target the base item. Which data design is appropriate?",
+        "stem": "A maintenance provider reads Amazon DynamoDB work history by machine ID. Fewer than 0.1% of items need action, and dispatchers need a due-date-ordered list by team. Preserve the existing access pattern without scanning the table for each list. The list tolerates a few seconds of delay, and updates target the base item. Minimize index storage and reads for records that do not need action. Which data design is appropriate?",
         "options": [
           "Scan the table and filter for the requested team and unresolved status.",
-          "Index all history by team and due date, then filter for actionable items.",
+          "Index all history by team and due date, then filter the results to actionable items.",
           "Create an LSI sharing the machine key and query all machines by team ID.",
           "Set team and due-date index keys only on actionable items and query the sparse GSI."
         ],
         "rationales": [
           "A Scan reads items before filtering, so it does not efficiently read only the rare matches.",
-          "Indexing every historical entry increases storage and read work relative to indexing only actionable items.",
+          "This can produce the list but indexes all history and reads unnecessary entries before filtering.",
           "An LSI uses the base table's machine-ID partition key, so a team-ID-only Query across machines does not work.",
           "Items without the index keys are absent from the GSI, making the per-team due-date query sparse. GSI reads are eventually consistent, as allowed here."
         ]
@@ -477,8 +477,8 @@
       "options": [
         "請求サービスを AWS_IAM にし、SigV4 で署名した請求ロールを許可する。",
         "サービスの認証を NONE にし、セキュリティグループで請求チームの VPC に絞る。",
-        "サービスの認証を NONE にし、通常の HTTP ヘッダーで請求ロールを指定する。",
-        "接続元の VPC をサービスネットワークに関連付け、サービスの認証を NONE にする。"
+        "請求 API の認証を `AWS_IAM` とし、請求ワークロードと同じアカウントの全ロールを許可する。",
+        "各 API を `AWS_IAM` とし、ネットワーク共通ポリシーで全サービス利用者を許可する。"
       ],
       "correct": [
         0
@@ -486,22 +486,22 @@
       "rationales": [
         "Lattice の AWS_IAM 認証は署名から呼び出し主体を確認できる。サービス単位の認証ポリシーで請求APIを呼べるロールを絞り、接続の許可とAPIの許可を分ける。",
         "ネットワークやセキュリティグループの絞り込みは接続を制御するが、同一ネットワークにいる IAM ロールを署名で判別しない。",
-        "自己申告のHTTPヘッダーは IAM の認証済み主体を表さない。NONE の構成では署名によるサービス認証も有効にならない。",
-        "仮想ネットワークの接続は到達性の条件。NONE では要求の署名によって IAM 主体を認可する要件を満たせない。"
+        "署名で認証できても、アカウント単位の許可は一つのロールだけの許可より広い。",
+        "共有ロールも請求 API を利用できるため、特定ロールに限定していない。"
       ],
       "en": {
         "stem": "Containers in several AWS accounts access shared procurement APIs through an Amazon VPC Lattice service network. Connectivity from each virtual network is already configured. Only the billing workload's IAM role may call the billing API. Multiple roles are used within the same virtual network, and callers can sign requests using the AWS signing method. Which configuration is MOST appropriate?",
         "options": [
           "Enable AWS_IAM on the billing service and allow the billing role using SigV4.",
           "Use NONE for service auth and restrict the security group to the billing team's VPC.",
-          "Use NONE for service auth and identify the billing role with a regular HTTP header.",
-          "Associate caller VPCs with the service network and use NONE for service auth."
+          "Enable `AWS_IAM` for billing and allow all IAM roles in the billing workload's account.",
+          "Use `AWS_IAM` across APIs and authorize all common service consumers in a shared network policy."
         ],
         "rationales": [
           "AWS_IAM auth identifies the caller from the request signature. The service auth policy limits which roles can call the billing API, independently of network reachability.",
           "Network controls and security groups govern connectivity, not signed IAM identity for callers in the same network.",
-          "A self-declared HTTP header is not an authenticated IAM identity. With NONE, signed service authentication is not enabled.",
-          "Network attachment provides reachability. Auth type NONE does not authorize the IAM principal through signed requests."
+          "Requests are authenticated but account-wide access is broader than the one allowed role.",
+          "Common consumers would still reach billing; this does not isolate the designated role."
         ]
       },
       "sources": [
@@ -524,7 +524,7 @@
       "options": [
         "IPAM のスコープ作成が、将来の VPC 間接続時の重複経路も自動で変換すると見なす。",
         "同じプライベートスコープに部門別プールだけを作り、重複する範囲が部門別の独立した空間になると見なす。",
-        "プライベートアドレスをパブリックスコープに移して企業全体で重複を無効にする。",
+        "部門別のプライベートスコープを用意し、既存の発見済み CIDR は共通の既定スコープに残す。",
         "部門ごとに異なるプライベートスコープを使用する。",
         "IPAM が既存範囲を既定のプライベートスコープで検出したら、対象VPCの範囲を適切な部門のスコープへ移す。"
       ],
@@ -535,7 +535,7 @@
       "rationales": [
         "IPAM はアドレスを管理する機能で、転送時にIPを変換する装置ではない。",
         "プールは同一スコープ内の割当単位で、独立したアドレス空間を作る単位ではない。",
-        "パブリックスコープはプライベート範囲を分けて再利用するためのものではない。",
+        "入れ物を作っただけでは、既存範囲の論理分離に反映されない。",
         "スコープは独立したアドレス空間。未接続のネットワークを分けて管理できる。",
         "新しく検出されたプライベート範囲はふつう既定スコープに入る。追加スコープへ自動で振り分けられる前提にせず、既存範囲の配置を確認して移す。"
       ],
@@ -544,14 +544,14 @@
         "options": [
           "Assume that creating IPAM scopes will translate overlapping routes automatically when the VPCs are later connected.",
           "Create only unit-specific pools under a single private scope and assume the duplicate ranges become independent address spaces.",
-          "Move the private addresses to the public scope to turn off organization-level overlap detection.",
+          "Create separate private scopes but leave all discovered CIDRs in the common default scope.",
           "Use a different private scope for each unit.",
           "When IPAM discovers existing ranges in the default private scope, move the affected VPC ranges to the appropriate unit's scope."
         ],
         "rationales": [
           "IPAM manages addresses; it does not translate traffic as it crosses a network.",
           "Pools group allocations within a scope; they do not represent independent address spaces.",
-          "The public scope is not a mechanism to split and reuse private ranges.",
+          "New scopes alone do not place existing ranges in their appropriate address spaces.",
           "A scope represents a separate address space and can be used for disconnected networks.",
           "Discovered private ranges normally enter the default scope. They are not automatically classified into additional scopes; review and move the existing allocations."
         ]
@@ -1062,7 +1062,7 @@
       "task": "1.3",
       "stem": "食品工場で、工場内の Linux VM が生産ラインのセンサーを読み取り、ローカルの設備管理DBへ書き込む。AWS リージョンにデータを移さずに、リージョン内の既存 Amazon ECS と共通のサービス管理方式を採用したい。アプリは受信用負荷分散装置を必要とせず、稼働中の処理は AWS との短時間の回線断で止めたくない。適切な構成はどれか。",
       "options": [
-        "工場内 VM を AWS Fargate の実行ホストとして登録し、タスクを配置する。",
+        "工場の VM でコンテナを動かし、拠点用の別スケジューラーで配置や再起動を管理する。",
         "工場内 VM を ECS Anywhere に登録し、EXTERNAL タスクと構内の依存先を組み合わせる。",
         "リージョンの ECS でタスクを動かし、構内DBへは既存の工場回線を経由させる。",
         "ECS Anywhere のタスクに awsvpc と ALB を使い、工場内 VM へ配置する。"
@@ -1071,7 +1071,7 @@
         1
       ],
       "rationales": [
-        "工場内の既存VMを Fargate の実行基盤として登録する機能ではない。",
+        "データを拠点に留められるが、既存と同じ ECS サービス管理を使わず別の運用面が増える。",
         "対応する外部インスタンスにタスクを置くと、センサーやDBへ構内でアクセスできる。AWSと切断しても稼働中タスクは直ちに止まらないが、新しい管理処理や構外の依存先の動作を当てにしない設計が必要。",
         "処理がリージョンにあると、工場への経路の断絶で構内DBへの通信が途切れる。",
         "外部 ECS インスタンスは awsvpc モードとサービス負荷分散をサポートしない。"
@@ -1079,13 +1079,13 @@
       "en": {
         "stem": "At a food plant, local Linux VMs read production-line sensors and write to an on-premises equipment database. Use the same service-management approach as existing regional Amazon ECS without moving plant data to the Region. The application needs no inbound load balancer, and already-running processing should survive a brief connectivity loss to AWS. Which design is appropriate?",
         "options": [
-          "Register the plant VMs as Fargate hosts and place tasks on them.",
+          "Keep containers on the plant VMs and run a separate local scheduler for placement and restarts.",
           "Use ECS Anywhere EXTERNAL tasks on plant VMs with local dependencies.",
           "Run tasks in regional ECS and reach the plant database over the existing connection.",
           "Use awsvpc and an ALB with ECS Anywhere tasks placed on plant VMs."
         ],
         "rationales": [
-          "Fargate does not register existing on-premises VMs to execute tasks.",
+          "This keeps processing local but introduces a separate control plane instead of reusing ECS service management.",
           "Tasks on supported external instances can reach the plant's sensors and database locally. Running tasks continue during loss of AWS connectivity, but design without relying on cloud management operations or off-premises dependencies during that time.",
           "Regional processing cannot reach the plant database after connectivity to the factory fails.",
           "ECS external tasks do not support awsvpc mode or service load balancing."
@@ -1265,7 +1265,7 @@
       "task": "1.3",
       "stem": "小売企業が仕入先から注文ファイルを受け取る SFTP の自社サーバーを廃止する。仕入先にはインターネット接続しかなく、固定宛先 IP をファイアウォールに登録する契約になっている。受け付ける送信元も契約先 IP に絞り、受信ファイルは Amazon S3 に直接保管したい。AWS側の運用負荷が最小の構成はどれか。",
       "options": [
-        "Transfer Family の内部向け SFTP を使い、仕入先へプライベートIPを配る。",
+        "内部向け SFTP の前に、固定 IP と接続元制限を持つ公開 TCP 中継を別途置く。",
         "VPC ホスト型のインターネット向け SFTP に Elastic IP と送信元制限を設ける。",
         "Transfer Family の標準公開 SFTP を使い、DNS から得た IP を配る。",
         "S3 の署名付きアップロード URL を払い出し、SFTP から直接使用する。"
@@ -1274,7 +1274,7 @@
         1
       ],
       "rationales": [
-        "内部向けのプライベートIPは、インターネットのみの仕入先から直接到達できない。",
+        "構成できても中継の運用が追加される。VPC ホスト型の公開方式ならこの中継は不要。",
         "インターネット向けの VPC ホスト型に固定の Elastic IP を割り当て、受信元はネットワーク規則で制限できる。Transfer Family が SFTP と S3 の連携を提供する。",
         "パブリックエンドポイントは返されるアドレスが変わり得る。契約で求められる固定IPを割り当てる方式ではない。",
         "HTTPS URL は SFTP の接続先ではないため、クライアントの方式を維持できない。"
@@ -1282,13 +1282,13 @@
       "en": {
         "stem": "A retailer is retiring its on-premises SFTP server for receiving supplier order files. Suppliers have only internet connectivity, and contracts require them to allowlist fixed destination IP addresses. The retailer must also restrict source IPs to suppliers and store incoming files directly in Amazon S3. Which AWS design has the LEAST operational overhead?",
         "options": [
-          "Use an internal Transfer Family SFTP endpoint and distribute private IPs.",
+          "Put a separately operated public TCP proxy with fixed IPs and source limits before an internal SFTP endpoint.",
           "Use internet-facing VPC-hosted SFTP with Elastic IPs and source restrictions.",
           "Use the standard public Transfer Family SFTP endpoint and distribute resolved IPs.",
           "Issue S3 presigned upload URLs and use them directly from SFTP clients."
         ],
         "rationales": [
-          "Private endpoint addresses are not directly reachable from internet-only suppliers.",
+          "This is possible but adds a proxy to operate. The native VPC-hosted public design avoids it.",
           "An internet-facing VPC-hosted endpoint supports Elastic IPs and inbound network restrictions. Transfer Family integrates SFTP with S3.",
           "A public endpoint's resolved addresses can change. It does not provide assigned fixed IPs for this contract.",
           "An HTTPS URL is not an SFTP endpoint; it would require changing the client protocol."
@@ -1362,7 +1362,7 @@
         "短期記憶も長期記憶も、会話ごとの sessionId で分ける。",
         "短期記憶を担当者と会話で分け、好みは担当者単位の長期記憶にする。",
         "共有の actorId と sessionId を使い、会話の冒頭に担当者名を付ける。",
-        "会話と好みをコンテナのメモリに保持し、同一コンテナへ戻す。"
+        "短期メモリを技術者単位、長期の好みをセッション単位にし、コンテナは交換可能にする。"
       ],
       "correct": [
         1
@@ -1371,7 +1371,7 @@
         "会話だけに閉じた名前空間では、次回に別の識別子を使うと好みを引き継げない。",
         "短期イベントは担当者と会話で分け、好みは担当者単位で次の会話に引き継ぐ。アプリ側は認証済み身元から識別子を決める。",
         "全担当者を同じ識別子で扱うと、保存先で担当者や会話を分離できない。",
-        "コンテナを作り直すと消える状態に依存するため、再利用要件を満たさない。"
+        "同じ技術者の別作業で状態が混じり得る。長期の好みも別の会話には引き継がれない。"
       ],
       "en": {
         "stem": "A maintenance agent handles repeated conversations. Tool results from one job should be reused only within that conversation, but a technician's preferred response format should carry over to future conversations. State must not mix between technicians, and execution containers must be replaceable. Which Amazon Bedrock AgentCore design meets these requirements?",
@@ -1379,13 +1379,13 @@
           "Scope short- and long-term memory by the conversation's session ID.",
           "Scope short-term memory by actor and session, and preferences by actor.",
           "Use a shared actor and session ID, identifying technicians in conversation text.",
-          "Keep conversations and preferences in process memory and reuse the same container."
+          "Scope short-term state to the actor and preferences to the session, with replaceable containers."
         ],
         "rationales": [
           "A namespace limited to one session would not preserve preferences in a new session with a different identifier.",
           "Short-term events are scoped to the technician and conversation; preferences can persist across conversations per technician. The application maps authenticated identities to identifiers.",
           "Shared identifiers prevent the data store from separating technicians and conversations.",
-          "Depending on process memory loses the state when a container is replaced."
+          "Separate jobs for the same technician can mix, and session-scoped preferences do not carry across conversations."
         ]
       },
       "sources": [
@@ -2293,12 +2293,12 @@
     {
       "id": "B2-01",
       "task": "1.1",
-      "stem": "学習管理SaaSが、800校の帳票生成を一つの Amazon SQS Standard キューに積んでいる。成績発表日に特定校のジョブが急増し、他校のジョブが長時間待たされる。学校によってジョブの処理時間も異なる。全ジョブを維持し、学校内の処理順序は不要である。学校ごとのキューや独自の割当処理を設けず、他校の待ち時間への影響を抑える変更はどれか。",
+      "stem": "学習管理SaaSが、800校の帳票生成を一つの Amazon SQS Standard キューに積んでいる。成績発表日に特定校のジョブが急増し、他校のジョブが長時間待たされる。学校によってジョブの処理時間も異なる。既存の Standard キューと全ジョブを維持し、学校内の処理順序は不要である。学校ごとのキューや独自の割当処理を設けず、他校の待ち時間への影響を抑える変更はどれか。",
       "options": [
         "学校別に処理時間を計測して、キュー全体の可視性タイムアウトを長くする。",
         "Standard の MessageGroupId に学校IDを設定する。",
-        "FIFO に切り替え、全校で共通の MessageGroupId にする。",
-        "SNS の購読条件で負荷の高い学校のジョブを除外する。"
+        "同じ FIFO キューへ学校単位のメッセージグループで送り、既存の Standard キューは移行する。",
+        "学校ごとのキューに分け、ワーカーが順番にポーリングする。"
       ],
       "correct": [
         1
@@ -2306,22 +2306,22 @@
       "rationales": [
         "受信済みメッセージを再受信できない時間を変えるだけで、学校別の処理優先度は制御しない。",
         "Standard の Fair Queues はグループ識別子から学校を区別し、処理中の件数が偏った学校の影響を抑える。順序や完全な隔離は保証しないため、順序不要の今回に適し、重複防止も引き続き必要。",
-        "全校を一つの FIFO グループにすると、学校間の並列処理を制約し、大量送信した学校の先行ジョブが他校を待たせる。",
-        "購読の選別は不要なイベントを除く設定で、全ジョブを保持する要件に反する。"
+        "学校内の順序を制御できるが、既存 Standard キューを維持する要件と異なり、同じ公平化を実現するものでもない。",
+        "テナントを分離できるが、学校ごとのキューと独自のスケジューリングが必要。"
       ],
       "en": {
-        "stem": "An education SaaS platform queues report-generation jobs for 800 schools in one Amazon SQS Standard queue. When grades are released, a surge from one school delays jobs for others. Processing duration also varies by school. Keep every job; in-school ordering is unnecessary. Which change reduces the effect on other schools' wait times without per-school queues or custom scheduling?",
+        "stem": "An education SaaS platform queues report-generation jobs for 800 schools in one Amazon SQS Standard queue. When grades are released, a surge from one school delays jobs for others. Processing duration also varies by school. Keep the existing Standard queue and every job; in-school ordering is unnecessary. Which change reduces the effect on other schools' wait times without per-school queues or custom scheduling?",
         "options": [
           "Measure job durations by school and increase the queue visibility timeout.",
           "Set MessageGroupId to the school ID on the Standard queue.",
-          "Switch to FIFO with one MessageGroupId shared by all schools.",
-          "Use an SNS subscription filter to exclude jobs from high-volume schools."
+          "Move to one FIFO queue with a message group per school.",
+          "Use one queue per school and have workers poll them round robin."
         ],
         "rationales": [
           "Changing how long received messages stay hidden does not control school-specific processing priority.",
           "Standard Fair Queues uses the group identifier to distinguish schools and reduce the impact of a school overrepresented among in-flight messages. It provides neither ordering nor hard isolation, and consumer deduplication remains necessary.",
-          "One FIFO group limits parallel processing across schools; earlier jobs from the high-volume school can delay other schools.",
-          "Subscription filtering removes unwanted events and would violate the requirement to keep every job."
+          "This manages per-school ordering but replaces the Standard queue and does not provide its fair-queue scheduling.",
+          "This can isolate tenants, but requires per-school queues and custom scheduling."
         ]
       },
       "sources": [
@@ -2394,7 +2394,7 @@
       "task": "1.3",
       "stem": "地方の放送局は複数の AWS VPC を Transit Gateway に接続している。既存のインターネット経由 Site-to-Site VPN は拠点からリージョンまでの経路が変動し、NATトラバーサル対応の既存機器と事前共有鍵認証を維持しつつ、最寄りの AWS 接続地点から AWS のネットワークに入る経路にしたい。旧VPNを残したまま切替を試験する。どの方法が適切か。",
       "options": [
-        "既存 VPN を維持し、顧客側装置を標準 Global Accelerator に登録する。",
+        "別の非加速 Transit Gateway VPN を作り、測定して短い方の経路を BGP で優先する。",
         "Virtual Private Gateway に新しい接続を追加して加速を選ぶ。",
         "既存 Transit Gateway VPN の加速をオンにし、同接続の旧経路を維持する。",
         "Transit Gateway に新しい加速 VPN を作り、試験後に経路を切り替える。"
@@ -2403,7 +2403,7 @@
         3
       ],
       "rationales": [
-        "標準アクセラレーターにオンプレミスの装置を登録する方法は、AWSが管理する加速VPN接続の代替ではない。",
+        "経路は選べても、近くの AWS エッジから AWS ネットワークへ入る加速を有効にしていない。",
         "AWSが管理する加速は Transit Gateway に接続する Site-to-Site VPN の方式であり、Virtual Private Gateway のアタッチメントでは使えない。",
         "既存VPNでは加速のオン・オフを切り替えられない。既存接続を保ったまま、別の接続を作る必要がある。",
         "加速を新規作成時に指定すると AWS Global Accelerator が最寄りの AWS エッジを利用する。新旧トンネルを分けて段階切替できる。"
@@ -2411,13 +2411,13 @@
       "en": {
         "stem": "A regional broadcaster connects several AWS VPCs to a Transit Gateway. Its existing internet-based Site-to-Site VPN has a variable internet route to the Region. It wants traffic to enter the AWS network at a nearby edge point, using the same NAT-traversal-capable customer device and preshared-key authentication. It must test the change while keeping the old VPN. Which approach is appropriate?",
         "options": [
-          "Keep the existing VPN and register the customer device with standard Global Accelerator.",
+          "Add a second unaccelerated Transit Gateway VPN and prefer the shorter measured path with BGP.",
           "Add a new VPN to a virtual private gateway with acceleration enabled.",
           "Enable acceleration on the existing Transit Gateway VPN and keep its original path.",
           "Create an accelerated VPN on the Transit Gateway, then test and switch routes."
         ],
         "rationales": [
-          "Registering an on-premises appliance as a standard accelerator endpoint is not a substitute for a managed accelerated VPN connection.",
+          "This can select a path, but does not enable accelerated entry through nearby AWS edge locations.",
           "Managed VPN acceleration applies to Site-to-Site VPN connections attached to a Transit Gateway, not a virtual private gateway.",
           "Acceleration cannot be toggled on an existing VPN connection. Use a separate connection to leave the old one in place.",
           "Set acceleration when creating the connection so Global Accelerator can use a nearby AWS edge. Separate tunnels support a staged cutover."
@@ -3057,7 +3057,7 @@
       "options": [
         "本番ボリュームをスナップショットへ復元し、その領域にテスト端末を書き込ませる。",
         "スナップショットの参照用ディレクトリをテスト端末へ書き込み用に公開する。",
-        "S3 へ全ファイルをエクスポートし、テスト用 NFS サーバーへ全量を戻す。",
+        "同一ファイルシステム内にスナップショットから全量コピーのボリュームを作り、テストにマウントする。",
         "既存のスナップショットからクローンを作り、テスト端末でマウントする。"
       ],
       "correct": [
@@ -3066,7 +3066,7 @@
       "rationales": [
         "本番を巻き戻して同じ領域にテストを書き込むと、本番データが変わり隔離できない。",
         "スナップショットは変更しない時点の記録で、書き込み先として使うのはクローンである。",
-        "全量転送が必要で、テスト環境の迅速な作成という目的に合わない。",
+        "書き込みは分離できるが、開始時の全量コピーを避ける制約に違反する。",
         "初めは同じデータを参照し、変更時に別の領域を割り当てるクローンを使う。固定時点を基にした別の書き込み可能ボリュームになる。"
       ],
       "en": {
@@ -3074,13 +3074,13 @@
         "options": [
           "Restore the production volume in place and direct test writes to it.",
           "Expose the snapshot directory as the writable target for test clients.",
-          "Export files to S3 and restore the entire data set onto a separate NFS server.",
+          "Create a full-copy volume from the snapshot in the same file system and mount it for testing.",
           "Create a clone from the snapshot and mount it on the test clients."
         ],
         "rationales": [
           "In-place rollback and subsequent writes modify production instead of isolating tests.",
           "A snapshot is an immutable point-in-time view. Use a clone as the writable target.",
-          "Transferring the full data set does not meet rapid provisioning without a full copy.",
+          "The test writes are isolated, but a full initial copy violates the space and startup constraint.",
           "A clone initially shares existing data and allocates separate space for changes, providing a separate writable volume based on a fixed point."
         ]
       },
@@ -3106,7 +3106,7 @@
         "DynamoDB に仮申請を保存し、発行したセッションIDで取得する。",
         "TTL を設定し、項目が取得できる限り申請再開を許す。",
         "申請の照会・更新で期限を検査し、TTLは失効項目の削除に使う。",
-        "新規起動のコンテナが読むイメージに仮申請を保持する。"
+        "ドラフトを EFS で共有し、15分周期で削除するジョブだけで期限を管理する。"
       ],
       "correct": [
         1,
@@ -3117,7 +3117,7 @@
         "状態をコンテナから分離するので、別のコンテナでも同じ識別子で仮申請を照会できる。",
         "期限切れ項目が削除までは取得できるため、期限を過ぎた申請を再開できてしまう。",
         "削除は非同期なので、期限に達した利用を厳密に止めるのはアプリ側。TTLは後片付けに使う。",
-        "イメージは起動用テンプレートで、実行ごとの仮申請を引き継ぐための共有状態ではない。"
+        "データは共有できるが、削除されるまで期限切れのドラフトを再開できる。"
       ],
       "en": {
         "stem": "A regional disaster-relief website uses containers behind an Application Load Balancer and stores application drafts in container memory. Users must retain state when failover or scaling sends the next request to another container. Resuming after 15 minutes must be rejected, but expired data can be cleaned up later. Which TWO changes meet these requirements using AWS-managed storage?",
@@ -3126,14 +3126,14 @@
           "Store drafts in DynamoDB and retrieve them by issued session ID.",
           "Set TTL and allow resumption while the item is retrievable.",
           "Check expiration on reads and updates; use TTL to clean up expired items.",
-          "Persist drafts inside the image read by newly launched containers."
+          "Share drafts on EFS and enforce expiration solely with a fifteen-minute cleanup job."
         ],
         "rationales": [
           "Stickiness selects a destination; it does not recover the memory of a stopped container.",
           "Externalizing state lets another container retrieve the same draft by identifier.",
           "Expired items remain readable until deletion, so this can let users resume after expiry.",
           "Deletion is asynchronous, so application checks enforce the deadline; TTL handles cleanup.",
-          "An image is a launch template, not a shared store for drafts generated by running containers."
+          "EFS shares data across containers, but periodic deletion alone still permits resuming expired drafts before cleanup."
         ]
       },
       "sources": [
@@ -3272,7 +3272,7 @@
         "文書区分は生成用の指示文に渡し、検索時の候補は制限しない。",
         "文書区分をメタデータに入れ、許可された区分で検索結果を絞る。",
         "ベクトルと原文を照合できるよう HYBRID 検索を選ぶ。",
-        "該当文書をモデルに渡し、区分に合わない引用を表示から除外する。"
+        "HYBRID で全分類から候補を取得し、回答生成の前にアプリで非許可候補を取り除く。"
       ],
       "correct": [
         2,
@@ -3283,7 +3283,7 @@
         "生成への指示では、対象外の文書が検索されモデルへ渡ることを防げない。",
         "アプリが信頼できる区分を入れて検索前に範囲を制限する。利用者が送った区分をそのまま信用する設計ではない。",
         "対応する本文フィールドがあるため、意味の近さに加え、部品番号のような原文の情報も検索に使える。",
-        "引用を隠しても、対象外のテキストがすでにモデルの入力になっている。"
+        "生成への混入は防げるが、検索候補を決める段階では分類境界を強制しない。"
       ],
       "en": {
         "stem": "Aircraft-parts technicians search manuals with Amazon Bedrock Knowledge Bases. Both literal part numbers and free-text symptom descriptions must influence ranking. Retrieval candidates must be limited to document classifications authorized for each technician, which the application can verify server-side. Amazon OpenSearch Serverless has a filterable text field. Which TWO changes meet these requirements?",
@@ -3292,14 +3292,14 @@
           "Pass classifications to the generator prompt without constraining retrieval candidates.",
           "Store classification as metadata and filter retrieval by authorized classes.",
           "Select HYBRID search for both vector similarity and text matching.",
-          "Send documents to the model and hide disallowed citations in the UI."
+          "Retrieve across classifications with HYBRID and drop unauthorized passages in the app before generation."
         ],
         "rationales": [
           "SEMANTIC uses only the vector search, not an explicit lexical component.",
           "An instruction to the model does not prevent retrieval and model exposure to unauthorized text.",
           "The application supplies trusted classifications and restricts the retrieval candidates, rather than trusting values provided by the user.",
           "With a supported text field, search can use raw terms such as part numbers alongside semantic similarity.",
-          "Hiding a citation does not undo exposure of the unauthorized text to the model."
+          "This can prevent unauthorized generation inputs but does not constrain the retrieval candidates."
         ]
       },
       "sources": [
