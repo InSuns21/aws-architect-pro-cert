@@ -358,12 +358,12 @@
     },
     {
       "id": "B2-24",
-      "stem": "測定機器会社はイメージ管理アカウントで更新済みの EC2 AMI を作る。AMI の EBS スナップショットは同じリージョンにあるイメージ管理側のカスタマーマネージド KMS キーで暗号化されている。アプリ運用アカウントの Auto Scaling はその AMI から起動したいが、イメージの再コピーは認められない。また、暗号操作は事前に指定された専用の Auto Scaling サービスリンクロールに限定する。どの三つを組み合わせるか。",
+      "stem": "測定機器会社はイメージ管理アカウントで更新済みの EC2 AMI を作る。AMI の EBS スナップショットは同じリージョンにあるイメージ管理側のカスタマーマネージド KMS キーで暗号化されている。アプリ運用アカウントの Auto Scaling はその AMI から起動したいが、イメージの再コピーは認められない。また、アプリ運用アカウントで通常の暗号操作を行うのは指定された Auto Scaling サービスリンクロールだけとし、担当者は権限設定のみ行う。どの三つを組み合わせるか。",
       "options": [
         "AMI の起動許可をアプリ運用アカウントへ追加し、既存のイメージとスナップショットを利用できるようにする。",
         "AMI は共有せず、スナップショットの共有許可と EC2 の `RunInstances` 許可だけで元 AMI を指定する。",
         "元のスナップショットを AWS 管理キー `aws/ebs` で暗号化し直して、サービスリンクロールの権限設定を省く。",
-        "KMS キーの所有側で、アプリ運用アカウントの承認済み設定担当者に、必要なキー権限と Grant の作成経路を許可する。",
+        "キー側のポリシーで運用アカウントへの必要な委任を設定し、承認済み担当者には Grant 作成を許可する。",
         "KMS キーの `Decrypt` をデプロイ担当者へ許可し、Auto Scaling がその担当者の一時資格情報で新規起動すると見なす。",
         "指定されたサービスリンクロールを委任先とする KMS Grant を作成し、Auto Scaling グループにそのロールを選ぶ。"
       ],
@@ -376,17 +376,17 @@
         "AMI の起動許可と KMS キーの使用権限は別で、両方を用意する。共有先は AMI をコピーせず起動元として指定できる。",
         "スナップショットを共有しても、別アカウントの元 AMI を指定して起動する権限にはならない。",
         "AWS 管理キーで暗号化されたスナップショットは、必要なクロスアカウントの暗号化 AMI 共有に使えない。",
-        "クロスアカウントの Grant 作成にはキー側の許可とアプリ側の IAM 許可が必要。担当者を、設定のために必要な操作へ絞る。",
+        "キー所有側のポリシーと運用側の IAM の両方で Grant 作成を許可する。アカウントに委任可能にするだけでは、各担当者に暗号操作の権限は付かない。",
         "継続的にインスタンスを起動するのは Auto Scaling のサービスリンクロールで、開始時の担当者の資格情報ではない。",
         "Auto Scaling が実際に使うロールへ、暗号化 EBS の起動に必要な操作を Grant で付与する。"
       ],
       "en": {
-        "stem": "An instrumentation company creates patched EC2 AMIs in an image account. The AMI's EBS snapshots are protected by that account's customer managed KMS key in the same Region. An application account must launch the AMI through EC2 Auto Scaling without making another image copy. Cryptographic use must be limited to a designated Auto Scaling service-linked role. Which THREE actions should be combined?",
+        "stem": "An instrumentation company creates patched EC2 AMIs in an image account. The AMI's EBS snapshots are protected by that account's customer managed KMS key in the same Region. An application account must launch the AMI through EC2 Auto Scaling without making another image copy. In the application account, cryptographic use must be limited to a designated Auto Scaling service-linked role; deployment administrators only configure permissions. Which THREE actions should be combined?",
         "options": [
           "Add AMI launch permissions for the application account so it can use the existing image and snapshots.",
           "Leave the AMI unshared and rely on snapshot sharing and `RunInstances` permissions to reference the original AMI.",
           "Re-encrypt the source snapshots under the AWS managed `aws/ebs` key to avoid configuring service-role access.",
-          "On the key-owning side, authorize the approved setup path in the application account to use the key and create a scoped grant.",
+          "Configure key-policy delegation to the application account and authorize the approved administrator to create the grant.",
           "Grant `Decrypt` to the deployment operator and assume Auto Scaling will make future launches under that operator's session.",
           "Create the KMS grant for the designated service-linked role and configure the Auto Scaling group to use that role."
         ],
@@ -394,7 +394,7 @@
           "AMI launch authorization and KMS authorization are separate; both are needed. The shared AMI can be referenced without copying it.",
           "Sharing snapshots does not grant permission to launch the original AMI from another account.",
           "Snapshots using the AWS managed key are not suitable for the required cross-account encrypted AMI sharing.",
-          "Creating the cross-account grant requires permission from the key policy and the caller's IAM policy. Restrict the setup identity to needed administration.",
+          "The key policy and caller's IAM policy must permit grant creation. Delegating to the application account does not grant cryptographic permissions to each administrator.",
           "Subsequent launches use the Auto Scaling service-linked role, not the deployment operator's session.",
           "The grant authorizes the actual launch identity for the KMS operations needed for encrypted EBS volumes."
         ]
@@ -1927,7 +1927,7 @@
       "options": [
         "既存クラスターの Multi-AZ を維持し、通常のレプリカだけを増やして、直近の応答分も複製されるとみなす。",
         "対応クラスターで非同期の耐久性を有効にし、キャッシュの高速な書き込み応答をそのまま維持する。",
-        "対応するクラスターで AZ をまたぐレプリカを維持し、耐久性の同期書き込みを有効にする。",
+        "シャードごとに別 AZ のレプリカを少なくとも1台維持し、同期書き込みの耐久性を有効にする。",
         "Global Datastore に移し、別リージョンへの複製と同期の耐久性を同じクラスターで有効にする。"
       ],
       "correct": [
@@ -1944,7 +1944,7 @@
         "options": [
           "Keep the existing cluster Multi-AZ and add ordinary replicas, assuming they always have every acknowledged write.",
           "Enable asynchronous durability on the supported cluster to retain the faster write acknowledgements.",
-          "Keep replicas across AZs and enable synchronous durability on the supported cluster.",
+          "Keep at least one replica per shard across AZs and enable synchronous durability on the supported cluster.",
           "Move to Global Datastore and enable both cross-Region replication and synchronous durability on the same cluster."
         ],
         "rationales": [
@@ -2084,7 +2084,7 @@
     },
     {
       "id": "B2-71",
-      "stem": "会員サイトの運用では、CloudWatch に分ごとの `RequestCount` と `ErrorCount` を出している。低流量時の1件の失敗で担当者が起こされる一方、十分な流量があるときの持続的な異常にはすぐ対応が必要である。監視会議で『毎分100件以上の区間だけ評価対象とし、直近5つの1分区間のうち3つ以上で失敗率が2%を超えたら通知』と決めた。元の件数は調査に使い続ける。どの設定が適切か。",
+      "stem": "会員サイトの運用では、CloudWatch に毎分 `RequestCount` と `ErrorCount` を出し、該当がない分は 0 を記録する。低流量時の1件の失敗で担当者が起こされる一方、十分な流量があるときの持続的な異常にはすぐ対応が必要である。監視会議で『毎分100件以上の区間だけ評価対象とし、直近5つの1分区間のうち3つ以上で失敗率が2%を超えたら通知』と決めた。元の件数は調査に使い続ける。どの設定が適切か。",
       "options": [
         "流量が100件以上なら失敗率、未満なら0を返すメトリクス計算を使い、1分の5評価中3つのしきい値超過で通知する。",
         "5分間の失敗総数を全リクエストで割り、5分合計が100件以上で結果が2%を超えたら通知する。",
@@ -2101,7 +2101,7 @@
         "挙動の変化を見つける選択肢だが、明示の100件・2%・3-of-5という基準を保証しない。"
       ],
       "en": {
-        "stem": "A membership site publishes one-minute `RequestCount` and `ErrorCount` CloudWatch metrics. One failure at low volume wakes operators, while sustained problems at meaningful volume need prompt attention. The team agreed to page when the error rate exceeds 2% in at least three of the last five one-minute periods, counting only periods with at least 100 requests as eligible to breach. Keep the source counts for investigation. Which alarm configuration fits?",
+        "stem": "A membership site publishes `RequestCount` and `ErrorCount` to CloudWatch every minute, including zero counts. One failure at low volume wakes operators, while sustained problems at meaningful volume need prompt attention. The team agreed to page when the error rate exceeds 2% in at least three of the last five one-minute periods, counting only periods with at least 100 requests as eligible to breach. Keep the source counts for investigation. Which alarm configuration fits?",
         "options": [
           "Use metric math that returns the error rate at 100 requests or more and zero otherwise, then alarm for three breaching one-minute points out of five.",
           "Divide total errors by all requests over five minutes and page when that period has at least 100 requests and exceeds 2%.",
