@@ -4,10 +4,10 @@
   "questions": [
     {
       "id": "02-01",
-      "stem": "通販会社の既存の受注サービスは Amazon SNS 標準トピックに一度だけ注文イベントを発行する。出荷、請求、集計の三つのサービスは別々の速度で処理し、請求が停止しても他サービスの処理とバックログに影響させない。集計は一部の注文種別だけを受け取る。発行元を変更せず、中継コードを保守しない構成はどれか。",
+      "stem": "通販会社の受注サービスは、新規注文を知らせるデータ（イベント）を既存の Amazon SNS 標準トピック（配信元）に一度だけ送る。出荷、請求、集計の三つのサービスは自分の速度で処理する。請求が停止しても、ほかのサービスの処理や処理待ちのデータに影響させない。集計には一部の注文種別だけを届ける。発行元を変えず、配信を仲介するコードも保守しなくてよい構成はどれか。",
       "options": [
-        "SNS に一つの SQS 標準キューを購読し、三サービスが同じキューをポーリングする。",
-        "サービスごとの SQS 標準キューを SNS に購読し、集計用購読にフィルターポリシーを設定する。各キューは当該トピックからの配信を許可する。",
+        "SNS トピックの配信先として SQS 標準キューを一つだけ登録する。三つのサービスは、同じ待ち行列に処理対象がないか繰り返し問い合わせる。",
+        "サービスごとに SQS 標準キュー（メッセージの待ち行列）を作り、SNS トピックの配信先として登録する。集計用の配信先には、どの注文種別を送るかを指定する絞り込み条件を設定する。各キューでは、このトピックからの配信を許可する。",
         "既存の SNS トピックから三サービスに直接 HTTPS 配信し、配信リトライだけで各サービスが必要な速度への調整とバックログの保管を行う。",
         "SNS から単一の Lambda を呼び、Lambda が三サービスへの同期呼び出しとフィルタを行う。"
       ],
@@ -16,22 +16,22 @@
       ],
       "rationales": [
         "同一キューのコンシューマーはメッセージを取り合う。すべてのサービスへコピーを渡せず、個別バックログも分離できない。",
-        "SNS が独立したキューへ配信し、SQS が各サービスの処理待ちを分離する。購読側で絞り込むため発行元に変更が要らない。",
-        "SNS の配信リトライは失敗時の再試行であり、各サービスがポーリング速度を制御する専用の SQS バックログの代わりにはならない。",
+        "SNS は各サービスのキューへそれぞれ配信する。処理待ちが一つのキューにたまっても、ほかのキューとは独立して処理できる。配信先ごとに絞り込めるため、発行元は変更しない。",
+        "SNS の再試行は配信に失敗したときのやり直しである。サービスごとに自分のペースでメッセージを取り出せる専用の待ち行列の代わりにはならない。",
         "追加の中継コードを持つうえ、請求の失敗を同じ呼出処理に持ち込む。専用バックログもない。"
       ],
       "en": {
-        "stem": "An online retailer's order service publishes each order event once to an existing Amazon SNS standard topic. Shipping, billing, and analytics must process independently at their own rates. A billing outage must not affect the other services or their backlogs. Analytics needs only certain order types. Which approach leaves the publisher unchanged and does not require maintaining relay code?",
+        "stem": "A retailer's order service publishes each order event once to an existing Amazon SNS standard topic (the distribution point). Shipping, billing, and analytics must each process at their own rate. A billing outage must not affect the others' processing or waiting messages. Analytics needs only certain order types. Which approach leaves the publisher unchanged and does not require maintaining relay code?",
         "options": [
-          "Subscribe one SQS standard queue to the topic and have all three services poll the same queue.",
-          "Subscribe a separate SQS standard queue per service, configure a filter policy on the analytics subscription, and authorize the topic to deliver to each queue.",
+          "Subscribe one SQS standard queue to the topic. Have all three services repeatedly check the same queue for messages.",
+          "Create a separate SQS standard queue (a message queue) per service and subscribe each to the SNS topic. Configure a subscription filter to specify which order types reach analytics. Authorize delivery from the topic on each queue.",
           "Deliver directly from the SNS topic to each service over HTTPS. Use delivery retries alone for each service to set its own processing rate and retain its backlog.",
           "Use the SNS topic to invoke one Lambda function that performs synchronous calls to all three services and filters events."
         ],
         "rationales": [
           "Consumers compete for messages in one queue. This does not deliver a copy to every service or isolate their backlogs.",
-          "SNS fans out to independent queues, and SQS isolates each service's backlog. Subscription-side filtering preserves the existing publisher.",
-          "SNS delivery retries handle failures; they do not replace a dedicated SQS backlog polled at each service's own rate.",
+          "SNS delivers separately to each service's own queue. A backlog in one does not prevent processing messages in the other queues. Filtering at the subscription leaves the publisher unchanged.",
+          "SNS retries delivery after failures. Retries do not replace separate queues from which each service can retrieve messages at its own pace.",
           "This adds relay code, brings billing failures into the same invocation path, and does not provide separate backlogs."
         ]
       },
@@ -61,7 +61,7 @@
     },
     {
       "id": "02-02",
-      "stem": "物流会社は SNS FIFO トピックから二つの SQS FIFO キューへ荷物イベントを配信する。既存の発行元は荷物ごとに順に発行し、同じ荷物の順序保持と、別の荷物の並行処理が必要である。独立したイベントが同じ本文になることがあり、優先度の差はメッセージ属性にだけ入る。発行がタイムアウトしたときは重複排除期間内に再送する。別イベントを誤って捨てず、再送の重複を抑える設定はどれか。",
+      "stem": "物流会社は SNS FIFO トピックから二つの SQS FIFO キューへ荷物イベントを配信する。FIFO を使う目的は、同じ荷物に関するイベントを発行順に処理し、別の荷物は同時に処理することだ。発行元はすでに荷物ごとに順に送っている。別のイベントで本文が同じ場合があり、緊急度の違いは本文に付ける補足情報（メッセージ属性）にだけ記録する。送信が時間切れしたら、サービスが重複を判定する期間内に再送する。別イベントを誤って捨てず、再送による重複を抑える設定はどれか。",
       "options": [
         "本文ベースの重複排除を使い、荷物 ID をメッセージグループにする。属性が違えば本文が同じでも別のイベントとして扱われる。",
         "荷物 ID をメッセージグループと重複排除 ID の両方に使う。",
@@ -72,13 +72,13 @@
         3
       ],
       "rationales": [
-        "重複排除の本文ハッシュにメッセージ属性は含まれない。同じ荷物の別イベントが同一と判定され得る。",
+        "本文ベースの重複排除では、本文から計算した照合値（ハッシュ）を使う。メッセージ属性は計算に使わないので、本文が同じ別イベントは重複とみなされ得る。",
         "荷物単位の順序は表せるが、同期間中のその荷物への別イベントも同じ重複排除 ID になってしまう。",
         "同じ荷物の別イベントが異なるグループに散り、荷物内で順序を保てない。グループ ID は重複排除 ID の代わりでもない。",
-        "グループ内順序とグループ間並列性を保ちつつ、本文や属性が似ていてもイベントを区別する。同じイベントの再送だけが、該当の重複排除範囲と期間内で抑えられる。"
+        "メッセージグループ ID は順序を守るまとまりを指定する。荷物 ID なら、別々の荷物を並行処理できる。一意の重複排除 ID は、サービスが照合する範囲・期間内で、同じイベントの再送だけを重複と見なせる。"
       ],
       "en": {
-        "stem": "A logistics company publishes parcel events through an SNS FIFO topic to two SQS FIFO queues. Its producer already serializes publication per parcel. Different parcels must be processed concurrently, but order must be preserved for each parcel. Distinct events can have identical bodies, with urgency differences recorded only as message attributes. The publisher retries timeouts within the deduplication interval. Which configuration avoids dropping distinct events while suppressing duplicate delivery from a retry?",
+        "stem": "A logistics company publishes parcel events through an SNS FIFO topic to two SQS FIFO queues. It wants to process each parcel's events in publishing order and process different parcels concurrently. The producer already sends events in order per parcel. Distinct events can have identical bodies, with urgency differences recorded only in supplemental message attributes. The publisher retries timeouts within the deduplication interval. Which configuration avoids dropping distinct events while suppressing duplicates from a retry?",
         "options": [
           "Enable content-based deduplication and group by parcel ID. Rely on differing attributes to make equal bodies distinct.",
           "Use the parcel ID as both the message group ID and the deduplication ID.",
@@ -86,10 +86,10 @@
           "Use the parcel ID as the message group ID, assign each event a unique explicit deduplication ID, and reuse that ID only on a retry of the same event."
         ],
         "rationales": [
-          "Message attributes are not included in the body hash for deduplication. Distinct events for the same parcel can be treated as duplicates.",
+          "Content-based deduplication compares a hash computed from the message body. It excludes message attributes, so different events with the same body can be treated as duplicates.",
           "This scopes ordering correctly, but different events for that parcel within the interval still receive the same deduplication ID.",
           "Distinct events for the same parcel are split across groups, losing per-parcel ordering. A group ID also does not replace a deduplication ID.",
-          "This preserves order in a group and parallel delivery across groups while distinguishing separate events with similar content. The same ID suppresses only retries of the same event within the applicable deduplication scope and interval."
+          "The message group ID identifies which events must remain ordered. Using the parcel ID allows parallel processing across parcels. A unique deduplication ID lets the service recognize only a retry of the same event as a duplicate within the applicable scope and time window."
         ]
       },
       "task": "1.1",
@@ -113,9 +113,9 @@
     },
     {
       "id": "02-03",
-      "stem": "新聞社の画像処理は SQS 標準キューから Lambda を起動する。関数が AWS 側の再試行や一時的スロットルを含めて処理中のレコードを早すぎるタイミングで再取得する頻度が高い。変換不可能な一部レコードを隔離したい。バッチ内の正常レコードを余計に再処理せず、修復が済んだレコードは稼働中システムを圧迫しない速度で戻す。SQS DLQ は設定済みで、入力を直さず戻すと再失敗するレコードは別途修復する。二つ選べ。",
+      "stem": "新聞社は、SQS 標準キューに入った画像変換の要求を Lambda で処理する。メッセージを受け取った後、ほかから見えなくする時間（可視性タイムアウト）が短く、Lambda の一時的な呼び出し制限や再試行の間に期限が切れる。削除されていないメッセージは再び受け取られ、処理が重なることがある。変換できないメッセージは設定済みの失敗隔離用キュー（DLQ）に移し、同じ一組（バッチ）の正常分は余計にやり直さない。入力内容の修正が必要な分は別途手当てする。原因解消後は、処理能力を圧迫せずにメッセージを戻す。これらの要件を満たす二つの対応はどれか。",
       "options": [
-        "関数のタイムアウトと最大バッチウィンドウを考慮して、AWS 推奨に従い可視性タイムアウトを設定し、部分バッチ応答で失敗 ID だけを返す。",
+        "関数の実行上限時間とメッセージを一組にまとめる最長待ち時間を考慮して、AWS の推奨に従い可視性タイムアウトを設定する。部分バッチ応答を有効にし、失敗したメッセージ ID だけを関数から返す。",
         "可視性タイムアウトを関数タイムアウトより短くし、異常と判断するまでバッチ全体を即時再取得させる。",
         "障害レコードをログに書いて関数を成功扱いとし、SQS にそのレコードを DLQ へ移すよう任せる。",
         "障害が起きている間に、再処理の優先度を上げるため DLQ の内容を最大速度で戻す。",
@@ -126,27 +126,27 @@
         4
       ],
       "rationales": [
-        "処理・再試行の時間を確保し、混在バッチの正常レコードの再処理を減らせる。SQS による再配信はあり得るため、処理側も冪等にする。",
+        "処理や再試行に十分な時間を確保する。Lambda が正常分を削除し、失敗分だけを再処理の対象にできる。ただし SQS 標準キューは同じメッセージを再配信することがあるため、同じ処理を繰り返しても結果が増えないようにする（冪等性）。",
         "関数がまだ処理中の段階で再取得が起き得る。Lambda のイベントソースマッピングのタイムアウト条件にも合わない。",
         "成功扱いにしたレコードは処理済みとして削除され、受信回数超過による SQS DLQ の対象にならない。",
         "未修復の原因を再発させ、通常の処理枠も圧迫する。要件は修復後の流量制御である。",
-        "カスタム速度で一気に負荷を増やさず確認できる。再処理速度を変える必要があれば実行中のタスクを止め、残りを適切な速度で再開する。ネイティブ redrive はメッセージの修正・フィルタをしないため、同じタスクで選別が必要な場合は事前に隔離・修復し、必要なら別経路で再投入する。"
+        "戻す流量を抑え、エラーと処理待ちの件数を見ながら運用できる。流量を変えるときは実行中の再投入を止め、残りを新しい速度で開始する。SQS 標準の再投入機能（redrive）は内容の修正も選別もできない。修復や選別が必要な分は事前に隔離・修復し、必要なら別経路で戻す。"
       ],
       "en": {
-        "stem": "A publisher's image pipeline invokes Lambda from an SQS standard queue. In-flight records are too often received again prematurely while Lambda is handling work, including AWS retries or transient throttling. A small set of unprocessable records must be isolated. Minimize unnecessary retries of healthy records in mixed batches, and return recoverable records without overwhelming the running system. An SQS DLQ is already configured; records requiring input repair are corrected separately before being resubmitted. Which TWO actions meet the requirements?",
+        "stem": "A publisher processes image conversion requests with Lambda from an SQS standard queue. The visibility timeout (how long a received message is hidden) is too short and expires during transient Lambda throttling or retries. Messages not deleted become available for another receive, which can overlap with processing. Isolate unprocessable messages in the configured dead-letter queue (DLQ) without unnecessary retries of healthy records in the same batch. Handle records needing input repair separately. Return messages after remediation without overwhelming the running system. Which TWO actions meet these requirements?",
         "options": [
-          "Set the visibility timeout according to AWS recommendations for the function timeout and maximum batch window. Return only failed record IDs in a partial batch response.",
+          "Set the visibility timeout using AWS guidance for the function timeout and the maximum wait to collect a batch. Enable partial batch responses and have the function return only failed message IDs.",
           "Use a visibility timeout shorter than the function timeout to make the full batch immediately available again until failures are identified.",
           "Log the failed records and return success from the function, relying on SQS to move those records to the DLQ.",
           "Redrive the entire DLQ at the highest rate during the incident to prioritize replay.",
           "After remediation, redrive eligible DLQ records at a conservative custom rate that fits available capacity. Monitor errors and queue backlog and adjust the rate."
         ],
         "rationales": [
-          "This allows time for processing and retries and reduces healthy-record reprocessing in mixed batches. SQS redelivery remains possible, so keep processing idempotent.",
+          "A sufficient timeout allows time for processing and retries. Lambda deletes successful records and leaves only failed records eligible for a retry. A standard queue can still redeliver a message, so make processing idempotent: a repeat must not duplicate the result.",
           "It allows another receive while the function is still processing, and does not meet the timeout constraints for the Lambda event source mapping.",
           "A record acknowledged as successful is deleted as processed, so it does not reach the SQS DLQ by exhausting receive attempts.",
           "This can reproduce the unresolved failures and crowd out normal processing. The requirement is controlled replay after remediation.",
-          "A custom rate controls replay load. To change an active rate, cancel the running task and restart at an appropriate rate for the remaining messages. Native redrive does not edit or filter messages; if the queue requires selective repair, isolate and fix affected records first and resubmit them separately if necessary."
+          "A custom rate limits replay load while operators monitor errors and waiting messages. To change the rate, stop the running task and start the remainder at the new rate. Native SQS redrive neither edits nor filters messages. Isolate and fix records that need repair or selection first, and resubmit them separately if necessary."
         ]
       },
       "task": "1.1",
@@ -175,11 +175,11 @@
     },
     {
       "id": "02-04",
-      "stem": "医療機器会社には同じ AWS Organizations に属する製品 A・製品 B・監査の三つのアカウントがある。製品 A はオレゴン（us-west-2）の EventBridge バスに検査完了イベントを発行する。監査チームはバージニア北部（us-east-1）の既存カスタムイベントバス（Classic）と既存ルールを使い続けたい。監査バスへの送信は製品 A の所定の転送ルール経由に限り、製品 B や製品 A からの直接 PutEvents は新たに許可しない。中継用コンピューティングを追加せず、これを満たす構成はどれか。",
+      "stem": "医療機器会社には同じ AWS Organizations に属する製品 A・製品 B・監査の三つのアカウントがある。製品 A はオレゴン（us-west-2）の EventBridge イベントバス（イベントの受け口）に検査完了イベントを送る。監査チームはバージニア北部（us-east-1）の既存カスタムイベントバス（Classic）と既存ルールを使い続けたい。受信を許可するのは製品 A の所定の転送ルール経由だけとし、製品 B や、製品 A がルールを通さず直接イベントを登録する PutEvents 呼び出しは新たに許可しない。転送のための処理基盤を追加せずに満たす構成はどれか。",
       "options": [
         "製品 A のルールから、バージニア北部に新設した強化版 Custom Event Bus（ARN に event-busv2 を含む）を直接ターゲットにする。送受信の権限は送信元ルールと宛先バスに絞る。",
         "製品 A のルールのターゲットを監査側の Classic バスにする。送信ロールに宛先への events:PutEvents を与え、受信バスの許可条件は events:eventBusInvocation が true の場合だけにする。",
-        "製品 A で検査完了イベントに一致する転送ルールを作り、別リージョンの Classic バス ARN をターゲットとする。送信ロールの events:PutEvents は宛先 ARN に限定し、受信バスのポリシーは製品 A アカウントと転送ルールの aws:SourceArn に限定する。",
+        "製品 A に検査完了イベントを選ぶ転送ルールを作り、別リージョンの Classic バスの識別子（ARN）を宛先に指定する。送信側の IAM ロールでは、そのバスへの events:PutEvents だけを許可する。受信側のバスポリシーでは、製品 A アカウントと所定のルール ARN を示す aws:SourceArn の両方に許可を絞る。",
         "監査側の Classic バスに組織全体からの events:PutEvents を許可し、受信後の監査ルールで製品 A 以外のイベントを除外する。"
       ],
       "correct": [
@@ -188,22 +188,22 @@
       "rationales": [
         "拡張された Custom Event Bus の ARN は event-busv2。EventBridge のルールはこれを別リージョンの直接ターゲットにできず、今回は既存 Classic バスを使う条件にも反する。IAM 権限でターゲットの機能制約は変わらない。",
         "宛先の種類と送信ロールは適切でも、events:eventBusInvocation は別リージョンへの転送では false になる。true を要求すると、許可したい正規の転送まで受信側で拒否される。",
-        "イベントバスはイベントの受け口、ルールは選別・転送設定、ARN はリージョンやアカウントも含む AWS リソースの識別子。対応するリージョンの Classic 宛なら別アカウントにも直接転送できる。送信側は EventBridge が使うロールで宛先だけを許可し、受信側は製品 A とオレゴンの正規ルール ARN の両方で制限する。直接 PutEvents には送信ルールの aws:SourceArn がないため、この許可条件と一致しない。",
-        "イベントパターンは受信したイベントを選別するもので、バスへの書き込み権限とは別。組織全体に許可すると、製品 B や正規ルールを通らない呼び出しも受信ポリシーで排除できない。"
+        "対応するリージョンの Classic バスなら、別アカウントにも直接転送できる。送信側では EventBridge が一時的に使う権限（IAM ロール）で書き込み先を限定し、受信側では送ってよいアカウントとルールを限定する。ARN にはリージョンやアカウントも含まれるため、オレゴンのルールを特定できる。直接の PutEvents には転送ルールの aws:SourceArn がなく、受信側の許可条件に合わない。",
+        "監査ルールのイベントパターンは、受信後にどのイベントを処理するかの条件。バスへの書き込み許可ではない。組織全体に許可すると、製品 B や所定ルールを通らない書き込みを受信時点で排除できない。"
       ],
       "en": {
-        "stem": "A medical device company runs Product A, Product B, and Audit accounts within one AWS Organizations organization. Product A publishes inspection-completed events to an EventBridge bus in Oregon (us-west-2). Audit must keep its existing custom event bus (Classic) and rules in N. Virginia (us-east-1). Allow writes to the Audit bus only through Product A's designated forwarding rule. Do not grant Product B access or allow direct PutEvents calls from Product A. Which design meets the requirements without adding relay compute?",
+        "stem": "A medical device company runs Product A, Product B, and Audit accounts in the same AWS Organizations organization. Product A sends inspection-completed events to an EventBridge event bus (an event entry point) in Oregon (us-west-2). Audit must keep its existing custom event bus (Classic) and rules in N. Virginia (us-east-1). Allow writes only through Product A's designated forwarding rule. Do not newly grant access to Product B or let Product A bypass the rule by calling PutEvents directly. Which design meets the requirements without adding relay compute?",
         "options": [
           "Target a new enhanced Custom Event Bus (with event-busv2 in the ARN) in N. Virginia directly from the Product A rule. Scope sender and receiver permissions to the source rule and destination bus.",
           "Target the Audit Classic bus from the Product A rule. Give the sender role events:PutEvents on the destination and use an Audit bus policy that allows access only if events:eventBusInvocation is true.",
-          "Create a forwarding rule in Product A that matches inspection-completed events and targets the Classic bus ARN in the other Region. Scope the sender role's events:PutEvents to that ARN and restrict the Audit bus policy to Product A and the forwarding rule's aws:SourceArn.",
+          "Create a Product A rule that selects inspection-completed events and targets the Classic bus identifier (ARN) in the other Region. Allow only events:PutEvents to that bus in the sender's IAM role. Constrain the destination bus policy by both the Product A account and aws:SourceArn identifying the exact forwarding rule.",
           "Allow events:PutEvents on the Audit Classic bus from the entire organization, and filter out non-Product A events in the Audit rule after receipt."
         ],
         "rationales": [
           "The enhanced Custom Event Bus ARN contains event-busv2. An EventBridge rule cannot target it directly from another Region, and this would not retain the required Classic bus. IAM permissions do not change the target's functional limits.",
           "Although the bus type and sender role are appropriate, events:eventBusInvocation is false for cross-Region routing. Requiring true rejects the intended forwarding traffic at the destination.",
-          "An event bus receives events, a rule selects and forwards them, and an ARN identifies an AWS resource including its Region and account. Direct routing to a Classic bus works across accounts in supported destination Regions. Restrict the role EventBridge assumes to the destination, and constrain the destination policy by both Product A and the exact Oregon rule ARN. A direct PutEvents request lacks the forwarding rule's aws:SourceArn and does not match this allow condition.",
-          "An event pattern filters events after receipt; it is not write authorization on the bus. An organization-wide grant does not exclude Product B or callers that bypass the authorized rule."
+          "Direct routing to a Classic bus works across accounts in supported destination Regions. The role temporarily assumed by EventBridge restricts where it can write; the destination policy restricts the allowed source account and rule. The ARN identifies the Oregon rule by including its Region and account. Direct PutEvents calls lack the forwarding rule's aws:SourceArn and do not match the allow condition.",
+          "An Audit rule's event pattern selects events to process after receipt. It does not authorize writes to the bus. An organization-wide grant would not reject Product B or other writes that bypass the designated rule."
         ]
       },
       "task": "1.1",
@@ -237,9 +237,9 @@
     },
     {
       "id": "02-05",
-      "stem": "20 万台のセンサーのイベントを Amazon Kinesis Data Streams に格納する。現在は施設 ID をパーティションキーにしており、一部施設の全機器が集中して書き込みに失敗しやすい。順序の要件は機器内だけで、各機器の発行処理を直列化できる。新しい分析処理で保存期間内の指定時刻付近から再読込したいが、本番コンシューマーのチェックポイントは変更しない。最適な改修はどれか。",
+      "stem": "20 万台のセンサーのイベントを Amazon Kinesis Data Streams に保存する。どの処理区画へデータを振り分けるかを決めるキー（パーティションキー）に施設 ID を使っているため、一部施設の機器からの書き込みが同じ区画に集中して失敗しやすい。順序は機器ごとに守ればよく、送信元は同じ機器の送信を一件ずつ行える。新しい分析処理で、保存期間内の指定時刻付近から読み直したいが、本番処理が読み終えた位置（チェックポイント）は変えない。最適な改修はどれか。",
       "options": [
-        "機器 ID をパーティションキーにし、機器ごとの PutRecord を一つの送信系列で直列化し、直前の成功シーケンス番号を SequenceNumberForOrdering に指定する。独立した分析コンシューマーで保持データを各シャードの AT_TIMESTAMP から読む。",
+        "機器 ID をパーティションキーにする。同じ機器の PutRecord（1件の書き込み）は一つの送信系列で順に行い、直前に成功した書き込みの番号を SequenceNumberForOrdering に指定する。分析には独立の読み取り処理を作り、各シャード（データを受け持つ区画）で AT_TIMESTAMP を指定して保存データを読み直す。",
         "施設 ID を維持してストリームの容量を増やす。新規コンシューマーは LATEST から開始する。",
         "レコードごとにランダムなキーを与え、全シャードが共通に使えるシーケンス番号で並べ直してから読み直す。",
         "Kinesis のキーを変えず、本番コンシューマーのチェックポイントを過去に戻して分析と運用を共用する。"
@@ -248,21 +248,21 @@
         0
       ],
       "rationales": [
-        "施設単位の偏りを機器キーに分散し、同一クライアント・同一キーの連続 PUT の順序を管理できる。シャード内で指定時刻以降の到着を起点に読み、本番の読み取り位置は変更しない。厳密なイベント時刻で絞る場合は、開始点に余裕を持たせてペイロードの時刻を確認する。",
+        "機器 ID が違えば施設 ID 一つに集中していた書き込みを分散できる。同じ送信元・同じキーの書き込みは、直前の成功番号を渡す方法で順序を管理できる。AT_TIMESTAMP は各シャードの到着時刻を基準にし、本番の読み取り位置を変えない。機器が記録した発生時刻を正確に絞るなら、少し早い位置から読み、データ本体の時刻を確認する。",
         "同一キーの集中は容量増加だけでは分散しない。LATEST は保持中の過去データを指定時刻から読み直す起点ではない。",
         "ランダム化で負荷は分散するが、同じ機器のレコードが別シャードになる。シーケンス番号はシャード内の位置で、ストリーム全体の順序を表さない。",
         "機器集中を解消せず、本番の読み取り位置を変えない要件にも反する。"
       ],
       "en": {
-        "stem": "An application stores events from 200,000 sensors in Amazon Kinesis Data Streams. It currently uses the facility ID as its partition key, causing concentrated writes and frequent write failures at some facilities. Ordering is required only within each device, and the producer can serialize writes per device. A new analytics process needs to replay retained data from approximately a specified time without modifying production consumer checkpoints. Which change is BEST?",
+        "stem": "An application stores events from 200,000 sensors in Amazon Kinesis Data Streams. The facility ID is the partition key (which determines a record's shard), so writes from some facilities concentrate on one shard and often fail. Ordering is required only within each device, and the producer can send that device's writes one at a time. A new analytics process needs to replay retained data from approximately a specified time without changing the production consumer's checkpoint (saved read position). Which change is BEST?",
         "options": [
-          "Use device ID as the partition key. Serialize PutRecord calls through one producer sequence per device, setting SequenceNumberForOrdering to the sequence number of the previous successful write. Replay retained data with an independent analytics consumer starting at AT_TIMESTAMP for each shard.",
+          "Use device ID as the partition key. Send PutRecord requests (single-record writes) in order through one producer sequence per device, setting SequenceNumberForOrdering to the previous successful write's sequence number. Replay retained data through a separate analytics reader starting at AT_TIMESTAMP in each shard (a subdivision of the stream).",
           "Keep the facility ID, increase stream capacity, and start the new consumer at LATEST.",
           "Use a random key per record and replay after sorting on a sequence number shared globally across all shards.",
           "Keep the current key and rewind the production consumer checkpoint to share consumption between analytics and operations."
         ],
         "rationales": [
-          "Device keys distribute a formerly concentrated facility key. Serial PUTs can be explicitly ordered for the same client and key. Read each shard from its requested arrival-time position without changing production checkpoints. For exact event-time filtering, allow a buffer at the replay start and check timestamps in the payload.",
+          "Device IDs distribute writes previously concentrated on one facility key. A single producer can order writes for the same key using the previous successful write's sequence number. AT_TIMESTAMP uses arrival time in each shard without moving the production read position. To filter strictly by the device's event time, begin replay a little earlier and check the timestamp stored in each record.",
           "Adding capacity alone does not distribute one hot key. LATEST does not replay retained records from an earlier timestamp.",
           "Randomization can spread load, but it splits a device across shards. Sequence numbers describe positions within a shard, not a stream-wide order.",
           "It neither solves key concentration nor satisfies the requirement to leave production read positions unchanged."
@@ -294,10 +294,10 @@
     },
     {
       "id": "02-06",
-      "stem": "宿泊予約サービスは DynamoDB の予約状況を更新し、下流の特典サービスにイベントを送る。二つの処理を順に行うと、更新成功直後の障害でイベントが漏れ、逆順では未確定の予約が下流に届く。管理負荷が小さい仕組みで、コミットした状態に対応するイベントを復旧可能にし、発行の再試行で特典が二重に付かないようにしたい。特典サービスは DynamoDB 内で特典残高を更新する。二つ選べ。",
+      "stem": "宿泊予約サービスは DynamoDB の予約状況を更新し、その結果を特典サービスへイベントで知らせる。更新直後に処理が止まると通知が漏れ、先に通知すると未確定の予約が届く。大がかりな新しい処理基盤を運用せず、DB に確定した予約の通知を障害後にも送り直せるようにしたい。別々のイベントは異なる ID とし、同じイベントを再送するときは同じ ID を使う。特典サービスは DynamoDB で残高を更新し、同じイベントで特典を二重に付けてはいけない。要件を満たす二つの策はどれか。",
       "options": [
         "予約を更新した後に SNS へ直接発行し、どちらかが失敗したら二操作を初めからやり直す。",
-        "予約更新と一意のイベント ID を持つアウトボックス項目を同じ DynamoDB トランザクションで書く。コミットされたアウトボックスの変更だけを Streams と Lambda で配信し、失敗を再試行・監視する。",
+        "予約更新と送信予定の通知（アウトボックス項目）を一つの DynamoDB トランザクションで保存する。通知には、イベントごとに一意で、同じイベントの再送では変えない ID を付ける。確定した通知項目の変更を DynamoDB Streams と Lambda で拾って配信し、失敗を監視・再試行する。",
         "予約更新の前にイベントを発行し、更新に失敗した場合は補償イベントが必ず以後に届くと仮定する。",
         "特典サービスで、同じイベント ID が存在しないことを条件に処理済み項目を作り、特典残高の更新と同じ DynamoDB トランザクションで確定する。",
         "アウトボックス項目を複数の送信プロセスが同時に配信し、特典サービスはメッセージが届くたび残高を無条件に更新する。"
@@ -308,25 +308,25 @@
       ],
       "rationales": [
         "状態更新と発行が別処理のままなので、障害で発行抜けや重複が生じる。再試行だけでは処理済みか判定できない。",
-        "状態とイベント発行の意図を一緒に確定できる。発行成功とチェックポイント更新の間の障害などでは重複し得るため、これだけで配信を一度に限定しない。 アウトボックスは配信確認まで保持し、ストリームの保持期間を超えた障害に備えて未配信項目を照合・再送できるようにする。",
+        "予約と送信予定を同時に確定する。DynamoDB Streams は項目の変更を読み取れる記録だが、配信直後に処理が止まれば同じ通知を再送し得る。配信確認まで通知項目を残し、Streams の保持期間を超える障害でも未配信の項目を調べて再送できるようにする。",
         "予約のコミット前に下流が処理を始め得る。補償の確実な発行・順序も、この構成では保証されない。",
-        "一方だけ成功する隙間がない。並行の重複配信でも同じ ID の条件付き作成は一度だけ成功し、残高の二重更新を防ぐ。",
+        "処理済みの記録と残高更新は、両方成功するか両方反映されないかのどちらか。並行して同じイベントが届いても、同じ ID で未処理の条件を満たすのは一回だけなので、残高を二重に増やさない。",
         "冗長な送信でも受信側の副作用を冪等にしない。重複による残高加算を防げない。"
       ],
       "en": {
-        "stem": "A hotel booking service updates booking status in DynamoDB and sends an event to a downstream rewards service. If the update occurs first, a crash immediately after it can lose the event; reversing the calls can expose an uncommitted booking downstream. The design must make the event for a committed update recoverable without operating a substantial new platform, and a publisher retry must not award rewards twice. The rewards service updates balances in DynamoDB. Which TWO actions meet the requirements?",
+        "stem": "A hotel booking service updates booking status in DynamoDB and sends an event to the rewards service. If the service stops after the update, the notification can be lost; publishing first can expose an uncommitted booking. Make notifications for committed updates recoverable after a failure without operating a substantial new platform. Give distinct events distinct IDs and reuse the same ID on retries of the same event. The rewards service updates a balance in DynamoDB and must not award rewards twice for one event. Which TWO actions meet the requirements?",
         "options": [
           "Update the booking, then publish directly to SNS. If either step fails, restart both operations.",
-          "Write the booking update and an outbox item with a stable event ID in the same DynamoDB transaction. Publish only committed outbox changes with Streams and Lambda; retry and monitor failures.",
+          "Save the booking update and a pending notification (outbox item) in one DynamoDB transaction. Give the notification an ID that is unique to the event and unchanged on retries of that event. Publish committed outbox item changes using DynamoDB Streams and Lambda, and monitor and retry failures.",
           "Publish before updating the booking and assume a compensating event always arrives later if the update fails.",
           "In the rewards service, conditionally create a processed record only if the same event ID is absent, and commit it in the same DynamoDB transaction as the balance change.",
           "Have several publishing processes send each outbox item, and unconditionally update the balance on every delivery."
         ],
         "rationales": [
           "The update and publish remain separate and can lose or duplicate an event. Retrying alone does not indicate whether the event was already processed.",
-          "The state and intent to publish commit together. A failure between publishing and checkpointing can still duplicate delivery; this alone does not limit delivery to once. Retain outbox items until delivery is confirmed, and provide reconciliation and replay of unpublished items in case an outage exceeds stream retention.",
+          "The booking update and pending notification commit together. DynamoDB Streams records item changes; a failure just after publication can still cause the same notification to be sent again. Retain outbox items until delivery is confirmed, and support identifying and resending unpublished items after an outage longer than stream retention.",
           "Downstream can act before the booking commits, and reliable delivery and ordering of compensation are not guaranteed by this design.",
-          "There is no gap where only one write succeeds. Even with concurrent duplicate deliveries, conditional creation for one event ID succeeds once, preventing a second balance update.",
+          "The processed-event record and balance update either both succeed or neither takes effect. Even when duplicate deliveries happen in parallel, the condition that one ID is unprocessed succeeds once, preventing a second balance credit.",
           "Redundant publishers do not make the consumer's side effect idempotent and cannot prevent repeated balance increments."
         ]
       },
