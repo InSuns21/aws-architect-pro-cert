@@ -3183,6 +3183,55 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-27",
+      "task": "2.2",
+      "stem": "部品会社が社外公開の保守サイトを自社設備のプロキシでTLS終端している。公開ドメインと設置場所は変更できない。証明書の発行・更新はAWS Certificate Manager（ACM）で管理し、社外クライアントに私設ルート証明書は配らない。会社はDNS検証レコードを保持でき、更新済み証明書の配布は自動化したい。どの構成を採るか。",
+      "options": [
+        "ACMのエクスポート可能な公開証明書をDNSで検証し、更新時に新しい証明書を再取得してプロキシへ安全に配布する。",
+        "ACMのエクスポート不可の公開証明書をDNSで検証し、発行・更新時に秘密鍵を取得してプロキシに配布する。",
+        "現在の証明書をACMにインポートする。ACMで発行された証明書と同様に自動更新されるので、プロキシには最初に一度だけ登録する。",
+        "AWS Private CAのプライベート証明書を発行し、更新済み証明書をプロキシへ自動配布する。"
+      ],
+      "rationales": [
+        "公開の信頼を維持しながら、自社設備に証明書と秘密鍵を配置できる。ACMが更新しても自社プロキシへの再配置は別途必要で、証明書利用可能のイベントなどを配布の起点にする。",
+        "エクスポート不可として発行した証明書の秘密鍵は、更新イベントがあっても取り出せない。",
+        "外部からインポートした証明書はACMによる管理更新の対象ではない。自社設備へ登録した実体も自動で置き換わらない。",
+        "私設CAで発行した証明書は通常の社外クライアントで自動的に信頼されない。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A parts supplier terminates TLS for a public maintenance site on an on-premises proxy. The public domain and deployment location cannot change. Use AWS Certificate Manager (ACM) for issuance and renewal, without distributing a private trust root to external clients. The company can keep DNS validation records and wants to automate installing renewed certificates. Which design is appropriate?",
+        "options": [
+          "Validate an exportable ACM public certificate through DNS, and retrieve and securely deploy the new certificate to the proxy after renewal.",
+          "Validate a non-exportable ACM public certificate through DNS, and retrieve its private key for deployment at issuance and renewal.",
+          "Import the current certificate into ACM. Rely on managed renewal like an ACM-issued certificate and install it on the proxy only once.",
+          "Issue a private certificate from AWS Private CA and automatically deploy renewals to the proxy."
+        ],
+        "rationales": [
+          "This maintains public trust and lets the team install the certificate and private key on premises. ACM renewal does not reinstall the certificate on the proxy; a certificate availability event can initiate the deployment."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ACMエクスポート可能な公開証明書と更新",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/acm-exportable-certificates.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM管理更新の対象と対象外",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACMのEventBridgeイベント",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/supported-events.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
