@@ -1439,6 +1439,241 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-30",
+      "task": "2.3",
+      "stem": "AWS Organizations の組織で、各業務アカウントの承認済み EBS ボリュームを同じ基準で AWS Backup の日次バックアップ対象としたい。アカウントが業務 OU に追加されたときも、個別にバックアップ計画を作成する運用は避けたい。一方で、それぞれのアカウントに適用された設定を確認する必要がある。どの構成が適切か。",
+      "options": [
+        "業務 OU へタグポリシーを適用し、タグ名だけで保管庫とバックアップの実行時刻を定める。",
+        "管理アカウントのコンソールで一つだけ作ったローカルのバックアップ計画が、組織の全アカウントに自動で継承されるとみなす。",
+        "業務 OU に組織のバックアップポリシーを適用し、必要な役割と保管庫を各対象アカウント・リージョンに事前配備する。代表アカウントの有効ポリシーを確認する。",
+        "OU への SCP で `backup:StartBackupJob` を許可するだけで、ポリシーが各アカウントのジョブを毎日生成するとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "タグ規約は分類に有効でも、それ自体では AWS Backup のジョブを構成しない。",
+        "ローカル計画は組織ポリシーではないため、OU に追加されたアカウントへ継承されない。",
+        "継承規則で有効ポリシーが作られるが、利用する IAM ロールや保管庫の準備は別に必要。アカウントごとに実際の設定を確認できる。",
+        "SCP は権限の上限を定めるもので、ジョブのスケジュールは定義しない。"
+      ],
+      "en": {
+        "stem": "An AWS Organizations organization wants the same AWS Backup daily backup standard for approved EBS volumes across workload accounts. Avoid creating separate plans manually when an account joins the workload OU. The team also needs to verify settings applied to each account. Which design is appropriate?",
+        "options": [
+          "Attach a tag policy to the workload OU and define vaults and backup schedules through tagging alone.",
+          "Create one local backup plan in the management account and assume every organization account automatically inherits it.",
+          "Attach an Organizations backup policy to the workload OU, pre-provision required roles and vaults in targeted accounts and Regions, and inspect effective policies in representative accounts.",
+          "Permit backup:StartBackupJob in an SCP on the OU and assume it creates daily backup jobs in each account."
+        ],
+        "rationales": [
+          "Tag conventions assist resource classification but do not configure AWS Backup jobs by themselves.",
+          "A local plan is not an Organizations policy and will not be inherited by accounts joining the OU.",
+          "Inheritance yields effective policies, but referenced roles and vaults must exist. Inspecting effective policies confirms actual account settings.",
+          "An SCP defines a permission boundary; it does not schedule jobs."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Organizations のバックアップポリシー",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "バックアップポリシーの設定項目",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup_syntax.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-31",
+      "task": "2.3",
+      "stem": "管理アカウントを持つ企業が、アプリケーション用 OU の IAM 管理者にも、例外なしである禁止 API を使わせたくない。メンバーアカウントのルートユーザーも制限したいが、管理アカウントで組織運用に使うロールには影響させない。独自のアプリケーションロールが発行する要求のみを対象とし、サービスリンクロールは対象外でよい。適切なのはどれか。",
+      "options": [
+        "各管理者にアクセス許可ポリシーで禁止 API の許可を追加し、監査ログでのみ検知する。",
+        "禁止 API を明示的に拒否する SCP を対象 OU に付け、試験用アカウントで効果を確認する。",
+        "対象メンバーの SCP に禁止 API の許可だけを書き、管理アカウントではフルアクセスを無効にする。",
+        "管理アカウントの一つの管理者ロールに権限境界を付ければ、全メンバーのルートにも自動的に適用される。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "事後検知は実行を拒否しない。",
+        "メンバーの主体には管理者権限があっても既定の SCP 上限が適用される。メンバーのルートも対象で、管理アカウントとサービスリンクロールには適用されない。",
+        "対象 API を許す記述は拒否ではない。また SCP は管理アカウントに効かない。",
+        "権限境界は指定した IAM 主体を制限するだけで、メンバールートに伝播しない。"
+      ],
+      "en": {
+        "stem": "A company wants to prohibit a specific API even for IAM administrators in application OUs. Member account root users must be restricted, but roles in the management account responsible for organization operations must remain unaffected. The policy only needs to cover ordinary application role requests, not service-linked roles. Which design is appropriate?",
+        "options": [
+          "Add the prohibited API to each administrator's identity permissions and detect use only in audit logs.",
+          "Attach an SCP explicitly denying the API to the target OU and test its effect in a test account.",
+          "Write only an allow for the prohibited API in member SCPs and disable full access in the management account.",
+          "Apply a permissions boundary to one management-account administrator role and assume it automatically applies to member roots."
+        ],
+        "rationales": [
+          "After-the-fact monitoring does not deny calls.",
+          "Member principals remain subject to the SCP ceiling despite administrator grants. Member root is covered, while management-account principals and service-linked roles are not affected.",
+          "An allow is not a prohibition, and SCPs do not affect the management account.",
+          "An IAM boundary constrains the entity to which it is applied; it does not propagate to member root users."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Organizations の SCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations の用語と概念",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-32",
+      "task": "2.4",
+      "stem": "病院が委託先から受けたファイルを承認済み Amazon S3 バケットに保存している。監査部門は30日ごとに、指定バケットの特定接頭辞にある対応形式のファイルから、一般的な個人情報に加えて、既知の書式を持つ病院固有の患者番号を検出する必要がある。少数のランダム調査ではなく、この範囲の対象を全て調査する構成はどれか。",
+      "options": [
+        "S3 サーバーアクセスログをレビューし、ファイルの本文から患者番号を探す。",
+        "Macie の自動検出で選ばれたサンプルの結果だけを使い、指定接頭辞内の全件を確認したとみなす。",
+        "バケットに SSE-KMS を有効にし、暗号化済みなら機密データが含まれないと判定する。",
+        "Amazon Macie の定期的な機密データ検出ジョブを使い、指定接頭辞を対象にサンプリング率100%を設定する。管理された識別子に加えて患者番号のカスタム識別子を選択する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "アクセスログは操作記録で、オブジェクト本文の検査を提供しない。",
+        "自動検出によるサンプリングは範囲内の全件を確認した証明ではない。",
+        "暗号化は保護手段であり、ファイル内容を分類しない。",
+        "ジョブの範囲・割合・識別子を指定して、対応形式およびアクセス可能な対象を継続して調査できる。検出結果の扱いは別に設計する。"
+      ],
+      "en": {
+        "stem": "A hospital stores files received from suppliers in approved Amazon S3 buckets. Every 30 days, auditors must check supported files in specified bucket prefixes for common personal information and a hospital-specific patient identifier with a known format. Inspect all eligible objects in scope, not a small random sample. Which design is appropriate?",
+        "options": [
+          "Review S3 server access logs to find patient numbers in file contents.",
+          "Use only the objects sampled by automated Macie discovery and treat them as evidence of complete coverage of the prefixes.",
+          "Enable SSE-KMS on the bucket and assume encrypted objects contain no sensitive data.",
+          "Run recurring Amazon Macie sensitive data discovery jobs for the selected prefixes with a 100% sampling depth. Use managed identifiers and a custom identifier for the patient number."
+        ],
+        "rationales": [
+          "Access logs record operations, not object content classification.",
+          "Samples from automated discovery do not establish that every in-scope object was inspected.",
+          "Encryption protects data but does not classify contents.",
+          "Discovery jobs can target the scope, share, and identifiers for supported and accessible objects. Design handling of findings separately."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Macie 検出ジョブの作成",
+          "url": "https://docs.aws.amazon.com/macie/latest/user/discovery-jobs-create.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Macie 自動検出の仕組み",
+          "url": "https://docs.aws.amazon.com/macie/latest/user/discovery-asdd-how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-33",
+      "task": "2.4",
+      "stem": "証券会社は既に CloudTrail のログファイルを Amazon S3 に配信している。今後の調査では、保管されたログファイルが配信後に変更または欠落していないかを、AWSが発行する検証情報を基に確認する必要がある。保持するだけでなく検証を定期的に行う。適切な方法はどれか。",
+      "options": [
+        "CloudTrail のログファイル整合性検証を有効にし、配信された署名済みダイジェストを使って、定期的にログの検証を実行する。",
+        "CloudWatch のログ保持期間だけを長くし、それを S3 ログの署名済みダイジェストの代わりにする。",
+        "CloudTrail のコンソールのイベント履歴を見れば、S3 内のログが配信後に変更されていないことが分かる。",
+        "S3 のサーバー側の暗号化だけを有効にすれば、既に配信した CloudTrail ログにも署名済みダイジェストが遡って作られる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "有効化されると整合性を確認するためのダイジェストを配信する。ダイジェストの保管と検証コマンド等の実行を別途行う。",
+        "保持期間の設定で、対象S3ファイルの変更有無を検証する証拠にはならない。",
+        "履歴の閲覧は、配信されたログの存在や保存後の改変に関する署名検証ではない。",
+        "暗号化で CloudTrail のダイジェストは生成されず、整合性検証を有効にする前のファイルへ遡及して生成する仕組みでもない。"
+      ],
+      "en": {
+        "stem": "A securities company already delivers CloudTrail log files to Amazon S3. Future investigations must determine if delivered files were changed or are missing using AWS-provided verification information. Keeping the files alone is insufficient: verification must run on a schedule. Which approach meets the requirements?",
+        "options": [
+          "Enable CloudTrail log file integrity validation and run regular verification using delivered signed digest files.",
+          "Extend CloudWatch Logs retention and treat that as a substitute for signed S3 log digests.",
+          "Use CloudTrail event history in the console as proof that logs stored in S3 have not changed since delivery.",
+          "Enable only S3 server-side encryption and assume it generates signed digests retroactively for logs already delivered."
+        ],
+        "rationales": [
+          "Enabling the feature delivers verification digests. Retaining them and actually running validation remain separate steps.",
+          "Retention settings cannot verify modifications to the target S3 files.",
+          "Browsing event history does not verify the existence or post-delivery integrity of the stored files.",
+          "Encryption does not generate CloudTrail digests; enabling log validation does not create them retroactively."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudTrail の整合性検証の有効化",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-enabling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail CLI 検証",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-cli.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-34",
+      "task": "2.4",
+      "stem": "大学のデータ保管用アカウントは一つの S3 汎用バケットを所有している。別アカウントの研究プロジェクトは、自分の VPC から承認済み接頭辞だけを読む。個別の S3 アクセスポイントを研究側が管理する一方、バケットの所有権と承認の最終権限は保管側に残す。また、研究者に直接バケット全体を許可しない。どの設計が適切か。",
+      "options": [
+        "研究側でアクセスポイントポリシーを作成するだけで、外部アカウントのバケットに書き込む権限も得られると見なす。",
+        "バケットポリシーで研究アカウントの全主体に全プレフィックスの読み取りを許可し、配布する URL だけを限定する。",
+        "研究側に指定 VPC のネットワーク起点を持つクロスアカウント S3 アクセスポイントを作る。保管側のバケットポリシーでそのアクセスを承認し、アクセスポイントと IAM の許可を読み取りと対象接頭辞へ絞る。",
+        "公開ネットワーク起点で作成したアクセスポイントを、後から設定変更だけで指定 VPC 起点へ切り替える。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "アクセスポイントポリシーだけではバケット所有者の承認を代替できない。",
+        "知られている URL の範囲は認可にならず、広い許可を残せば他のオブジェクトにもアクセスできる。",
+        "他アカウントのバケットを参照するアクセスポイントでも、バケット所有側の承認は必要。VPC 起点と許可対象の絞り込みで接続経路と読み取り範囲を分けて制御する。",
+        "ネットワーク起点は作成後に変更できない。必要な起点で作成する。"
+      ],
+      "en": {
+        "stem": "A university's data-storage account owns one S3 general purpose bucket. A research project in another account must read only approved prefixes from its own VPC. The research team administers its own S3 access point, while the storage account retains bucket ownership and ultimate authorization. Do not grant researchers direct whole-bucket access. Which design is appropriate?",
+        "options": [
+          "Create only an access point policy in the research account and assume this also provides write permissions on the cross-account bucket.",
+          "Grant all principals in the research account read permissions to all prefixes in the bucket policy and only distribute limited URLs.",
+          "Create a cross-account S3 access point in the research account with the designated VPC network origin. Authorize that access in the storage account's bucket policy and scope the access point and IAM permissions to read and the approved prefix.",
+          "Create an internet-origin access point and change its configuration in place to the designated VPC origin later."
+        ],
+        "rationales": [
+          "The access point policy alone cannot substitute for bucket owner authorization.",
+          "URL distribution is not authorization. Broad grants leave other objects readable.",
+          "Cross-account access points still require authorization by the bucket owner. VPC origin and scoped permissions separately restrict the network path and readable data.",
+          "The network origin cannot be changed after creation; create the access point with the desired origin."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 アクセスポイントポリシー",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 アクセスポイント制約",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-restrictions-limitations-naming-rules.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
