@@ -1,0 +1,110 @@
+{
+  "id": "A",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "A-01",
+      "task": "1.1",
+      "stem": "洋上設備の保守会社は、AWS Batch で検査画像を処理し、その結果を当直の検査員が承認してから台帳に登録する。画像処理は20〜45分、承認は最長3日かかる。既存の社内ポータルは承認時に同じ AWS アカウントの承認用 API を呼び出せる。承認画面を閉じても処理を保持し、期限切れなら台帳に登録せず、各段階の実行履歴を AWS の API で確認したい。独自に進行状況を保存したり、定期的に確認したりする仕組みを最小限にするには、どの構成が最も適切か。",
+      "options": [
+        "Step Functions Standard から AWS Batch に処理開始のリクエストを送り、その応答を受け取ったら検査員の承認を待つ。",
+        "Step Functions Standard で AWS Batch のジョブ完了を待ち、承認依頼に処理を再開するための識別子を渡す。承認用 API から識別子を返し、承認待ちに期限を設ける。",
+        "Step Functions Express で AWS Batch のジョブ完了と承認を一つの実行で待つ。承認用 API から処理を再開するための識別子を返す。",
+        "Step Functions Standard で AWS Batch のジョブ完了を待つ。承認用 API への通常のリクエストに対する受付応答を受け取ったら、承認済みとして台帳に登録する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "通常のリクエスト・レスポンス統合が待つのは、ジョブ開始 API の応答まで。ジョブの完了を待たないため、処理結果を見て承認する順序を保証できない。",
+        "Standard は長時間の処理と実行履歴に対応する。AWS Batch の .sync 統合がジョブの完了を待ち、承認段階ではタスクトークン（待機中の処理を特定する識別子）を返してから先へ進める。期限切れを台帳登録とは別の経路に分ければ、未承認での登録を防げる。",
+        "Express は1回の実行が最長5分で、ジョブ完了を待つ .sync とタスクトークンによる待機に非対応。このケースでは画像処理だけでも実行時間を超える。",
+        "AWS Batch の完了までは待てるが、API が依頼を受け付けた応答と検査員が後から承認した事実は別。受付応答だけで登録すると承認前に処理が進む。"
+      ],
+      "en": {
+        "stem": "An offshore maintenance company processes inspection images with AWS Batch. An inspector on duty must approve the results before they are recorded in a register. Image processing takes 20–45 minutes, and approval can take up to three days. The existing internal portal can call an approval API in the same AWS account when the inspector approves. Work must survive closing the approval page, expired requests must not be recorded, and the company must be able to inspect the history of each step through an AWS API. Which design minimizes custom state storage and polling?",
+        "options": [
+          "Use Step Functions Standard to submit the AWS Batch job, then wait for the inspector's approval once the submission responds.",
+          "Use Step Functions Standard to wait for the AWS Batch job to complete, and pass an identifier for resuming the workflow with the approval request. Return the identifier from the approval API, and set a timeout for the approval step.",
+          "Use one Step Functions Express execution to wait for the AWS Batch job to complete and for the approval. Return an identifier from the approval API to resume the workflow.",
+          "Use Step Functions Standard to wait for the AWS Batch job to complete. Send an ordinary request to the approval API and record the results as approved as soon as the API acknowledges it."
+        ],
+        "rationales": [
+          "The request-response integration waits for the job submission API response, not for job completion. It does not enforce completion before approval of the results.",
+          "Standard supports long-running execution and execution history. The AWS Batch .sync integration waits for completion, and approval can wait for a task token, an identifier for the pending step, to be returned. A separate timeout route prevents recording an unapproved result.",
+          "Express executions last at most five minutes and support neither .sync job completion nor waiting for a task token. Image processing alone exceeds the runtime limit.",
+          "This waits for AWS Batch but conflates acknowledgment that an approval request was received with the inspector's eventual approval. Recording on acknowledgment permits unapproved results to proceed."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Choosing workflow type",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Service integration patterns",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-02",
+      "task": "1.1",
+      "stem": "建材メーカーは、同じ内容を多くの利用者に配る図面 PDF を Amazon CloudFront で配信する。キャッシュにない PDF は Amazon S3 から取得する。利用者が S3 に直接アクセスして配信の制御を回避できないようにし、S3 のパブリックアクセスブロックと、AWS KMS のカスタマー管理キーによる暗号化を維持する。認証を付ける独自の中継サーバーは運用しない。この条件を満たす変更を二つ選べ。",
+      "options": [
+        "通常の S3 バケットのエンドポイントを配信元にして、CloudFront のオリジンアクセスコントロール（OAC）で S3 向けのリクエストに常に署名する。",
+        "S3 のウェブサイト用エンドポイントを配信元にして、CloudFront の OAC で S3 向けのリクエストに常に署名する。",
+        "S3 バケットポリシーで該当する CloudFront ディストリビューションからの読み取りを許可し、KMS キーポリシーでもそのディストリビューションに必要な復号を許可する。",
+        "CloudFront の利用者向け署名付き URL を設定し、OAC を使わずに S3 バケットの読み取りを匿名利用者に許可する。",
+        "S3 バケットポリシーで該当する CloudFront ディストリビューションからの読み取りを許可し、KMS キーポリシーは管理者以外に復号を許可しないままにする。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "通常の S3 バケット配信元では OAC が使える。常に署名すると CloudFront から S3 への通信は HTTPS になり、S3 は署名付きのリクエストを評価できる。",
+        "S3 のウェブサイト用エンドポイントは CloudFront ではカスタム配信元として設定する必要があり、OAC には対応しない。",
+        "PDF の取得には S3 のオブジェクト読み取りと KMS の復号が必要。両方の許可を対象ディストリビューションに絞り、バケットの一般公開は不要。",
+        "署名付き URL は利用者から CloudFront へのアクセスを制御する機能で、CloudFront から S3 への認証の代わりにはならない。匿名読み取りは直接アクセスを防ぐ要件にも反する。",
+        "バケットポリシーだけで KMS の復号は許可されない。CloudFront が対象キーを使って復号できないと、キャッシュにない PDF を取得できない。"
+      ],
+      "en": {
+        "stem": "A building materials manufacturer uses Amazon CloudFront to distribute identical drawing PDFs to many users. CloudFront retrieves uncached PDFs from Amazon S3. Users must not be able to bypass the distribution by accessing S3 directly. S3 Block Public Access and encryption with an AWS KMS customer managed key must remain enabled. The company will not operate a custom authentication proxy. Which TWO changes meet these requirements?",
+        "options": [
+          "Use the regular S3 bucket endpoint as the origin and configure CloudFront origin access control (OAC) to always sign requests to S3.",
+          "Use the S3 website endpoint as the origin and configure CloudFront OAC to always sign requests to S3.",
+          "Allow the specified CloudFront distribution to read objects in the S3 bucket policy and allow the required decrypt access for that distribution in the KMS key policy.",
+          "Configure CloudFront signed URLs for viewers and allow anonymous reads on the S3 bucket without OAC.",
+          "Allow the specified CloudFront distribution to read objects in the S3 bucket policy but continue to allow only administrators to decrypt in the KMS key policy."
+        ],
+        "rationales": [
+          "OAC supports a regular S3 bucket origin. Always signing requests also uses HTTPS between CloudFront and S3, and lets S3 evaluate the signed request.",
+          "A website endpoint must be configured as a custom origin and does not support OAC.",
+          "Retrieving the PDFs requires both permission to read the S3 objects and permission to decrypt with KMS. Both grants can be restricted to the specified distribution without making the bucket public.",
+          "Viewer signed URLs control access to CloudFront, not authentication from CloudFront to S3. Anonymous reads would also violate the direct-access restriction.",
+          "The bucket policy does not grant permission to decrypt with KMS. Without that permission CloudFront cannot retrieve an uncached PDF."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront — Restrict access to an S3 origin",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
