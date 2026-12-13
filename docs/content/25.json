@@ -1,0 +1,571 @@
+{
+  "id": "25",
+  "status": "complete",
+  "summary": "利用者への影響を測り、検出・通知・調査・保管を分けます。生存信号の欠損、複数アカウント、分散トレース、ログ検索、利用者品質、AI推論の六つを設計します。",
+  "sections": [
+    {
+      "title": "1. CloudWatchアラームと欠損データ",
+      "body": "メトリクスは時間に沿った数値です。CloudWatchのメトリクスアラームは、一定期間ごとの値をしきい値と照合します。例えば5期間のうち3期間が違反なら通知する、という条件を設定できます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "欠損の設定",
+              "選ぶ意味"
+            ],
+            [
+              "breaching：違反として扱う",
+              "定期的な生存信号が来ないこと自体が異常。ただし監視経路の故障でも起こる。"
+            ],
+            [
+              "notBreaching：正常として扱う",
+              "エラー発生時だけ送る指標の空白を異常にしない。無通信と正常を区別したければ独立した生存信号が必要。"
+            ],
+            [
+              "ignore：現在の状態を維持",
+              "不足時に以前の状態を保つ。放置すると実際の回復を表示しない場合がある。"
+            ],
+            [
+              "missing：欠損として扱う",
+              "評価範囲がすべて欠損ならINSUFFICIENT_DATAになる。欠損をゼロと見なさない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "毎分稼働信号を送る受注処理",
+          "items": [
+            "業務上の異常を「信号の消失」と定義し、通知先をAmazon SNSの当番向けトピックに設定する。処理の停止とメトリクス送信の失敗は個別に診断する。",
+            "まれに出る処理エラーだけの系列は別アラームにし、エラー無しの時間帯を違反と見なさない。",
+            "チケットで調査を割り当てる組織ではSystems Manager OpsCenterのOpsItem作成も検討し、利用できるアクションと権限を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "欠損データは常に補われるわけではない",
+          "text": "CloudWatchは設定期間数より多い点を取得することがあり、実測値が十分なら欠損設定を使いません。設定時には送信停止、遅配と回復をそれぞれ試します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "生存メトリクス＋欠損を違反",
+          "毎分送信が前提",
+          "テレメトリ経路の故障も鳴る",
+          "通知重複の整理",
+          "不定期実行が正常な処理"
+        ],
+        [
+          "エラーメトリクス＋欠損を非違反",
+          "エラー時だけ値が出る",
+          "値ゼロと送信停止は区別できない",
+          "補助の生存信号を検討",
+          "データの消失が要件違反"
+        ]
+      ]
+    },
+    {
+      "title": "2. 複数アカウントの監視とログ複製",
+      "body": "アカウントは権限や請求を分ける単位、リージョンは資源のある地域です。監視アカウントに表示するだけの要件と、監査アカウントにログ実体を保管する要件を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "仕組み",
+              "共有または複製する対象"
+            ],
+            [
+              "OAMによるクロスアカウント監視",
+              "同一リージョンで、監視側の受け口（sink）と発生元側の共有設定（link）を使う。選択されたログ、メトリクス、トレースなどを参照する。保管主体は移らない。"
+            ],
+            [
+              "CloudWatch Logsのクロスアカウントサブスクリプション",
+              "フィルターに合う新着イベントを、宛先ポリシーで許可した送信元から論理宛先へ配送する。送信元ロググループと論理宛先は同一リージョン。"
+            ],
+            [
+              "CloudWatch Logsの中央集約",
+              "AWS Organizations内でルールを設定し、ログデータを別アカウント・リージョンのCloudWatch Logsへ複製する。S3へ保管する処理とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "運用チームの調査と監査部門の長期保管を分ける",
+          "items": [
+            "障害対応用には監視アカウントでOAMを構成し、送信元リンクとIAMで共有範囲を限定する。",
+            "監査で実体の別保管が必要なら、対象ログをクロスアカウント宛先からFirehoseを通して監査アカウントのAmazon S3へ送る。既存の履歴データの移行は別に計画する。",
+            "宛先ポリシー、配送失敗と再試行、暗号鍵、保管期間、データ所在地を確認する。中央CloudWatch Logs上でも検索する要件なら組織の中央集約ルールを比較する。 例えば直近をS3の即時参照可能なクラスに置き、長期分はライフサイクルでS3 Glacier Flexible Retrievalなどへ移す。復元時間、最低保管期間、取り出し費用を監査要件と照合する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "クロスアカウントの表示とコピーは違う",
+          "text": "OAMだけでは監査アカウントに保管用コピーを作れません。逆に、保管の必要がないログまで複製すると、保管・転送・機密管理の負担が増えます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "OAM",
+          "同一リージョンの横断調査",
+          "送信元の保持と共有に依存",
+          "sink・linkの運用",
+          "監査側に実体を独立保管"
+        ],
+        [
+          "サブスクリプション＋Firehose/S3",
+          "新着の監査ログを別管理",
+          "フィルター、宛先権限、履歴移行は別",
+          "配送・保管・暗号管理",
+          "閲覧共有だけで十分"
+        ],
+        [
+          "CloudWatch Logs中央集約",
+          "組織内の複数地域で中央検索",
+          "組織とルール、データ所在地",
+          "中央取込・保持と規則管理",
+          "保管の出口がS3だけ"
+        ]
+      ]
+    },
+    {
+      "title": "3. X-RayとOpenTelemetryによる分散トレース",
+      "body": "トレースは一つの処理要求が通った経路、スパンは特定の処理区間です。トレースの文脈を呼び先へ引き継ぐと、別々の計測結果を同じ要求にひも付けられます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "用語",
+              "役割"
+            ],
+            [
+              "OpenTelemetry",
+              "メトリクス、ログ、トレースなどを収集・転送するための公開仕様と実装。AWS Distro for OpenTelemetry（ADOT）はAWS向けの配布物。"
+            ],
+            [
+              "トレース文脈",
+              "計測をつなぐ識別情報で、HTTPならW3C Trace Contextのtraceparentなどで渡す。プロセスやキューを挟む場合は受け渡しを検証する。"
+            ],
+            [
+              "CollectorとX-Ray",
+              "Collectorは計測結果を受け取り、選別・転送する。X-Rayでは届いたトレースを解析できる。"
+            ],
+            [
+              "サンプリング",
+              "一部の要求を残す仕組み。費用と負荷を下げる一方、まれな失敗が抜ける可能性がある。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "注文APIの一部だけが遅い",
+          "items": [
+            "入口と在庫サービスを計測し、トレース識別子を下流へ伝える。各スパンの時刻・状態・サービス名を見て待ちを特定する。",
+            "Collectorで転送し、実行ロールにX-Rayへ書き込むのに必要な権限だけを付与する。送信失敗・破棄数や機密値の混入を検査する。",
+            "既存SDKと併存する期間は、引き回す形式とサンプリング方針を決め、正常時・失敗時の経路が切れないことを確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "移行対象は旧SDKとデーモン",
+          "text": "AWS公式タイムラインでは2026年2月25日からX-Ray SDKとデーモンがメンテナンスモードです。X-Rayの解析サービス自体が終了するという意味ではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "OpenTelemetry＋X-Ray",
+          "要求単位の待ち時間と障害箇所を追う",
+          "計測と文脈の伝達が必要",
+          "送信権限、抽出率、保管費用",
+          "システム全体の件数だけで十分"
+        ],
+        [
+          "メトリクスと構造化ログ",
+          "件数の傾向と既知の要求IDを追う",
+          "親子の計測が無ければ因果関係が弱い",
+          "ログ量、検索費用",
+          "呼び先ごとの時間を正確に比べる"
+        ]
+      ]
+    },
+    {
+      "title": "4. CloudWatch Logs Insightsとログ費用",
+      "body": "ログは個々の出来事の記録です。CloudWatch Logsのロググループは主に設定や保持の単位で、Logs Insightsはその中から条件に合うイベントを検索・集計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "比較点",
+              "実務で見ること"
+            ],
+            [
+              "取込・保存・検索",
+              "取込量、保持量、クエリの読み取り量は別々の費用要因。保持日数を短くしても同じ検索範囲なら読み取り量が必ず減るわけではない。"
+            ],
+            [
+              "JSONとフィールド索引",
+              "requestIdのようなフィールド名を統一し、Standardクラスの対象フィールドを索引化する。カスタム索引は作成後の取込に適用し、該当イベントの索引は取込から30日。"
+            ],
+            [
+              "等号検索とfilterIndex",
+              "等号やINの条件は索引を活用できる。filterIndexは索引のあるグループ・イベントに探索を限定するため、索引外も含める調査には使い分ける。正規表現の検索が自動で速くなるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "障害担当が既知のrequestIdを検索し、監査は原本を残す",
+          "items": [
+            "調査対象の時刻とロググループから絞り、同一のrequestIdフィールドをJSONで出力する。",
+            "十分な適用範囲を確かめたうえで索引と等号検索を使う。索引が無い古いデータや別名のフィールドを検索するときは通常のfilterに戻す。",
+            "保存は保持要件に従う。監査対象を捨てたり抽出率を下げたりするより、検索条件と取込内容の過剰な重複を先に見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "表示件数と読み取り量は違う",
+          "text": "取得件数を少なく指定するだけでは、読み取った量を抑えたことになりません。検索統計とログ費用の内訳で改善を検証します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "時間範囲・対象グループを制限",
+          "障害時刻と対象系統が分かる",
+          "範囲外の原因は見えない",
+          "出力を捨てず読み取りを減らす",
+          "時刻と系統の両方が不明"
+        ],
+        [
+          "フィールド索引＋等号",
+          "同じIDを反復検索",
+          "索引前・対象外を別扱い",
+          "索引の管理と読み取り削減",
+          "非構造化全文・正規表現"
+        ],
+        [
+          "ログ保持・S3別保管",
+          "長期保存要件に階層を分ける",
+          "元の検索体験は維持されない",
+          "取込・保存・取得を別試算",
+          "即時に全履歴を同じ方法で検索"
+        ]
+      ]
+    },
+    {
+      "title": "5. SLI・SLOとエラーバジェット",
+      "body": "SLIは利用者が受けたサービス品質の指標、SLOは一定期間に満たす目標値です。許容できる失敗の残り（エラーバジェット）を測ると、インフラ使用率とは別に、利用者への影響で判断できます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "用語",
+              "注文APIの例"
+            ],
+            [
+              "SLI：サービスレベル指標",
+              "対象リクエストのうち、成功しつつ500ms以内に応答した割合。分母と除外条件を決める。"
+            ],
+            [
+              "SLO：サービスレベル目標",
+              "30日間で99.9%以上を良好とする。10万件なら不良は100件まで。契約の補償条件を定めたSLAと区別する。"
+            ],
+            [
+              "消費速度（burn rate）",
+              "観測した不良率を許容不良率で割る。短い窓で不良率2%なら、許容0.1%の例では20倍。期間中に失敗が均等に起きるという意味ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "注文APIを利用者への影響で通知する",
+          "items": [
+            "入口で遅延と成功条件を計測し、利用者が再試行前に失敗した場合の扱いと監視対象を決める。適切な計測が無い場合はアプリ側で良・不良を数える。",
+            "CloudWatch Application SignalsのSLOと消費速度の指標を検討する。短い窓で急変を検出し、長めの窓でも増悪している場合に当番を呼ぶ。重症度に応じて別の通知ルールを持つ。",
+            "CloudWatchアラームからSNSで担当へ連絡する。CPUは拡張・根本原因調査に、利用者品質はページ通知に使う。低トラフィック時やデータ欠損時の挙動も決める。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "平均値だけでは遅い利用者を見落とす",
+          "text": "成功率と平均応答時間を個別に見るだけでは、成功し、かつ時間内である要求の割合を得られません。要件に合わせて計測し、実データで検証します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SLO＋消費速度",
+          "利用者影響が継続する前に通知",
+          "測定境界と十分な分母が必要",
+          "複数期間の閾値と通知先を保守",
+          "契約可否だけを判定する要件"
+        ],
+        [
+          "固定閾値アラーム",
+          "上限超過を絶対値で拾う",
+          "期間全体の失敗予算には連動しない",
+          "少数指標なら運用が容易",
+          "失敗の持続性も同時に問う"
+        ]
+      ]
+    },
+    {
+      "title": "6. AI推論の監視と異常検出",
+      "body": "推論は入力を使って学習済みモデルから結果を得る処理です。利用量・速度・拒否を示す運用指標と、回答内容が目的に合うかを示す品質指標は違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語・仕組みの整理",
+          "rows": [
+            [
+              "対象",
+              "CloudWatchで見る指標と制約"
+            ],
+            [
+              "利用量と遅延",
+              "Amazon Bedrockの対応ランタイム操作ではInvocationsとInvocationLatencyを使う。呼び出し経路やモデルで利用できるディメンションを確認する。"
+            ],
+            [
+              "制限と費用の手掛かり",
+              "InvocationThrottlesは制限による拒否の検出に使う。入力・出力トークン消費も見るが、料金はモデル・処理形態の単価と請求データで確かめる。 bedrock-runtimeではスロットルがInvocationsに含まれず、ModelId不明のエラーはモデル別集計から漏れる場合がある。"
+            ],
+            [
+              "予測帯と固定しきい値",
+              "CloudWatch異常検出は履歴に基づく正常帯で日・週の周期を扱える。業務上守るべき遅延や失敗率には固定しきい値を併用する。"
+            ],
+            [
+              "内容の品質",
+              "精度や回答の妥当性は稼働メトリクスからは分からない。機密を扱える評価経路を別途用意する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "平日だけ負荷が高い社内AIで、入力を保存しない",
+          "items": [
+            "Bedrockの呼び出し数・遅延・制限回数を、利用経路やモデル別に確認する。メトリクスを見るためだけにモデル呼び出しログを有効にしない。",
+            "曜日に応じる正常帯からの変化を検出し、利用者が越えてはならない遅延や失敗率は別アラームにする。新機能配備等の分布変化時は検知を確認する。",
+            "制限が疑わしければ容量・割当・再試行を点検する。内容の劣化には評価用入力と合意した品質基準を使い、実入力や回答を無断で集めない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "SAP-C03では推論の監視と利用者品質まで扱う",
+          "text": "旧版の一般的なCPU・エラー率の監視だけでは、トークン、制限、AI出力の評価や機密データの保護を説明できません。検知は原因や品質劣化の証明ではありません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "運用メトリクス＋異常検出",
+          "季節性がある推論利用量",
+          "十分な履歴と適切な粒度が必要",
+          "標準計測中心で入力保存不要",
+          "内容の品質判定をしたい"
+        ],
+        [
+          "固定値と独立した品質評価",
+          "絶対的な閾値とモデル品質を守る",
+          "品質評価データの管理が必要",
+          "監視、再評価、モデル比較を分離",
+          "量の自然変動だけを拾いたい"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/25/observability-archive.svg",
+      "alt": "発生元のCloudWatchから監視アカウントへOAMで参照を共有する。別経路ではCloudWatch Logs新着イベントを論理宛先、Firehose、監査S3の順に配送する。",
+      "caption": "上は保管場所を変えない監視共有、下は新着ログの保管コピーです。送信元ロググループと論理宛先は同一リージョンに置きます。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/25/distributed-tracing.svg",
+      "alt": "注文APIが在庫APIにtraceparentを伝え、両APIが生成したスパンをADOT Collectorへ送る。CollectorからX-Rayに転送し、要求の経路を解析する。",
+      "caption": "API間のトレース文脈の伝達と、計測結果をCollectorへ送る経路は別です。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatchアラームの欠損データ",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatchアラームのアクション",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Systems Manager OpsItemの作成",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/OpsCenter-create-OpsItems-from-CloudWatch-Alarms.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatchのクロスアカウント監視",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Logsサブスクリプション",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "アカウントをまたぐFirehose配送",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Logsの中央集約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "S3ストレージクラス",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "X-RayからOpenTelemetryへの移行",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "X-Ray SDKとデーモンのタイムライン",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Logs Insightsのクエリ構文",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Logsのフィールド索引",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs-Field-Indexing.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "filterの索引利用",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-Filter.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Amazon CloudWatch料金",
+      "url": "https://aws.amazon.com/cloudwatch/pricing/",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch Application SignalsのSLO",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch SLOの消費速度",
+      "url": "https://docs.aws.amazon.com/applicationsignals/latest/APIReference/API_BurnRateConfiguration.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Amazon Bedrock推論メトリクス",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "Amazon Bedrockモデル呼び出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "CloudWatch異常検出",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "5.3"
+    }
+  ]
+}
