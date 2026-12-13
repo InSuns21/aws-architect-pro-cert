@@ -2337,6 +2337,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-70",
+      "task": "5.1",
+      "stem": "映像変換用のEC2群は日中に増減する。運用者はCloudWatchに送る同じ名前空間のCPUメトリクスを、リソースタグで本番群だけに絞りたい。1台でもしきい値を超えれば通知し、すでに別の1台が超えてアラーム全体がALARMのままでも、新たに超えたインスタンスを識別して通知する。対象は同一アカウント・リージョンにあり、対象台数はアラームで扱える範囲に収まる。個別アラームの増減を管理せずに実現するにはどうするか。",
+      "options": [
+        "Metrics Insightsでタグを絞り、全台のCPUを平均する。アラーム全体の状態変化を受け取る。",
+        "Metrics Insightsでタグを絞り、全台のCPUの最大値を返す。アラーム全体の状態変化を受け取る。",
+        "Metrics Insightsでタグを絞り、インスタンス別に集約する。各時系列の判定状態の変化を受け取る。",
+        "Metrics Insightsでタグを絞り、インスタンス別に集約する。アラーム全体の状態変化だけを受け取る。"
+      ],
+      "rationales": [
+        "群の平均は1台のしきい値超過を隠す場合があり、インスタンスも識別できない。",
+        "最大値は群に1台以上の超過があるかを判定できるが、新たに違反したインスタンスと、その時系列の状態変化は別々に得られない。",
+        "CloudWatchのリソースタグ連携を有効にして絞り、InstanceIdでGROUP BYしORDER BYする。各インスタンスの時系列を個別判定し、EventBridgeで該当時系列（contributor）の状態変更を受け取る。",
+        "時系列ごとの集計はできるが、新たな違反がアラーム全体の状態を変えなければ全体の状態変化通知は発生しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "en": {
+        "stem": "An EC2 fleet for video conversion scales throughout the day. Operators want to filter its CPU metrics in a common CloudWatch namespace by a resource tag to include only production. Notify when any instance breaches the threshold. Identify and notify on each newly breaching instance even if another instance has already crossed the threshold and the overall alarm remains in ALARM. The fleet is in one account and Region and is within the alarm’s capacity. How can the team do this without managing membership for individual alarms?",
+        "options": [
+          "Filter by tag with Metrics Insights and average CPU across the fleet. Consume overall alarm state changes.",
+          "Filter by tag with Metrics Insights and return maximum CPU across the fleet. Consume overall alarm state changes.",
+          "Filter by tag with Metrics Insights and aggregate by instance. Consume individual time series state changes.",
+          "Filter by tag with Metrics Insights and aggregate by instance. Consume only overall alarm state changes."
+        ],
+        "rationales": [
+          "A fleet average can hide one breaching instance and does not identify which instance breached.",
+          "The maximum detects whether any instance is breaching but does not identify each new breaching instance and its state transition separately.",
+          "Enable resource tags on telemetry, filter by tag, then GROUP BY InstanceId with ORDER BY. Evaluate each time series separately and consume its contributor state changes through EventBridge.",
+          "Per-instance aggregation alone does not emit another overall transition when a new instance breaches and the overall alarm remains in ALARM."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Metrics Insightsアラームとリソースタグ",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-metrics-insights-alarms.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "複数時系列のアラームと個々の時系列の状態変化",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/multi-time-series-alarm.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
