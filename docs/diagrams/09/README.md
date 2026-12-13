@@ -10,3 +10,8 @@
 | AWS-Glue | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_AWS-Glue_64.svg` | `ca70fd98e901b5f1862d1e3183f45fff8ea37003e7ec39358c2d65544a729fbc` |
 | Amazon-Athena | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_Amazon-Athena_64.svg` | `03844d38ca3ed4fdcd102d9e654c35aa091c1f11b4c04fa4eb76dab864d6deba` |
 | AWS-Lake-Formation | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_AWS-Lake-Formation_64.svg` | `c91be3ace19037185acbcd7780e65c6e6fe85fba507d2fdf8a2585047ee36363` |
+| Amazon-EMR | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_Amazon-EMR_64.svg` | `8549b81ce32a02f4ff775938e2cbd9bf37be7dc7d03117e376123a3d246f1fb5` |
+| Amazon-Kinesis-Data-Streams | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_Amazon-Kinesis-Data-Streams_64.svg` | `a9f6a5b8a3b26404f8057699926b82bd559674d37fcfee02b92f30a5466fb0bf` |
+| Amazon-Managed-Streaming-for-Apache-Kafka | `Architecture-Service-Icons_07312026/Arch_Analytics/64/Arch_Amazon-Managed-Streaming-for-Apache-Kafka_64.svg` | `530f5b811c77340d68c5d9047ab130f6b7a0311ea5d9b834a9fc9b65044e0d78` |
+
+`stream-ingest-process.svg` はKafkaを維持する場合とKinesis Data Streamsを採る場合の択一を示す。EMR Serverlessは必要に応じて別途使う計算。集計結果とSparkが再開に使う記録をS3の別パスに保存する例。
