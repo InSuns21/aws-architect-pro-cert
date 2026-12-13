@@ -1,0 +1,363 @@
+{
+  "id": "14",
+  "status": "complete",
+  "summary": "社内の文書検索・ツール利用・人間承認を例に、AIが見られるデータ、できる操作、担当者が公開前後に確認することを分けて設計する。",
+  "sections": [
+    {
+      "title": "1. Guardrails：入力、回答、引用はそれぞれ検査する（2.5.1）",
+      "body": "社内の規程検索が、回答と一緒に参照文書の一部を表示する。回答本文だけを検査しても、画面の引用やログに機密が出る経路は残る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこで制御するか",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "ガードレール",
+              "許可しない話題、機微情報などを検出して、設定に従って拒否・マスクする検査。利用者のデータアクセス権限は決めない。"
+            ],
+            [
+              "RAG（検索拡張生成）",
+              "先に資料を検索し、取得した資料を使って回答を生成する方法。検索・生成・引用表示の各段階でデータの流れを追う。"
+            ],
+            [
+              "PII（個人識別情報）",
+              "氏名、住所など個人を識別できる情報。検出器には見落としがあり、機密管理全体の代わりにはならない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "文書検索の境界を決める",
+          "items": [
+            "利用者に見せてよい文書だけを検索対象にする。Amazon Bedrock Knowledge Basesの対応するRetrieveAndGenerateで指定したガードレールは入力と生成回答を対象とし、検索で取得した参照資料そのものにはかからない。",
+            "引用や抜粋の候補にも独立した検査を通す。表示用の文字列を生成処理から分け、承認済みの候補だけを表示する。要件上許せない場合は引用を表示しない。",
+            "モデルがBedrock外にあっても、テキスト検査を分離したいならApplyGuardrailを検討する。検査できないエラーを許可とみなさず、非表示か再試行の扱いを決める。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "取得できることと表示してよいことは別",
+          "text": "GuardrailsはIAMを置き換えない。文書の検索権限、保管先の権限、引用表示の検査はそれぞれ必要。"
+        }
+      ]
+    },
+    {
+      "title": "2. AgentCore Identity：受け付ける身元と外部へ渡す権限（2.5.2）",
+      "body": "人事の支援ツールが社員本人の勤怠にアクセスする。社内アプリにログイン済みでも、その認証情報が勤怠サービスで使えるとは限らない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの身元を分ける",
+          "rows": [
+            [
+              "位置",
+              "確認すること"
+            ],
+            [
+              "入力側（Inbound Auth）",
+              "誰がエージェントを呼び出せるか。IAMまたは対応するJWT（署名付きの認証情報）を用途に合わせて検証する。"
+            ],
+            [
+              "処理の身元（ワークロードID）",
+              "どの実行環境が外向けの認証情報を取得できるかを絞る。ユーザーの権限・AWSサービスを呼ぶIAMロールと同じではない。"
+            ],
+            [
+              "出力側（Outbound Auth）",
+              "外部APIを何の権限で呼ぶか。外部サービスがOAuth委任に対応するなら、本人に委任された読み取り範囲で呼ぶ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "最小権限で接続",
+          "items": [
+            "利用者個別の認証と、AgentCore Identityの外部認証情報の設定を分ける。勤怠サービスのOAuthトークンは勤怠用の権限だけを付け、他のサービスへ転送しない。",
+            "JWTを受け入れるなら発行元、対象クライアント等構成に応じた条件と期限を検証する。勤怠の読み取りではAPI側も行の所有者を検証する。単にユーザー名をアプリから渡すだけでは委任を成立させない。",
+            "利用者固有データがなく、部署全体へ同じ公開情報を読むだけなら専用のサービス認証も候補。共有資格情報で本人の明細まで読ませない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. 外部文書の指示でツールを実行させない（2.5.1・2.5.2）",
+      "body": "公開資料を読む回答エージェントが在庫確認を行う。資料に命令らしい文が混じっても、許可された読み取り操作以外を実行してはならない。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "信頼しない入力を渡すとき",
+          "items": [
+            "テンプレートの固定命令とユーザー入力・取得文書を分離する。不審な指示の検査は補助と考え、APIが定める入力タグや評価対象を使い、アプリが付ける区切りは入力任せにしない。",
+            "許可した在庫照会ツールだけを公開し、商品IDや件数の範囲をアプリで検査する。ツール実行者も読み取り用の最小権限にして、仮に余計な引数が生成されても変更の権限を持たせない。",
+            "AgentCore Gatewayを利用するなら、Policyの判定をGatewayで強制できる。直接呼べるバックエンドが残らないよう制限する。Policyの対象外の経路まで自動で拒否されるとは考えない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "公開状態の確認",
+          "text": "AgentCore Policyは2025年12月にプレビューで発表され、2026年3月に一般提供（GA）。古い資料の状態で判断しない。利用可否はリージョンと対象の組み合わせを確認する。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Guardrailsの入力検査",
+          "命令を装う入力を検出・抑制",
+          "未知の手口をすべて止める機能ではない。利用APIに応じた評価対象の指定が必要",
+          "正常入力と不審入力を定期検証",
+          "ツール権限の強制という目的には単独で使わない"
+        ],
+        [
+          "Gateway/アプリによる許可",
+          "許す操作と入力形式を機械的に制限",
+          "すべての呼び出しが検査経路を通る必要。業務上の所有者の照合は外部APIでも行う",
+          "許可リスト、入力の検証、失敗ログを運用",
+          "文章の有害性判定には使わない"
+        ]
+      ]
+    },
+    {
+      "title": "4. 人間の承認：待つだけでなく、承認した内容を固定（2.5.3）",
+      "body": "見積もりの変更案をAIが提示し、担当者が翌日までに承認する。承認後に金額や対象の変更を差し込めないワークフローにする。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "承認経路",
+          "items": [
+            "申請ID、対象、金額、版を変更できない形で保存して、承認画面にはその版を表示する。モデルやメール本文からの返事だけで承認と判定しない。",
+            "AWS Step Functions Standardではタスクトークン（処理再開用の秘密値）で結果を待つ。トークンを公開せず、承認者を確認するバックエンドが対象申請を照合して送信する。タスクトークンを返す主体は同一AWSアカウントに必要。",
+            "拒否、タイムアウト、照合失敗では処理を行わない。承認済みの固定データを条件付きで実行し、再試行で更新が二重にならないよう申請IDで管理する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Step Functions Standardのコールバック",
+          "長い待ち時間の後で承認結果に応じて処理",
+          "有効期限、承認者の認証、未承認と重複時の扱いが必要",
+          "状態遷移・通知・監査を設計",
+          "即時の読み取り処理だけ"
+        ],
+        [
+          "短い処理＋受付一覧",
+          "実行せず下書きを蓄積し担当者が別途確定",
+          "一覧の認証と確認手順を運用",
+          "自動の待機処理は不要",
+          "承認済みの後工程を一連の状態機械で管理したい"
+        ]
+      ]
+    },
+    {
+      "title": "5. 個人情報のマスクと監査ログを分ける（2.5.1・関連2.3.2）",
+      "body": "分類サービスは処理結果を監査する必要がある一方、入力や応答の原文はログ保管禁止。画面で隠れていることは、ログに原文がないことの証明にならない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "保管する情報としない情報",
+          "rows": [
+            [
+              "場所",
+              "対策"
+            ],
+            [
+              "入力・回答・引用",
+              "必要性のない個人情報を入力前に除外。表示直前に必要な箇所をマスク・拒否する。"
+            ],
+            [
+              "監査記録",
+              "時刻、要求識別子、モデル版、規則版、許可・拒否、時間のような許可済み項目だけをアプリから構造化して記録。"
+            ],
+            [
+              "モデル呼び出しログ",
+              "対象のAPIでは入力・出力などを記録できる。原文禁止では、その設定で原文が残らないことを確認し、必要なら使わない。例外トレースも確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "記録と保持の確認",
+          "items": [
+            "試験データで拒否、マスク、エラーの各経路を通し、CloudWatch Logs、S3、処理のトレースに原文が落ちていないことを検査する。",
+            "モデル呼び出しログを止める設定と、モデル提供側のデータ保持条件は別。アカウント・プロジェクト、リージョン、モデル/APIの保持条件を公式資料で確認する。",
+            "監査用データもアクセス制限・保持期間を設定する。原文を保管する別要件がある場合は、根拠・必要範囲・分離保管を別設計とし、原文禁止と混ぜない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. 評価：採点結果と公開責任は別（2.5 関連）",
+      "body": "社内の教材検索を更新する。本番へ出す前に、答えが合うかだけでなく、根拠がない場合に無理に答えないか、利用者層の違いで見落としが増えないかを検証する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "見るものを分ける",
+          "rows": [
+            [
+              "対象",
+              "判定の例"
+            ],
+            [
+              "検索",
+              "必要な資料を上位に取り出せたか。権限のない資料が混じっていないか。"
+            ],
+            [
+              "回答",
+              "根拠資料と矛盾しないか、資料不足を明示するか、以前の版より悪い対象はないか。"
+            ],
+            [
+              "運用",
+              "誤答・漏えい・不適切な操作を公開後に発見できるか。影響を止めて旧版に戻せるか。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "公開判定までの手順",
+          "items": [
+            "通常の質問に加え、答えがない・意図が曖昧・複数の利用者層の例を固定集合に含め、旧版と同じ条件で比較する。通常の検索結果だけを見て安全と判断しない。",
+            "Amazon BedrockのRAG評価で対応する採点モデルを使う。モデル評価ジョブには人手評価の方式もあるが、RAG評価の担当者レビューは別に計画する。重要例・僅差・判定の偏りは根拠資料と再照合し、簡単な固定判定は自動テストで別途扱う。",
+            "AWSがサービスを運用しても、利用範囲、許可条件、評価基準、公開・差し戻しは利用組織が決める。SAP-C03ではタスク2.5でフィルター、AgentCoreのアクセス制御、人間の監督が明示された。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/14/citation-path.svg",
+      "alt": "生成回答にAmazon Bedrockのガードレールを設定し、取得資料からの引用候補はアプリが独立して検査。拒否や検査エラーの結果は表示しない。",
+      "caption": "生成回答と画面の引用を別の出力として扱う。文書アクセス制御は図の検査とは別。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/14/approval-callback.svg",
+      "alt": "担当者が固定した申請を確認し、認証を経て承認。承認バックエンドがStep Functions Standardへ結果を返し、ワークフローが申請版を照合する。期限切れ・拒否では実行しない。",
+      "caption": "承認者にタスクトークンを渡さず、同一アカウント内のバックエンドが返す。対象と申請版が一致した場合だけ実行する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式試験ガイド2.5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "C02/C03公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Guardrails概要",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "検索取得と生成",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ApplyGuardrail",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "タグで入力を区別",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-tagging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "プロンプト注入への対策",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-prompt-attack.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PIIフィルター",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "入力側・出力側の認証",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ワークロードID",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-agentcore.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Policyの適用範囲",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-scope.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Policyの一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/03/policy-amazon-bedrock-agentcore-generally-available/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Policyのプレビュー告知",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-bedrock-agentcore-policy-evaluations-preview/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Step Functionsの統合パターン",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Step Functionsの承認例",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/tutorial-human-approval.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockの呼び出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockのデータ保持",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockの評価方法",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RAGの評価尺度",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-evaluation-metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockのセキュリティ責任",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/security.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
