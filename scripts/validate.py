@@ -116,6 +116,27 @@ for t in tasks:
             sources(c['sources'])
     elif kind=='service':
         assert x['overview'];sources(x['sources'])
+        # S20 and S21 were already published before the structured service schema.
+        # No new completed service may use the old long-list-only format.
+        if complete and expected not in {'S20','S21'}:
+            assert x.get('sections'), (id,'structured service sections required')
+        if 'sections' in x:
+            keys=[s['key'] for s in x['sections']]
+            assert len(keys)==len(set(keys)) and {'understanding','memorization','comparisons','cases','pitfalls'}<=set(keys), (id,'service topic coverage')
+            assert any(b['type']=='table' for s in x['sections'] for b in s['blocks']), (id,'service comparison/term table required')
+            for s in x['sections']:
+                assert s['title'] and s['body'] and isinstance(s['blocks'],list) and s['blocks'], (id,'empty service section')
+                for b in s['blocks']:
+                    assert b['type'] in {'table','list','note','paragraph'} and isinstance(b.get('title',''),str), (id,'invalid service block')
+                    if b['type']=='table':
+                        rows=b['rows']; assert len(rows)>=2 and len(rows[0])>=2
+                        for row in rows:
+                            assert len(row)==len(rows[0]); strings(row,len(rows[0]))
+                    elif b['type']=='list':
+                        strings(b['items'],1); assert isinstance(b.get('ordered',False),bool)
+                    else: assert isinstance(b['text'],str) and b['text'].strip()
+            for fig in x.get('diagrams',[]):
+                assert type(fig.get('section')) is int and 1<=fig['section']<=len(x['sections']), (id,'service figure needs valid section')
         for k,n in [('understanding',2),('memorization',6),('comparisons',2),('cases',2),('pitfalls',3)]: strings(x[k],n if complete else 1)
         diagrams(x.get('diagrams',[]),f'diagrams/services/{expected}/')
         counts[kind]+=1
