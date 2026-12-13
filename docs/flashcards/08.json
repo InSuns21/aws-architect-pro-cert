@@ -1,0 +1,369 @@
+{
+  "id": "08",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "08-F01",
+      "prompt": "RDSのMulti-AZ DBインスタンス構成で、書き込み側の負荷を減らしたい。障害時に切り替える待機インスタンスを、平常時の検索先に使えるか。",
+      "answer": "使えない。Multi-AZ DBインスタンス構成の待機側は、障害時の切替に使う。",
+      "distinction": "読み取りも分けたいなら、読める待機先を持つMulti-AZ DBクラスターや、読取用のリードレプリカを検討する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "RDS Multi-AZ DB インスタンス",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS Multi-AZ の配置方式",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F02",
+      "prompt": "RDSのMulti-AZ DBクラスターで、読み取り処理を、2台の読み取り用インスタンスのうち利用可能な側へ送る。アプリはどの接続先を使うか。",
+      "answer": "リーダーエンドポイント（読み取り用の接続名）。読み取り用インスタンスに接続する。",
+      "distinction": "書き込みはクラスターの書き込み先へ送る。インスタンス個別の接続名を指定すると、そのインスタンスを直接利用する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "RDS Multi-AZ DB クラスターの接続先",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-connection-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F03",
+      "prompt": "RDS for PostgreSQLで別リージョンにリードレプリカ（読み取り用の複製）を用意している。元のDBが停止したら、複製がそのまま自動的に書き込み先になるか。",
+      "answer": "ならない。書き込みに使うには、レプリカを独立したDBインスタンスへ昇格させる。",
+      "distinction": "同一リージョン内に待機先を持つMulti-AZの自動切替とは別。非同期で複製するため、反映前の更新を失う可能性もある。",
+      "task": "1.5",
+      "serviceIds": [
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "RDS リードレプリカの昇格",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Promote.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F04",
+      "prompt": "Aurora Global Databaseは両リージョンで正常に稼働している。保守のため、記録済みの更新を失わずに書き込み側のリージョンを移すには何を使うか。",
+      "answer": "スイッチオーバー（計画切替）。複製先が追いついてから書き込み側を移す。",
+      "distinction": "元のリージョンに障害がある場合のフェイルオーバー（障害時切替）では、未反映の更新を失い得る。",
+      "task": "1.5",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database の計画切替と障害時切替",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F05",
+      "prompt": "Aurora Global Databaseで主リージョンが突然停止した。別リージョンにある複製へフェイルオーバーしても、直前に確定した更新を必ず保てるか。",
+      "answer": "必ずは保てない。リージョン間の複製は非同期で、切替先にまだ届いていない更新を失う可能性がある。",
+      "distinction": "切替先がDBの一貫した状態に復旧できることと、直前の更新をすべて取り戻せることは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database の計画切替と障害時切替",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F06",
+      "prompt": "Aurora Global Databaseの管理された切替後も、書き込み先に同じ接続名を使いたい。リージョンごとのクラスター接続名の代わりに何を指定するか。",
+      "answer": "グローバルライターエンドポイント（現在の主リージョンの書き込み先を指す接続名）。切替後も名前は同じ。",
+      "distinction": "接続済みの通信を無停止で引き継ぐ仕組みではない。再接続とDNSキャッシュ（名前の照会結果の一時保存）に注意する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S29"
+      ],
+      "sources": [
+        {
+          "title": "Aurora Global Database の接続先",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-connecting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F07",
+      "prompt": "DynamoDBの主キーは顧客ID（パーティションキー）と注文日（ソートキー）。特定顧客のある期間の注文だけを Query で読むとき、顧客IDと注文日にどんな条件を指定するか。",
+      "answer": "顧客IDを等号で指定し、注文日を範囲条件で指定する。",
+      "distinction": "パーティションキーは一つの値を等号で指定する必要がある。範囲条件は同じ顧客内での並び順を表すソートキーに使う。",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB Query のキー条件",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F08",
+      "prompt": "DynamoDBで注文IDを主キーにする一方、「未処理一覧」だけを小さな索引で引きたい。GSI（別のキーで検索する追加索引）に処理済みの注文を載せないにはどうするか。",
+      "answer": "未処理の項目にだけGSIのキー属性を持たせる。GSIが必要とするキーがない項目は索引に入らない。",
+      "distinction": "全件を索引に含めてから、検索の最後に処理済みを除く設計とは異なる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB のグローバルセカンダリインデックス",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F09",
+      "prompt": "DynamoDBのGSI（別のキーで検索する追加索引）を Query する。更新直後も最新の結果を保証するため、ConsistentRead=true を指定できるか。",
+      "answer": "指定できない。GSIの Query は結果整合性のみで、元テーブルの更新が少し遅れて反映され得る。",
+      "distinction": "最新値を読む必要があるなら、主キーを特定し、元テーブルで強い整合性の読み取りを検討する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB Query の API 仕様",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Query.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F10",
+      "prompt": "DynamoDBの元テーブルには書き込み枠が残っている。追加索引のGSIだけで書き込みが集中すると、元テーブルの書き込みが制限されることはあるか。",
+      "answer": "ある。GSIが更新を処理しきれないと、DynamoDBが元テーブルへの書き込みを制限することがある。",
+      "distinction": "元テーブルの容量だけを増やすのではなく、GSIの容量や、書き込みが集中するキーの偏りを確認する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "GSI の書き込み制限と元テーブルへの影響",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F11",
+      "prompt": "S3で別リージョンへの複製ルールを新しく作った。設定以前のファイルも、今後の追加分と同じ宛先へ複製するには何を実行するか。",
+      "answer": "S3 Batch Replication。既存のオブジェクトを対象に、一括複製の処理を実行する。",
+      "distinction": "継続的な複製（ライブレプリケーション）を設定するだけでは、既存分を取り込む処理にはならない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Batch Replication で既存オブジェクトを複製",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 レプリケーションの対象と対象外",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F12",
+      "prompt": "S3でバージョン管理を有効にし、削除マーカーも複製するようにした。元バケットでバージョンIDを指定してファイルの版を完全削除すると、複製先の版も消えるか。",
+      "answer": "消えない。バージョンIDを指定する削除は、複製先に伝わらない。",
+      "distinction": "削除マーカーは「一覧などでは削除済みとして見せる印」で、特定の版を完全削除する操作とは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 レプリケーションの対象と対象外",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F13",
+      "prompt": "監査ログのS3バージョンを、AWSアカウントのルートユーザーでも通常の操作では保持期限前に削除できなくしたい。Object Lockのどのモードか。",
+      "answer": "コンプライアンスモード。保護中のバージョンはルートユーザーでも削除や保持期限の短縮ができない。",
+      "distinction": "ガバナンスモードでは、専用の権限を持つ主体が保護を解除して操作できる。",
+      "task": "1.5",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Object Lock の保持モード",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F14",
+      "prompt": "AZ（独立した障害区画）AにあるEBSボリュームを、同じリージョンのAZ BにあるEC2へ直接つなげられるか。",
+      "answer": "つなげられない。EBSボリュームを直接接続できるのは同じAZのEC2だけ。",
+      "distinction": "対応するボリュームのMulti-Attach（複数インスタンスでの接続）も、別AZへの直接接続を許す機能ではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S25"
+      ],
+      "sources": [
+        {
+          "title": "EBS ボリュームを EC2 に接続する条件",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-attaching-volume.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F15",
+      "prompt": "複数AZのLinuxサーバーで一つの共有ファイルシステムを使う。1つのAZ全体が停止してもファイルを失わないことを優先する。EFS One ZoneとRegionalのどちらか。",
+      "answer": "EFS Regional。データを複数AZに保存する。利用する各AZに接続口（マウントターゲット）を配置できる。",
+      "distinction": "One Zoneのデータ保存は1つのAZ内。別AZのクライアントから読めても、保存場所が複数AZになるわけではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "EFS の Regional と One Zone",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFS のマウントターゲット",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/accessing-fs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F16",
+      "prompt": "既存のWindowsファイル共有を、SMB（ネットワーク越しのファイル共有方式）とActive Directoryの利用者・グループ権限を維持して、管理されたWindowsファイルサーバーへ移したい。何を選ぶか。",
+      "answer": "Amazon FSx for Windows File Server。SMBとActive Directoryによる認証、ファイル単位のアクセス制御に対応する。",
+      "distinction": "EFSはLinuxなどからNFSで使う共有で、WindowsのSMBファイルサーバーをそのまま移す選択肢ではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S27",
+        "S26"
+      ],
+      "sources": [
+        {
+          "title": "FSx for Windows のファイル・フォルダー権限",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/limit-access-file-folder.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F17",
+      "prompt": "DynamoDBのDAX（読み取り結果を保存するキャッシュ）を通して、元テーブルに ConsistentRead=true の GetItem を実行する。DAXは保存済みの結果で応答するか。",
+      "answer": "応答しない。DAXは強い整合性を求める読み取りをDynamoDBへ通す。",
+      "distinction": "キャッシュで短時間に返せる読み取りと、元テーブルに最新の値を確認する読み取りは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S107",
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DAX と DynamoDB の整合性",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F18",
+      "prompt": "DAX経由の Query の結果を保存した後、DAXを通じて一致する項目を追加した。すぐに同じ Query をすると、追加した項目は必ず見えるか。",
+      "answer": "必ずは見えない。個々の項目の書き込みでは、保存済みの Query の結果は無効にならない。",
+      "distinction": "項目ごとのキャッシュと、検索結果全体を保存するキャッシュは別。検索結果の更新は期限切れなどで読み直したときに反映する。",
+      "task": "1.5",
+      "serviceIds": [
+        "S107",
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DAX と DynamoDB の整合性",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F19",
+      "prompt": "アプリがDBの正本を更新し、ElastiCacheの古い値を削除する設計にした。削除に失敗した場合も古い値が残り続けないよう、各キャッシュ項目に何を付けるか。",
+      "answer": "TTL（有効期限）。期限後は古い値を使わず、次に必要になったときに正本から読み直せる。",
+      "distinction": "TTLは無効化に失敗した際の保険であり、DB更新をすべて即座に反映する保証ではない。",
+      "task": "1.5",
+      "serviceIds": [
+        "S31"
+      ],
+      "sources": [
+        {
+          "title": "ElastiCache のキャッシュ設計",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/scale-performance-elasticache/caching-design-patterns.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "08-F20",
+      "prompt": "ElastiCache for Valkeyの書き込み確認後にデータを失うリスクを抑えたい。対応ノード型・Valkey 9.0以降で耐久性を有効にした場合、同期と非同期どちらを選ぶか。",
+      "answer": "同期書き込み。複数AZにまたがる書き込み記録に保存してから成功を返す。",
+      "distinction": "非同期は先に成功を返すため、障害時に未保存の書き込みを失い得る。この耐久性設定はElastiCache Serverlessとは別。",
+      "task": "1.5",
+      "serviceIds": [
+        "S31"
+      ],
+      "sources": [
+        {
+          "title": "ElastiCache の耐久性と対応ノード",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache の耐久性モード",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
