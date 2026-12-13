@@ -2760,6 +2760,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-49",
+      "task": "3.4",
+      "stem": "図面保管のRegional EFSはElasticスループットを使用する。大半の図面は5年間保管し、最後のアクセスから1年を過ぎたものはごくまれに閲覧される。ただし監査で開いた図面はその後数週間に何度も参照されるため、最初の参照後は標準ストレージへ戻す方針だ。古い図面は1件数MBで、Archiveに移った図面は最短保存期間中に削除しない。実測した利用量では、長期保管部分にArchiveを使う方がデータアクセス料を含めても安い。アプリに復元操作を追加せずに設定するにはどうするか。",
+      "options": [
+        "長期間アクセスのないファイルをEFS IAへ移す。初回アクセスでStandardへ戻す。",
+        "長期間アクセスのないファイルをEFS IAへ移す。アクセス後も元のクラスにとどめる。",
+        "長期間アクセスのないファイルをEFS Archiveへ移す。初回アクセスでStandardへ戻す。",
+        "長期間アクセスのないファイルをEFS Archiveへ移す。アクセス後も元のクラスにとどめる。"
+      ],
+      "rationales": [
+        "初回アクセス後の再昇格は満たすが、試算で安いと分かっている長期保管用のArchiveを使わない。",
+        "Archiveの保管費低減を得られず、何度もアクセスするファイルをStandardへ戻す方針にも反する。",
+        "ElasticスループットのRegional EFSはArchiveに対応する。ライフサイクルの初回アクセス時にStandardへ戻す設定は、利用再開時の方針と合う。",
+        "低頻度時のArchive保管には合うが、監査中の反復アクセス時にもファイルがそのクラスに残る。"
+      ],
+      "correct": [
+        2
+      ],
+      "en": {
+        "stem": "A Regional EFS file system for engineering drawings uses Elastic throughput. Most drawings are retained five years. Drawings older than one year since last access are rarely opened, but once opened for review they are repeatedly read for several weeks. Policy requires promoting a drawing to standard storage after its first read. Each drawing is several MB, and files entering Archive are not deleted within the minimum storage period. Observed usage shows that Archive is cheaper for long-term storage even including access charges. How should lifecycle be configured without adding application-side restore operations?",
+        "options": [
+          "Transition long-inactive files to EFS IA. Return them to Standard on first access.",
+          "Transition long-inactive files to EFS IA. Keep the original storage class after access.",
+          "Transition long-inactive files to EFS Archive. Return them to Standard on first access.",
+          "Transition long-inactive files to EFS Archive. Keep the original storage class after access."
+        ],
+        "rationales": [
+          "Promotion on first access is correct, but the configuration does not use Archive, which the cost estimate shows is cheaper for long-term storage.",
+          "It misses both the lower cost of Archive and the policy to return repeatedly accessed items to Standard.",
+          "Regional EFS with Elastic throughput supports Archive. Promotion to Standard after first access matches the policy when a drawing becomes active again.",
+          "Archive satisfies the low-cost inactive period, but the drawings remain there during repeated audit reads."
+        ]
+      },
+      "sources": [
+        {
+          "title": "EFSストレージクラスの対応条件、データアクセス料、最短期間",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFSライフサイクルの初回アクセス時の復帰設定",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/enable-lifecycle-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
