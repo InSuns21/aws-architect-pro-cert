@@ -9,3 +9,8 @@
 
 - [ ] 不足本文・出典の追補
 - [ ] 該当検証・CI・レビュー・plan_doneへの移動
+
+## Claim
+- 担当: Dot / REV-S21
+- 実装ブランチ予定: `dot/rev-s21-sns-foundations`
+- 着手: 2026-12-13 13:07 JST
