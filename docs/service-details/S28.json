@@ -1,0 +1,340 @@
+{
+  "id": "S28",
+  "status": "sample",
+  "overview": "Amazon RDSは、対応するリレーショナルDBの基盤と運用を管理するサービスです。書込みの可用性、読取りの容量、接続、過去時点の復元を別々に設計します。",
+  "understanding": [
+    "Amazon RDSは対応するリレーショナルDBの基盤を管理する。SQL、スキーマ、利用者権限、アプリの再接続・業務復旧は利用側の設計。",
+    "Multi-AZ DB instanceとMulti-AZ DB clusterは可用性向けだが読取り可否と複製の方法が違う。Read Replicaは読み取り分散を軸に選ぶ。",
+    "バックアップによる過去時点への復元、稼働系の障害切替、別リージョンの復旧は異なる。"
+  ],
+  "memorization": [
+    "Multi-AZ DB instanceでは別AZの同期待機側は通常の読取りに使えない。",
+    "Multi-AZ DB clusterは対応エンジンで同一リージョンの3AZに1ライターと2リーダー。読み取りはReader endpoint。",
+    "Multi-AZ DB clusterの半同期書込みは少なくとも一台の受領確認を必要とするが、全リーダーで適用が完了した意味ではない。",
+    "インスタンスのRead Replicaは非同期。書き込む前には昇格が必要で、通常のMulti-AZ自動切替の代替にならない。",
+    "インスタンスのフェイルオーバーではDNSレコードが変わる。確立済み接続は再確立。DNSを固定しない。",
+    "ポイントインタイム復元は指定時刻のデータから新しいDBを作成し、稼働中のDBをその場で巻き戻さない。",
+    "RDS Proxyは接続を再利用できるが、状態により割当が固定されると共有効率が落ちる。SQLの性能やDB上限を消さない。",
+    "ストレージの自動拡張は下がった需要に合わせて容量を縮める仕組みではない。",
+    "青と緑を入れ替えるBlue/Greenは対応する更新での切替経路。切替後の書込みを自動で以前の環境へ戻さない。"
+  ],
+  "comparisons": [
+    "Multi-AZ DB instance対cluster：待機用一台と、複数AZの二台を読み取りに使える構成を比較。clusterはエンジン・版・クラスの対応を確認。",
+    "Read Replica対同期の可用性：読取りと書込み停止からの自動切替を別の要件として選ぶ。強い読取りはWriterを使う。",
+    "RDS Proxy対DBの容量拡張：接続チャーンを軽減するが、データ処理時間・I/O・高負荷SQLは別に改善。",
+    "Amazon RDS対Aurora／EC2上のDB：対応エンジン・互換性と、運用者の権限や管理範囲を比較。"
+  ],
+  "cases": [
+    "注文システム：確定した直後の値は書き込み側、遅れを許容するレポートをレプリカで。自動切替と読取り分散を別の指標でテストする。",
+    "急増するバッチ接続：RDS Proxyと実行側の同時性上限、期限と再試行、DB接続とSQL性能を別に監視。Proxyを突破口に権限を広げない。",
+    "誤削除：元データベースは保持、指定時刻へ新規復元。切替前に認証と未復元の正常更新を照合。"
+  ],
+  "pitfalls": [
+    "『Multi-AZなら待機側も読める』とは限らない。インスタンス方式かクラスタ方式かを問う。",
+    "『Read Replicaで自動的に復旧』ではない。読取りの遅れ、昇格、接続切替を別に設計。",
+    "『同期等なら既存の接続が切れない』ではない。DNS・接続プールの再確立を検証。",
+    "『PITRは本番へ上書き』ではない。新しい名前と接続先の設定・データの照合が必要。",
+    "『RDS Proxyを置けば処理がすべて速い』ではない。接続固定と下流容量を測る。",
+    "『Blue/Green後に旧側へ接続し直せばデータも戻る』ではない。アプリの経路と更新データを別に保護。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "基本と管理の境界",
+      "body": "Amazon RDSの構成は、書き込みを再開できること、読み取りが足りること、過去を取り戻せることを別の要件として扱います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "まず区別する用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "リレーショナルDB",
+              "表と行を使い、SQLでデータにアクセスする。利用者側が表の形、SQL、認証と業務の再開手順を設計する。"
+            ],
+            [
+              "Writer／レプリカ",
+              "Writerは更新を受け付ける側。レプリカは別の実行環境に保つ複製。読めるか・どれだけ遅れるかは方式ごとに確認。"
+            ],
+            [
+              "エンドポイント",
+              "DBへ接続するときの名前。どの名前がWriterやReaderを指すかを確認する。"
+            ],
+            [
+              "フェイルオーバー",
+              "障害を検知して待機系に役割を移すこと。アプリのSQL再試行や外部の業務再開は別。"
+            ],
+            [
+              "PITR",
+              "ポイントインタイムリカバリ。バックアップとログを使い、選んだ過去時点から復元する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "最適な構成を選ぶ",
+          "items": [
+            "管理するOSや基盤の作業を減らし、対応エンジンを使うならRDS。OSの特権やエンジンそのものの細かな変更が不可欠なら、EC2上の自主管理DBを比較する。",
+            "耐障害性と読取り数をまず別々に測る。復旧時のデータ損失許容と停止時間、読み取りで必要な鮮度を最初に記録する。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "暗記：切替・読取り・復元の違い",
+      "body": "同じMulti-AZでも、方式を特定して待機インスタンスを読めるか説明できるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "覚える九つの判断",
+          "rows": [
+            [
+              "項目",
+              "仕様・制約"
+            ],
+            [
+              "Multi-AZ DB instance",
+              "Multi-AZ DB instanceでは別AZの同期待機側は通常の読取りに使えない。"
+            ],
+            [
+              "Multi-AZ DB cluster",
+              "Multi-AZ DB clusterは対応エンジンで同一リージョンの3AZに1ライターと2リーダー。読み取りはReader endpoint。"
+            ],
+            [
+              "半同期の意味",
+              "Multi-AZ DB clusterの半同期書込みは少なくとも一台の受領確認を必要とするが、全リーダーで適用が完了した意味ではない。"
+            ],
+            [
+              "Read Replica",
+              "インスタンスのRead Replicaは非同期。書き込む前には昇格が必要で、通常のMulti-AZ自動切替の代替にならない。"
+            ],
+            [
+              "フェイルオーバーとDNS",
+              "インスタンスのフェイルオーバーではDNSレコードが変わる。確立済み接続は再確立。DNSを固定しない。"
+            ],
+            [
+              "PITR",
+              "ポイントインタイム復元は指定時刻のデータから新しいDBを作成し、稼働中のDBをその場で巻き戻さない。"
+            ],
+            [
+              "RDS Proxy",
+              "RDS Proxyは接続を再利用できるが、状態により割当が固定されると共有効率が落ちる。SQLの性能やDB上限を消さない。"
+            ],
+            [
+              "保管容量",
+              "ストレージの自動拡張は下がった需要に合わせて容量を縮める仕組みではない。"
+            ],
+            [
+              "Blue/Green",
+              "青と緑を入れ替えるBlue/Greenは対応する更新での切替経路。切替後の書込みを自動で以前の環境へ戻さない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AZとリージョン",
+          "text": "AZはリージョン内で分離した設備群。Multi-AZだけでは別リージョンでの災害復旧を構成しない。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "似た方式と補完サービス",
+      "body": "可用性を高める変更を読取り拡張として数えないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件から選び分ける",
+          "rows": [
+            [
+              "候補",
+              "適する要件",
+              "制約",
+              "費用・運用"
+            ],
+            [
+              "Multi-AZ DB instance",
+              "書込み系を障害時に自動切替",
+              "同期待機系を通常の読取りに使えない",
+              "待機分と復旧後の接続を管理"
+            ],
+            [
+              "Multi-AZ DB cluster",
+              "同一リージョンで可用性・読み取りを両立",
+              "対応エンジン・版とクラスを確認。リーダーは遅れることがある",
+              "三台と負荷・レプリカ遅れを評価"
+            ],
+            [
+              "Read Replica",
+              "遅れを許容する照会・レポート",
+              "非同期で、書込みには昇格。経路更新を検証",
+              "台数・ストレージ・転送、昇格時の手順"
+            ],
+            [
+              "RDS Proxy／容量・SQL改善",
+              "短命な接続を使い回す／CPUやI/Oを改善",
+              "Proxy経由でも接続の固定やDBの上限は残る",
+              "Proxyの料金と接続・遅延前後を測る"
+            ],
+            [
+              "Aurora／EC2上のDB",
+              "Aurora対応APIや冗長ストレージ／OSの操作が必要",
+              "互換性・管理責任・移行を個別評価",
+              "基盤、I/O、可用性、保守を合算"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：追加読取りと接続の急増",
+      "body": "どの障害で何が失われ、アプリがどこへつなぎ直すかを具体化します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：注文の停止を短くし、レポートも回す",
+          "items": [
+            "WriterをMulti-AZで保護し、最新値を要する取得はWriterで行う。遅れてもよいレポートは、対応するMulti-AZ DB clusterのリーダーまたはRead Replicaへ向ける。",
+            "非公開のDBへの通信を指定したアプリのセキュリティグループに絞り、アプリ用DB利用者と管理者を分ける。暗号化の鍵とバックアップ・復元のロールも確認。",
+            "障害を想定した切替で、新しいWriterの名前解決と再接続、コミット結果が分からない取引の照合、レポートの遅れを確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "ケース2：キューの処理を増やしたら接続が枯渇",
+          "items": [
+            "短い処理が大量に接続するなら、RDS Proxyと処理側の最大同時性を設定。接続数・CPU・SQL待ち時間を計測し、詰まっている場所を先に確認する。",
+            "セッション状態で接続が固定されると再利用が減る。固定化するSQLや過長の処理単位を調べ、待ち行列とエラーを観測。",
+            "誤更新を復元する場合はPITRで新しいDBを作り、最新の正当な更新、接続先、権限と業務結果を照合してから本番へ切り替える。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同する条件",
+      "body": "仕組みの名前よりも、読める台数・許される遅れ・切替時の更新を確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "正誤を反転して確認",
+          "items": [
+            "『Multi-AZなら待機側も読める』とは限らない。インスタンス方式かクラスタ方式かを問う。",
+            "『Read Replicaで自動的に復旧』ではない。読取りの遅れ、昇格、接続切替を別に設計。",
+            "『同期等なら既存の接続が切れない』ではない。DNS・接続プールの再確立を検証。",
+            "『PITRは本番へ上書き』ではない。新しい名前と接続先の設定・データの照合が必要。",
+            "『RDS Proxyを置けば処理がすべて速い』ではない。接続固定と下流容量を測る。",
+            "『Blue/Green後に旧側へ接続し直せばデータも戻る』ではない。アプリの経路と更新データを別に保護。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "note",
+          "title": "C03との関連",
+          "text": "1.5.3ではアプリに合うサービスを選び、1.5.4では高可用性のデータベース拡張を扱う。4.2ではリージョン障害も含むため、ローカルでの切替だけを根拠にしない。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "Amazon RDS公式概要",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Multi-AZインスタンス",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Multi-AZクラスタと半同期",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Multi-AZクラスタの制約",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.Limitations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Multi-AZの自動切替",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS読取りレプリカ",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDSのPITR",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Proxyの接続共有",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.howitworks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Proxyの接続固定",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DB容量の自動拡張",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Blue/Green切替",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDSアクセス制御",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAM.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDSとAmazon VPC",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS暗号化",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auroraの概要",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 データベース設計",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 災害回復",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDSの料金",
+      "url": "https://aws.amazon.com/rds/pricing/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
