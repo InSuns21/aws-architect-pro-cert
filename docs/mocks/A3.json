@@ -3678,6 +3678,95 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-63",
+      "task": "5.1",
+      "stem": "本番アカウントの管理者は、認可済みの緊急経路でCloudFormationを直接実行できる。すべての通常パイプラインではS3の暗号化ルールを検査しているが、手動のCloudFormation作成・更新で基準を外れる変更も、リソースを作る前に止めたい。サービスAPIの直接操作は既存の別制御で禁止済みだ。どの構成を追加するか。",
+      "options": [
+        "パイプラインのCloudFormation Guardの検査を必須にし、手動時は同じ検査コマンドを作業手順書に記載する。",
+        "対象アカウントとリージョンでGuard Hookを有効にし、適用対象の作成・更新時に違反をFAILにする。",
+        "対象アカウントとリージョンでGuard Hookを有効にし、作成・更新時の違反をWARNにする。",
+        "AWS Configが違反を検出してからSystems Managerで暗号化設定を修復する。"
+      ],
+      "rationales": [
+        "パイプライン以外の操作に対してサーバー側で検査を強制できない。",
+        "CloudFormationの操作時にリソースを検証し、FAILなら不適合な構成をリソースの適用前に拒否する。",
+        "WARNは違反を通知しても、CloudFormationのリソース適用を許す。",
+        "検出と自動修復は作成後になり、適用前に止める要求には足りない。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "Administrators can use an approved emergency path to run CloudFormation directly in production. All regular pipelines validate S3 encryption, but the team must block noncompliant manual CloudFormation creates and updates before resources are provisioned. Separate controls already block direct service APIs. What should the team add?",
+        "options": [
+          "Require CloudFormation Guard validation in the pipeline and document the same command for manual changes.",
+          "Activate a Guard Hook in the target accounts and Regions. Use FAIL for violations during relevant creates and updates.",
+          "Activate a Guard Hook in the target accounts and Regions. Use WARN for violations during creates and updates.",
+          "Detect violations with AWS Config and remediate encryption settings with Systems Manager."
+        ],
+        "rationales": [
+          "A pipeline requirement does not enforce server-side validation for operations outside the pipeline.",
+          "CloudFormation validates the resource as part of the operation. FAIL rejects a noncompliant configuration before provisioning it.",
+          "WARN reports the violation while still allowing provisioning to continue.",
+          "Detection and remediation run after provision, not before it."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFormation Guardの検証箇所とHooksでの強制",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-guard.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation HooksのWARNとFAIL",
+          "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-64",
+      "task": "5.1",
+      "stem": "CloudFormationのカスタムリソースが、外部業務台帳に一つの登録を作成する。表示名の変更は台帳上の同じ登録に反映し、登録の再作成や削除はしない。Lambdaプロバイダーは現在、更新のたびに成功応答で新しい `PhysicalResourceId` を返し、その後に旧IDへの削除が届く。スタック削除時の正規の削除処理は残したい。どの修正をするか。",
+      "options": [
+        "更新のたびに新しい `PhysicalResourceId` を返し、今後のDelete要求をすべて無視する。",
+        "表示名を変更しても同じ `PhysicalResourceId` を返し、応答先へ成功を返す。正規のDelete処理は維持する。",
+        "更新要求には成功応答を返さず、台帳だけを変更する。CloudFormation側で処理完了を推定させる。",
+        "表示名と日時を `PhysicalResourceId` に含め、CloudFormationがIDの違いを表示属性の変更として処理することを期待する。"
+      ],
+      "rationales": [
+        "Deleteをすべて無視すると本来のスタック削除でも後始末ができず、更新は引き続き置換と認識される。",
+        "IDを保持することで同じ物理実体の更新となる。スタックの完了には応答が必要で、正規のDelete処理は別に維持できる。",
+        "プロバイダーが応答しなければCloudFormationは完了を推定せず、タイムアウトを待つ。",
+        "IDが変更されれば置換の扱いとなり、旧リソースへのDeleteが発生する。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "A CloudFormation custom resource creates one registration in an external business ledger. Changing its display name must update the same record, without creating or deleting a registration. The Lambda provider currently returns a new PhysicalResourceId on each successful update, and then receives a delete for the previous ID. It must still clean up during real stack deletion. Which change is appropriate?",
+        "options": [
+          "Continue returning a new PhysicalResourceId per update and ignore all future Delete requests.",
+          "Return the same PhysicalResourceId when changing the name, and send a success response. Keep handling legitimate Delete requests.",
+          "Update the ledger without sending a response after Update. Let CloudFormation infer completion.",
+          "Put the name and timestamp in the PhysicalResourceId and expect CloudFormation to treat a changed ID as a display-only change."
+        ],
+        "rationales": [
+          "Ignoring all deletions breaks real stack cleanup, while the update is still interpreted as a replacement.",
+          "Preserving the ID makes this an update to the same physical resource. A response is required for completion and legitimate Delete handling remains independent.",
+          "Without a response, CloudFormation waits for a timeout instead of inferring success.",
+          "Changing the ID marks the update as a replacement and causes Delete for the old resource."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFormationカスタムリソースの応答と物理ID",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/crpg-ref.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
