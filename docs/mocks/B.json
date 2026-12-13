@@ -2597,6 +2597,204 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-54",
+      "task": "4.2",
+      "stem": "顧客台帳の DynamoDB 項目をバッチ処理が誤って多数削除した。ポイントインタイムリカバリ（PITR）は有効で、削除前の時刻は利用可能な範囲内にある。旧テーブルを証拠として残しながら、当時の台帳を新しいテーブルで復元したい。以前は Streams から更新を処理し、TTL で期限切れ項目を削除していた。二つの作業はどれか。",
+      "options": [
+        "復元先の名前が変わっても以前のストリーム ARN とアプリ設定をそのまま用い、再接続を確認しない。",
+        "復元後に Streams・TTL・PITR等の設定を確認し、必要な項目を構成する。ストリーム利用側は新しいストリームに接続し、検証後にアプリの参照先を変える。",
+        "元のテーブル名を復元先に指定して現在の状態を上書きする。",
+        "PITR を無効にして、削除した項目が DynamoDB Streams に永続的に残ることを頼りにする。",
+        "削除直前の検証済み時刻を指定して、新しいテーブル名へ PITR 復元する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "新テーブルに作るストリームは異なる識別子となり、参照設定の確認が必要。",
+        "ストリームやTTL等は自動復元されない。テーブルとストリームの識別子も確認する。",
+        "DynamoDBの復元先は新しいテーブルであり、既存テーブルを直接上書きできない。",
+        "ストリームは永続バックアップではなく、削除前の時点を再現する手段としてPITRを使う。",
+        "PITR復元は元テーブルの巻き戻しではなく、選んだ時刻から新テーブルを作るため、旧テーブルを残せる。"
+      ],
+      "en": {
+        "stem": "A faulty batch deleted many items from a DynamoDB customer register. Point-in-time recovery (PITR) is enabled, and the pre-deletion time is within the restorable range. Keep the original table as evidence, and make the earlier data available in a new table. The original used Streams for change processing and TTL to expire records. Which TWO actions are needed?",
+        "options": [
+          "Reuse the old stream ARN and application settings unchanged and skip reconnect verification.",
+          "After restore, reconfigure Streams, TTL, and PITR as required. Point stream consumers at the new stream and switch application references after validation.",
+          "Restore to the original name and overwrite the current table state.",
+          "Disable PITR and rely on DynamoDB Streams retaining all deleted items permanently.",
+          "Restore to a verified moment just before the deletion under a new table name."
+        ],
+        "rationales": [
+          "The new table's stream has a different identifier, so update and verify the references.",
+          "These settings are not carried over automatically; verify new table and stream identifiers as well.",
+          "DynamoDB restores to a new table and does not overwrite an existing table.",
+          "A stream is not a permanent backup. PITR is the mechanism for restoring the prior point in time.",
+          "PITR creates a new table rather than rewinding the original, so the old table can be retained."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB テーブルの復元",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/pointintimerecovery_restores.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "PITR 復元時の設定",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-pitr-recovery-table-restore.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-55",
+      "task": "4.2",
+      "stem": "正常な Aurora Global Database の主リージョンを計画保守のため別リージョンへ移す。移動先は互換性が確保されたセカンダリクラスターである。承認済みの短い接続中断は許容するが、確定済み書き込みを失わない方法を使いたい。アプリはグローバル書き込みエンドポイントを使用している。適切な手順はどれか。",
+      "options": [
+        "セカンダリの読み取りエンドポイントをアプリの書き込み先に設定し、役割の切替を行わない。",
+        "データ損失を許容する unplanned failover を通常のリージョン移動に使う。",
+        "計画された switchover を使い、プライマリの移動後にアプリが書き込み接続を確立し直せることを検証する。",
+        "DNS を使うエンドポイントのため既存のDB接続は必ず維持されると見なし、再接続は試験しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "読み取りエンドポイントへの接続変更だけではセカンダリは書き込みプライマリにならない。",
+        "障害中の切替では非同期複製の遅れによって、データを失う可能性がある。",
+        "正常なクラスターの切替で事前同期するため確定済みデータ損失を避けられる。グローバルエンドポイントは接続そのものを維持しない。",
+        "名前が同じままでも、切替で切れた接続はアプリ側で確立し直す必要がある。"
+      ],
+      "en": {
+        "stem": "A healthy Aurora Global Database must move its primary to another Region for planned maintenance. The destination is a compatible secondary cluster. An approved brief connection interruption is acceptable, but committed writes must not be lost. The application uses the global writer endpoint. Which procedure is appropriate?",
+        "options": [
+          "Point writers at the secondary reader endpoint without switching cluster roles.",
+          "Use unplanned failover with allowed data loss for the routine regional move.",
+          "Use planned switchover and verify that the application reestablishes writer connections after the primary moves.",
+          "Because the endpoint uses DNS, assume existing DB connections survive and skip reconnect testing."
+        ],
+        "rationales": [
+          "Using a reader endpoint does not promote the secondary to writer.",
+          "With asynchronous replication, lag can cause data loss during failover.",
+          "A healthy planned move synchronizes before promotion to avoid losing committed data. The global endpoint does not preserve active connections.",
+          "A stable hostname does not preserve broken connections after switchover."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Aurora の switchover と failover",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora Global writer endpoint",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-connecting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-56",
+      "task": "4.2",
+      "stem": "入札システムは二つの対応 AWS リージョンで読み書きしている。片方のリージョンが停止しても、もう片方では成功応答済みの単一項目書き込みを強整合読み取りで確認したい。利用できる別の対応リージョンにはクライアントからアクセスするテーブルを置かず、合意に必要な役割だけを置きたい。アプリは DynamoDB のトランザクションAPIや TTL を使わない。どの方式か。",
+      "options": [
+        "二つの DynamoDB テーブルのリージョン間へ定期バックアップをコピーし、アプリに常に最新と扱わせる。",
+        "二つのリージョンだけに DynamoDB の結果整合性グローバルテーブルを構成し、ローカルの強整合読み取りを指定して別リージョンの最新書き込みも強制する。",
+        "対象リージョンに独立した二つの DynamoDB テーブルを作り、同じ名前を付ける。",
+        "新規に DynamoDB のマルチリージョン強整合性（MRSC）グローバルテーブルを作り、二つのレプリカと同じ対応セットの別リージョンのウィットネスを構成する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "定期コピーには復旧時点の隔たりがあり、成功済み書き込みの強整合性を保証しない。",
+        "MREC の各リージョンへの伝播は非同期で、ローカルの強整合読み取りは伝播前の更新を可視にしない。",
+        "同名でも整合性や複製は有効にならない。",
+        "ウィットネスは複製合意に参加するが読み書きを提供しない。対応するリージョン構成で強整合性を提供する。"
+      ],
+      "en": {
+        "stem": "A bidding system reads and writes in two supported AWS Regions. If one Region becomes unavailable, the other must support strongly consistent reads of acknowledged single-item writes. A third supported Region can participate in agreement, but must not host a client-accessible table replica. The app does not use DynamoDB transactions or TTL. Which design is appropriate?",
+        "options": [
+          "Periodically copy DynamoDB backups and treat restored data as always current.",
+          "Set up a two-Region eventual consistency global table and assume a locally strongly consistent read forces the most recent write from the other Region to be visible.",
+          "Create two independent DynamoDB tables and use the same name in each Region.",
+          "Create a new DynamoDB multi-Region strong consistency (MRSC) global table with two replicas and a witness in another Region in the same supported set."
+        ],
+        "rationales": [
+          "Periodic backups introduce a recovery-point gap and do not provide strong reads of acknowledged writes.",
+          "Asynchronous MREC propagation means a local strong read does not make an unreplicated remote write visible.",
+          "A shared name does not enable replication or a consistency guarantee.",
+          "A witness participates in replication agreement but does not serve reads or writes. A supported configuration provides strong consistency."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB グローバルテーブルの仕組み",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB MRSC の設計",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-57",
+      "task": "4.2",
+      "stem": "RDS のバックアップを持つ医療会社が、毎月、復元されたデータベースへ接続して所定テーブルの整合性を検査する。検査不合格を記録したい。本番 DB の置換はせず、試験用の DB を費用削減のため検証後に削除したい。二つの対策はどれか。",
+      "options": [
+        "バックアップジョブが成功したときに復元テストを成功と記録し、データベースには接続しない。",
+        "本番環境のDBを毎月テスト復元で置き換え、動作しない場合にだけ元へ戻す。",
+        "AWS Backup の復元テスト計画で対象リソースとスケジュールを設定し、本番とは分離した環境へ復元する。",
+        "EventBridge が新しい復元状態を受け取ったら検証処理を起動し、検証結果を AWS Backup のテスト結果へ返す。",
+        "リソースに付く復元テストのタグをすぐ取り除いて、自動クリーンアップを促進する。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "バックアップの作成成功は復元の実行やデータ検査の成功を示さない。",
+        "本番を変更しない条件に反する。",
+        "予定された復元を標準化でき、本番DBを直接変更しない。検証ウィンドウの後には対応する試験資源の削除が行われる。",
+        "復元完了はアプリデータの整合性の証明ではないため、接続と業務上の検査を追加する。",
+        "テスト識別に使うタグを除くと、自動クリーンアップが失敗し得る。"
+      ],
+      "en": {
+        "stem": "A healthcare company must restore an RDS backup monthly, connect to the restored database, and check specific tables for consistency. Record failed validation. Do not replace the production database, and delete test databases after validation to limit cost. Which TWO actions meet these requirements?",
+        "options": [
+          "Mark the restore test successful whenever a backup job succeeds, without connecting to a database.",
+          "Replace the production DB each month with the test restore and roll back only on problems.",
+          "Use an AWS Backup restore testing plan for the resource and schedule, restoring into an environment separated from production.",
+          "Trigger a validation workflow from the restore state through EventBridge and report the result to AWS Backup's restore test.",
+          "Immediately remove the restore-test tag to speed up automatic deletion."
+        ],
+        "rationales": [
+          "Backup success does not demonstrate restore or data validation.",
+          "This violates the no-production-change requirement.",
+          "This standardizes scheduled restores without changing production. Supported test resources are cleaned up after the validation window.",
+          "A completed restore does not prove application data correctness, so add connection and business validation.",
+          "Removing the identifying tag can break automated cleanup."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Backup 復元テスト",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup 復元検証",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
