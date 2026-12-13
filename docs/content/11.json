@@ -1,0 +1,603 @@
+{
+  "id": "11",
+  "status": "complete",
+  "summary": "データを置く場所、鍵を利用する権限、通信の保護、復旧先での復号は別の設計判断です。KMS、暗号化の処理手順、証明書と耐量子TLSを例に、それぞれの条件を確かめます。",
+  "sections": [
+    {
+      "title": "1. KMSキーポリシーとIAM：鍵を使える条件を切り分ける",
+      "body": "AWS KMSは暗号鍵の作成と使用を管理します。鍵はデータの読取り権限そのものではありません。格納先のS3やEBSの権限と、鍵の暗号操作の権限を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰に何を許すか",
+          "rows": [
+            [
+              "設定",
+              "役割"
+            ],
+            [
+              "キーポリシー",
+              "対象のKMSキーに付くポリシー。利用者を直接許可するか、所属アカウントのIAMによる許可を委任できる。"
+            ],
+            [
+              "IAMポリシー",
+              "ロール側に指定する。鍵のポリシーが当該IAM許可を有効にすること等が必要。IAMにkms:Decryptを書くだけで、鍵側が認めない操作を行えるわけではない。"
+            ],
+            [
+              "鍵の管理者と使用者",
+              "管理操作（設定変更等）と暗号操作（復号等）を別にする。管理者のポリシー変更や委任も権限と監査の対象。"
+            ],
+            [
+              "`kms:ViaService`",
+              "S3などの対応サービスが利用者の代理で呼ぶ場合に条件を限定する。許した経路とアプリが直接KMSを操作する経路を区別する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：S3経由だけで監査アプリに復号を許す",
+          "items": [
+            "対象キー・ロール・暗号操作の許可をキーポリシーとIAMで確認する。アプリのロールはS3の対象オブジェクトを読める範囲に絞る。",
+            "S3による代理呼出しだけが必要なら、対応サービスとリージョンをViaService条件で限定する。S3経由で読める試験と、直接KMSを使えない試験を分ける。",
+            "失敗時はデータの権限、鍵の状態、キーポリシー、IAM、Grant、上位制約のどこに問題があるかを監査ログで切り分ける。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "暗号鍵の管理操作は復号の許可ではない",
+          "text": "管理権限だけで当然に復号できるわけではありません。一方、鍵ポリシーを広げられる主体は重要な権限を持つので、変更の監査も必要です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "限定したキーポリシー＋IAM",
+          "継続するアプリの権限を管理",
+          "鍵側と主体側を分けて評価",
+          "承認と変更を監査",
+          "ごく短期間でサービス統合がGrantを必要とする"
+        ],
+        [
+          "サービス経由だけの条件",
+          "直接のKMS利用を抑止",
+          "対応する代理サービスの経路",
+          "正規経路と直接要求を別に試す",
+          "アプリが直接KMSを使う要件"
+        ]
+      ]
+    },
+    {
+      "title": "2. クロスアカウント暗号化：鍵の利用とデータの引渡し",
+      "body": "別アカウントの主体にアクセスを渡す方法と、別アカウントが元の鍵なしに復元できるようコピーする方法は異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "共有するものを区別する",
+          "rows": [
+            [
+              "対象",
+              "設計の要点"
+            ],
+            [
+              "別アカウントのKMSキーの直接利用",
+              "元キー側のキーポリシーが外部主体またはアカウントを許可し、利用側のIAMも許可する。許可される暗号操作などに用途を絞る。"
+            ],
+            [
+              "EBSスナップショット",
+              "AWS管理キーで暗号化した元スナップショットは直接共有できない。共有できるカスタマーマネージドキーでコピーを作り、コピーと必要な鍵権限を相手へ共有する。"
+            ],
+            [
+              "S3オブジェクトを別リージョンへ複製",
+              "暗号化されたオブジェクトを対象にし、複製ロールが複製元キーで復号、複製先リージョンにある指定キーで暗号化できるようにする。別アカウント側のキーポリシーも整える。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：元アカウントの鍵なしでバックアップを復元する",
+          "items": [
+            "AではAWS管理キーのスナップショットから、Aのカスタマーマネージドキーで保護した共有可能なコピーを作る。元へ直接鍵を付け替えない。",
+            "Aのコピーと必要な鍵権限を一時共有し、BでB自身のキーを使ったコピーを保存する。移管が完了したらBのコピー単独で復元し、Aへの一時許可を解除できることを確かめる。",
+            "コピーの可否・階層、キーのリージョン、使うロール、移管中のCloudTrailと復元時間を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "共有されたスナップショットを見られても、復元できるとは限らない",
+          "text": "暗号化されたデータには復号できる鍵の経路が要ります。災害復旧先が独立すべき場合は、移管後のコピーが元アカウントの鍵を参照していないことまで確かめます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "元の鍵を限定利用",
+          "継続的なアカウント間暗号操作",
+          "元キーの可用性・許可に依存",
+          "利用ログ・権限期限",
+          "移管後に元の鍵を利用できない"
+        ],
+        [
+          "受領先の鍵で再コピー",
+          "独立して復元・保管",
+          "コピー中の元キー権限",
+          "コピーと復元試験の費用",
+          "コピー不要で元の鍵で運用できる"
+        ]
+      ]
+    },
+    {
+      "title": "3. Grantとエンベロープ暗号：データ鍵の権限と保存",
+      "body": "Grantは1本のKMSキーの特定操作を、指定した主体へ個別に付与します。エンベロープ暗号はデータ鍵で本文を暗号化し、そのデータ鍵をKMSキーで守る方式です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "使い方と注意",
+          "rows": [
+            [
+              "仕組み",
+              "判断すること"
+            ],
+            [
+              "KMS Grant",
+              "サービス連携などで権限を委任し、委任先・許す操作を制限できる。更新は伝播に時間がかかり得る。作成直後の対応操作にはGrant tokenで許可を参照できる。"
+            ],
+            [
+              "暗号化コンテキスト",
+              "対称鍵の暗号操作と結びつける追加情報。秘密ではなくログにも出るので機密を入れない。同じコンテキストの組が復号にも必要。"
+            ],
+            [
+              "Grantの制約",
+              "`EncryptionContextSubset`は所定の属性が含まれればよい。`EncryptionContextEquals`は指定した組と一致させる。余分な属性を認めるかで選ぶ。"
+            ],
+            [
+              "GenerateDataKey",
+              "平文データ鍵と暗号化済みデータ鍵を得る。平文で画像を暗号化してから平文鍵は保存せず、暗号文・暗号化済みデータ鍵・復号用の非機密情報を保存。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：画像を送信前に暗号化し、プロジェクト別に鍵利用を制限",
+          "items": [
+            "プロジェクト識別子を非機密の暗号化コンテキストへ入れ、対象ロールの鍵操作をGrant等で限定する。CreateGrantを任意の利用者に開けない。",
+            "大きな画像の暗号処理はアプリで行い、KMSキーそのものは取り出さない。アプリは暗号化済みデータ鍵を画像と対応付ける。",
+            "復号時は同じコンテキストでデータ鍵を復号し、その鍵で画像を復号。別プロジェクトとコンテキスト欠落時の拒否を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "Grant tokenは新しい権限を作る値ではない",
+          "text": "作成済みGrantが全体へ反映される前に、対応する呼出しがその許可を参照するための値です。Grantの対象・条件・取り消しも管理します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Grant＋暗号化コンテキスト",
+          "サービスや処理ごとの限定付与",
+          "付与者と反映、取消を管理",
+          "利用と失効の監査",
+          "継続する固定権限だけで足りる"
+        ],
+        [
+          "エンベロープ暗号",
+          "大きなデータをアプリ側で保護",
+          "データ鍵とメタデータの管理",
+          "鍵発行呼出しと復号試験",
+          "サービスの保存時暗号化で要件を満たす"
+        ]
+      ]
+    },
+    {
+      "title": "4. ACM・Private CA・CloudHSM：証明書と専用暗号機器",
+      "body": "証明書は公開鍵と相手の身元を結び付けます。CAは証明書を発行する認証局。HSMは秘密鍵を保護して暗号演算を行う機器です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を運用したくないか",
+          "rows": [
+            [
+              "サービス",
+              "役割と制約"
+            ],
+            [
+              "ACM（AWS Certificate Manager）",
+              "証明書を対応するALB等に配置。ACM発行の証明書は条件を満たせば管理更新。外部発行のインポート証明書はACMの自動更新対象にならない。"
+            ],
+            [
+              "AWS Private CA",
+              "組織の私設CAを構築し、内部のサーバー・クライアント証明書を発行する。一般の端末やブラウザが信頼する公開CAの代替ではない。使用側に信頼するCAの設定が要る。"
+            ],
+            [
+              "AWS CloudHSM",
+              "専用HSMを利用し鍵・暗号演算を直接管理する構成。KMSのCloudHSMカスタムキーストア経由では対応する対称暗号キーに限定され、非対称署名用KMSキーは作れない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：内部ALBで組織の証明書を使い、更新の手間を減らす",
+          "items": [
+            "端末が信頼する認証局の体系と内部ドメインを確認する。利用者が信頼できるPrivate CAを用意し、ACMから私設証明書を要求して対応するALBに関連付ける。",
+            "管理更新の適用条件、CAの稼働、検証と有効期限の監視を整える。外部からインポートする証明書は別の更新工程と紐付け直しを設計する。",
+            "専用HSMと直接の鍵管理が規制要件ならCloudHSMを比較する。証明書の発行基盤、TLS終端、鍵保存は同じサービスである必要はない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "私設証明書は端末が信頼できて初めて機能する",
+          "text": "Private CAで作った証明書をALBに付けても、端末側が発行元を信頼していなければ認証できません。証明書チェーン、有効期限、名前の一致も確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ACM＋Private CA",
+          "内部ALBと組織の証明書",
+          "私設CAを端末が信頼し管理更新の条件を満たす",
+          "CA・ALB・期限を運用",
+          "一般公開端末の標準信頼が必要"
+        ],
+        [
+          "CloudHSM",
+          "専用暗号機器と運用制御が必須",
+          "運用責任とカスタムストア対応種類",
+          "複数AZ・利用者・バックアップ",
+          "マネージドKMSで要求を満たす"
+        ]
+      ]
+    },
+    {
+      "title": "5. TLSと耐量子暗号：通信、署名、共有鍵を区別する",
+      "body": "TLSは通信経路の機密性と相手の確認を支えます。耐量子の鍵交換を選ぶこと、ソフトウェアへの耐量子署名、保存済みデータの暗号鍵は別の判断です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を守る仕組みか",
+          "rows": [
+            [
+              "候補",
+              "目的と見分け方"
+            ],
+            [
+              "ハイブリッド耐量子TLS",
+              "従来方式のECDHとML-KEMを組み合わせた鍵交換。対応TLS 1.3設定とクライアントを使い、実際に選ばれた方式を確認する。TLS 1.2だけのクライアントがこの交換を行うわけではない。"
+            ],
+            [
+              "ML-DSA（デジタル署名）",
+              "配布したソフトウェアの出所と改ざんを検証する。本文を暗号化して隠す機能ではない。"
+            ],
+            [
+              "ML-KEM（鍵カプセル化）",
+              "通信相手と共有する秘密を成立させる方式。KMSの対応キー・APIで使用する場合も署名用のML-DSAとは別。"
+            ],
+            [
+              "CloudFrontの二つの通信区間",
+              "閲覧者からCloudFrontのHTTPSと、CloudFrontからカスタムオリジン（配信元）のHTTPSは別に設定する。入口でHTTPSを必須にしても後者を自動では強制しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：KMSへ直接接続するアプリの通信を段階的に保護",
+          "items": [
+            "保存時の対称キーは維持し、KMS APIへ接続するクライアントのTLS設定を更新する。従来方式と耐量子方式を組み合わせ、通信を記録して将来復号するリスクを低減する。",
+            "CloudTrailの該当する直接呼出しで`tlsDetails.keyExchange`を確認する。サービスが代理でKMSを呼ぶ記録では同じTLS欄がないことを考慮する。",
+            "ALBを使う他の経路も対象なら、そのTLSポリシー・クライアント・配信元まで別々に調べる。性能、互換性、ログで旧方式に戻った場合を把握する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "保存時暗号化を変えるだけでは、通信の鍵交換は変わらない",
+          "text": "ML-DSA／ML-KEMは用途が異なります。耐量子TLSを選ぶ試験ではAPIの通信路と実際に合意した鍵交換方式を確認し、署名鍵の名前だけで答えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ハイブリッド耐量子TLS",
+          "長期機密なAPI通信",
+          "対応クライアントと実際の合意",
+          "ログ・互換性・切替試験",
+          "要求がソフトウェア署名だけ"
+        ],
+        [
+          "ML-DSA署名",
+          "署名・改ざん検出",
+          "検証先の対応と鍵管理",
+          "署名方式の移行と検証",
+          "通信の秘密を共有したい"
+        ]
+      ]
+    },
+    {
+      "title": "6. ローテーションとリージョン境界：既存のデータを読めるようにする",
+      "body": "ローテーションは暗号に使う鍵の中身を更新することです。アプリが参照する別名を別のKMSキーへ付け替えることや、保存済みデータを再暗号化することとは違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何が変わり、何が残るか",
+          "rows": [
+            [
+              "方式",
+              "設計判断"
+            ],
+            [
+              "自動ローテーション",
+              "AWS KMSが生成した対応する対称キーで設定。キーの識別子は同じで、以前の鍵素材も既存データの復号に使われる。暗号文を自動で作り直さない。"
+            ],
+            [
+              "オンデマンド・手動",
+              "対応する対称キーはオンデマンドでの素材更新を選べる場合がある。対応外で手動の新キー＋エイリアス変更を使う場合、旧暗号文は旧キーと権限を維持するか再暗号化する。"
+            ],
+            [
+              "KMSマルチリージョンキー",
+              "関連する主キーと複製キーが同じ鍵IDと鍵素材を持ち、対応する暗号文を別リージョンで復号できる。キーポリシー、Grant、エイリアスはそれぞれ独立で自動同期しない。"
+            ],
+            [
+              "AWS生成の対称マルチリージョンキー",
+              "主キーで設定したローテーションは共有特性。AWS KMSが鍵素材を関連キーへ反映する。すべてのKMSキーに自動ローテーションが使えるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：第二リージョンにアプリの暗号文を置いて災害時に復号",
+          "items": [
+            "鍵素材をリージョン間で共有してよいことを確認し、復旧リージョンへ関連するマルチリージョン複製キーを用意する。暗号文と暗号化済みデータ鍵を複製する。",
+            "復旧先のロールとキーポリシーを別管理し、元リージョンに到達できない状態で現地KMSを使って復号できるか試す。アプリの暗号化コンテキストも引き継ぐ。",
+            "鍵素材の移転が禁止ならリージョンごとに独立キーを検討し、データをそれぞれ対応手順で暗号化する。キーを削除する前に依存する既存の暗号文を棚卸しする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "キーの複製とデータの複製は別",
+          "text": "マルチリージョンキーはデータを複製しません。S3やEBSのようなAWSサービスがリージョンをまたぐコピー時にどう暗号化するかも、アプリの直接復号と分けて確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "マルチリージョンキー",
+          "同じ暗号文を別リージョンで現地復号",
+          "鍵素材共有の許可、独立ポリシー",
+          "復号・ローテーションの試験",
+          "鍵素材の持出し禁止"
+        ],
+        [
+          "リージョン別の独立キー",
+          "鍵素材のリージョン分離",
+          "別キーで暗号化する工程が必要",
+          "コピー・再暗号化と復号の試験",
+          "同じ暗号文をそのまま現地で読む要件"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/11/envelope.svg",
+      "alt": "アプリがAWS KMSにデータ鍵を要求し、平文データ鍵で画像を暗号化する。ストレージには暗号文と暗号化されたデータ鍵を保存し、平文鍵は保存しない。",
+      "caption": "KMSキーは外へ出ません。アプリ側の暗号処理と、KMSによるデータ鍵の保護を分けます。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/11/multi-region-kms.svg",
+      "alt": "主リージョンから別リージョンへ、暗号文と暗号化済みデータ鍵をコピーする。関連するKMS複製キーの鍵素材は共有するが、アクセス許可は別で、復旧先のKMSで復号する。",
+      "caption": "マルチリージョンキーは鍵素材を共有しますが、データを運びません。データの複製と読み取り権限は別に設計します。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.2"
+    },
+    {
+      "title": "KMSキーポリシー",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMSを使うIAMポリシー",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/iam-policies.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS条件キー（ViaService等）",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMSポリシー評価",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/policy-evaluation.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS別アカウントでの使用許可",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "EBSスナップショットの共有",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "EBSスナップショットのコピー",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copy-snapshot.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "S3の暗号化されたオブジェクトを複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS Grant",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS Grantの作成とトークン",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-grant-overview.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS暗号化コンテキスト",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMSエンベロープ暗号",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "KMS GenerateDataKey",
+      "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "ACMの管理更新",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "ACMへの証明書インポート",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "AWS Private CA",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "AWS CloudHSM",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+      "checked": "2026-12-13",
+      "task": "2.2.3"
+    },
+    {
+      "title": "CloudHSMキーストアで作るKMSキー",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-cmk-keystore.html",
+      "checked": "2026-12-13",
+      "task": "2.2.3"
+    },
+    {
+      "title": "ALBのTLSポリシー",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2 / 2.2.4"
+    },
+    {
+      "title": "AWS KMSのハイブリッド耐量子TLS",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+      "checked": "2026-12-13",
+      "task": "2.2.4"
+    },
+    {
+      "title": "AWS KMSの耐量子キー（ML-DSA／ML-KEM）",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html",
+      "checked": "2026-12-13",
+      "task": "2.2.4"
+    },
+    {
+      "title": "CloudFrontの閲覧者HTTPS条件",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-viewers-to-cloudfront.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "CloudFrontとカスタムオリジンのHTTPS",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-cloudfront-to-custom-origin.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "KMSローテーション",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "マルチリージョンキーの特性",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "マルチリージョンキーの実際の動作",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/mrk-how-it-works.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
