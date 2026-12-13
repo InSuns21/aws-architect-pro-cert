@@ -1,0 +1,182 @@
+{
+  "id": "A3",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "A3-61",
+      "task": "5.1",
+      "stem": "大学連合は既存のサービス管理型 CloudFormation StackSets で、3リージョンの部局アカウントへ設定を配布する。過去に部局固有の権限で更新が失敗し、後続リージョンでも同じ失敗が広がった。次回は検証リージョンを先頭にし、そこで失敗の許容数を超えたら次のリージョンに進まない。1リージョン内では同時実行を夜間だけ最大10まで許すが、許容失敗数が2の場合に最初から10アカウントを実行中にしたくない。新しい配布システムを導入せず、この要件を満たす三つの設定はどれか。",
+      "options": [
+        "リージョンの同時実行方式を順次にする。",
+        "リージョンの同時実行方式を並列にし、各リージョンの失敗許容数を2にする。",
+        "アカウントの同時実行モードを厳格（STRICT_FAILURE_TOLERANCE）にする。",
+        "アカウントの同時実行モードをソフト（SOFT_FAILURE_TOLERANCE）にして最大数を10とする。",
+        "処理順序に検証リージョンを先頭として指定する。",
+        "自動デプロイを有効にし、検証リージョンのアカウントだけに先に適用されるとみなす。"
+      ],
+      "correct": [
+        0,
+        2,
+        4
+      ],
+      "rationales": [
+        "順次処理なら先に指定したリージョンの結果を待つ。失敗許容数を超えた場合は残りのリージョンを新たに処理しない。",
+        "並列なら検証リージョンの結果が出る前に他リージョンの更新が進み得る。各リージョンの失敗許容数とは別の設定である。",
+        "厳格モードの当初の同時実行数は最大数と失敗許容数＋1の小さい方。今回は3で始まり、失敗に応じて同時実行数が下がる。",
+        "ソフトモードの初期同時実行数は指定した最大数なので、失敗が判明する前に10アカウントが開始され得る。",
+        "順次の方式と組み合わせると検証リージョンを最初にできる。方式を変えず順序だけを指定するのは今回の要件を満たさない。",
+        "自動デプロイは組織単位へのアカウント追加などを扱う設定であり、既存更新のリージョン順序とは異なる。"
+      ],
+      "en": {
+        "stem": "A university consortium updates departmental accounts in three AWS Regions using an existing service-managed CloudFormation StackSet. A departmental permissions difference broke a previous update, and the same failure reached later Regions. For the next release, start in the test Region and do not proceed to other Regions if the failure tolerance is exceeded there. An overnight window permits up to ten concurrent accounts within one Region, but when only two failures are tolerated, the consortium does not want ten accounts already in flight at the start. Which THREE settings meet these requirements without introducing a separate rollout system?",
+        "options": [
+          "Configure sequential Region concurrency.",
+          "Configure parallel Region concurrency and allow two failures in each Region.",
+          "Use STRICT_FAILURE_TOLERANCE for account concurrency.",
+          "Use SOFT_FAILURE_TOLERANCE with a maximum concurrency of ten.",
+          "Put the test Region first in the configured Region order.",
+          "Enable automatic deployment and expect it to apply the update to test-Region accounts first."
+        ],
+        "rationales": [
+          "Sequential execution waits on the earlier Region. Exceeding its failure tolerance prevents continuing to the remaining Regions.",
+          "Parallel operations can reach later Regions before the test Region completes. Per-Region failure tolerance does not impose sequential rollout.",
+          "Strict mode starts at the lower value of maximum concurrency or failure tolerance plus one, which is three here, and reduces concurrency as failures occur.",
+          "Soft mode begins at the configured maximum, so ten accounts can already start before failures are detected.",
+          "Combined with sequential execution, this ensures the test Region starts first. Region order alone does not replace the concurrency mode.",
+          "Automatic deployment manages organizational membership changes such as newly added accounts; it does not enforce the Region order of an existing update."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "StackSets操作の優先設定",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_StackSetOperationPreferences.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "StackSetsの同時実行モード",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/concurrency-mode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-69",
+      "task": "5.3",
+      "stem": "製造グループは、同一リージョンの工場アカウントが送る設備メトリクスを、別の監視アカウントから調査する。CloudWatchのアカウント間可観測性はリンク済みで、対象メトリクスは監視アカウントの画面で見える。監査担当は今後、別リージョンのデータ分析基盤にも、新しく発生した特定の名前空間の指標だけを継続的に送って分析したい。既存の閲覧経路は変更せず、各工場に新しい送信処理や定期ポーリングを設置しない。監視アカウントの指標にも同じ名前空間が出る場合は含めてよく、許可済みの配信先と必要な権限もある。要件を満たす二つの対応はどれか。",
+      "options": [
+        "監視アカウントでメトリクスストリームを作り、リンク元も含めて名前空間を絞る。",
+        "リンクの設定だけを変更し、リンクを通過する指標が別リージョンへ継続的に書き込まれるようにする。",
+        "監視アカウントのストリームから、分析先リージョンに直接置いた Firehose 配信ストリームを選ぶ。",
+        "監視アカウント・同一リージョンの Firehose を使い、配信先として別リージョンのデータレイクを設定する。",
+        "監視アカウントのダッシュボードを分析先へコピーし、その更新を指標の保存に使う。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "メトリクスストリームは新規更新を送信する。監視アカウントではリンク元を含める設定と名前空間の絞り込みができる。",
+        "可観測性のリンクはアカウントをまたいで共有・参照する仕組みで、別リージョンへの連続配信ではない。",
+        "メトリクスストリームが指定する Firehose は同じアカウントかつ同じリージョンに必要である。",
+        "制約はメトリクスストリームから Firehose までに適用される。最終配信先には権限がある別リージョンを選べる。",
+        "画面は指標を可視化できるが、更新を別リージョンに連続配信・保存しない。"
+      ],
+      "en": {
+        "stem": "A manufacturer investigates equipment metrics from factory accounts in one Region through a separate monitoring account. CloudWatch cross-account observability is already linked, and those metrics appear in the monitoring account. Auditors now want a continuous feed of new updates for selected namespaces into an approved data lake in a different Region. Retain the existing dashboard access and do not install exporters or periodic pollers in the factory accounts. Matching metrics from the monitoring account itself may be included, and destination permissions are available. Which TWO actions meet these requirements?",
+        "options": [
+          "Create a metric stream in the monitoring account, include linked source metrics, and filter by namespace.",
+          "Modify only the observability links so shared metrics are written continuously to the other Region.",
+          "For the metric stream, select a Firehose delivery stream located directly in the analytics Region.",
+          "Use Firehose in the monitoring account and the same Region, with delivery configured to the data lake in the other Region.",
+          "Copy the monitoring account dashboard to the analytics account and use dashboard refresh to persist metrics."
+        ],
+        "rationales": [
+          "A metric stream delivers new updates. A monitoring account can include linked sources and filter by namespace.",
+          "Observability links share telemetry for cross-account access. By themselves, they do not continuously deliver it to another Region.",
+          "The Firehose stream selected by a metric stream must be in the same account and Region.",
+          "The proximity constraint applies to the metric stream and Firehose, not to its approved final destination.",
+          "A dashboard visualizes the metrics but its refreshes do not continuously deliver or persist them in another Region."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch メトリクスストリーム",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Metric-Streams.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Firehose への配信設定",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-metric-streams-setup-datalake.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-73",
+      "task": "5.4",
+      "stem": "入荷台帳の変更を SQS FIFO キューから Lambda に渡している。商品ごとにメッセージグループを分け、DB 更新には同じメッセージを二度適用しない識別子を使っている。Lambda は1回で複数のメッセージを受け取る。最近は配下 DB が一時的に処理を拒否したメッセージがあると、先に書き込んだ変更まで毎回再試行され、DB 負荷が増えた。恒久エラーは今回の対象外で、キューやデータベースは替えない。成功済みの再試行を減らすと同時に、失敗した変更より後の変更を先に台帳へ反映させないため、どの二つを実施するか。",
+      "options": [
+        "イベントソースマッピングで部分失敗の返却（ReportBatchItemFailures）を有効にする。",
+        "失敗した1件だけを記録し、後続をすべて処理してから部分失敗の応答にその1件を含める。",
+        "イベントソースマッピングの設定は変えず、可視性タイムアウトを短くしてバッチを再試行する。",
+        "最初の処理失敗で止め、失敗したメッセージと未処理メッセージを部分失敗として返す。",
+        "成功したメッセージの一覧を部分失敗として返し、失敗済みはキューから除外する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "部分失敗に対応する設定を有効にすると、Lambda は失敗として返されたレコードを次の試行の対象にする。ただし SQS の再配信に備えた重複対策は維持する。",
+        "後の更新がDBに先に入るため、FIFOキューを使っていても台帳で求める順序を壊す。",
+        "タイムアウトを短くしても、失敗時にどのレコードだけを再試行するかは選べない。",
+        "FIFOで求める順序を保つには失敗の前で処理を区切り、その後の未処理を成功として扱わない。",
+        "仕組みが期待するのは再試行が必要な識別子。成功を返すと、本当に必要な再試行を落とし得る。"
+      ],
+      "en": {
+        "stem": "An inventory ledger receives changes through an SQS FIFO queue mapped to Lambda. The producer groups messages by SKU, and ledger writes already use message identifiers to prevent duplicate side effects. Each invocation processes several messages. When the database temporarily rejects one change, the current handler throws, and retries replay even writes that already succeeded, increasing database load. Permanent failures are out of scope, and the company will keep its queue and database. Which TWO changes reduce retries of successful records without committing changes that follow a failed record out of order?",
+        "options": [
+          "Enable ReportBatchItemFailures on the event source mapping.",
+          "Record the failed message, process every later message, and include only the failure in the partial response.",
+          "Keep the event source mapping unchanged and reduce the visibility timeout before retrying the batch.",
+          "Stop processing at the first failure and return failed and unprocessed message IDs as batch item failures.",
+          "Place successful message IDs in the partial failure response and let the failed item leave the queue."
+        ],
+        "rationales": [
+          "Partial responses allow the mapping to retry records reported as failed. Keep the existing duplicate handling because SQS can still redeliver messages.",
+          "Later database updates would take effect first. Using a FIFO queue alone does not preserve the order of the application's writes in this design.",
+          "A different timeout does not tell Lambda which records should be retried after a partial failure.",
+          "For FIFO batches, stop at the first failure to preserve processing order; do not acknowledge remaining records as successful.",
+          "The response lists records needing retries, not successful ones. Inverting the list can lose processing of failed records."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SQS連携のLambdaエラー処理とFIFO順序",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "LambdaとSQSイベントソースの処理",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
