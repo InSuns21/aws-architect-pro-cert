@@ -38,6 +38,15 @@
 
 ## 学習時間・完了条件
 - 要点20分、設計比較25分、QUIZ-01 6問15分＋解説20分、FLASH-01 10〜15分（模試日は追加180分）。講義に問題・カード・サービス詳細を混在させない。
-- [ ] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
-- [ ] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
-- [ ] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+- [x] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
+- [x] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
+- [x] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+
+## 完了監査
+
+- 実装PR：[DAY-01 #10](https://github.com/InSuns21/aws-architect-pro-cert/pull/10)。
+
+- 着手：2026-12-13 12:48 JST。claim [#6](https://github.com/InSuns21/aws-architect-pro-cert/pull/6) は Validate run 49063554547 成功後にマージ。
+- 講義6節・比較表6件・構成図2枚。全節を再読し、75問180分・換算750・C02/C03分野差は公式試験ガイドと比較表、SQS配送・SCPの非付与・RDS単一スタンバイ・Guardrailsの限界・Budgetsの通知遅延・Savings Plansのコミットは各公式資料と照合。確認日 2026-12-13。CloudCampは分野別学習の構成のみ参考にし、問題・説明は転載していない。
+- 図版: [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) 2026-07-31版の64px SVG（Amazon Bedrock、AWS Organizations、Amazon RDS）。Amazon Web Services, Inc. または関連会社の商標・素材として、AWSの図版利用案内に従い図内に無改変で埋め込み。ZIPとのバイト一致、凡例、AZ境界・SCP適用方向、代替テキストを確認。
+- python3 scripts/validate.py、node --check docs/app.js 成功。実Chromiumでローカル配信：幅390/1280px、ホームからDay 01、6節と表、図2枚の読み込み、参考リンク、キーボードフォーカス、ページ横はみ出し・JavaScript例外なし。公開環境はマージ後に確認。
