@@ -746,6 +746,199 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-16",
+      "task": "1.4",
+      "stem": "保守用の EC2 は新規 IPv6 専用サブネットから、インターネット上にある IPv6 対応の更新サーバーに接続する。戻り通信は通すが、インターネット側から新しい接続を開始させない。既存の IPv4 サブネットの既定経路は変更せず、新規サブネットの IPv6 を許可する。どの構成が適切か。",
+      "options": [
+        "IPv4 用の 0.0.0.0/0 経路が IPv6 の既定経路にもなるため、経路を追加しない。",
+        "新規サブネットの ::/0 を NAT64 へ向け、元の IPv6 パケットを外部 IPv6 サーバーの IPv6 アドレスへそのまま転送する。",
+        "外部サーバー向けに S3 のゲートウェイエンドポイントを使用する。",
+        "新規サブネットに IPv6 の ::/0 宛て経路を追加し、出口専用インターネットゲートウェイに向ける。セキュリティグループは必要な外向き通信を許可する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "0.0.0.0/0 は IPv4 にのみ一致し、IPv6 の ::/0 の代わりにならない。",
+        "NAT64 は IPv6 側のワークロードを IPv4 宛てに接続するための変換で、ネイティブ IPv6 宛ての出口とは異なる。",
+        "S3 のゲートウェイエンドポイントは任意のインターネット上のサーバーへの出口ではない。",
+        "出口専用の装置は IPv6 の外向き接続と応答を通し、インターネット側が開始した接続を受け付けない。IPv4 の経路を変更する必要はない。"
+      ],
+      "en": {
+        "stem": "Maintenance EC2 instances in a new IPv6-only subnet must contact an IPv6-enabled update server on the internet. Allow response traffic but prevent internet hosts from initiating new connections. Keep the routes in the existing IPv4 subnets unchanged. Which design enables IPv6 for the new subnet?",
+        "options": [
+          "Add no route because the IPv4 0.0.0.0/0 route is also the default route for IPv6.",
+          "Send ::/0 to NAT64 and have it forward the original IPv6 packets unchanged to the public IPv6 server.",
+          "Use an S3 gateway endpoint to reach the external server.",
+          "Add a ::/0 route for the new subnet to an egress-only internet gateway. Allow the necessary outbound traffic in the security group."
+        ],
+        "rationales": [
+          "0.0.0.0/0 matches IPv4 only, not IPv6.",
+          "NAT64 is for connecting IPv6 workloads to IPv4 destinations, not a native IPv6 internet exit.",
+          "An S3 gateway endpoint does not provide access to arbitrary internet hosts.",
+          "An egress-only internet gateway permits IPv6 outbound connections and their replies while preventing connections initiated by the internet. No IPv4 route change is needed."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC 出口専用インターネットゲートウェイ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC の経路表の例",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-table-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-17",
+      "task": "1.5",
+      "stem": "気象会社が Amazon S3 上の自社管理 Apache Iceberg テーブルを Amazon Athena エンジン3で更新している。修正後も過去の速報値を30日間だけ SQL で再現し、監査では当時の厳密なバージョンを指定する。30日を過ぎた履歴を不要に保持したくない。二つの対策はどれか。",
+      "options": [
+        "スナップショットの保持時間を監査期間より短くし、期限切れ後の参照は Athena のクエリ履歴で復元する。",
+        "保持設定で直近30日分のスナップショットを残し、VACUUM で保持条件を外れたスナップショットや不要ファイルを整理する。",
+        "書き換えのたびに S3 上の置換前データファイルをただちに個別削除する。",
+        "発表時に対応する Iceberg スナップショットIDを記録し、監査時は FOR VERSION AS OF で参照する。",
+        "S3 バージョニングだけを設定すれば、Athena は Iceberg スナップショットがなくても旧バージョンを SQL から自動選択する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "スナップショットを期限切れにすると、その状態にはタイムトラベルできない。クエリ履歴はテーブルの旧データを維持しない。",
+        "履歴の参照に必要なスナップショットを残し、保持対象外の履歴と不要ファイルを Iceberg の操作として整理できる。",
+        "有効なスナップショットが古いデータファイルを参照している可能性がある。個別削除は監査用の読み取りを壊す。",
+        "スナップショットIDは発表時の特定のテーブル状態を識別するため、後から同じバージョンを指定できる。",
+        "S3 のオブジェクト世代と Iceberg のテーブル全体の整合したバージョンは別である。"
+      ],
+      "en": {
+        "stem": "A weather company updates a self-managed Apache Iceberg table on Amazon S3 with Athena engine version 3. It must reconstruct preliminary published figures with SQL for 30 days and identify the exact version during an audit. It should not retain unnecessary history past 30 days. Which TWO actions meet these requirements?",
+        "options": [
+          "Set snapshot retention below the audit window and use Athena query history to restore expired versions.",
+          "Configure retention for the last 30 days of snapshots and use VACUUM to clean up out-of-retention snapshots and unneeded files.",
+          "After every rewrite, immediately delete the replaced S3 data files individually.",
+          "Record the Iceberg snapshot ID at publication and query it with FOR VERSION AS OF during an audit.",
+          "Enable only S3 Versioning so Athena automatically selects old versions through SQL without an Iceberg snapshot."
+        ],
+        "rationales": [
+          "You cannot time travel to expired snapshots. Query history does not retain the table's historical data.",
+          "Keep required snapshots and use Iceberg cleanup for expired history and unneeded files.",
+          "A retained snapshot might reference an old file. Individually deleting it can break audit reads.",
+          "A snapshot ID identifies the exact table state at publication.",
+          "Object versions in S3 are not the same as a consistent table version in Iceberg."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Athena Iceberg 履歴クエリ",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-time-travel-and-version-travel-queries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena VACUUM",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/vacuum-statement.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-18",
+      "task": "1.5",
+      "stem": "映像制作会社の Linux ワークステーションは Amazon FSx for OpenZFS の NFS（ネットワーク越しに共有ファイルを扱う方式）を使用する。同じファイルシステムで、数十TBの本番素材の固定時点を基にした書き込み可能なテスト作業領域をすぐ作りたい。テストによる変更は本番に影響させず、初期段階で数十TBの全コピーを行わない。最も適切な方法はどれか。",
+      "options": [
+        "本番ボリュームのスナップショットを取得し、同じファイルシステムでそこからクローンボリュームを作り、テスト端末はクローン先をマウントする。",
+        "スナップショットの参照用ディレクトリをテスト端末に公開し、そこへ直接書き込む。",
+        "本番ボリュームを以前のスナップショットへ復元する。その本番ボリュームへテストを書き込む。",
+        "S3 に全ファイルをエクスポートしてから、テスト用 NFS サーバーへ全ファイルを戻す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "初めは同じデータを参照し、変更時に別の領域を割り当てるクローンを使う。固定時点を基にした別の書き込み可能ボリュームになる。",
+        "スナップショットは変更しない時点の記録で、書き込み先として使うのはクローンである。",
+        "本番を巻き戻して同じ領域にテストを書き込むと、本番データが変わり隔離できない。",
+        "全量転送が必要で、テスト環境の迅速な作成という目的に合わない。"
+      ],
+      "en": {
+        "stem": "A production studio's Linux workstations use Amazon FSx for OpenZFS through NFS, a network file-sharing protocol. Inside the same file system it needs a writable test workspace quickly, based on a point-in-time view of tens of TB of production assets. Keep test edits separate from production and avoid copying tens of TB initially. Which approach is MOST appropriate?",
+        "options": [
+          "Snapshot the production volume, create a clone volume in the same file system from it, and mount the clone on the test workstations.",
+          "Expose the snapshot directory to test clients and write modifications directly into it.",
+          "Restore the production volume in place to an earlier snapshot, then have the test team write to that volume.",
+          "Export all files to S3 and then import all of them to a test NFS server."
+        ],
+        "rationales": [
+          "A clone initially shares existing data and allocates separate space for changes, providing a separate writable volume based on a fixed point.",
+          "A snapshot is an immutable point-in-time view. Use a clone as the writable target.",
+          "In-place rollback and subsequent writes modify production instead of isolating tests.",
+          "Transferring the full data set does not meet rapid provisioning without a full copy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "FSx for OpenZFS スナップショット",
+          "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/snapshots-openzfs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for OpenZFS のボリューム作成",
+          "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/creating-volumes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-19",
+      "task": "1.5",
+      "stem": "保守会社は Amazon DynamoDB の作業履歴を機械IDで参照している。全体の0.1%未満が要対応で、担当班ごとに対応期限順で一覧したい。元の読み取りパターンを変えず、テーブル全体を毎回走査せずに参照したい。一覧は数秒の遅れを許容し、実際の更新は元の項目に対して行う。適切なデータ設計はどれか。",
+      "options": [
+        "担当班IDと期限を全履歴の項目に設定し、全履歴を複製する索引を追加する。検索後に要対応か判定する。",
+        "要対応の間だけ索引用の担当班IDと対応期限を項目に設定し、それらをキーとする Global Secondary Index を作る。解決時に索引用属性を削除し、担当班を指定して索引を Query する。",
+        "現在の機械IDをパーティションキーとした Local Secondary Index を作り、担当班IDだけで全機械の要対応項目を Query する。",
+        "テーブルのスキャンで担当班を絞り、条件に合う項目だけで読み取り容量が計上されると見なす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "対象外も索引に入るため、必要な少数項目だけを索引にする案より容量と読み取り負荷が増える。",
+        "索引キーのない項目はGSIに入らず、要対応だけを班別・期限順で検索できる。GSIの読み取りは結果整合性で、遅れを許容する要件に合う。",
+        "LSIのパーティションキーは元テーブルと同じ機械IDであり、担当班だけで全機械を横断する Query はできない。",
+        "Scan は絞り込み前に項目を読み取るため、該当項目だけを効率的に読む設計にならない。"
+      ],
+      "en": {
+        "stem": "A maintenance provider reads Amazon DynamoDB work history by machine ID. Fewer than 0.1% of items need action, and dispatchers need a due-date-ordered list by team. Preserve the existing access pattern without scanning the table for each list. The list tolerates a few seconds of delay, and updates target the base item. Which data design is appropriate?",
+        "options": [
+          "Set team ID and due date on all history items and build an index that includes the entire history. Filter for pending action after retrieval.",
+          "Set index-only team and due-date attributes only while an item needs action and use them as the Global Secondary Index keys. Remove the attributes when resolved and Query by team.",
+          "Create a Local Secondary Index with the existing machine-ID partition key and Query unresolved work across all machines using team ID only.",
+          "Scan with a team filter and assume that only matching items consume read capacity."
+        ],
+        "rationales": [
+          "Indexing every historical entry increases storage and read work relative to indexing only actionable items.",
+          "Items without the index keys are absent from the GSI, making the per-team due-date query sparse. GSI reads are eventually consistent, as allowed here.",
+          "An LSI uses the base table's machine-ID partition key, so a team-ID-only Query across machines does not work.",
+          "A Scan reads items before filtering, so it does not efficiently read only the rare matches."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB スパース索引",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-indexes-general-sparse-indexes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB GSI",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
