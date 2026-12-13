@@ -9,7 +9,20 @@ let done=read('sap03-done',{}), mistakes=read('sap03-mistakes',{}), days=[], les
 const domains=[['クラウドアーキテクチャ',25],['セキュリティ・ガバナンス',25],['コスト最適化',15],['回復力・移行・事業継続',15],['運用・自動化',20]];
 function dayComplete(id){return lessons[id]?.status==='complete'&&quizzes[id]?.status==='complete'&&decks[id]?.status==='complete'}
 function refresh(){const complete=days.filter(d=>dayComplete(d.id));$('#progress').textContent='学習完了 '+complete.filter(d=>done[d.id]).length+' / '+days.length+'日 · 教材完成 '+complete.length+'日';}
-function list(){const target=$('#days');target.replaceChildren();for(const d of days){const row=add(target,'div',undefined,{class:'day'});add(row,'span','Day '+d.id);const body=add(row,'div');add(body,'a',d.title,{href:'#day-'+d.id});add(body,'small',d.topics);const status=dayComplete(d.id)?(done[d.id]?'学習済み':'教材完成'):(lessons[d.id]||quizzes[d.id]||decks[d.id])?'一部公開':'計画';add(row,'span',status,{class:'state'});}}
+// Keep the curriculum order separate from stable lesson, quiz, and card IDs.
+const recommendedStudyPath=[
+ '01','31','32','33','34',
+ '02','03','04','05','06','07','08','09','10','11','12','13','14',
+ '15','16','17','18','19','20','21','22','23','24','25','26',
+ '35','36','37','38','39','40','41',
+ '27','28','29','30','42',
+];
+function orderStudyDays(records){
+ const byId=new Map(records.map(d=>[d.id,d]));
+ const placed=new Set(recommendedStudyPath);
+ return [...recommendedStudyPath.filter(id=>byId.has(id)).map(id=>byId.get(id)),...records.filter(d=>!placed.has(d.id))];
+}
+function list(){const target=$('#days');target.replaceChildren();for(const d of orderStudyDays(days)){const row=add(target,'div',undefined,{class:'day'});add(row,'span','Day '+d.id);const body=add(row,'div');add(body,'a',d.title,{href:'#day-'+d.id});add(body,'small',d.topics);const status=dayComplete(d.id)?(done[d.id]?'学習済み':'教材完成'):(lessons[d.id]||quizzes[d.id]||decks[d.id])?'一部公開':'計画';add(row,'span',status,{class:'state'});}}
 function sources(p,items=[]){if(!items.length)return;const ul=add(p,'ul');for(const s of items){const li=add(ul,'li');add(li,'a',s.title,{href:s.url});add(li,'small',' — '+s.checked);}}
 function question(parent,q,day,idx,review=false){
  const f=add(parent,'fieldset');const legend=add(f,'legend','');const optionLabels=[];const inputs=q.options.map((op,i)=>{const label=add(f,'label',undefined,{class:'choice'});const input=add(label,'input',undefined,{type:q.correct.length===1?'radio':'checkbox',name:day+'-'+q.id,value:i});optionLabels.push(add(label,'span',''));return input});
