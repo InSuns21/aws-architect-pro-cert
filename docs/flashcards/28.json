@@ -1,0 +1,219 @@
+{
+  "id": "28",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "28-F01",
+      "task": "1.4",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "共有VPCにインターネット向けNAT（プライベートサブネットの外向き通信を中継する機能）がある。別VPCからピアリング（VPC間の直接接続）だけを使い、そのNAT経由でインターネットへ出られるか。",
+      "answer": "出られない。VPCピアリングでは、相手VPCのNATを経由する外向き通信はサポートされない。",
+      "distinction": "ピアリングで相手VPCのプライベートIPへ到達できても、相手VPCを外部ネットワークへの中継にできるとは限らない。",
+      "sources": [
+        {
+          "title": "VPC ピアリングの中継制約",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F02",
+      "task": "1.4",
+      "serviceIds": [
+        "S02"
+      ],
+      "prompt": "別リージョンのTransit Gateway同士をピアリング（中継装置同士の接続）した。片側の接続VPCを追加したら、そのアドレス範囲はピアリング越しにもう片側の中継用ルート表へ自動登録されるか。",
+      "answer": "自動登録されない。ピアリング越しの経路は、相手宛ての通信をピアリング接続へ送る静的ルートとして設定する。",
+      "distinction": "各Transit Gatewayが自分に接続したVPCの経路を取り込む設定と、Transit Gateway間ピアリングの経路設定は別。戻りの経路も確認する。",
+      "sources": [
+        {
+          "title": "Transit Gateway ピアリングの静的ルート",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-peering.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F03",
+      "task": "2.2",
+      "serviceIds": [
+        "S24",
+        "S45"
+      ],
+      "prompt": "S3に大きなファイルを複数パートに分けてアップロードし、KMSキーでサーバー側暗号化する。アップロード専用ロールのKMS許可は `kms:GenerateDataKey` だけで足りるか。",
+      "answer": "足りない。このマルチパートアップロードには `kms:GenerateDataKey` と `kms:Decrypt` が必要。",
+      "distinction": "`kms:Decrypt` はアップロード処理上の鍵利用許可で、これだけでは `s3:GetObject` を許可したことにならない。",
+      "sources": [
+        {
+          "title": "S3 SSE-KMS のマルチパートに必要な鍵権限",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F04",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "prompt": "社が管理する外部鍵で AWS KMS の復号を行う。外部キーストア（AWS外の鍵管理装置を使う機能）が切断されたとき、既存のKMSキーIDと有効なIAM許可があれば新しい復号要求は成功するか。",
+      "answer": "成功しない。切断中はその外部キーストアのKMSキーで暗号化や復号を実行できない。",
+      "distinction": "アクセス許可が正しくても、KMSの暗号処理は外部鍵までの接続が使えることに依存する。",
+      "sources": [
+        {
+          "title": "外部キーストアを切断した場合のKMS利用",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F05",
+      "task": "1.5",
+      "serviceIds": [
+        "S26"
+      ],
+      "prompt": "新設するEFSで、利用量に応じて転送能力を自動調整するElasticスループットを使う。性能モードをMax I/Oにして併用できるか。",
+      "answer": "併用できない。ElasticスループットではGeneral Purpose（汎用）性能モードを使う。",
+      "distinction": "処理の並行性や遅延に関わる性能モードと、転送能力の設定方式は別だが、自由な組み合わせではない。",
+      "sources": [
+        {
+          "title": "EFSの性能モードと転送能力の組み合わせ",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F06",
+      "task": "3.4",
+      "serviceIds": [
+        "S25"
+      ],
+      "prompt": "EBSスナップショット（ディスクのある時点の保存記録）を低頻度のアーカイブ階層へ移した。復旧演習で、そのスナップショットから直接ボリュームを作れるか。",
+      "answer": "直接は作れない。先にスナップショットを標準階層へ復元してからボリュームを作る。",
+      "distinction": "低い保管費と引き換えに読み出しまでの手順・待ち時間が増える。必要な復旧時間に含める。",
+      "sources": [
+        {
+          "title": "EBSスナップショットのアーカイブと復元",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F07",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "特定のAZ（障害を分離した区画）でEC2を確実に起動するため、当日有効なオンデマンド容量予約を40台分確保した。稼働中は25台で、残りは未使用。割引契約はない。未使用15台の予約も費用が発生するか。",
+      "answer": "発生する。オンデマンド容量予約は未使用分にも、同じ条件のオンデマンド料金がかかる。",
+      "distinction": "容量の確保と使用料金の割引は別。予約枠内で起動したインスタンスには、使用済み枠の分を二重請求しない。",
+      "sources": [
+        {
+          "title": "EC2オンデマンド容量予約の料金",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F08",
+      "task": "3.2",
+      "serviceIds": [
+        "S09",
+        "S24"
+      ],
+      "prompt": "S3を配信元とするCloudFront配信で、キャッシュにないファイルをCloudFrontが取り寄せる。S3からCloudFrontへ流れたデータに、利用者へ直接送る場合と同じS3のデータ転送料を見積もるか。",
+      "answer": "見積もらない。AWSの配信元からCloudFrontへのデータ転送は追加料金が免除される。",
+      "distinction": "S3のリクエストやCloudFrontから利用者への配信は別の料金項目。配信経路の区間ごとに見積もる。",
+      "sources": [
+        {
+          "title": "CloudFrontとAWSオリジン間の転送料",
+          "url": "https://aws.amazon.com/cloudfront/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F09",
+      "task": "4.2",
+      "serviceIds": [
+        "S26"
+      ],
+      "prompt": "EFSを別リージョンへ複製している。元リージョンの障害後、複製先のファイルシステムを業務の書き込み先にしたい。複製設定を残したまま書き込めるか。",
+      "answer": "書き込めない。複製設定を削除し、切替先ファイルシステムが書き込み可能になってから使う。",
+      "distinction": "複製先が存在するだけでは書き込み先にならない。設定削除から書き込み可能になるまで数分かかる場合があり、復旧手順に含める。",
+      "sources": [
+        {
+          "title": "EFSの複製解除と宛先の書き込み可否",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/delete-replications.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F10",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "prompt": "別ツールでデータを移行済みのDBについて、対応するAWS DMSのソース・ターゲット構成で、データを書き換えず照合だけを別タスクにしたい。DMSで再度フルロードを行う必要はあるか。",
+      "answer": "必要ない。検証専用タスクで移行元と移行先を比較できる。",
+      "distinction": "検証専用は差分の確認で、検出した不一致を修復したり、切替後の継続複製を始めたりする処理ではない。",
+      "sources": [
+        {
+          "title": "AWS DMSのデータ検証と検証専用タスク",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F11",
+      "task": "5.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "prompt": "Bedrockを使うアプリのリリース前に、企業固有の応答基準を審査担当者が読んで判定する。評価方法はモデルによる自動採点ではなく何を選ぶか。",
+      "answer": "人の評価者を使うモデル評価ジョブを選ぶ。",
+      "distinction": "別モデルが採点する評価は大規模に反復しやすいが、人が直接判定するという要件は満たさない。",
+      "sources": [
+        {
+          "title": "Amazon Bedrockの人手によるモデル評価",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-type-human.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-F12",
+      "task": "5.4",
+      "serviceIds": [
+        "S57",
+        "S13"
+      ],
+      "prompt": "CloudWatchで複数のメトリクス警報を1件に集約し、その複合アラームからEC2再起動を直接アクションとして起動したい。設定できるか。",
+      "answer": "設定できない。複合アラームはEC2アクションに非対応。",
+      "distinction": "複合アラームは複数警報から判断して通知を集約する用途に向く。EC2再起動が必要なら、対応するメトリクス警報や別の自動化を設計する。",
+      "sources": [
+        {
+          "title": "CloudWatch 複合アラームの対応アクション",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "複合アラームのAlarmActions一覧",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_PutCompositeAlarm.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
