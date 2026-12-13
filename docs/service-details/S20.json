@@ -1,8 +1,12 @@
 {
   "id": "S20",
   "status": "complete",
-  "overview": "Amazon SQS は、仕事を一定期間キューに保持し、準備できたワーカーが取得するマネージド型メッセージキュー。通常の選択は Standard＋冪等なコンシューマー。業務上の処理順が不可欠なら FIFO を検討する。単一キューは競合コンシューマー向けで、全システムへの一斉配信や、処理済み履歴の長期再生を担う仕組みではない。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
+  "overview": "Amazon SQS は、仕事の依頼をメッセージとして一時保管し、準備できたワーカーが取りに来る仕組み。注文の受付と処理を別々の速度で動かせる。順序不要なら Standard＋冪等な処理を起点に、業務上の順序が必須なら FIFO を検討する。全システムに同報したり、処理済み履歴を長く再生したりする仕組みは別。SAP-C03の主対応：1.1（イベント駆動・非同期設計）。",
   "understanding": [
+    "基本用語：送信側（producer）は仕事を依頼するアプリ、キューは待ち行列、メッセージは1件の仕事の情報（例：注文IDと操作ID）、受信側（consumer）は仕事を引き取って処理するワーカー。SQSはメッセージを保持してAPIで渡す。送り手は受け手の名前や処理完了を待つ必要がなく、キューが仕事そのものを実行するわけでもない。",
+    "最初の注文1件：① 受付が SendMessage で操作ID O-123 を登録する。② ワーカーAが ReceiveMessage で取得すると、可視性タイムアウトの間は通常ほかのワーカーから見えなくなる。受信してもキュー上からは消えない。③ AがDBへ確定結果を保存する。④ 成功後に A はその受信の ReceiptHandle を指定し、DeleteMessage でキューから削除する。削除されたのは依頼メッセージで、DBの注文結果ではない。",
+    "③の後でAが停止して④を実行できない例：タイムアウトが満了すると、未削除の依頼をワーカーBが再受信し得る。Bには新しい受信ハンドルが発行されても、業務としては同じ操作ID O-123。処理済み記録と業務更新を一緒に確定する、または外部APIに同じ冪等キーを送ることで、副作用を二重に起こさない。再受信したBは処理済みを確認したうえで、自分が受け取った受信ハンドルで削除する。",
+    "責任分担：AWSがキューの保持・配信を運用し、利用側がメッセージ形式、再試行・隔離・滞留の監視、処理完了と重複防止を設計する。送信ロールは送信、受信ロールは受信・削除などに絞る。別アカウントのIAMロールから直接アクセスするなら、ロールのIAMポリシーとキューのリソースポリシーの両方で対象操作を許可する。SNSから受ける構成ではSNSサービスの送信許可も別に用意し、カスタマー管理KMSキーを使うなら鍵権限も確認する。",
     "負荷平準化：送信側が処理完了を待たず、ワーカーが消化可能な速度で受信できる。処理能力不足は解消されないため、最古メッセージ年齢と滞留件数の近似値、およびDLQを監視する。ワーカーを増やす場合も、DBや外部APIを飽和させない上限を置く。リクエスト元が同じ接続で即時の実行結果を必要とするなら、キューだけでは要件を満たさない。",
     "順序の粒度：注文内の操作順だけが必要なら、FIFOの MessageGroupId を注文IDにする。異なる注文を並列に処理しながら、同じ注文は到着順を保てる。キュー全体を一つのグループにすると並列性を失う。複数送信元の業務時刻順が必要な場合、FIFOの受け付け順だけでは保証できない。",
     "失敗と確認：処理が完了した結果を永続化してから削除する。途中のクラッシュ、処理後に削除できなかった場合、タイムアウト超過では同じ仕事を再実行し得る。業務イベントID等の重複判定と副作用の原子性、あるいは相手側の冪等キーが必要。",
@@ -171,6 +175,31 @@
     {
       "title": "AWS Architecture Icons — 2026-07-31 公式アイコンパッケージの配布ページ",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSの概要とメッセージのライフサイクル",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS ReceiveMessage — 受信と可視性",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ReceiveMessage.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQS DeleteMessage — 最新のReceiptHandleで削除する",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSのアクセス管理：IAMポリシーとキューポリシー",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-overview-of-managing-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03 分野1：イベント駆動アーキテクチャ",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
       "checked": "2026-12-13"
     }
   ]
