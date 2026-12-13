@@ -2401,6 +2401,271 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-74",
+      "task": "5.4",
+      "stem": "社内経費システムは ECS サービスを Application Load Balancer の後ろで運用する。障害時にコンテナのプロセスは実行中でも、API がエラーを返し続ける。ほかに正常なタスクが稼働しているとき、異常なタスクへの通信を止め、そのタスクも管理者が介入せず交換したい。ただし起動直後の一時的な準備時間は許容する。どの構成が適切か。",
+      "options": [
+        "APIのエラーをCloudWatchで通知し、担当者が異常タスクを特定して終了させる。",
+        "ALBは固定200を返すパスを確認し、起動後にプロセスが応答すれば正常とする。",
+        "ECSはプロセスの実行状態だけを監視し、タスクが停止してから置き換える。",
+        "APIの準備状態を返すALBチェックをECSサービスに設定し、起動猶予を設けて異常タスクを交換する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "自動で通信の除外と置き換えを行う要件に反する。",
+        "業務 API の異常を検出できず、障害タスクを対象から外せない。",
+        "プロセスが動いている障害例を検出できない。",
+        "ALB の判定で異常なターゲットへの通常のルーティングを抑え、ECS は猶予後の異常タスクを置き換える。正常な残存容量も別途確保する。"
+      ],
+      "en": {
+        "stem": "An internal expense system runs an ECS service behind an Application Load Balancer. During an incident one container process keeps running but its API returns errors. Other tasks remain healthy. Stop sending traffic to the failing task and replace it without an operator, while allowing an initialization period on startup. Which design is appropriate?",
+        "options": [
+          "Alarm on API errors in CloudWatch and have an operator identify and stop the failing task.",
+          "Have the ALB check a fixed HTTP 200 path and consider the task healthy if its process responds after startup.",
+          "Have ECS track only process state and replace tasks once those processes stop.",
+          "Configure an ALB check that reflects API readiness for the ECS service, with a startup grace period and failed-task replacement."
+        ],
+        "rationales": [
+          "This does not automatically remove traffic and replace the task.",
+          "An always-healthy path hides relevant application failures and prevents removal from service.",
+          "This misses application failure when the process stays alive.",
+          "The health check normally removes unhealthy targets from routing; ECS replaces unhealthy tasks after the grace period. Adequate healthy remaining capacity must also be maintained."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS — Service parameters",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECS — Service scheduling",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-11",
+      "task": "1.3",
+      "stem": "大学は一つのリージョンで部局ごとに AWS アカウントと VPC を持つ。すでにネットワーク部門の Resolver 転送ルールで、校内 DNS が管理する `lab.example` を引ける。また、中央の非公開ホストゾーン `cloud.lab.example` を各部局から使いたい。今後は転送ルールと非公開ゾーンを組として中央で更新し、部局が設定を複製しない。必要な対応を二つ選べ。",
+      "options": [
+        "部局のVPCを中央VPCとピアリングし、中央のDNSルールとゾーンを自動継承する。",
+        "中央のRoute 53 Profileに、Resolver転送ルールと非公開ホストゾーンを一緒に関連付ける。",
+        "RAMで部局とProfileを共有し、部局の対象VPCに共有Profileを関連付ける。",
+        "中央でProfileを作り、VPCとの関連付けは中央のネットワーク部門だけに限定する。",
+        "部局ごとに同じ内容の転送ルールとゾーンを作り、変更があるたびに手動で同期する。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "ネットワーク上の到達性とは別に、DNS 構成の関連付けが必要。",
+        "Profile はこれらを一つの管理単位として関連付けられる。",
+        "共有して関連付けた VPC に中央の DNS 設定を適用する。Profile の更新内容も関連付け先へ反映される。",
+        "Profile だけでは、未関連付けの VPC に設定は適用されない。",
+        "複製を避けて中央管理する要件に反する。"
+      ],
+      "en": {
+        "stem": "A university has departmental AWS accounts and VPCs in one Region. A central Resolver forwarding rule already reaches the campus DNS authority for `lab.example`. The university also wants departmental access to a centrally owned private hosted zone, `cloud.lab.example`. Future changes to the forwarding rule and private zone should be managed as one central package without copying configurations into departments. Which TWO actions fit?",
+        "options": [
+          "Peer departmental VPCs with the central VPC and inherit the central DNS rules and zone automatically.",
+          "Associate the Resolver forwarding rule and private hosted zone with one central Route 53 Profile.",
+          "Share the Profile with departments through RAM and associate it with the relevant departmental VPCs.",
+          "Create the central Profile but limit VPC associations to the networking department.",
+          "Create equivalent rules and zones in each department and manually synchronize them whenever they change."
+        ],
+        "rationales": [
+          "Network reachability alone does not associate DNS configurations.",
+          "A Profile can manage the rule and zone together as a unit.",
+          "Sharing and associating the Profile applies central DNS configuration to department VPCs and propagates later changes.",
+          "The Profile does not configure VPCs that are not associated with it.",
+          "Independent copies violate the central-management requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 — Profiles",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/profiles.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Multi-account hybrid DNS",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/patterns/set-up-dns-resolution-for-hybrid-networks-in-a-multi-account-aws-environment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-60",
+      "task": "4.3",
+      "stem": "配送計画 API は RDS for PostgreSQL の単一 DB インスタンスを使う。一つの AZ または DB インスタンス障害で自動的に待機側へ切り替わる必要がある。読み取りの負荷分散は不要で、アプリは一時的な接続切断から再接続できる。どの構成が適切か。",
+      "options": [
+        "同じPostgreSQLの読み取りレプリカを別AZに作り、インスタンス障害時は昇格を設定せずに自動切替する。",
+        "RDS Multi-AZ DBインスタンス配置を使い、別AZの同期スタンバイへの切替後の再接続を試す。",
+        "単一AZでバックアップを取得し、障害時は当番が別のDBインスタンスへ復元する。",
+        "同一AZに追加インスタンスを用意し、AZ障害時は同じAZ内で切り替える。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "通常のリードレプリカは読み取り規模の拡張や昇格用で、同じ自動切替のスタンバイではない。",
+        "読取り規模を増やさずに DB の待機構成を作れる。スタンバイは通常の読み取りには使えないが、この要件には不要。",
+        "手動復元は自動切替ではない。",
+        "同じ AZ の設備障害で両方が影響を受ける。"
+      ],
+      "en": {
+        "stem": "A dispatch API uses one RDS for PostgreSQL DB instance. It needs automatic database failover when an AZ or DB instance fails. There is no requirement to spread reads, and the application can reconnect after a temporary interruption. Which configuration fits?",
+        "options": [
+          "Create a PostgreSQL read replica in another AZ and rely on automatic failover without configuring promotion.",
+          "Use an RDS Multi-AZ DB instance deployment and test reconnection after failover to its synchronous standby in another AZ.",
+          "Take backups of the Single-AZ instance and have an operator restore to another instance on failure.",
+          "Prepare another instance in the same AZ and fail over within that AZ during an AZ outage."
+        ],
+        "rationales": [
+          "A standard read replica is for read scaling or explicit promotion, not the same automatic standby failover mechanism.",
+          "This provides a failover standby, not a read-scaling endpoint, which is exactly what is needed.",
+          "Manual restore does not provide automatic failover.",
+          "A failure affecting that AZ can affect both instances."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — Multi-AZ DB instance deployments",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-75",
+      "task": "5.4",
+      "stem": "同じアカウントとリージョンの多数の EC2 に、本番の保守作業を Systems Manager で自動適用する。最初に担当者が対象と手順を承認し、小さなグループから実行する。許容する失敗数を超えたら新しい対象への開始を抑止し、すでに開始済みの実行は別途確認する。必要な対策を二つ選べ。",
+      "options": [
+        "変更前のランブックに`aws:approve`を置き、対象と手順を確認する承認者を指定する。",
+        "同時実行上限と許容エラー数を設定し、許容数を超えたら未開始の対象への配布を止める。",
+        "作業タスクを先に開始し、全台の実行結果に対して`aws:approve`を使う。",
+        "順次実行のため同時実行数を1にし、許容エラー数を設定せず対象すべてを処理する。",
+        "対象を分割せず同時実行し、失敗時は稼働中タスクを停止するよう許容エラー数を設定する。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "承認が済む前に変更手順へ進むことを防げる。一括承認が必要なら、承認手順を対象への配布より上流に置く。",
+        "許容数を超えた時点で新規対象への配布を停止する。すでに開始した処理は続き得る。例えば許容数3なら4件目で停止。",
+        "作業後の承認では、未承認の変更が実行されることを防げない。",
+        "一度に一台でも、許容数を超えたときに新規対象へ配布しない条件がない。",
+        "エラー上限は未開始対象への新規配布を止める制御で、開始済みを取り消す機能ではない。"
+      ],
+      "en": {
+        "stem": "Maintenance for many EC2 instances in one account and Region must run through Systems Manager. An operator approves the targets and procedure before changes, and only a small group should start at once. If failures exceed the allowed count, prevent dispatch to new targets and verify running executions separately. Which TWO measures are needed?",
+        "options": [
+          "Place `aws:approve` before changes in the runbook and name the approver who reviews the targets and procedure.",
+          "Limit concurrency and set the allowed error count so dispatch to unstarted targets stops when that count is exceeded.",
+          "Start the maintenance work first and use `aws:approve` on the results from all instances.",
+          "Set concurrency to one for sequential execution and process every target without an error threshold.",
+          "Run all targets simultaneously and set the allowed error count to stop running executions if failures occur."
+        ],
+        "rationales": [
+          "This keeps the change steps from running before approval. If one approval must cover the whole batch, place it upstream of dispatch to individual targets.",
+          "Dispatch to new targets stops when the allowed count is exceeded. Started executions can continue. For example, a maximum of three stops new dispatch at the fourth failure.",
+          "Post-change approval cannot prevent an unapproved change from running.",
+          "Serial execution alone has no rule to stop dispatch to new targets after too many failures.",
+          "The error threshold stops dispatch to unstarted targets; it does not cancel executions already in progress."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager — Manual approval",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager — Rate controls",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-50",
+      "task": "4.1",
+      "stem": "倉庫会社は閉鎖予定のデータセンターにある数十台の Windows と Linux の業務サーバーを移す。OS とアプリは大きく変えず、旧環境を稼働させたまま AWS 側で受入試験を行う。移行当日の停止を短くしたい。どの構成が適切か。",
+      "options": [
+        "AWS Transform MGNで連続複製し、隔離先でテスト起動して本番切替の直前に複製状況を確認する。",
+        "DMSの変更データキャプチャでサーバーのOSボリュームとアプリファイルを移す。",
+        "元サーバーを停止してからEC2上でアプリを入れ直し、その環境で初めて受入試験を行う。",
+        "すべてのアプリをLambdaに移し、WindowsとLinuxの環境が不要になってから一斉に切り替える。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "現在の OS とアプリを変えずに再配置する移行方式で、待機中に複製を進めた上でテスト起動と本番起動を分けられる。",
+        "DMS はデータベースデータの移行に使い、サーバーの OS 全体の移行ではない。",
+        "事前複製と動作確認ができず、停止時間が長くなりやすい。",
+        "全面再設計なので、OS とアプリを大きく変えず退出を優先する方針に反する。"
+      ],
+      "en": {
+        "stem": "A warehouse operator must exit a data center containing dozens of Windows and Linux application servers. It will keep the operating systems and application architecture, run acceptance tests in AWS while the old site remains live, and minimize cutover downtime. Which design fits?",
+        "options": [
+          "Continuously replicate with AWS Transform MGN, launch isolated test copies, and check replication immediately before production cutover.",
+          "Use DMS change data capture to move server OS volumes and application files.",
+          "Stop the source servers, reinstall applications on EC2, and perform acceptance testing for the first time on that environment.",
+          "Move every application to Lambda and cut over together after the Windows and Linux environments are no longer needed."
+        ],
+        "rationales": [
+          "This rehosts the existing OS and application, separating isolated tests from cutover while pre-replication progresses.",
+          "DMS migrates database data rather than an entire server OS.",
+          "This lacks pre-replication and acceptance testing, extending downtime.",
+          "A complete redesign contradicts the plan to rehost before exiting the site."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN — Quick start",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/quick-start-guide-gs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN — Best practices",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/best_practices_mgn.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
