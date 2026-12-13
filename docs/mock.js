@@ -99,7 +99,10 @@
 
   const panel = document.getElementById('mock');
   const language = document.getElementById('question-lang');
-  const routeMatch = /^#mock(?:-(A2|A|B))?$/;
+  const routeMatch = /^#mock(?:-(A[23]?|B2?))?$/;
+  const newerEditions = {A:['A3','A2'], A2:['A3'], B:['B2']};
+  const editionLabels = {A:'模試 A', A2:'模試 A（改訂版）', A3:'模試 A（新版）', B:'模試 B', B2:'模試 B（新版）'};
+  const editionLabel = (id, paper) => id === 'A2' && paper ? a2Label(paper) : editionLabels[id];
   const papers = new Map(), attempts = new Map();
   const persist = storage(() => window.localStorage);
   const labels = ['クラウドアーキテクチャ', 'セキュリティ・ガバナンス', 'コスト最適化', '回復力・移行・事業継続', '運用・自動化'];
@@ -128,6 +131,13 @@
         : usablePaper(p, id) ? {paper: p, error: false} : {paper: null, error: true})
       .catch(() => ({paper: null, error: true})));
     return papers.get(id);
+  }
+  async function availableAlternatives(id) {
+    const editions = await Promise.all((newerEditions[id] || []).map(async id => {
+      const {paper} = await getPaper(id);
+      return {id, paper};
+    }));
+    return editions.filter(e => e.paper);
   }
   function attempt(paper) {
     if (!attempts.has(paper.id)) attempts.set(paper.id, persist.load(paper));
@@ -177,34 +187,41 @@
     if (!id) {
       heading(panel,'総合模試');
       const ul = make(panel,'ul');
-      const legacy = link(make(ul,'li'),'模試 A','#mock-A');
-      link(make(ul,'li'),'模試 B','#mock-B');
-      // Check the new edition separately. An unpublished or unavailable edition does not hide A/B.
-      void getPaper('A2').then(({paper})=>{
-        if (!paper || h !== activeHash || !ul.isConnected) return;
-        legacy.textContent = '模試 A（初版）';
-        const fresh = document.createElement('li');
-        link(fresh,a2Label(paper),'#mock-A2');
-        ul.prepend(fresh);
-      });
+      for (const family of ['A','B']) {
+        const initial = link(make(ul,'li'),editionLabel(family),'#mock-'+family);
+        // Load families independently so an unavailable newer form cannot hide older editions.
+        void availableAlternatives(family).then(alternates => {
+          if (!alternates.length || h !== activeHash || !ul.isConnected) return;
+          if (family === 'A') initial.textContent = '模試 A（初版）';
+          const row = initial.parentElement;
+          for (const {id, paper} of alternates) {
+            const item = document.createElement('li');
+            link(item,editionLabel(id,paper),'#mock-'+id);
+            row.before(item);
+          }
+        });
+      }
       return;
     }
-    const top = heading(panel,id === 'A2' ? '模試 A（改訂版）' : '模試 ' + id);
+    const top = heading(panel,editionLabel(id));
     const back = link(panel,'← 総合模試','#mock');
-    if (id === 'A') {
-      void getPaper('A2').then(({paper})=>{
-        if (!paper || h !== activeHash || !back.isConnected) return;
-        top.textContent = '模試 A（初版）';
-        const alternate = document.createElement('p');
-        link(alternate,a2Label(paper),'#mock-A2');
-        back.after(alternate);
+    if (newerEditions[id]) {
+      void availableAlternatives(id).then(alternates => {
+        if (!alternates.length || h !== activeHash || !back.isConnected) return;
+        if (id === 'A') top.textContent = '模試 A（初版）';
+        const choices = document.createElement('ul');
+        choices.className = 'mock-editions';
+        for (const next of alternates) {
+          link(make(choices,'li'),editionLabel(next.id,next.paper),'#mock-'+next.id);
+        }
+        back.after(choices);
       });
     }
     const pending = make(panel,'p','読み込み中', {role:'status'});
     const {paper, error} = await getPaper(id);
     if (h !== activeHash || !pending.isConnected) return;
     pending.remove();
-    if (id === 'A2' && paper) top.textContent = a2Label(paper);
+    if (id === 'A2' && paper) top.textContent = editionLabel(id,paper);
     if (!paper) {
       make(panel,'p', error ? '模試を読み込めませんでした。' : '準備中', {role:'status'});
       if (error) button(panel,'再読み込み',() => { papers.delete(id); render(h); });
