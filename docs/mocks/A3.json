@@ -395,6 +395,162 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-01",
+      "task": "1.1",
+      "stem": "地域の電力網は Kinesis Data Streams に機器の計測値を集め、監視と会計の二つの処理が同じ記録を再利用する。試験ではピーク時、共用の読み取り方式で会計側がまとめ読みを始めると、監視側に未処理データがたまり、障害検知の遅れが増えた。機器IDをキーにする書き込みとシャード数は今期変更できない。監視側は1シャードあたり専用の読み取り帯域が必要で、その方式の帯域に収まることを実測済み。会計側は多少遅れてよいが、同じストリームにある全記録は今までどおり読みたい。要件を満たし追加課金を最小化する構成はどれか。",
+      "options": [
+        "既存ストリームを維持し、監視と会計を両方とも拡張ファンアウトの利用者として登録する。",
+        "既存ストリームを維持し、監視は共用読み取り、会計は拡張ファンアウトに変更する。",
+        "既存ストリームを維持し、監視だけを拡張ファンアウトに変更して、会計は共用読み取りに残す。",
+        "既存ストリームを維持し、両方を共用読み取りに残して、監視の読み取り呼び出し間隔だけを短くする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "監視を隔離できるが、専用帯域が不要な会計にも拡張ファンアウトの追加料金がかかる。",
+        "会計の負荷は分かれるが、専用帯域が必要なのは監視側であり、正式な共用パスのままである。",
+        "拡張ファンアウトはその利用者にシャード単位の専用読み取り帯域を提供する。会計は同じストリームの共用読み取りを続けられる。",
+        "ポーリング間隔を変えても共用帯域が専用にはならず、監視の帯域要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A regional utility ingests equipment readings into Kinesis Data Streams. An operational monitor and a reconciliation job each consume the same records. In peak tests, batch reads from reconciliation compete with monitoring on the shared read path, and the monitor falls behind. The team cannot alter the device partition keys or shard count this quarter. The monitor needs exclusive per-shard read capacity and testing shows it fits within the available dedicated capacity. Reconciliation may lag but must still read every record from the same stream. Which design meets these requirements with the least additional charges?",
+        "options": [
+          "Keep the stream and register both monitoring and reconciliation as enhanced fan-out consumers.",
+          "Keep the stream, leave monitoring on shared reads, and move reconciliation to enhanced fan-out.",
+          "Keep the stream, move only the monitor to enhanced fan-out, and leave reconciliation on shared reads.",
+          "Keep the stream and both consumers on shared reads, but poll the shared path more often for monitoring."
+        ],
+        "rationales": [
+          "This isolates monitoring but incurs enhanced fan-out charges for reconciliation, which does not require dedicated capacity.",
+          "It separates the reconciliation load but leaves the monitor on the shared path instead of the required dedicated path.",
+          "Enhanced fan-out provides dedicated read capacity per shard for that consumer. Reconciliation can continue reading the same stream through the shared path.",
+          "Polling more often does not turn shared throughput into dedicated capacity."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesisの専用読み取り帯域",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesis読み取り方式",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/building-consumers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-20",
+      "task": "2.1",
+      "stem": "検診サービスはEC2のアプリからRDS for PostgreSQLに接続する。アプリはRDSの既定接続名を使うことができ、接続先との暗号化も検証済みである。監査指摘により、アプリの設定や端末にDBの長期パスワードを置けない。アプリは同じ実行ロールを使うが、今後追加される別機能には同じDB上でも注文処理用のDB利用者へ接続する権限を与えない。SQLで何ができるかは既存のPostgreSQL権限で制御し、新規接続と確立済みの接続を混同しない方式が必要である。どの設定が最も適切か。",
+      "options": [
+        "機能の実行ロールを分ける。注文ロールには対象DB利用者への `rds-db:connect` を許可し、新規接続時にIAM認証トークンを生成する。",
+        "機能の実行ロールを分ける。注文ロールにはRDSインスタンスの参照APIだけを許可し、新規接続時にそのレスポンスを認証トークンとして使う。",
+        "二機能を共通ロールで動かす。両方に注文DB利用者への `rds-db:connect` を許可し、注文機能だけがトークン生成処理を呼ぶよう設定する。",
+        "二機能を共通ロールで動かす。両方の注文用接続で一度作ったIAM認証トークンを保持し、切断後も同じトークンで再接続する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "DBで注文用のIAM認証利用者を有効にし、IAMで接続先のDBリソースと利用者名を絞る。短命なトークンで新規接続し、接続済みセッションに対するSQL権限はPostgreSQLで管理する。",
+        "RDSの管理操作の参照権限は、DBユーザーとしての接続許可ではない。インスタンス情報の応答はDB認証トークンにもならない。",
+        "共有の実行ロールに接続許可を与えると、画面の制御だけでは別機能によるトークン生成と接続を拒否できない。",
+        "短命なトークンを期限を超えて再接続に使うことはできず、別機能が同じ主体になれる権限の問題も残る。"
+      ],
+      "en": {
+        "stem": "A screening service on EC2 connects to RDS for PostgreSQL using its standard endpoint; validated transport encryption is available. An audit prohibits long-lived database passwords in application settings or on hosts. A new application feature will also connect to the database, but it must not be able to connect as the order-processing database user. PostgreSQL grants remain the authority for SQL actions. The connection method must distinguish new authentication from sessions that are already established. Which configuration best meets these requirements?",
+        "options": [
+          "Separate the features' execution roles. Allow the order role `rds-db:connect` for its database user and generate an IAM authentication token on new connections.",
+          "Separate the features' execution roles. Allow the order role only the RDS instance discovery API and use its response as the token for new connections.",
+          "Share the execution role. Grant both features `rds-db:connect` to the order database user, but configure only the order feature to generate tokens.",
+          "Share the execution role. Generate an IAM authentication token once for the order connection and reuse it whenever either feature reconnects."
+        ],
+        "rationales": [
+          "Enable IAM authentication for the database user and scope IAM authorization to the database resource and username. New connections use a short-lived token; PostgreSQL manages SQL privileges for established connections.",
+          "Permission to inspect the RDS control plane does not grant a database login. An instance description is not a database authentication token.",
+          "With the shared role authorized for that database user, a calling convention is not a permission boundary preventing the second feature from generating its own token and connecting.",
+          "An expired short-lived token cannot authorize later reconnection. Sharing the role also fails to protect the order authentication identity."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDSのIAMデータベース認証",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM認証ポリシーの接続先の絞り込み",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.IAMPolicy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-39",
+      "task": "3.1",
+      "stem": "電力会社は新しい検針システムから CloudWatch Logs へ、障害対応用のログと、月ごとの監査でだけ検索する大量の明細を送る。障害対応用は取り込み直後の Live Tail と、既存の外部監視へ送るサブスクリプションフィルターが必要である。月次明細は対応する Logs Insights の検索だけを使い、即時配信は不要。保管期間は法令により同じで、すでに保持している過去ログは動かさない。今後の取り込み料金を減らし、二種類のログの確認方法を失わない構成はどれか。",
+      "options": [
+        "新しいロググループを分け、障害対応用を Standard、月次明細を Infrequent Access にする。",
+        "新しいロググループを分け、障害対応用を Infrequent Access、月次明細を Standard にする。",
+        "二種類とも同じ Standard グループに送り、月次検索の直前だけグループを Infrequent Access に切り替える。",
+        "二種類とも同じ Infrequent Access グループに送り、障害対応用だけ Live Tail とサブスクリプションを個別に有効化する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "障害対応で必要な機能は Standard に残す。月次明細は低い取り込み料金のクラスを選んで対応する検索を使う。保持期間は変えない。",
+        "障害対応に必要な機能を持たないクラスにしてしまう。検索だけの大量ログに Standard を使うので費用側でも狙いと逆になる。",
+        "ロググループのクラスは作成後に変更できない。クラスを仮に変更できても、取り込み済みの料金を減らすことにはならない。",
+        "Infrequent Accessではその機能を一部のログイベントだけ有効にする設定はなく、即時処理が必要なログを別クラスに分ける必要がある。"
+      ],
+      "en": {
+        "stem": "A utility will send incident logs and a high-volume stream of monthly audit records from a new metering system to CloudWatch Logs. Responders require Live Tail immediately after ingestion and a subscription filter to an existing monitoring destination. The audit records only need queries supported by Logs Insights and do not need live delivery. Regulations mandate the same retention period, and previously retained records will not move. Which design reduces ingestion charges for new logs without removing the required capabilities?",
+        "options": [
+          "Create separate log groups. Use Standard for incidents and Infrequent Access for monthly audit records.",
+          "Create separate log groups. Use Infrequent Access for incidents and Standard for monthly audit records.",
+          "Send both feeds to one Standard log group and change the group to Infrequent Access only before monthly queries.",
+          "Send both feeds to one Infrequent Access group and enable Live Tail and subscriptions only for incident entries."
+        ],
+        "rationales": [
+          "Standard retains the required incident features. Store the query-only audit records in the lower-ingestion-cost class and retain them for the same period.",
+          "This removes features needed for response, while keeping higher-volume query-only logs in the costlier ingestion class.",
+          "The log group class is immutable after creation. A later switch also could not lower charges already incurred at ingestion.",
+          "The Infrequent Access class cannot enable those features selectively for some events. Give logs needing live processing a separate class."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs のクラスと機能の比較",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ログの連続配信",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
