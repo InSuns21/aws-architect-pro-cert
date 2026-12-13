@@ -1,0 +1,343 @@
+{
+  "id": "38",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "38-01",
+      "stem": "製造会社は Amazon Security Lake に AWS の監査イベントを集約している。工場のネットワーク装置が出す非 AWS の JSON ログも、既存の購読者が同じデータレイクから分析できるようにしたい。新しい検索システムを並行運用せず、ログの意味が分かる共通形式へ変換して保管する。どれか。",
+      "options": [
+        "装置の JSON を Security Lake の既存 AWS ソースと同じ出力位置へ書き、内容を自動で共通形式へ変換するとみなす。",
+        "装置ログを Security Hub CSPM に検出結果として送るだけで、すべての生イベントが同じ Security Lake テーブルに入るとみなす。",
+        "Security Lake のカスタムソースを作り、ログを OCSF のイベント形式に対応させ、指定の形式・配置で書き込む。",
+        "装置のログを検索担当者ごとに別の S3 に複製し、それぞれが独自に列やイベント名を定義する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "サービス標準の AWS ソースと独自データの取り込みは別。独自 JSON をそのまま既存の領域へ置いても決められた形式にならない。",
+        "検出結果の集約と、全イベントのデータレイクへの収集は別である。",
+        "OCSF はセキュリティイベントの共通スキーマ。独自ソースは指定されたスキーマと Parquet 形式に変換し、購読者に必要なソース権限を追加する。",
+        "共有可能な共通データレイクにならず、別形式や複製を担当者ごとに保守する必要がある。"
+      ],
+      "en": {
+        "stem": "A manufacturer aggregates AWS audit events in Amazon Security Lake. It wants existing subscribers to analyze non-AWS JSON logs from factory appliances in the same data lake. It must avoid a second search system and retain the events in a common schema that represents their meaning. Which design fits?",
+        "options": [
+          "Write appliance JSON into the location for an existing AWS source in Security Lake and assume that it is automatically normalized.",
+          "Send device findings to Security Hub CSPM and assume that all raw events appear in the same Security Lake table.",
+          "Create a Security Lake custom source, map the logs to OCSF events, and deliver them in the required format and layout.",
+          "Copy appliance logs to a separate S3 location per analyst, each with an independently defined schema."
+        ],
+        "rationales": [
+          "Native AWS sources and custom ingestion are different. Arbitrary JSON written to the existing location is not automatically normalized.",
+          "Aggregating findings is different from ingesting the complete event stream into the lake.",
+          "OCSF is a common security event schema. Deliver converted custom data in the required Parquet format, and grant subscribers access to the source.",
+          "This does not create a shared lake with a consistent schema and introduces duplicated storage and maintenance."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Lake custom sources",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/custom-sources.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Add a custom source to Security Lake",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/adding-custom-sources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "38-02",
+      "stem": "電子商取引会社は ECR から ECS/Fargate へコンテナを配備する。配備前からイメージの OS と言語パッケージの既知の脆弱性を検出し、配備後には実行プロセスなどの不審な振る舞いも別に検知したい。適格なワークロードを利用し、複数アカウントの検出結果を中央チームの Security Hub CSPM にまとめる。どれが適切か。",
+      "options": [
+        "Inspector の ECR スキャンだけでイメージの脆弱性と稼働中コンテナのプロセス異常を検知し、Security Hub CSPM へ送る。",
+        "Inspector の ECR 拡張スキャンと GuardDuty の実行時監視を使い、Security Hub CSPM で集約する。",
+        "GuardDuty の実行時監視だけを有効にし、不審な動作がなければ ECR のイメージには既知の脆弱性が無いと判断する。",
+        "ECR のスキャンと GuardDuty を有効にするが、各アカウント内だけで別々に確認し、中央に集約しない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "イメージの依存物を評価できるが、稼働中のプロセス活動はイメージの静的な内容から監視できない。",
+        "Inspector はイメージの既知脆弱性、GuardDuty は実行中の挙動を扱う。集約先は各検知機能の代替ではない。",
+        "実行時に兆候がなくても、脆弱な依存パッケージはイメージに残り得る。配備前の検査とは別である。",
+        "検出は行えるが、中央チームがすべての検出結果を共通の場所で扱う要件を満たさない。"
+      ],
+      "en": {
+        "stem": "An e-commerce company deploys containers from ECR to ECS on Fargate. It must detect known OS and language package vulnerabilities in images before deployment and separately detect suspicious process behavior after deployment. Its workloads are eligible for both services, and findings from several accounts must appear in central Security Hub CSPM. Which design fits?",
+        "options": [
+          "Use only Inspector ECR scanning for image vulnerabilities and runtime process anomalies, then send findings to Security Hub CSPM.",
+          "Use Inspector enhanced ECR scanning and GuardDuty Runtime Monitoring, then aggregate findings in Security Hub CSPM.",
+          "Enable only GuardDuty Runtime Monitoring and treat a lack of runtime alerts as evidence that ECR images have no known vulnerabilities.",
+          "Enable both ECR scanning and GuardDuty but inspect findings only in each account rather than aggregating them centrally."
+        ],
+        "rationales": [
+          "Image scanning checks dependencies, not suspicious process activity while containers run.",
+          "Inspector evaluates known vulnerabilities in images, while GuardDuty observes runtime behavior. The findings hub does not replace the detectors.",
+          "An image may contain vulnerable dependencies without runtime alerts. Runtime monitoring is not pre-deployment scanning.",
+          "Both signals can be detected, but the findings are not aggregated for the central team."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECR enhanced scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "GuardDuty Runtime Monitoring for ECS on Fargate",
+          "url": "https://docs.aws.amazon.com/guardduty/latest/ug/how-runtime-monitoring-works-ecs-fargate.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS integrations with Security Hub CSPM",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-internal-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "38-03",
+      "stem": "監査人は、AWS の対象サービスについての報告書と、会社が承諾済みの組織単位の AWS 契約を別々に確認したい。さらに、会社自身がログ保管とアクセス制御を設定・実施した証拠も必要である。資料は閲覧を許可された監査人にだけ提示する。どの二つを組み合わせるか。",
+      "options": [
+        "AWS Artifact で対象サービスと期間の報告書、および承諾済みの組織の契約をそれぞれ確認して取得する。",
+        "CloudTrail の設定変更履歴だけを取得し、契約の承諾や AWS の監査済み統制の代わりに提出する。",
+        "組織契約を新しい担当者でもう一度承諾し、その画面だけを AWS の対象サービス報告書として提出する。",
+        "Artifact の AWS 報告書を確認したら、ログ保持や自社アクセス制御も実施済みとみなして追加の証跡は取らない。",
+        "自社のログ保持・アクセス設定、適用状況、運用記録を別に収集し、対象期間と範囲を合わせる。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "報告書と契約は別の証拠。組織契約を確認できる権限を使い、各文書の共有条件に沿って扱う。",
+        "変更履歴は実際の操作には役立つが、契約文や対象サービスの第三者報告書の代わりにはならない。",
+        "承諾済み契約を確認する作業と再承諾は別。契約の状態は、AWS の統制報告書の内容を表さない。",
+        "AWS の統制と自社の設定は責任を分けて確認する。AWS 側の報告だけでは自社の設定状態が分からない。",
+        "自社の責任に属する実施状態を、対象の設定と記録で裏付ける。契約や報告書から自動的に推測しない。"
+      ],
+      "en": {
+        "stem": "Auditors want separate evidence for a report covering the relevant AWS services and an AWS agreement the company already accepted at the organization level. They also require evidence of the customer's own log retention and access controls. Documents may be presented only to authorized auditors. Which two actions fit?",
+        "options": [
+          "Use AWS Artifact to obtain the report for the relevant services and period and verify the organization's accepted agreement separately.",
+          "Submit only CloudTrail configuration history in place of agreement acceptance and the report on AWS controls.",
+          "Have a new operator accept the organization agreement again and use that screen as the AWS service report.",
+          "Treat an AWS Artifact report as proof of customer log retention and access controls, and gather no customer records.",
+          "Collect the customer's log retention and access settings and operational records separately, matching the audited scope and period."
+        ],
+        "rationales": [
+          "The report and agreement serve different purposes. Use authorized access for organization agreements and handle each under its sharing terms.",
+          "Changes to settings do not replace the agreement or an assurance report covering AWS services.",
+          "Verifying an accepted agreement is not reaccepting it. Its status does not contain the AWS controls report.",
+          "AWS and customer controls require separate evidence. An AWS report does not show how the customer configured its own account.",
+          "Demonstrate actual customer implementation with configuration and activity records, not inference from a report or agreement."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Artifact reports",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/downloading-documents.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Artifact agreements",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/managing-agreements.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS shared responsibility",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "38-04",
+      "stem": "組織の共通アカウントには AWS Managed Microsoft AD が1つある。同一リージョンの複数アカウントの Windows サーバーは、共通ドメインに参加し、既存のグループと認証を使う必要がある。アカウントごとにドメインコントローラーは設置せず、会員ブラウザーのアクセス方式も変更しない。参加対象のネットワーク疎通と DNS 設定は用意できる。どれが適切か。",
+      "options": [
+        "各アカウントに個別の AD ドメインを構築し、共通グループと利用者をそれぞれ手動で追加する。",
+        "AWS Verified Access を Windows の共有入口にし、社員の Web アクセス判定を AD のドメイン参加の代替にする。",
+        "各アカウントの Windows サーバーをローカルユーザーで管理し、Identity Center から同じ管理画面へアクセスさせる。",
+        "中央の Managed Microsoft AD を対象アカウントへ共有し、Windows を同じドメインへ参加させる。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "同じドメインに参加せず、自社で複製・運用するディレクトリが増える。",
+        "アプリへの接続制御と Windows サーバーが AD のドメインに参加することは別。",
+        "AWS アカウントへのサインインはできても、指定の AD ドメインとグループでサーバーを管理する要件は満たさない。",
+        "対応するディレクトリ共有を使えば、アカウントごとにドメインを複製しない。対象アカウントの受け入れや DNS・ネットワークの条件を確認する。"
+      ],
+      "en": {
+        "stem": "A central account hosts one AWS Managed Microsoft AD directory. Windows servers in other accounts in the same Region must join that common domain and use its existing groups and authentication. Do not deploy per-account domain controllers or change browser access. Network connectivity and DNS are available. Which design meets the requirements?",
+        "options": [
+          "Deploy an independent AD domain per account and manually reproduce common users and groups.",
+          "Use AWS Verified Access as the Windows access entry point and substitute identity-aware web access for the AD domain join.",
+          "Use local Windows accounts in each account and provide access to a common console through Identity Center.",
+          "Share the central AWS Managed Microsoft AD directory with the target accounts and join their Windows servers to the same domain."
+        ],
+        "rationales": [
+          "Servers no longer join one domain, and identity duplication adds separate directory operations.",
+          "Controlling application access is not a Windows domain join.",
+          "AWS console access does not join Windows servers to the common directory or apply its groups.",
+          "Directory sharing avoids duplicating domains in each account. Verify share acceptance where applicable plus DNS and connectivity."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Share AWS Managed Microsoft AD",
+          "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_directory_sharing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Tutorial: directory sharing for EC2 domain join",
+          "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_tutorial_directory_sharing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "38-05",
+      "stem": "研究所は AWS Private CA の管理された署名キーで内部クライアント証明書を発行する。クライアントはインターネットに出られないが、承認済みの内部 HTTP 配布先へは接続でき、証明書の失効リスト（CRL）を確認できる。次回発行・更新する証明書にこの配布先を入れ、署名の秘密キーは持ち出さない。どの方法か。",
+      "options": [
+        "Private CA で CRL を S3 に発行し、内部から到達できる配布経路を作って、新規証明書の CRL 配布先に設定する。",
+        "Private CA の既定の公開 OCSP レスポンダーだけを使い、内部クライアントから公開アクセスは許可しない。",
+        "Private CA の署名キーを取り出して CloudHSM へ移し、各クライアントに同じ署名キーを配布する。",
+        "証明書の期限を延ばし、過去に発行した証明書のシリアル番号は監査ログに記録するだけにする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "S3 の発行元は非公開に保てる。利用者に届く CRL の配布 URL と証明書の拡張を一致させ、発行・失効反映を試験する。",
+        "インターネットを経由できないクライアントに到達経路がない。また、この例ではクライアントが利用できるのは内部の CRL である。",
+        "秘密キーを持ち出す条件違反であり、失効確認に CA の秘密キーを配る必要もない。",
+        "期限や記録だけでは、クライアントが個別の失効を確認できない。"
+      ],
+      "en": {
+        "stem": "A research group issues internal client certificates using the managed signing key of AWS Private CA. Clients cannot reach the internet but can reach an approved internal HTTP distribution endpoint and check certificate revocation lists (CRLs). New or renewed certificates must advertise that endpoint without exporting the CA signing key. Which design fits?",
+        "options": [
+          "Publish Private CA CRLs to S3 and advertise a controlled, internally reachable CRL distribution point.",
+          "Use only the default public Private CA OCSP responder while keeping clients disconnected from the internet.",
+          "Export the Private CA signing key to CloudHSM and distribute that signing key to every client.",
+          "Extend certificate validity and record issued serial numbers in audit logs without publishing revocation data."
+        ],
+        "rationales": [
+          "Keep the S3 origin private, align the certificate extension with the reachable CRL URL, and test issuance and revocation visibility.",
+          "The clients cannot reach the public responder. Their supported mechanism here is a reachable internal CRL.",
+          "This violates signing-key custody and clients do not need the CA private key to check revocation.",
+          "Validity periods and audit logs do not give clients a way to check revocation of a specific certificate."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Plan certificate revocation",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/revocation-setup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Plan and distribute Private CA CRLs",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/crl-planning.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "38-06",
+      "stem": "企業は承認済みの地理的範囲にある複数リージョンで、Amazon Bedrock の `Converse` で行う推論処理だけを許可したい。呼び出し元は一つで、負荷に応じて承認範囲内に処理を分けられる。組織のほかの操作には既存のリージョン制限を維持する。監査では要求を受けたリージョンではなく実際に推論したリージョンを確認し、プロンプト本文は保存しない。どの二つか。",
+      "options": [
+        "全球推論プロファイルを選び、呼び出し元を承認リージョンに置けば、ほかの処理先も同じ地域に限られるとみなす。",
+        "承認範囲内の処理先だけを持つ地理別プロファイルを選ぶ。呼び出し元ごとの候補を確認し、推論にだけ必要な IAM・SCP 設定を適用する。",
+        "すべてのサービスで全リージョンの SCP 拒否を解除し、推論と通常操作のどちらも自由に実行させる。",
+        "CloudTrail のイベントを受けたリージョンだけを監査し、推論は同じ場所で行われたと記録する。",
+        "CloudTrail の `additionalEventData.inferenceRegion` を使い、実際の推論先を監査する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "呼び出し元が承認済みでも、全球プロファイルの処理先は同じ地理的範囲に限定されない。",
+        "対象のプロファイルと、その処理先モデルの評価に必要な権限を確認する。SCP では必要に応じプロファイルを条件にした限定例外を設け、他の操作の制限は残す。 処理先候補は呼び出し元リージョン別に確認する。",
+        "推論以外のリージョン制限まで失い、承認範囲に限る要件も満たさない。",
+        "クロスリージョン推論では受付と実処理のリージョンが異なる場合がある。呼び出し元の情報だけでは確認できない。",
+        "イベントは受付側のリージョンに記録される。実際の推論先の項目を使えば、プロンプト全文のログを有効にする必要はない。"
+      ],
+      "en": {
+        "stem": "A company permits Amazon Bedrock inference through `Converse` only in an approved geographic set of Regions. Requests originate in one Region but may be processed in any approved destination. Existing Region restrictions for other organization workloads must remain intact. Auditors need evidence of the actual inference Region, not just the caller Region, without retaining prompt contents. Which two actions fit?",
+        "options": [
+          "Use a global inference profile and assume an approved source Region restricts processing to the same geography.",
+          "Use a geographic profile restricted to approved destinations and scope the inference permissions accordingly.",
+          "Remove the Region-deny SCP for all services so both inference and ordinary operations can run anywhere.",
+          "Audit only the CloudTrail event's receiving Region and record it as the inference Region.",
+          "Inspect `additionalEventData.inferenceRegion` on the CloudTrail cross-Region inference event to audit the processing destination."
+        ],
+        "rationales": [
+          "The source Region does not constrain a global profile to the same geographical boundary.",
+          "Authorize the selected profile and its destination-model evaluations. If needed, use a narrowly scoped profile exception to the SCP rather than removing restrictions on unrelated requests. Verify each potential destination for the source Region.",
+          "This removes restrictions for other operations and does not confine inference to approved destinations.",
+          "Cross-Region inference can process the request outside its source Region. The source alone is not evidence of execution location.",
+          "CloudTrail records the event in the source Region. The destination field provides the evidence without enabling prompt-content logging."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock cross-Region inference and CloudTrail",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock geographic profiles and SCP controls",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Converse and CloudTrail management events",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
