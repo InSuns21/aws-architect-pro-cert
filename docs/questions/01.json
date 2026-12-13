@@ -4,11 +4,11 @@
   "questions": [
     {
       "id": "01-01",
-      "stem": "SAP-C03 更新受験の初日、あるエンジニアが分野別の弱点を見つけるため、制限時間内で設計ケースを解いている。受注サービスは注文変更を非同期処理に移す。送信元が受理した順に注文ごとの更新を適用し、異なる注文は並行処理する。コンシューマーが保存直後に停止してメッセージが再配信されても、同じ変更を二重適用してはいけない。中間処理基盤の運用を最も抑える方法はどれか。",
+      "stem": "受注サービスは注文変更をいったん待ち行列に入れ、後で適用する。注文ごとに受け付けた順序を守り、別の注文は同時に処理したい。処理役が DB に保存した直後に停止し、同じメッセージが再び届いても、同じ変更を二重に反映してはいけない。処理基盤の運用を最も少なくできる構成はどれか。",
       "options": [
         "SQS 標準キューと Lambda を使い、バッチ内の受信時刻順に並べ直して適用する。",
         "SQS FIFO キューと Lambda を使い、キュー全体で一つの MessageGroupId を使用する。コンシューマーの二重適用対策は省略する。",
-        "SQS FIFO キューと Lambda を使い、注文 ID を MessageGroupId にする。同じ変更の再試行では同じイベント ID を使い、更新とイベント処理済み記録を原子的に確定する。",
+        "SQS FIFO キューと Lambda を使い、注文 ID を MessageGroupId（順序を守るグループの ID）にする。同じ変更を再試行するときは同じイベント ID を使う。DB でその ID が未処理の場合にだけ、注文の更新と処理済み記録を一つのトランザクションで確定する。",
         "注文ごとに EC2 上の常駐コンシューマーを割り当て、SQS 標準キューから受信した全イベントをメモリで並べ直す。"
       ],
       "correct": [
@@ -16,22 +16,22 @@
       ],
       "rationales": [
         "受信時刻で並べても別バッチをまたいだ送信順は復元できない。標準キューは厳密な順序を保証しない。",
-        "単一グループは別注文の並行処理を制限する。FIFO の送信時重複排除は、Lambda 側で保存後に起こる再配信への冪等性とは別である。",
-        "FIFO の順序はグループ内に限られ、異なる注文は並行に進む。DB で同一イベントの処理済みを条件に一度だけ更新するため、保存後の再配信でも変更を重複適用しない。送信順は送信元で直列化する。これは分野1の診断であり、演習の正答率は AWS の換算スコアに換算しない。",
+        "注文が異なっても同じグループに入るため、注文ごとの並行処理ができない。FIFO の送信時重複排除は受け付けるメッセージを絞る機能であり、保存後に再び届いたメッセージを処理役が二重に適用しない仕組みとは別である。",
+        "送信元が意図した順序で送れば、FIFO は同じグループの順序を守る。別のグループは並行処理できる。DB では未処理の ID に限り、更新と記録が両方成功するか両方反映されないかのどちらかになるため、保存後の再配信でも二重に反映しない。",
         "標準キューの順序保証がないままで、メモリだけでは停止・再起動時に並べ直しの情報が失われる。常駐 EC2 の運用も増える。"
       ],
       "en": {
-        "stem": "On day one of SAP-C03 renewal preparation, an engineer is using timed design cases to diagnose weak areas. An order service must move order changes to asynchronous processing. Apply updates for each order in the sequence accepted by the sender, but process different orders in parallel. A consumer that fails immediately after saving a change must not apply that change twice if the message is delivered again. Which approach minimizes operational overhead for the processing infrastructure?",
+        "stem": "An order service puts order changes in a queue and applies them later. Apply updates for each order in the order accepted, and process different orders in parallel. If a worker stops just after saving to the database and the same message is delivered again, the change must not be applied twice. Which architecture minimizes operational overhead?",
         "options": [
           "Use an SQS standard queue and Lambda, and apply updates after sorting each batch by receipt time.",
           "Use an SQS FIFO queue and Lambda with one MessageGroupId for the entire queue. Do not implement consumer-side duplicate handling.",
-          "Use an SQS FIFO queue and Lambda with the order ID as MessageGroupId. Reuse the same event ID for retries of a change, and atomically commit the update and its processed-event record.",
+          "Use an SQS FIFO queue with Lambda and set MessageGroupId (the ID of the group whose order must be preserved) to the order ID. Reuse the event ID when retrying the same change. In the database, commit the order update and processed-event record in one transaction only if the ID has not already been processed.",
           "Assign a long-running consumer on EC2 to each order and reorder all received events in memory from an SQS standard queue."
         ],
         "rationales": [
           "Sorting by receipt time cannot reconstruct send order across batches. A standard queue does not guarantee strict ordering.",
-          "A single group limits parallel processing across orders. FIFO send deduplication is distinct from consumer idempotency when Lambda receives a message again after saving.",
-          "FIFO ordering is scoped to each group, allowing different orders to progress in parallel. A conditional, single-transaction update in the database prevents a redelivery after saving from applying the same event again. Serialize sending in the intended order. This diagnoses Domain 1; do not convert a practice percentage into an AWS scaled score.",
+          "A single group prevents parallel processing across orders. FIFO send deduplication controls which messages the queue accepts; it does not prevent a worker from applying a change twice after saving and receiving the message again.",
+          "Send in the intended order at the source. FIFO preserves order within each group and different groups can proceed in parallel. For an unprocessed ID, the database commits both changes or neither, so a delivery after a successful save cannot apply the update again.",
           "A standard queue still does not guarantee ordering, and keeping reorder state only in memory loses it on restart. Long-running EC2 consumers also add operational overhead."
         ]
       },
@@ -66,10 +66,10 @@
     },
     {
       "id": "01-02",
-      "stem": "SAP-C02 の時に単一リージョン内の AZ 障害対策を設計した更新受験者が、今度は Aurora PostgreSQL のリージョン全体の障害に備える。通常は別リージョンの利用者にローカル読み取りを提供し、災害時はそのリージョンで書き込みを復旧したい。データ損失ゼロは要求しないが、直前の復元ポイントから新規 DB クラスターを作り始める復旧手順は許容しない。互換性のある構成を使い、アプリの書き込み接続先文字列を切替時に変更しない。最適な構成はどれか。",
+      "stem": "Aurora PostgreSQL で、単一のアベイラビリティーゾーン（AZ、リージョン内で障害の影響を分ける区画）だけでなく、リージョン全体の障害に備える。平時は別リージョンの利用者が自分のリージョンで読み取り、災害時はそこで書き込みも再開したい。多少のデータ損失は許容するが、バックアップから新しい DB クラスターを作り始める復旧手順は許容しない。互換性のある構成を前提に、アプリの書き込み先の接続文字列は変更しない。最適な構成はどれか。",
       "options": [
-        "現行リージョンの Aurora レプリカを別 AZ に配置し、リージョン障害時もそのクラスターのライターエンドポイントを使う。",
-        "Aurora Global Database のセカンダリクラスターを別リージョンに構成し、通常はローカルリージョンで読み取る。書き込みにはグローバルライターエンドポイントを使い、災害時には管理されたフェイルオーバーで昇格させる。",
+        "現行リージョンの別 AZ に Aurora レプリカ（読み取り用の複製）を配置し、リージョン障害時もそのクラスターの書き込み用接続先を使う。",
+        "Aurora Global Database で別リージョンに副クラスター（通常は読み取り用）を用意する。書き込みにはグローバルライターエンドポイント（主クラスターを指す共通の接続先）を使い、障害時には AWS が提供するフェイルオーバーで副クラスターを書き込み可能な主クラスターに切り替える。",
         "セカンダリで書き込み転送を有効にし、プライマリ停止後は昇格せず引き続き同じセカンダリへ書き込む。",
         "DB スナップショットを別リージョンにコピーし、災害時にコピーから復元して DNS で接続先を切り替える。"
       ],
@@ -78,21 +78,21 @@
       ],
       "rationales": [
         "別 AZ のレプリカはリージョン内障害への対策であり、別リージョンの読み取りや書き込み復旧は提供しない。",
-        "既存のセカンダリを昇格できる。グローバルライターエンドポイントは新プライマリを指すが、既存接続は再接続が必要。非同期複製のため、未複製の書き込みは失われ得る。",
+        "すでにある副クラスターを主に切り替えるため、復元からやり直さずに済む。書き込み用の共通接続先は新しい主クラスターを指すが、アプリは失われた接続を張り直す必要がある。別リージョンへの複製は元の書き込みと同時には確定しないので、届く前のデータは失われ得る。",
         "書き込み転送は処理をプライマリに送る仕組みで、プライマリが使えなくなってもセカンダリが独立した書き込み先になるわけではない。",
         "バックアップとして有用だが、平時のローカル読み取りを提供せず、復旧時にクラスターの新規作成から始める。"
       ],
       "en": {
-        "stem": "A renewal candidate who previously designed for an Availability Zone failure within a single Region under SAP-C02 now needs to handle a Region-wide outage for Aurora PostgreSQL. Users in a second Region must have local reads normally, and writes must recover in that Region after a disaster. Zero data loss is not required, but a recovery that starts by building a new DB cluster from a restore point is unacceptable. Assume compatible configurations. The application's write connection string must not change at the switch. Which architecture is BEST?",
+        "stem": "An Aurora PostgreSQL deployment must withstand a whole-Region outage, not just failure of one Availability Zone (an isolated fault boundary within a Region). Users in a second Region need local reads in normal operation and must resume writes there after a disaster. Some data loss is acceptable, but recovery must not begin by creating a DB cluster from backup. Assume compatible configurations. Do not change the application's write connection string. Which architecture is BEST?",
         "options": [
-          "Place an Aurora Replica in another AZ within the current Region, and use the cluster writer endpoint even if the Region fails.",
-          "Configure an Aurora Global Database secondary cluster in the second Region and use it for local reads. Use the global writer endpoint for writes and promote the secondary using managed failover after a disaster.",
+          "Place an Aurora Replica (a read replica) in another AZ of the current Region, and keep using the cluster's write endpoint during a Region-wide outage.",
+          "Use Aurora Global Database to maintain a secondary cluster (normally for reads) in the second Region. Send writes to the global writer endpoint (a common endpoint pointing to the primary), and use managed failover to promote the secondary to the writable primary during an outage.",
           "Enable write forwarding on the secondary and continue writing to it without promotion after the primary becomes unavailable.",
           "Copy DB snapshots to the second Region, restore from a copy after a disaster, and switch traffic using DNS."
         ],
         "rationales": [
           "A Replica in another AZ addresses failures within the Region, not local reads or write recovery in a second Region.",
-          "The existing secondary can be promoted. The global writer endpoint points to the new primary, but existing connections must reconnect. Asynchronous replication means unreplicated writes can be lost.",
+          "Promoting an existing secondary avoids creating a cluster from backup. The common write endpoint points to the new primary, but the application must reestablish lost connections. Cross-Region replication is asynchronous, so writes that have not reached the secondary can be lost.",
           "Write forwarding sends operations to the primary; it does not make the secondary an independent writer when the primary is unavailable.",
           "Useful as a backup, but it does not provide local reads in normal operation and starts recovery by creating a new cluster."
         ]
@@ -123,10 +123,10 @@
     },
     {
       "id": "01-03",
-      "stem": "複数事業部の AWS Organizations で、新規メンバーアカウントが毎週追加される。監査部は組織全体の複数リージョンの管理イベントを集中保管したい。運用部は Workloads OU に入ったアカウントの指定リージョンに標準監視リソースを展開したい。どちらも新規加入分まで人手で追わない。本要件を満たす二つの施策を選べ。",
+      "stem": "AWS Organizations で複数事業部のアカウントをまとめて管理し、毎週新しいアカウントを追加する。監査部は複数リージョンで行われた AWS リソースの管理操作を、組織全体で一か所に記録したい。運用部は Workloads OU（アカウントをまとめる組織単位）に入ったアカウントの指定リージョンに、共通の監視設定を展開したい。どちらも新しいアカウントを人手で追わずに行う。要件を満たす二つの施策はどれか。",
       "options": [
         "管理イベントを記録するマルチリージョンの CloudTrail 組織証跡を作成し、ログアーカイブ用 S3 バケットに配信する。",
-        "Workloads OU に、CloudWatch と CloudTrail の対象 API を許可する SCP を適用し、監視リソースと証跡の自動作成を任せる。",
+        "Workloads OU に SCP（Service Control Policy）を適用し、CloudWatch と CloudTrail の管理操作を許可する設定だけで監視リソースと証跡を自動作成させる。",
         "既存の各アカウントで個別に証跡を作成し、共通バケットに配信する。",
         "サービスマネージドの CloudFormation StackSets を Workloads OU と必要なリージョンに適用し、自動デプロイを有効化する。",
         "管理アカウントに監視用 CloudFormation スタックを一つ作り、Workloads OU のリソースをスタック内に自動作成する。"
@@ -137,25 +137,25 @@
       ],
       "rationales": [
         "組織証跡はメンバーアカウントを対象にし、新規加入アカウントにも展開される。バケット側で組織証跡からの書き込みを許可する。ホームリージョンをすべての対象アカウントで利用可能にしておく。",
-        "SCP はメンバーの権限上限であり、API を許可しただけではリソースを作らず、IAM の権限付与にもならない。",
+        "SCP はメンバーアカウントで行使できる権限の上限を定める。操作を許可する設定でも、実際に操作する権限を IAM の利用者やロールに付与したり、リソースを作成したりはしない。",
         "現アカウントのログは集中できるが、個別作成のままでは加入アカウントを自動カバーしない。",
-        "対象 OU への加入に応じて、指定リージョンにテンプレートの標準監視リソースを展開できる。",
+        "StackSets は同じ構成のひな型を複数アカウント・リージョンに配る仕組み。Organizations と連携する権限方式で自動展開を有効にすると、OU に加わったアカウントの指定リージョンにも監視設定を配る。",
         "管理アカウントに置いた通常のスタックだけでは OU のアカウント追加を追跡して各アカウントに展開しない。"
       ],
       "en": {
-        "stem": "An AWS Organizations organization adds member accounts every week. Auditors need centralized retention of management events across multiple Regions for the entire organization. Operations needs to deploy standard monitoring resources to designated Regions in accounts that join the Workloads OU. New additions must not require manual tracking for either requirement. Which TWO actions meet these requirements?",
+        "stem": "An organization manages accounts for several business units in AWS Organizations and adds accounts every week. Auditors need to store management events (operations that manage AWS resources) from multiple Regions for the whole organization in one place. Operations needs to deploy standard monitoring resources in designated Regions in accounts that join the Workloads OU (an organizational unit grouping accounts). Neither requirement should require manual work for new accounts. Which TWO actions meet these requirements?",
         "options": [
           "Create a multi-Region CloudTrail organization trail for management events and deliver logs to an S3 log archive bucket.",
-          "Attach an SCP to the Workloads OU allowing the relevant CloudWatch and CloudTrail APIs, and rely on it to provision monitoring resources and trails.",
+          "Attach an SCP (Service Control Policy) to the Workloads OU and rely solely on allowing CloudWatch and CloudTrail management operations in that policy to create monitoring resources and trails automatically.",
           "Create separate trails in each existing account and deliver them to a shared bucket.",
           "Target the Workloads OU and required Regions with a service-managed CloudFormation StackSet and enable automatic deployment.",
           "Create one CloudFormation monitoring stack in the management account and rely on it to provision resources automatically across the Workloads OU."
         ],
         "rationales": [
           "An organization trail covers member accounts and extends to new members. The archive bucket must permit delivery from the organization trail. Make the home Region available in every target account.",
-          "An SCP sets limits on permissions for member principals. Allowing an API does not provision resources or itself grant IAM permissions.",
+          "An SCP sets the maximum permissions that principals in member accounts can exercise. Allowing an action through an SCP neither grants it to an IAM user or role nor provisions resources.",
           "This centralizes logs from existing accounts but does not cover new accounts automatically.",
-          "Joining the target OU triggers provisioning of the template's standard monitoring resources in the designated Regions.",
+          "StackSets deploy the same template in multiple accounts and Regions. With service-managed permissions integrated with AWS Organizations and automatic deployment enabled, joining the OU deploys the monitoring resources in the designated Regions.",
           "A regular stack in the management account does not track OU membership and deploy into each member account by itself."
         ]
       },
@@ -185,12 +185,12 @@
     },
     {
       "id": "01-04",
-      "stem": "保険会社は英語の契約 FAQ を検索して回答案を生成する Amazon Bedrock アプリを運用する。選定したモデル・リージョン・ガードレールの階層は、必要な評価に対応する。承認済み FAQ の範囲を逸脱した回答案や、許可していない個人情報を含む回答案は利用者に返さず、必要なら有人窓口へ回す。新規の判定モデルを訓練せず、追加運用費を抑える方法はどれか。",
+      "stem": "保険会社は、承認済みの英語の契約 FAQ（よくある質問と答え）を検索し、回答案を生成する Amazon Bedrock アプリを運用する。選んだモデル、リージョン、ガードレールの機能区分は、必要な検査に対応している。FAQ に根拠がない回答案や、掲載を許可していない個人を特定できる情報（PII）を含む回答案は利用者に返さず、必要なら有人窓口へ回す。新たな判定モデルを訓練せず、追加運用費を抑える方法はどれか。",
       "options": [
         "より大きい基盤モデルを選び、温度を下げて『資料だけ使う』と指示する。出力の検査は省略する。",
         "検索インデックスとログを暗号化し、推論への IAM ロールを分離する。生成した回答案はそのまま返す。",
         "承認済み FAQ を検索対象に限定し、検索が成功すれば回答を検査せず返す。",
-        "参照 FAQ、質問、回答案を使って Bedrock Guardrails のコンテキストグラウンディングを評価し、機微情報フィルターも適用する。利用者には評価後の許可された出力だけを返し、ブロック時は定型案内か有人対応に切り替える。"
+        "Bedrock Guardrails のコンテキストグラウンディングチェックに、参照先の FAQ、質問、回答案を渡して検査する。機微情報フィルターも適用し、両方の検査で許可された出力だけを返す。止めた場合は定型案内か有人窓口へ切り替える。"
       ],
       "correct": [
         3
@@ -199,21 +199,21 @@
         "入力上の指示と温度調整だけでは、資料にない内容や個人情報を検出し、外部への返却を抑止する判定にならない。",
         "保存時の保護とアクセス制御は有用だが、推論した回答の根拠や個人情報の混入は検査しない。",
         "承認済み資料から検索しても、出力が根拠を外れることがある。RetrieveAndGenerate のガードレールは取得資料自体には適用されないため、出力の評価を省略できない。",
-        "根拠と関連性、および指定した機微情報をマネージド機能で別々に評価する。閾値は代表例で検証し、検査を完全な正確性の保証とはみなさない。"
+        "グラウンディングは「回答案が渡した資料に根拠を持つか」、関連性は「質問に答えているか」を確認する。機微情報フィルターは指定した種類の情報を別に検出する。代表例で判定基準を確かめ、完全に正しい回答しか通らないとはみなさない。"
       ],
       "en": {
-        "stem": "An insurer operates an Amazon Bedrock application that retrieves approved English contract FAQs and generates draft answers. The selected model, Region, and guardrail tier support the required checks. Drafts that go beyond the approved FAQ or contain disallowed personally identifiable information (PII) must not be returned to users, who can instead be routed to an agent when necessary. Which approach avoids training a new classifier and minimizes ongoing operational cost?",
+        "stem": "An insurer operates an Amazon Bedrock application that retrieves approved English contract FAQs (frequently asked questions and answers) and generates draft answers. The selected model, Region, and guardrail tier support the required checks. Drafts with claims unsupported by the FAQs or with disallowed personally identifiable information (PII) must not be returned. Route users to human support if necessary. Which approach avoids training a new classifier and minimizes ongoing operational cost?",
         "options": [
           "Select a larger foundation model, use a lower temperature, and instruct it to use only the source material. Skip output validation.",
           "Encrypt the retrieval index and logs, and isolate inference permissions with an IAM role. Return generated drafts unchanged.",
           "Restrict retrieval to approved FAQs and return the generated answer without validation whenever retrieval succeeds.",
-          "Evaluate the reference FAQ, question, and draft with Bedrock Guardrails contextual grounding, and apply sensitive information filtering. Return only permitted output after evaluation, and use a standard message or human support if blocked."
+          "Send the reference FAQs, question, and draft to the Bedrock Guardrails contextual grounding check. Also apply sensitive information filtering. Return only output permitted by both checks; use a standard message or human support if blocked."
         ],
         "rationales": [
           "Instructions and temperature settings do not independently detect unsupported content or PII and prevent its disclosure.",
           "Protection at rest and access control are useful, but they do not check whether generated answers are grounded or include PII.",
           "Approved retrieval sources do not prevent unsupported generation. Retrieved Knowledge Bases references themselves are not evaluated by the guardrails on a RetrieveAndGenerate request; output evaluation is still needed.",
-          "Managed checks separately evaluate grounding and relevance, and specified sensitive information. Validate thresholds on representative examples; these checks do not guarantee perfect accuracy."
+          "Grounding checks whether the supplied sources support the draft; relevance checks whether it answers the question. Sensitive information filtering separately checks for specified kinds of information. Test thresholds with representative examples and do not treat a pass as a guarantee of correctness."
         ]
       },
       "task": "2.5",
@@ -242,9 +242,9 @@
     },
     {
       "id": "01-05",
-      "stem": "決済 API が ALB の背後の Amazon ECS で稼働し、現在は CodePipeline と CodeDeploy の ECS Blue/Green 構成を使う。監査上、承認済みパイプライン以外から本番へ直接デプロイできない。新しいタスクセットを本番トラフィック投入前に実サービス相当のリクエストで検証し、切り替えは段階的に行い、エラー率が閾値を超えたら旧版へ自動で戻す。既存のコントローラを維持し、最も小さな変更で満たす方法はどれか。",
+      "stem": "決済 API は Application Load Balancer（ALB、リクエストを処理先へ振り分ける装置）の後ろの Amazon ECS 上で動く。本番への反映は承認済みの CodePipeline に限定し、CodeDeploy のブルー／グリーン方式（旧版と新版を別々に用意して切り替える方式）を利用中である。本番リクエストを送る前に、新版のタスク群を本番相当のリクエストで検証する。本番の振り分けを段階的に変え、エラー率が基準を超えたら旧版へ自動で戻す。既存の反映方式を保ち、最も小さな変更で満たす方法はどれか。",
       "options": [
-        "CodeDeploy のテストリスナーとデプロイ検証フックで新タスクセットを検証する。カナリアまたはリニア方式を選び、異常を検知する CloudWatch アラームと自動ロールバックを設定する。",
+        "CodeDeploy のテストリスナー（試験用リクエストの入口）と検証時に動く処理を使って新版を確かめる。少量を先に移すカナリア方式か、一定割合ずつ移すリニア方式を選ぶ。CloudWatch でエラー率を監視し、アラーム時に旧版へ自動で戻す。",
         "CodeDeploy のテストリスナーで検証後、全量を一度に切り替える。異常時は自動ロールバックを使う。",
         "カナリア方式で少量の本番リクエストを先に送り、その応答だけで検証する。異常時は担当者が手動で戻す。",
         "ECS の別のデプロイコントローラへ切り替え、ECS のローリング更新で段階的に新タスクを起動する。"
@@ -253,21 +253,21 @@
         0
       ],
       "rationales": [
-        "既存の CodeDeploy グループで、本番移行前検証、ALB での段階移行、アラームに基づく戻しを組み合わせられる。旧タスクセットを保持し、監視・ロールバックの期間も要件に合わせる。",
+        "既存の CodeDeploy の設定で、本番から分けた入口での事前検証、ALB の段階切替、アラームに応じた旧版への復帰を組み合わせられる。旧版のタスク群を残す時間と、エラー監視・復帰が可能な時間を要件に合わせる。",
         "検証と復旧は実現できるが、全量を一度に移すため段階切替の要件を満たさない。",
         "実利用者のトラフィックを送る前の検証がなく、戻しも手動になる。",
         "既存のコントローラ維持に反するうえ、タスクを段階的に起動するだけではテストリスナーによる本番前検証を提供しない。"
       ],
       "en": {
-        "stem": "A payments API runs on Amazon ECS behind an ALB and already uses CodePipeline and CodeDeploy ECS blue/green deployments. For governance, production releases must use the approved pipeline. The new task set must be tested with representative requests before it receives production traffic, production traffic must shift gradually, and the system must automatically restore the old version if the error rate exceeds the threshold. Keep the existing controller. Which approach meets the requirements with the LEAST change?",
+        "stem": "A payments API runs on Amazon ECS behind an Application Load Balancer (ALB), which routes requests to the application. Production releases must use the approved CodePipeline pipeline. The current CodeDeploy blue/green deployment maintains separate old and new task sets. Test the new task set with representative requests before it receives production traffic, shift traffic gradually, and automatically restore the old version if the error rate exceeds the threshold. Keep the existing deployment controller. Which approach meets the requirements with the LEAST change?",
         "options": [
-          "Validate the new task set through the CodeDeploy test listener and a deployment validation hook. Choose canary or linear traffic shifting, configure a CloudWatch alarm for errors, and enable automatic rollback.",
+          "Validate the new version through the CodeDeploy test listener (the test-request entry point) and a validation hook. Choose canary (shift a small share first) or linear (shift in equal increments). Use a CloudWatch error-rate alarm and automatically roll back on alarm.",
           "Validate through the CodeDeploy test listener, then switch all traffic at once. Use automatic rollback on errors.",
           "Send a small percentage of production traffic first and use only those responses for validation. Have an operator roll back manually on errors.",
           "Change to a different ECS deployment controller and gradually start new tasks through an ECS rolling deployment."
         ],
         "rationales": [
-          "The existing CodeDeploy group can combine pre-production validation, gradual ALB traffic shifting, and alarm-driven rollback. Retain the old task set and size the monitoring and rollback window to the requirement.",
+          "The existing CodeDeploy group combines validation through a separate test entry point, gradual ALB traffic shifting, and alarm-triggered rollback. Align old-task retention and the time available for detecting errors and rolling back with the requirements.",
           "Validation and recovery are possible, but an all-at-once shift does not meet the gradual rollout requirement.",
           "There is no validation before exposure to real production traffic, and recovery is manual.",
           "This changes the existing controller, and starting new tasks gradually does not by itself provide pre-production validation through a test listener."
@@ -299,12 +299,12 @@
     },
     {
       "id": "01-06",
-      "stem": "小売会社は現行の EC2 と Fargate の負荷を、翌年にリージョンやインスタンスファミリーを変えつつ Lambda にも段階移行する計画である。利用実績には恒常的な下限と不規則なピークがある。停止できないオンライン処理を Spot のみに限定せず、移行後も使える保守的なコミットで基礎費用を削減したい。また、請求データの反映後、リンクアカウントごとの異常な伸びを通知したい。二つ選べ。",
+      "stem": "小売会社は来年、リージョンや EC2 の機種の系統（インスタンスファミリー）を変えながら、EC2 と Fargate で動く処理の一部を Lambda に段階的に移す。利用量には常に使う分と、予測しにくいピークがある。中断できないオンライン処理を、中断される可能性がある Spot だけで動かしてはいけない。移行後も使える範囲で時間当たりの支払いを約束し、常時かかる費用を下げたい。さらに、請求データが反映された後、組織内の各メンバーアカウントで通常と異なる費用増を通知したい。要件を満たす二つの施策はどれか。",
       "options": [
         "現在のリージョン・EC2 ファミリーに限定した EC2 Instance Savings Plans で、移行前の最大利用量までコミットする。",
         "EC2、Fargate、Lambda の対象利用について、移行後も維持される保守的な時間当たり利用額を基に Compute Savings Plans を購入する。ピーク分まで固定しない。",
         "オンライン処理をすべて Amazon EC2 Spot に固定し、システムの運用負荷は変えない。",
-        "閾値を超える予測が出たら、サービスの健全性にかかわらず、全アカウントのコンピューティングを停止する。",
+        "固定の金額を超える見込みが出たら、サービスが正常でも全メンバーアカウントの計算処理を停止する。",
         "管理アカウントでリンクアカウントを対象に Cost Anomaly Detection のモニターと通知を設定する。請求反映・分析に遅れがあることを運用手順に明記する。"
       ],
       "correct": [
@@ -313,23 +313,23 @@
       ],
       "rationales": [
         "ファミリーとリージョンへの制約があり Fargate・Lambda に移せず、ピークまでのコミットも過大になる。",
-        "時間当たりの利用額をコミットし、対象サービスやファミリー、リージョンが変わっても割引の対象になり得る。ピークを分けることで未使用コミットを抑える。",
+        "Compute Savings Plans は、一定の時間当たり利用額を支払う約束と引き換えに、対象利用を割り引く。対象の EC2・Fargate・Lambda の間を移っても適用でき、EC2 の機種の系統やリージョンが変わってもよい。ピークまで含めないことで、使わない分の支払いを抑える。",
         "Spot の中断を許容できないオンライン負荷の条件に反し、Fargate・Lambda への可搬な基礎コミットにもならない。",
         "稼働継続に反する。固定閾値による検知と、通常パターンに対する異常の検知も別物。",
         "アカウント別の請求データから通常と異なるコスト増を通知できる。リアルタイム停止の仕組みではなく、影響を判断して対応するための手掛かりにする。"
       ],
       "en": {
-        "stem": "A retailer plans to move some of its EC2 and Fargate workloads to Lambda over the next year while changing Regions and instance families. Usage has a consistent baseline and unpredictable peaks. The retailer must not run its non-interruptible online processing exclusively on Spot and wants to reduce baseline cost with a conservative commitment that transfers across the migration. It also wants alerts on abnormal cost increases by linked account after billing data is available. Which TWO actions meet these requirements?",
+        "stem": "Over the next year, a retailer plans to move some of its EC2 and Fargate workloads to Lambda while changing Regions and EC2 instance families. Usage has a steady baseline and unpredictable peaks. Non-interruptible online processing must not run exclusively on interruptible Spot capacity. The retailer wants to reduce baseline cost with a conservative hourly commitment that transfers across the migration. It also needs alerts on unusual cost increases for each linked account once billing data is available. Which TWO actions meet these requirements?",
         "options": [
           "Commit up to pre-migration peak usage with an EC2 Instance Savings Plan tied to the current Region and EC2 family.",
           "Purchase Compute Savings Plans for eligible EC2, Fargate, and Lambda usage based on a conservative hourly spend expected to persist after migration. Do not include the peaks in the commitment.",
           "Run all online processing exclusively on Amazon EC2 Spot without changing operational handling.",
-          "Stop all compute in every linked account whenever a fixed threshold is forecast to be exceeded, regardless of service health.",
+          "When spending is forecast to exceed a fixed amount, stop compute in every linked account, even if the services are healthy.",
           "In the management account, configure a Cost Anomaly Detection monitor for linked accounts and subscribe to alerts. Document billing and processing delays in the operating procedure."
         ],
         "rationales": [
           "The family and Region restrictions prevent portability to Fargate or Lambda, and committing up to peak usage risks overcommitment.",
-          "The commitment is an hourly spend, and eligible usage remains eligible across those service, family, and Region changes. Excluding peaks limits unused commitment.",
+          "Compute Savings Plans discount eligible usage in return for an hourly spending commitment. They can apply as eligible usage moves between EC2, Fargate, and Lambda, or changes EC2 family or Region. Excluding peaks reduces payment for an unused commitment.",
           "This violates the interruption constraint for online workloads and does not provide a portable baseline commitment for Fargate or Lambda.",
           "This conflicts with service continuity. Detecting a fixed threshold exceedance is also different from detecting departures from a normal spending pattern.",
           "The monitor can alert on unusual spending from linked-account billing data. It is not a real-time stop mechanism; use the signal to investigate impact and decide how to respond."
