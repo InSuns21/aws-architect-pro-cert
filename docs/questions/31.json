@@ -1,0 +1,333 @@
+{
+  "id": "31",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "31-01",
+      "stem": "介護会社は EC2 の業務システムを同一リージョンの一つのアベイラビリティーゾーン（AZ）で運用している。法律上、データは承認済みリージョン外へ出せない。そのリージョン内で AZ 障害に備え、OS 更新は従来どおり計画的に管理したい。責任共有モデルと Well-Architected の信頼性を踏まえた設計はどれか。",
+      "options": [
+        "承認済みリージョンの複数 AZ にアプリと必要なデータを配置し、アプリが使う EC2 のゲスト OS を自社で更新する。",
+        "承認済みリージョンの同じ AZ に予備 EC2 を配置し、ゲスト OS 更新は自社で管理して障害に備える。",
+        "別リージョンにもデータと EC2 を用意し、暗号化していればリージョン外へのデータ移動を認める。",
+        "複数 AZ へ配置し、EC2 がマネージドサービスであることを根拠にゲスト OS の更新を AWS に委ねる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "複数 AZ がリージョン内の障害隔離に使える。EC2 の物理設備やホスト側は AWS が守り、利用者はゲスト OS やアプリを管理する。",
+        "OS 管理は正しいが、同一 AZ 内の台数追加は AZ 全体の障害を分離しない。",
+        "暗号化はデータ保護の手段で、データの配置リージョン制約を解除しない。",
+        "複数 AZ は適切だが、EC2 のゲスト OS 更新は一般に利用者の責任。AWS 管理のホストと取り違えている。"
+      ],
+      "en": {
+        "stem": "A care provider runs an EC2 application in one Availability Zone (AZ). Data must remain in the approved Region. The company needs protection from an AZ failure within that Region and must continue managing planned OS updates. Which design follows the shared responsibility model and Well-Architected reliability practices?",
+        "options": [
+          "Use multiple AZs in the approved Region for the app and its data, and patch the guest OS.",
+          "Add standby EC2 instances in the same AZ and continue managing guest OS patches as the customer.",
+          "Deploy data and EC2 into another Region and allow cross-Region movement as long as the data is encrypted.",
+          "Deploy across AZs and rely on AWS to patch the EC2 guest OS because EC2 is an AWS-managed service."
+        ],
+        "rationales": [
+          "Multiple AZs provide isolation within the Region. AWS manages the physical and host layers; the customer manages the guest OS and application.",
+          "The OS responsibility is correct, but additional instances in the same AZ do not isolate an AZ-wide failure.",
+          "Encryption protects the data; it does not waive the Region boundary.",
+          "Multiple AZs fit, but EC2 guest OS patching is normally a customer responsibility, distinct from management of the underlying host."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Shared responsibility",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Regions and Availability Zones",
+          "url": "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions-availability-zones.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-02",
+      "stem": "計測基盤は同じリージョンの各 AZ に EC2 を2台ずつ置く。1台の障害を別個体へ波及させないため、同一 AZ 内で別々のラックを使いたい。また、置き換える EC2 も審査済みの AMI（OS と設定を含む起動イメージ）と既定の起動設定を再現する必要がある。どの構成が適切か。",
+      "options": [
+        "承認済み AMI の起動テンプレートを使い、クラスター配置グループにインスタンスをまとめて低遅延にする。",
+        "承認済み AMI から起動し、各 AZ 内の二つのサブネットが別ラックとして扱われることを前提にする。",
+        "承認済み AMI を指定した起動テンプレートの版を固定し、ラック単位のスプレッド配置グループを使う。",
+        "配置はスプレッドにするが、置き換え時は最新の設定へ追従するよう起動テンプレートの最新バージョンを使う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "クラスター配置は同一 AZ 内で近接配置を優先する。AZ をまたいだ別ラックへの分散を保証する設計ではない。",
+        "サブネットは IP の範囲を分ける仕組み。サブネットが違っても、物理ラックが異なる保証はない。",
+        "版を固定すると置き換え時も審査済みの設定を使える。ラック単位のスプレッドは同一 AZ 内の少数のインスタンスを分離できる。",
+        "ラックの分離には有効だが、未承認の版が最新になれば、審査済み AMI・設定の再現を保証できない。"
+      ],
+      "en": {
+        "stem": "A monitoring platform runs two EC2 instances per AZ in one Region. Instances within an AZ must use separate racks so a rack failure does not take out both. Replacements must reproduce the reviewed AMI, the boot image containing the OS and configuration, and the approved launch settings. Which design fits?",
+        "options": [
+          "Use a launch template with the approved AMI and place instances together in a cluster placement group for low latency.",
+          "Launch the approved AMI and use two subnets in each AZ on the assumption that they are separate racks.",
+          "Pin a launch template version that specifies the approved AMI and use a rack-level spread placement group.",
+          "Use spread placement but select the latest launch template version for replacements so they track current settings."
+        ],
+        "rationales": [
+          "Cluster placement favors proximity in one AZ and does not provide the required separation across AZs or racks.",
+          "A subnet divides an IP address range; separate subnets do not guarantee separate physical racks.",
+          "Pinning a version preserves reviewed settings for replacements. Rack-level spread placement isolates a small number of instances within each AZ.",
+          "This preserves rack separation, but replacements can pick up an unreviewed version rather than the approved AMI and settings."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 placement strategies",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Manage launch template versions",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/manage-launch-template-versions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-03",
+      "stem": "社内検索アプリは ALB と EC2 Auto Scaling を使う。EC2 自体は正常だが、アプリの待受けが止まったインスタンスにリクエストを送り続ける事故があった。正常なターゲットが別にある前提で、不調インスタンスへの新規配信を止め、自動で置き換えたい。起動直後のロードには数分かかる。どの二つか。",
+      "options": [
+        "Auto Scaling グループの EC2 ステータスチェックだけを使用し、ポリシーで CPU 使用率が低い台数を減らす。",
+        "ALB のターゲットグループで、アプリが正常に応答できるかを確かめる専用パスをヘルスチェックする。",
+        "ALB のスティッキーセッションを有効にし、応答しないターゲットへのアクセスを一定時間後に再試行する。",
+        "CPU 使用率が上がったときの追加起動を早め、運用担当者が不調インスタンスを個別に検査して置き換える。",
+        "Auto Scaling グループで ELB ヘルスチェックを有効にし、起動に必要な猶予時間を設ける。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "EC2 の稼働状態が正常な場合、アプリの待受け停止を見分けない。低 CPU だけでは失敗した個体を見つけられない。",
+        "正常なターゲットがある場合、ALB は異常と判定したターゲットへ新規要求を送らない。単なるポートの疎通ではなく、配信に必要なアプリの状態を確認する。",
+        "同じ利用者を同じターゲットへ振り分ける仕組みで、対象の異常検出や交換には使えない。",
+        "容量不足への対応にはなり得るが、不調な個体を検知して自動的に置き換える要件を満たさない。",
+        "起動中は猶予を与え、その後は ELB の異常判定を置き換えに使う。ターゲットグループのヘルスチェックだけでは Auto Scaling が自動交換しない。"
+      ],
+      "en": {
+        "stem": "An internal search app uses an ALB and EC2 Auto Scaling. When the application listener failed but EC2 remained healthy, requests kept going to the affected instance. With other healthy targets available, the team wants to stop forwarding new requests to the bad instance and replace it automatically. Startup takes several minutes. Which two actions should it combine?",
+        "options": [
+          "Use only EC2 status checks in the Auto Scaling group and remove capacity when CPU utilization is low.",
+          "Configure the ALB target group to check an application endpoint that indicates readiness to serve.",
+          "Enable ALB sticky sessions and retry requests after a delay when a target does not respond.",
+          "Speed up scale-out on high CPU and have operators inspect and replace failed instances manually.",
+          "Enable ELB health checks on the Auto Scaling group and set a grace period for application startup."
+        ],
+        "rationales": [
+          "Healthy EC2 status does not detect an application that stopped listening, and low CPU does not identify the failed instance.",
+          "With healthy targets available, ALB avoids unhealthy targets for new requests. An application readiness check tests more than port reachability.",
+          "Session stickiness associates clients with targets; it does not detect or replace application failures.",
+          "This may address capacity shortages, but does not automatically detect and replace individual failed instances.",
+          "Allow time for startup, then use ELB health results for replacement. Target group checks alone do not enable Auto Scaling to replace the instance."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Application Load Balancer health checks",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Health checks for EC2 Auto Scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Health check grace period",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-04",
+      "stem": "映画館の予約アプリは Elastic Beanstalk の負荷分散環境で動く。次のリリースでは、失敗したときに旧インスタンスをすべてそのまま残したい。入れ替え中に必要な追加容量は確保済みで、既存の環境を維持し、別環境への DNS 切替や段階的なトラフィック割合の設定は行わない。どの方式か。",
+      "options": [
+        "All at once を選び、環境内のすべての既存インスタンスへ新しい版を同時に配布する。",
+        "Rolling with additional batch を選び、追加分で台数を維持しながら既存インスタンスも順次更新する。",
+        "新しい Beanstalk 環境を作成して検証し、成功したら元環境と CNAME を入れ替える。",
+        "Immutable を選び、既存環境の一時 Auto Scaling グループへ新版を配置して健全性を確認する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "現在のインスタンスを直接更新するため、失敗しても旧インスタンスを未変更のまま残すことはできない。",
+        "処理能力を補う追加バッチは用意されるが、既存インスタンスの更新が進むと旧版を全台そのまま残す条件に違反する。",
+        "旧環境を維持できる代案だが、別環境を作って DNS 名を切り替えないという制約に反する。",
+        "失敗時は一時グループを削除でき、旧インスタンスを更新しない。短時間は新旧の容量が必要なので、クォータ（利用上限）も確認する。"
+      ],
+      "en": {
+        "stem": "A cinema booking application runs in an Elastic Beanstalk load-balanced environment. A failed release must leave all original instances untouched. Extra deployment capacity is available. The team must retain the existing environment without a DNS swap or configuring a percentage-based traffic rollout. Which deployment policy fits?",
+        "options": [
+          "Use all-at-once deployment to distribute the new version to every existing instance simultaneously.",
+          "Use rolling with an additional batch to retain capacity while the existing fleet is updated in batches.",
+          "Create a second Beanstalk environment, test it, and swap its CNAME with the original environment on success.",
+          "Use immutable deployment with a temporary Auto Scaling group, and check the new version's health."
+        ],
+        "rationales": [
+          "It updates the current instances in place, so they cannot remain untouched on failure.",
+          "An additional batch maintains capacity, but updating the original fleet still violates the requirement to keep all old instances untouched.",
+          "This preserves the old environment, but requires another environment and a DNS name swap.",
+          "On failure, Beanstalk can remove the temporary group without modifying the original instances. Both versions briefly consume capacity, so verify quotas."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic Beanstalk deployment policies",
+          "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Immutable environment updates",
+          "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/environmentmgmt-updates-immutable.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-05",
+      "stem": "料金計算サービスは ECS の EC2 上で動く（Fargate は使わない）。負荷増加時に ECS タスク数は増えるが、タスクを配置できる EC2 が不足し、一部が保留になる。既存のタスク定義を維持し、アプリの処理能力とクラスタの台数をいずれも自動で調整したい。どの設計か。",
+      "options": [
+        "EC2 Auto Scaling だけでインスタンス台数を増減させ、そのグループの希望台数をそのままサービスのタスク数とみなす。",
+        "ECS Service Auto Scaling でタスクの希望数を制御し、EC2 の容量プロバイダーでクラスターを管理スケーリングする。",
+        "タスクに ECS Service Auto Scaling を設定し、EC2 は現状の固定台数にしてスケールできるタスク数だけを増やす。",
+        "ELB ターゲットグループのヘルスチェックを短くし、不足分のタスクとホストをヘルスチェックで追加する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "インスタンス数とタスク数は別の設定。ホストが増えても、それだけではアプリのタスク数の目標は変わらない。",
+        "Application Auto Scaling がサービスのタスク数を変える。容量プロバイダーの管理スケーリングが、配置先の Auto Scaling グループの EC2 台数を調整する。",
+        "タスクを配置するホストの不足は解決しない。希望数の設定を高くしても保留のタスクを処理できない。",
+        "ロードバランサーのヘルスチェックは振り分けや健全性の判定であり、タスクとホストを別々の需要に合わせてスケールする仕組みではない。"
+      ],
+      "en": {
+        "stem": "A billing service runs ECS on EC2, not Fargate. When load rises, its desired task count grows, but some tasks remain pending because the cluster lacks EC2 capacity for placement. The company wants to keep the task definition and automatically adjust application capacity as well as cluster size. Which design fits?",
+        "options": [
+          "Scale EC2 instances with EC2 Auto Scaling alone and treat the group's desired capacity as the service task count.",
+          "Use ECS Service Auto Scaling for desired task count and ECS managed scaling through an EC2 capacity provider for the cluster.",
+          "Configure ECS Service Auto Scaling but keep the EC2 fleet fixed and only increase the maximum task count.",
+          "Shorten ELB target health checks and use the health checks to add missing tasks and hosts."
+        ],
+        "rationales": [
+          "Instance count and task count are separate controls. More EC2 hosts do not by themselves increase desired task count.",
+          "Application Auto Scaling adjusts desired tasks. Managed scaling on the capacity provider adjusts instances in the backing Auto Scaling group.",
+          "It leaves the host capacity shortage unresolved; a higher desired count cannot place pending tasks without capacity.",
+          "Load balancer checks assess target health for routing; they are not scaling policies for service tasks or EC2 hosts."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS Service Auto Scaling",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 capacity providers for ECS",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/asg-capacity-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "31-06",
+      "stem": "災害連絡サイトは同一リージョンの複数 AZ で EC2 を稼働させる。現在はログイン情報を各サーバーのローカルメモリに置く。1 AZ が停止しても原則として利用者を別 AZ で受け付け、残る AZ に障害発生後の追加起動を待たずにピーク需要を処理させたい。どの二つか。",
+      "options": [
+        "セッションを複数 AZ で利用できる共有データストアへ移し、どのアプリサーバーでも要求を処理できるようにする。",
+        "ALB のスティッキーセッションで同じ利用者を同じ EC2 に寄せ、ログイン情報は各サーバーのメモリだけに残す。",
+        "通常時は各 AZ に最低限だけを配置し、障害後に残存 AZ で EC2 が起動するまでリクエストを再試行する。",
+        "任意の 1 AZ を失っても十分な稼働容量をあらかじめ確保し、関連クォータと負荷切り替えを検証する。",
+        "各 AZ の EC2 を同じ設定にし、EBS のスナップショットを頻繁に取得して、障害時にメモリ内のセッションを再構築する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "サーバーが失われても、別 AZ の個体が共有状態を参照できる。データストア自体も AZ 障害を許容する設計にする。",
+        "正常時は同じサーバーに戻れるが、そのサーバーや AZ を失えばセッションを失う。",
+        "障害後に新規起動を待つため、待たずにピークを処理する要件に反する。空きがすぐ確保できる保証もない。",
+        "障害後に制御系で新規起動する動作へ依存しない方法は静的安定性と呼ぶ。上限と実際の負荷容量を先に確認する。",
+        "EBS スナップショットはボリュームのデータだけを扱うため、メモリにしかないセッションは復元しない。"
+      ],
+      "en": {
+        "stem": "An emergency communication site runs EC2 across several AZs in one Region and currently keeps login sessions in each server's local memory. If an AZ fails, users should generally continue in other AZs, and the remaining AZs must handle peak demand without waiting to launch more instances. Which two actions meet the goals?",
+        "options": [
+          "Move sessions to a shared data store available across AZs so any application server can process a request.",
+          "Use ALB stickiness to send each user to the same EC2 instance and retain sessions only in server memory.",
+          "Run only the minimum capacity across AZs and retry requests until replacement EC2 instances start in surviving AZs.",
+          "Pre-provision enough running capacity after loss of any one AZ, and validate relevant quotas and traffic failover.",
+          "Keep consistent EC2 settings and take frequent EBS snapshots to rebuild in-memory sessions after an outage."
+        ],
+        "rationales": [
+          "When a server is lost, another AZ can read shared state. The data store itself must also tolerate AZ failure.",
+          "It can return a user to the same server while healthy, but losing that server or AZ still loses the session.",
+          "This waits for launches after the failure and cannot meet the requirement to serve peak traffic immediately. Capacity may also be unavailable.",
+          "Static stability avoids depending on new provisioning during an outage. Verify quotas and real workload capacity beforehand.",
+          "EBS snapshots protect volume data, not sessions that exist only in memory."
+        ]
+      },
+      "task": "4.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Use static stability",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11-bp05.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Validate quota headroom for failover",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel01-bp06.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
