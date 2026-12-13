@@ -291,6 +291,110 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-55",
+      "task": "4.2",
+      "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。マウント先を変更する手順は用意済みで、待機側の接続・権限も検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。",
+      "options": [
+        "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定を解除し、待機側の書き込みを検証してから再開する。",
+        "送信元の書き込みを止め、複製設定を解除する。待機側の書き込みを検証して再開し、旧側の最終変更は後から比較する。",
+        "送信元の書き込みを継続し、直近の同期時刻を確認する。複製設定を解除して待機側を検証し、二つのリージョンで受付を始める。",
+        "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定は維持してアプリを待機側に付け替え、そこで書き込みを再開する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "停止後に、最終更新が最後の成功同期より前にあることを確認する。複製設定の削除後に待機側が書き込み可能であることを試し、目標時間を監視しながら再開する。",
+        "複製の解除が未同期の変更より先だと、最終状態を揃える要件を満たさない。事後の比較では不足を防げない。",
+        "同期時刻より後に旧側で確定データが増えるうえ、両側で再開すると書き込み先が分かれる。",
+        "複製関係が有効な間は待機側は読み取り専用なので、そのままでは書き込みを再開できない。"
+      ],
+      "en": {
+        "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A remount procedure is ready, and destination connectivity and permissions are tested. Once the destination starts handling writes, the old system must not resume writes. Which sequence verifies completion and moves traffic in the right order?",
+        "options": [
+          "Stop writes at the source and verify that replication has captured the final changes. Delete the replication configuration, test destination writes, and reopen intake.",
+          "Stop writes at the source and delete the replication configuration. Test destination writes and reopen intake, then compare the source's last changes afterward.",
+          "Keep source writes running and check the latest synchronization time. Delete the replication configuration, test the destination, and open intake in both Regions.",
+          "Stop source writes and verify that the last changes have replicated. Keep replication attached, remount the application to the destination, and resume writes there."
+        ],
+        "rationales": [
+          "After pausing, ensure the last committed update predates the last successful synchronization. Remove the replication relationship, verify destination writes, and monitor elapsed time as intake resumes.",
+          "Removing replication before confirming catch-up can omit final changes. Comparing them after the switch cannot prevent this.",
+          "New source changes can occur after the observed synchronization time. Reopening both sides also splits write authority.",
+          "While the replication relationship is active the destination is read-only and cannot accept application writes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFSの複製済み時点の確認",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/monitoring-replication-status.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFSレプリカの利用",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/replication-fail-over.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-59",
+      "task": "4.3",
+      "stem": "同じAWS組織にある制作アカウントと保全アカウントで、S3の成果物をAWS Backupで保護する。平常時の誤操作は制作側で未削除の連続バックアップから、指定時刻に戻せるようにする。一方、制作アカウント全体が使えなくなった日は、保全アカウントだけで最後にコピーが完了した復旧点へ戻せればよい。災害時は連続した任意時点への復元までは要求しない。利用するバケットはバージョニング済みで、バックアップ・コピーに必要な権限と機能対応は検証済みである。どの設計が二つの復旧経路の違いを正しく扱うか。",
+      "options": [
+        "制作側を定期バックアップだけに切り替え、通常復旧はスナップショット間の任意時刻を指定する。保全側は最新コピーを復元する。",
+        "制作側の連続バックアップから通常復旧する。保全側の復旧はコピーされたスナップショット時点で行い、コピーの遅延も確認する。",
+        "制作側の連続バックアップから通常復旧する。保全側でもコピーの中の任意時刻に戻せる想定で、実地の復元を省く。",
+        "制作側の定期バックアップから通常復旧する。保全側のAWS Backupコピーでは制作側の操作履歴をたどって任意時刻へ戻す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "定期の復旧点の間にある任意の時刻は、定期スナップショットだけでは選べない。",
+        "コピー先に送られるのは離散的なスナップショットであり、連続バックアップではない。通常は元の連続バックアップ、災害時は保全先で利用可能な復旧点を選ぶ。",
+        "クロスアカウントのコピーで元の連続履歴は移らない。保全側の復元検証はそのアカウントだけで実施できると確かめるためにも必要。",
+        "どちらの経路も任意時刻への復元要件を満たさない。定期保管物のコピーから連続バックアップの履歴は再構成できない。"
+      ],
+      "en": {
+        "stem": "A production account and a recovery account in the same AWS organization use AWS Backup to protect deliverables in S3. For routine mistakes, operations needs to restore to a selected time from a retained continuous backup in the production account. If the entire production account is unavailable, the recovery account must restore independently from its latest completed copy. That path does not need arbitrary point-in-time restoration. Bucket versioning, feature support, and the permissions needed for backup and copy are validated. Which design correctly distinguishes the two recovery paths?",
+        "options": [
+          "Switch production to periodic backups only and select any time between snapshots for routine recovery. Restore the latest copy in the recovery account.",
+          "Recover routine mistakes from the production continuous backup. In the recovery account, restore to a copied snapshot point and monitor copy delay.",
+          "Recover routine mistakes from the production continuous backup. Treat destination copies as restorable to any time and skip a restore drill.",
+          "Recover in production from periodic backups. In the recovery account, use the AWS Backup copy to replay production history to a selected time."
+        ],
+        "rationales": [
+          "Periodic backup snapshots do not provide an arbitrary time between recovery points.",
+          "The destination receives discrete snapshots, not a copy of the continuous recovery history. Use the source continuous backup normally and the available destination point for disasters.",
+          "Cross-account copies do not retain the source's continuous recovery history. Test that the recovery account can restore without the production account.",
+          "Neither path provides the required normal point-in-time recovery. A copy of a periodic point cannot reconstruct continuous history."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "連続バックアップと任意時点復元",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/point-in-time-recovery.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "連続バックアップに対するコピー",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/point-in-time-recovery-copying.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
