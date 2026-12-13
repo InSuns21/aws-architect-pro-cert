@@ -5,3 +5,8 @@
 依存: なし。共有UI編集は順に実施し、最新mainを取得して競合を避ける。
 
 - [ ] 実装、正常・例外ブラウザ検証、CI、plan_doneへの移動
+
+## Claim
+- 担当: Dot / INFRA-READ-SERVICE
+- 実装ブランチ予定: `dot/infra-read-service`
+- 着手: 2026-12-13 13:30 JST
