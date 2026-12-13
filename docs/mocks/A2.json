@@ -1060,35 +1060,35 @@
     {
       "id": "A2-28",
       "task": "2.3",
-      "stem": "医療機器グループは AWS Organizations の複数の製品アカウントで、リソース設定を変更した API 操作を継続記録する。新規アカウントにも適用し、各製品管理者に記録の停止や削除を許さない。記録は監査チームの S3 にまとめる。最も管理が簡単な構成はどれか。",
+      "stem": "監査部門は一般用途S3バケットの`contracts/`配下で、どのIAM主体が`GetObject`を実行したかをCloudTrailに記録したい。そのほかの接頭辞の読み取りや同じ接頭辞の書き込みは、新しい監査記録には含めない。現在の管理イベント記録は維持する。最も直接的な設定はどれか。",
       "options": [
-        "各製品アカウントに同じ通常の証跡を配備し、各アカウントの管理者が証跡を運用する。",
-        "Configの集約先を監査用にし、設定変更を行ったAPIの実行者と時刻を集約データから追う。",
-        "組織のマルチリージョン証跡を設定し、管理イベントを監査側の保護したS3に配信する。",
-        "各アカウントのイベント履歴を監査ロールで定期取得し、その結果をS3に保管する。"
+        "証跡に読み取り専用の管理イベントを追加し、S3バケットと接頭辞を管理イベントの対象にする。",
+        "指定バケットのS3オブジェクトデータイベントを全件保存し、S3のライフサイクルで不要な個々の監査イベントを消す。",
+        "詳細イベントセレクターでS3のオブジェクトデータイベントを選び、対象ARNの先頭と`GetObject`に絞る。",
+        "AWS ConfigでS3バケットの設定を記録し、設定変更履歴から接頭辞ごとの読み取り主体を取得する。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "新アカウントへの手動設定が必要で、製品管理者が証跡を止めない要件も満たさない。",
-        "Config は構成と準拠状態の集約を扱うものであり、CloudTrail 管理イベントの保存を代替しない。",
-        "組織証跡はメンバーアカウントに適用され、一般のメンバーアカウントからその証跡を変更・停止できない。",
-        "履歴の定期取得は、組織全体に継続適用される中央配信の証跡とは異なる。"
+        "`GetObject`はオブジェクトを操作するデータイベントであり、管理イベントの読み取りだけでは記録しない。",
+        "対象外も収集してしまう。またS3 Lifecycleは保存オブジェクト単位で扱うため、ログファイル中の個別イベントだけは削除できない。",
+        "オブジェクト用のリソース型、ARNの接頭辞、イベント名の条件を組み合わせる。既存の管理イベント用セレクターは保持する。",
+        "AWS Configはリソースの構成の変化を記録する。オブジェクトの読み取り要求と呼び出し元はこの履歴の対象ではない。"
       ],
       "en": {
-        "stem": "A medical device group uses AWS Organizations across product accounts and must continuously record resource configuration changes made through APIs. New accounts must inherit collection, and product administrators must not stop or delete it. Audit logs must be consolidated in the audit team's S3 bucket. Which solution is simplest to administer?",
+        "stem": "An audit team needs CloudTrail to record which IAM principal invokes `GetObject` under `contracts/` in a general purpose S3 bucket. Do not add reads under other prefixes or writes under the same prefix to the new audit record. Retain existing management-event logging. Which setting directly meets the requirements?",
         "options": [
-          "Deploy identical standalone trails in the product accounts and let each account's administrators operate its trail.",
-          "Aggregate Config data in the audit account and use it to identify the caller and time of each configuration-changing API call.",
-          "Set up a multi-Region organization trail and deliver management events to a protected audit S3 bucket.",
-          "Periodically collect the event history of each account using audit roles and save the results in S3."
+          "Add read-only management events to the trail and scope those management events to the S3 bucket and prefix.",
+          "Log all object data events for the bucket and let S3 Lifecycle remove individual audit events outside the required filter.",
+          "Use an advanced event selector for S3 object data events, filtering by the resource ARN prefix and `GetObject`.",
+          "Record the bucket configuration in AWS Config and use its change history to identify who read objects under the prefix."
         ],
         "rationales": [
-          "This requires manual onboarding and does not prevent product administrators from stopping their trails.",
-          "Config aggregation of configuration and compliance data does not replace management-event logging.",
-          "The organization trail applies across member accounts, and ordinary members cannot change or stop it.",
-          "Periodically querying event history is not continuous organization-wide trail delivery."
+          "`GetObject` operates on an object and is a data event, not a read-only management event.",
+          "This collects out-of-scope events. S3 Lifecycle works on stored objects, not on individual events inside a log file.",
+          "Combine the object resource type with an ARN prefix and the event name. Keep the existing management-event selector.",
+          "AWS Config records resource configuration changes; it does not identify callers reading individual objects."
         ]
       },
       "sources": [
@@ -1098,13 +1098,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "CloudTrail — Organization trails",
-          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "title": "CloudTrailの高度なデータイベント絞り込み",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/filtering-data-events.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Config — Data aggregation",
-          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "title": "CloudTrailデータイベント記録",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2021,35 +2021,35 @@
     {
       "id": "A2-39",
       "task": "3.1",
-      "stem": "ニュース配信会社は EC2 で動く常時処理に、今後も一定の時間当たりの利用額がある。半年以内にリージョンを変更し、処理の一部を ECS on Fargate と Lambda に移す。容量確保そのものは不要。既知の移行前後の利用に同じ購入枠を適用して費用を抑えるにはどれが適切か。",
+      "stem": "AWS Organizationsで特定部署のために買ったCompute Savings Planを、その所有アカウントと指定した二つの部署アカウントだけに使わせる。割引枠が余った時間でも他部署には共有しない。組織のほかの契約は従来どおり組織全体での共有を続ける。必要なアカウントの共有設定は有効である。どの設定が最適か。",
       "options": [
-        "現在のリージョンとEC2ファミリーに絞り、EC2 Instance Savings Plansで割引を確保する。",
-        "指定AZにOn-Demand Capacity Reservationを作成し、その予約だけで移行前後の費用を抑える。",
-        "Database Savings Plansで時間単価を契約し、FargateとLambdaの実行時間へ適用する。",
-        "継続する妥当な時間当たり利用額を見積もり、Compute Savings Plansでその水準を契約する。"
+        "この契約だけに個別の優先共有を設定し、指定した部署の二アカウントを優先する。",
+        "組織全体で部署外アカウントの共有を無効にし、この契約とその他の契約に同じ制約をかける。",
+        "請求明細で費用カテゴリを作り、指定された部署グループだけに契約費用を表示する。",
+        "この契約だけに制限付きの個別共有を設定し、指定した二アカウントだけを追加する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "対象が指定リージョンの EC2 ファミリーであり、移行後の Fargate と Lambda は対象外。",
-        "指定の AZ の容量を確保する仕組みであり、移行先まで共通する割引ではない。",
-        "対象は対応するデータベース関連サービスで、Fargate と Lambda の計算時間用のプランではない。",
-        "Compute Savings Plans はリージョンの変更をまたぎ、対象の EC2、Fargate、Lambda を割引できる。持続する基礎分に絞れば使わない約束を抑えられる。"
+        "優先共有では、対象側で余った枠が他の共有有効アカウントにも適用され得る。",
+        "組織やアカウント単位で設定を変えると、この契約以外でもそれらのアカウントが割引を受けられなくなる。",
+        "費用を表示・分類するだけでは、その契約から割引を受けられるアカウントは制限されない。",
+        "個別の制限付き共有では、所有者に適用した後、対象の共有有効アカウントのみに適用する。他契約の設定を変えない。"
       ],
       "en": {
-        "stem": "A news distributor expects steady hourly spend on an always-on EC2 workload. Within six months it will change Regions and move some processing to ECS on Fargate and Lambda. It does not require a capacity guarantee. Which purchase option can discount eligible usage both before and after migration?",
+        "stem": "A Compute Savings Plan purchased for a department in an AWS organization must benefit only its owner account and two designated department accounts. Other departments must not receive this discount even during hours with unused commitment. Other commitments should retain organization-wide sharing. Sharing is already enabled for the required accounts. Which configuration is most appropriate?",
         "options": [
-          "Target the current Region and EC2 family and secure the discount with an EC2 Instance Savings Plan.",
-          "Create an On-Demand Capacity Reservation in a specified AZ and use that alone to lower costs before and after migration.",
-          "Commit hourly spend with a Database Savings Plan and apply it to Fargate and Lambda execution.",
-          "Estimate a sustainable hourly level of usage and commit at that level with a Compute Savings Plan."
+          "Configure prioritized level sharing on this commitment only, prioritizing the two designated department accounts.",
+          "Deactivate sharing for outside accounts across the organization, applying the same limits to this and other commitments.",
+          "Create a billing Cost Category and show this commitment's charges only for the designated department group.",
+          "Configure restricted level sharing on this commitment only and add the two designated department accounts."
         ],
         "rationales": [
-          "Coverage is tied to the specified EC2 family and Region and does not extend to Fargate or Lambda.",
-          "This reserves capacity in that AZ, not portable discounts across the proposed services.",
-          "Those plans cover eligible database-related services, not Fargate and Lambda runtime.",
-          "Compute Savings Plans cover eligible EC2, Fargate, and Lambda usage across Regions. Committing to a defensible baseline avoids excessive unused commitment."
+          "Prioritized sharing can send unused commitment to other sharing-enabled accounts after the designated accounts.",
+          "Changing account-level sharing changes those accounts' access to discounts from other commitments too.",
+          "Categorizing or showing cost by department does not restrict the accounts receiving this commitment's discount.",
+          "Restricted level sharing applies the commitment to its owner first and then only to the designated sharing-enabled accounts, without altering other commitments."
         ]
       },
       "sources": [
@@ -2059,13 +2059,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Savings Plans — Plan types",
-          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "title": "Savings Plans とRIの個別割引共有",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-turn-off.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EC2 — Capacity Reservations",
-          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "title": "Savings Plans割引適用順",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3309,35 +3309,35 @@
     {
       "id": "A2-42",
       "task": "3.2",
-      "stem": "報告書処理のプライベートサブネットでは、同じリージョンの S3 と DynamoDB への処理が NAT ゲートウェイの転送量の大半を占める。一方、外部サービスへの既存 HTTPS 通信には NAT が必要で、利用する AZ は変えられない。S3 と DynamoDB への通信に新しい時間課金や処理量課金を増やさずに、NAT の処理費を減らす方法はどれか。",
+      "stem": "二つのアベイラビリティーゾーン（AZ）のプライベートサブネットに、同一の処理を行うEC2がある。現在は片方のAZのゾーン型NATゲートウェイ一台で大量の外部API通信を処理するため、別AZのデータ転送費が大きい。インターネットからEC2へ新規接続を許さず、一方のAZの障害で残るAZの外部接続を失いたくない。ゾーン型を継続し追加の時間料金は了承済み。どの設計が最も適切か。",
       "options": [
-        "対象ルート表に両サービスのゲートウェイエンドポイントを関連付け、外部は既存NATを使う。",
-        "NATを別AZの一台に集約し、S3とDynamoDBも既存の経路を通るようにする。",
-        "S3をインターフェイスエンドポイントへ移し、DynamoDBと外部通信はNATを使い続ける。",
-        "処理をパブリックサブネットへ移し、全通信をインターネットゲートウェイから送る。"
+        "各AZにゾーン型パブリックNATを置き、そのAZのサブネットからローカルNATへ送る。",
+        "同じAZにゾーン型NATを二台置き、別AZからも同じAZのNATへ接続する。",
+        "各AZにゾーン型NATを置き、サブネットの経路を反対側AZのNATへ切り替える。",
+        "既存NATを維持し、外部APIへの既定経路をS3用のゲートウェイエンドポイントに変更する。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "同一リージョンの対象サービスは追加利用料金なしで NAT を経由せず、その他の外部通信の経路は変わらない。",
-        "対象通信の NAT 処理費は残り、AZ をまたぐ経路が増える可能性もある。",
-        "S3のNAT処理は減るが、インターフェイスエンドポイントの追加料金が発生し、DynamoDBはNATを通り続ける。",
-        "プライベートサブネットで稼働する構成を崩す。外部通信の既存 NAT を維持する条件にも合わない。"
+        "IPを公開しないEC2の外向きIPv4経路を保ちながら、NATまでのAZ間転送を避ける。片方を失っても残るAZは自分の経路を使う。",
+        "同じAZへの依存が残るため、障害時は両方のNATを失い得る。別AZからの転送費も残る。",
+        "二台あっても常に反対側へ通信するとAZ間費用が残り、片方を失うと残存AZが依存するNATも失う。",
+        "S3用エンドポイントの宛先はS3であり、一般の外部APIの代替経路にはならない。"
       ],
       "en": {
-        "stem": "In private subnets, access to same-Region S3 and DynamoDB accounts for most bytes through NAT gateways. Existing external HTTPS traffic still requires NAT, and the workload must stay in its current AZs. Which change reduces NAT processing spend without introducing hourly or per-GB endpoint charges for S3 and DynamoDB?",
+        "stem": "Private subnets in two Availability Zones (AZs) run the same processing workload. Heavy external API traffic currently uses one zonal NAT gateway in one AZ, incurring substantial cross-AZ transfer charges. Do not permit internet-initiated connections to EC2, and preserve the surviving AZ's egress if the other AZ fails. Keep the zonal NAT type; the extra hourly cost is acceptable. Which design is most appropriate?",
         "options": [
-          "Use gateway endpoints for both services in the route tables and keep NAT for external access.",
-          "Consolidate NAT into one gateway in a different AZ while keeping the existing paths for S3 and DynamoDB.",
-          "Move S3 access to an interface endpoint and continue to use NAT for DynamoDB and external services.",
-          "Move the workload into public subnets and send all traffic through an internet gateway."
+          "Deploy a public zonal NAT gateway in each AZ and route each subnet to its local gateway.",
+          "Deploy two zonal NAT gateways in the same AZ and use that AZ for traffic from both AZs.",
+          "Deploy a zonal NAT gateway in each AZ and direct each subnet to the other AZ's gateway.",
+          "Keep the current NAT gateway but route the external API through an S3 gateway endpoint."
         ],
         "rationales": [
-          "Eligible same-Region requests bypass NAT without additional gateway endpoint charges, and other external traffic keeps its NAT route.",
-          "It keeps NAT processing and may add cross-AZ data transfer.",
-          "This reduces S3 traffic through NAT but introduces interface endpoint charges and leaves DynamoDB traffic on NAT.",
-          "This changes private placement and does not preserve the existing NAT path for external traffic."
+          "The instances keep outbound IPv4 without public IPs, avoid cross-AZ transfer to NAT, and the surviving AZ keeps its local path.",
+          "Both gateway paths still depend on one AZ, so an AZ outage can remove both. Cross-AZ traffic charges remain.",
+          "Routing across AZs preserves cross-AZ costs, and after one AZ fails the surviving AZ loses the gateway it depends on.",
+          "An S3 gateway endpoint reaches S3, not arbitrary external APIs."
         ]
       },
       "sources": [
@@ -3347,12 +3347,12 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "VPC — Gateway endpoints",
-          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+          "title": "NATゲートウェイとアベイラビリティーゾーン",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "VPC — NAT gateway pricing",
+          "title": "NATゲートウェイの転送費",
           "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
           "checked": "2026-12-13"
         }
