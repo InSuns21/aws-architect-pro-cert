@@ -5,6 +5,10 @@ load=lambda p: json.loads(p.read_text())
 days=load(docs/'manifest.json')
 services=load(docs/'services.json')
 tasks=load(root/'plan/tasks.json')
+categories=load(docs/'service-categories.json')
+assert len({g['id'] for g in categories})==len(categories) and all(re.fullmatch(r'[a-z]+',g['id']) and g['label'] and g['serviceIds'] for g in categories), 'invalid service categories'
+category_ids=[sid for g in categories for sid in g['serviceIds']]
+assert len(category_ids)==len(set(category_ids)) and set(category_ids)=={s['id'] for s in services}, 'every service must have exactly one browsing category'
 assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,len(days)+1)]
 assert len({s['id'] for s in services})==len(services)
 assert len({t['id'] for t in tasks})==len(tasks)
