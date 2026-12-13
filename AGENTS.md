@@ -15,23 +15,13 @@
 - Include decision tables, representative architecture, service selection, failure modes, one/multiple-answer questions, every option's rationale, official citations. Separate scored practice percentages from AWS scaled scores.
 - Each day is independently understandable; glossary where necessary. Avoid unnecessary service trivia; emphasize C03 changes.
 
-## Parallel work protocol
+## Parallel work protocol (v2)
 
-1. Read plan/README.md and the target plan/DAY-XX.md. Claim only one unclaimed day by moving the file to plan_progress/ in a small PR; merge claim before writing. If conflict, re-check main. Never overwrite someone else's claim.
-2. Use a separate branch from current main, e.g. lesson/day-XX; each day owns docs/content/XX.json and docs/diagrams/XX/ plus its own plan file. No editing shared app/manifest unless assigned separate infrastructure work. Multiple days may be implemented concurrently.
-3. Follow schema in plan/README.md; run python3 scripts/validate.py and browser checks. Verify questions, options, citations, diagrams, mobile, keyboard; report any unperformed check. Do not mark complete until criteria pass.
-4. Move the claim to plan_done/ only in the implementation PR after verification, include actual source audit, tests, and PR reference; merge after CI/review. Never claim unverified completion. On abandonment move back to plan/ with reason.
-
-## Flashcards / 一問一答
-
-- Standard topic days 02–14 and 16–26: at least 20 original cards each, 480 total. Cards live inside that day's JSON as flashcards array; all cards have unique IDs, concise prompt, answer, distinction, task and primary sources with checked dates. Other days may add distinct cards without duplicating the core set.
-- Focus on discriminating facts: ordering scope, policy evaluation, endpoint/replication limitations, pricing dimensions, service capability/constraints, RTO/RPO and typical confusion. Avoid arbitrary volatile numbers; if essential, verify against AWS. One fact per card.
-- Use REFERENCES.md for third-party learning design and coverage, not copied content or authority over AWS docs. Record research in each plan completion note.
-
-## Service reference
-
-- docs/services.json is a fixed initial index (draft study notes), not a shared editing target for lesson workers. Each owning day expands its entries in its own lesson JSON `services` array: {id,detail,sources}. Detail must distinguish conceptual understanding, memorization, common distractors, limitations, availability, cost dimensions and trade-offs. Verify with AWS docs, add the associated flashcards. Audit omitted in-scope services against official list and propose additions separately.
+- Read plan/README.md, plan/tasks.json and the target task. Claim one ID by moving its plan to plan_progress in a PR; merge claim before implementation. Branch from latest main. DAY, QUIZ, FLASH, SERVICE, MOCK own separate assets and can execute concurrently. No shared file edits by content workers. See task manifest. Never duplicate claims.
+- DAY only writes lecture JSON and diagrams. QUIZ writes six original Professional-style questions per day, four single-answer with four options and two multiple-response (at least five options). Japanese and English identical in meaning/option order/answer indices, full explanations, sources. MOCK A/B separate 75 questions each. No dumps or copying; refer to official practice question style and REFERENCES.md.
+- FLASH writes actual card arrays in docs/flashcards/XX.json, 20 per normal day and 12 per review day, with specific assigned subtopics, official sources, service IDs when applicable, one fact per card. SERVICE writes docs/service-details/SXX.json, structured understanding/memorization/comparisons/cases/pitfalls with verified citations. AUDIT-SCOPE owns additions to service index and task manifest.
+- Run python3 scripts/validate.py, node --check docs/app.js; perform technical and translation review and browser checks as applicable. Report skipped checks; do not move to plan_done unless completion criteria pass. Plan_done and asset status complete must agree. Record PR, audit and checks. No invented verification.
 
 ## Official diagram assets (required)
 
-- Use official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) for all AWS service symbols, preferably the current 2026-07-31 official package. Do not redraw, recolor, or use emojis instead of available AWS icons. The initial sample uses unmodified AWS-generated PNGs from [AWS Icons for PlantUML v23.1](https://github.com/awslabs/aws-icons-for-plantuml/tree/v23.1), with attribution; migrate to the latest package when available. External SVG image references may fail in img context, so embed unchanged icon bytes in SVG as data URIs. Document package version, source, copyright/license and icon IDs in the diagram audit. Use labeled arrows and appropriate AWS account/Region/AZ/VPC boundaries; non-AWS conceptual components may use neutral shapes. See docs/diagrams/README.md.
+- Use official AWS Architecture Icons for AWS services, https://aws.amazon.com/architecture/icons/. Use unchanged icon data, record source/version/license, label communication and boundary. See docs/diagrams/README.md. INFRA-ICONS owns updates. No hand-drawn substitute for available AWS service symbols.
