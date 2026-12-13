@@ -22,9 +22,9 @@
     },
     {
       "id": "24-F02",
-      "prompt": "CodePipelineの成果物を別アカウントで復号するため、パイプライン側のカスタマー管理KMSキーを指定する。クロスアカウントで使う場合、短い別名ではなく何を指定するのが確実か。",
+      "prompt": "CodePipelineのクロスアカウントアクションが、パイプライン所有側のカスタマー管理KMSキーで成果物を復号する。キーIDやエイリアスではなく、所有側のキーを明示する識別子は何か。",
       "answer": "KMSキーの完全なARN。パイプライン側アカウントのキーを明示する。",
-      "distinction": "短いキーの別名は、別アカウントが同じ名前のキーを使っていた場合も、パイプライン側のキーを指すとは限らない。",
+      "distinction": "別アカウントのロールからキーIDを指定するとそのロール側のキーを指す。KMSキーのARNには、どのアカウントのキーかが含まれる。",
       "task": "5.2",
       "serviceIds": [
         "S60",
@@ -268,15 +268,15 @@
       ],
       "sources": [
         {
-          "title": "Kubernetes の起動・生存・準備完了プローブ",
-          "url": "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/",
+          "title": "Amazon EKS での起動・生存・準備完了プローブ",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/application.html",
           "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "24-F16",
-      "prompt": "ECSのローリング更新で、タスク定義がECRのタグを参照する。標準のソフトウェアバージョン整合性を使うとき、同じデプロイの途中でタグの指す先を更新したら、後から起動するタスクは別の内容へ置き換わるか。",
+      "prompt": "ECSのローリング更新で、タスク定義がECRのタグを参照する。初めのタスクでソフトウェアバージョン整合性用のダイジェストが確定した後、同じデプロイの途中でタグの指す先を更新したら、後から起動するタスクは別の内容へ置き換わるか。",
       "answer": "置き換わらない。ECSはそのデプロイ用にタグをダイジェストへ解決し、以後のタスクにも同じダイジェストを使う。",
       "distinction": "新規デプロイで最新のタグへ解決し直す場合と、同じデプロイ内で同じ成果物を再利用する場合は別。",
       "task": "5.2",
@@ -329,7 +329,7 @@
     },
     {
       "id": "24-F19",
-      "prompt": "LambdaでSignerにより検証するコード署名設定を使っている。関数のパッケージをZIPからコンテナイメージへ移しても、同じLambdaのコード署名設定でイメージを検証できるか。",
+      "prompt": "ZIP形式のLambda Event Functionでは、Signerによるコード署名設定を使っている。別に作るコンテナイメージ形式のEvent Functionにも、その設定で署名検証を適用できるか。",
       "answer": "できない。Lambdaのコード署名設定はZIP形式のデプロイパッケージが対象。",
       "distinction": "コンテナの署名と検証は、イメージ向けの別の仕組みを設計する。",
       "task": "5.2",
@@ -339,7 +339,7 @@
       "sources": [
         {
           "title": "Lambda コード署名のパッケージ制約",
-          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html",
+          "url": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateFunction.html",
           "checked": "2026-12-13"
         }
       ]
