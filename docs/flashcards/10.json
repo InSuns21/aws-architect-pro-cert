@@ -1,0 +1,386 @@
+{
+  "id": "10",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "10-F01",
+      "prompt": "組織内のメンバーアカウントにあるS3バケットが、組織外のロールへの読み取りを許可している。バケット側に適用されるRCP（資源への操作の上限）がそのアクセスを明示的に拒否したら、組織外のロールは読めるか。",
+      "answer": "読めない。そのRCPはバケットに対する操作を制限するため、呼び出し元が組織外でも明示的な拒否は有効。",
+      "distinction": "SCPは主にメンバーアカウント内の主体の操作を制限する。RCPは対象資源へのアクセスを制限する。",
+      "task": "2.1",
+      "serviceIds": [
+        "S52",
+        "S42",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "AWS Organizations の RCP",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F02",
+      "prompt": "同一AWSアカウントのS3バケットで、ロールの権限境界には読み取りの許可がない。他の制約や明示的な拒否はないとする。バケット側がロールのARNではなく、発行済みの特定ロールセッションのARN（AWS上の識別名）へ直接許可した場合はどうなるか。",
+      "answer": "そのセッションへの直接許可は、権限境界に許可がないだけでは妨げられない。",
+      "distinction": "同じバケットでも、ロール自体のARNに付けた許可は権限境界の制約を受ける。明示的な拒否がある場合は別。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "IAM 権限境界とリソースベースの許可",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F03",
+      "prompt": "アカウントAのロールが、同じロールのままアカウントBのS3バケット内のオブジェクトを読む。Bのバケットポリシーは許可している。A側で読み取り許可がなければアクセスできるか。",
+      "answer": "できない。アカウントをまたぐ直接アクセスには、呼び出し元A側と資源所有者B側の両方の許可が必要。",
+      "distinction": "Bのロールを引き受けてから、そのロールで読む構成とは、評価する主体が異なる。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "IAM のアカウント間アクセス評価",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F04",
+      "prompt": "外部アカウントの運用ロールが、自社のIAMロールを引き受けようとしている。「誰がこのロールを引き受けられるか」は、自社ロールのどの設定で決めるか。",
+      "answer": "自社ロールの信頼ポリシー。引き受けを許す主体や条件を定める。",
+      "distinction": "自社ロールの権限ポリシーは、引き受けた後に何ができるかを定める。外部アカウント側でも呼び出し許可が必要。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "IAM ロールの信頼ポリシー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_update-role-trust-policy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM のアカウント間アクセス評価",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F05",
+      "prompt": "複数企業を担当する外部SaaS業者にIAMロールを渡す。業者が別顧客のための操作を誤って自社のロールで実行しないよう、信頼ポリシーでどの条件を照合するか。",
+      "answer": "sts:ExternalId。業者が顧客ごとに発行した固有の外部IDを信頼ポリシーで照合する。",
+      "distinction": "業者の主体を許可することに加えて、どの顧客のための依頼かを確かめる。外部IDを秘密鍵の代わりに扱わない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "第三者に委任するロールと外部 ID",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F06",
+      "prompt": "AWS CLIで、すでに引き受けているロールから次のロールを引き受ける。次のロールの最大セッション時間を4時間に設定したとき、この引き受けで4時間の認証情報を取得できるか。",
+      "answer": "取得できない。ロールチェーン（引き受け済みロールから別ロールを引き受ける処理）の上限は1時間。",
+      "distinction": "次のロール自体の最大セッション時間を長くしても、ロールチェーンの上限は変わらない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "STS AssumeRole のセッション上限",
+          "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F07",
+      "prompt": "社員が既存の外部IDプロバイダー（本人確認を行う仕組み）でサインインし、IAM Identity CenterのAWSポータルへ入る。社員の認証結果を渡す方式は何か。",
+      "answer": "SAML 2.0。外部の本人確認結果をIAM Identity Centerに伝え、サインインを連携する。",
+      "distinction": "SCIMはアカウントとグループの同期であり、サインイン時の本人確認結果を渡す方式ではない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S43"
+      ],
+      "sources": [
+        {
+          "title": "IAM Identity Center の SAML と SCIM",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/other-idps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F08",
+      "prompt": "外部IDプロバイダーで社員の入社・退社やグループ変更が発生した。IAM Identity Center側の利用者・グループを自動で同期する方式は何か。",
+      "answer": "SCIM。ユーザーやグループの登録・変更を別のシステムへ同期するための標準方式。",
+      "distinction": "SAMLはログインの連携。SAMLだけを設定しても利用者・グループの継続的な同期は行わない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S43"
+      ],
+      "sources": [
+        {
+          "title": "IAM Identity Center の SAML と SCIM",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/other-idps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F09",
+      "prompt": "外部CI（ビルド・テストの自動実行環境）にAWSの長期アクセスキーを置かず、ジョブが発行元のトークンを使いIAMロールを引き受ける。使う連携方式は何か。",
+      "answer": "OIDC（OpenID Connect）による連携を構成し、STSの AssumeRoleWithWebIdentity で一時認証情報を得る。",
+      "distinction": "発行元に加え、トークンの利用先や主体を信頼ポリシーで絞る。従業員向けポータルのSAML設定とは別。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S43"
+      ],
+      "sources": [
+        {
+          "title": "OIDC 連携の IAM ロール",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F10",
+      "prompt": "運用グループに対して、複数のAWSアカウントで同じ操作権限を一元的に割り当てたい。IAM Identity Centerの何を対象アカウントとグループに割り当てるか。",
+      "answer": "許可セット（Permission Set）。操作権限のひな型を割り当てると、Identity Centerが対象アカウントの対応するIAMロールを管理する。",
+      "distinction": "社員が存在することをSCIMで同期するだけでは、どのAWSアカウントで何を操作できるかは決まらない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S43",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "IAM Identity Center の許可セット",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Identity Center が管理する IAM ロール",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/identity-center-and-iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F11",
+      "prompt": "一般利用者向けのWebアプリで、利用者の登録とサインインを提供する。サインイン後、アプリが本人情報を記した署名付きトークン（JWT）を受け取るには、Cognitoのどのプールか。",
+      "answer": "ユーザープール。Webやモバイルアプリの利用者を確認し、アプリへトークンを発行する。",
+      "distinction": "IDプールはサインイン済みなどの利用者に、AWS資源を操作する一時認証情報を割り当てる。",
+      "task": "2.1",
+      "serviceIds": [
+        "S44"
+      ],
+      "sources": [
+        {
+          "title": "Cognito ユーザープール",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F12",
+      "prompt": "Cognitoユーザープールでログインした端末が、AWS SDKで許可済みのS3ファイルを直接取得する。ログイン後のトークンを一時的なAWS認証情報に換えるのはどの機能か。",
+      "answer": "Cognito IDプール（Identity Pool）。認証元のトークンを受け、対応するIAMロールの一時認証情報を得る。",
+      "distinction": "ユーザープールのJWTそのものを、S3の署名付きAWSリクエストを作る認証情報として直接は使えない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S44",
+        "S42",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Cognito ID プール",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito ID プール用の IAM ロール",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F13",
+      "prompt": "Cognito IDプールの認証済み利用者だけにIAMロールを引き受けさせたい。信頼ポリシーで対象IDプールを aud で絞った後、利用者種別をどの値で確認するか。",
+      "answer": "amr（認証の種別を示す情報）に authenticated が含まれることを確認する。",
+      "distinction": "aud は対象となるIDプールのID。認証済みかゲストかを区別する値ではない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S44",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Cognito ID プール用の IAM ロール",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/iam-roles.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F14",
+      "prompt": "アカウントAのEKSで、Pod（コンテナを配置する単位）がアカウントBの資源へアクセスする。Pod Identityのターゲットロール機能を使うとき、出発側のロールとターゲットロールはそれぞれどこに置くか。",
+      "answer": "最初のPod IdentityロールはEKSと同じA、ターゲットIAMロールは資源のあるBに置く。",
+      "distinction": "関連付けにターゲットを指定すると、EKS Pod IdentityはA側のロールを引き受けてからB側のロールを引き受ける。単一ロールをBに置く設定とは異なる。",
+      "task": "2.1",
+      "serviceIds": [
+        "S117",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "EKS Pod Identity のアカウント間アクセス",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-assign-target-role.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F15",
+      "prompt": "EKS Pod Identityで既定のセッションタグ（短時間の認証情報に付ける属性）を利用する。同じEKSアカウントのPod Identityロールの信頼ポリシーで、sts:AssumeRole に加えて何を許可するか。",
+      "answer": "sts:TagSession。EKS Pod Identityがセッションへタグを付けるときに使う。",
+      "distinction": "タグにはKubernetesの名前空間などの情報が入る。アプリにS3などを操作させる権限とは別の設定。",
+      "task": "2.1",
+      "serviceIds": [
+        "S117",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "EKS Pod Identity のロール信頼",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F16",
+      "prompt": "社内サーバーに自社の認証局が発行したX.509証明書（機器の身元を証明する電子証明書）がある。長期のAWSアクセスキーを配布せず、証明書で一時認証情報を得る機能は何か。",
+      "answer": "IAM Roles Anywhere。信頼する認証局を登録し、証明書で確認した社内の処理にIAMロールの一時認証情報を渡す。",
+      "distinction": "組織の社員がブラウザーでサインインする仕組みではなく、AWS外で動くサーバーやアプリの認証に使う。",
+      "task": "2.1",
+      "serviceIds": [
+        "S110",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "IAM Roles Anywhere の概要",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F17",
+      "prompt": "対応サービスで、IAMロールの Project タグと、対象資源の Project タグが一致するときにだけ操作を許可する。ロール側のタグ値を読む条件キーは何か。",
+      "answer": "aws:PrincipalTag/Project。呼び出す主体に付いた値を、資源側のプロジェクトタグと比較する。",
+      "distinction": "aws:ResourceTag/Project は対象資源側。ABAC（属性に基づくアクセス制御）ではこの2つを取り違えない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "タグでアクセスを制御する IAM 設計",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_attribute-based-access-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS のタグ条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F18",
+      "prompt": "対応するAWS資源の作成時に、リクエストが渡す Environment タグの値を dev に制限する。作成を評価するとき、どの条件キーでリクエストの値を見るか。",
+      "answer": "aws:RequestTag/Environment。要求と一緒に送られたタグの値を読む。",
+      "distinction": "aws:ResourceTag は既存資源に付いた値の確認に使う。作成時のタグの要件とは別。",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "AWS のタグ条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F19",
+      "prompt": "組織を信頼範囲とするIAM Access Analyzerで、意図せず組織外のAWSアカウントに資源を公開した設定を見つけたい。どの種類の分析か。",
+      "answer": "外部アクセス分析。資源のポリシーが、信頼範囲の外にいる主体へアクセスを許し得るかを調べる。",
+      "distinction": "許可の存在を調べるもので、外部の主体が実際にアクセスしたことを示す監査ログではない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S109",
+        "S52",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Access Analyzer の検出結果",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-findings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "10-F20",
+      "prompt": "既存IAMロールを最小権限に直したい。過去の対象期間に使われなかった操作の権限を候補として見つけるには、IAM Access Analyzerのどの種類の分析か。",
+      "answer": "未使用アクセス分析。使われていないIAMロールや権限などを特定し、権限の見直しに使う。",
+      "distinction": "検出結果だけで削除の要否は決めない。季節業務や災害時の権限は調査期間に使われない場合がある。",
+      "task": "2.1",
+      "serviceIds": [
+        "S109",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "IAM Access Analyzer の用途",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Access Analyzer の検出結果",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-findings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
