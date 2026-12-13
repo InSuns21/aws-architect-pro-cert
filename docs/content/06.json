@@ -1,0 +1,611 @@
+{
+  "id": "06",
+  "status": "complete",
+  "summary": "専用回線、暗号化、経路の切替、DNSは別の仕組みです。AWSと社内をつなぐ経路を順に追い、ファイル移行、工場内の処理、既存ブローカーをどう維持するか判断できるようにします。",
+  "sections": [
+    {
+      "title": "1. Direct Connect：回線・拠点・暗号区間を別々に設計",
+      "body": "AWS Direct Connect（DX）は、自社ネットワークとAWSを専用接続でつなぎます。通信がインターネットを通らないことと、暗号化されることは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "物理接続と暗号の層",
+          "rows": [
+            [
+              "用語",
+              "意味・制約"
+            ],
+            [
+              "DXロケーション",
+              "AWSとの物理的な接続拠点。回線が2本でも、同じ拠点や同じルーター・経路・電源を共有すれば同時に失う可能性がある。"
+            ],
+            [
+              "仮想インターフェース（VIF）",
+              "DX回線上の論理接続。トランジットVIFでDirect Connectゲートウェイ（DXGW）を経由し、Transit Gateway（TGW、複数ネットワークの中継）へ接続する。"
+            ],
+            [
+              "MACsec（Media Access Control Security）",
+              "対応する専用接続で、顧客側の接続機器とDXロケーション側のAWS機器の間をレイヤー2（直結区間）で暗号化する。VPCワークロードまでの暗号ではない。"
+            ],
+            [
+              "Private IP VPN",
+              "AWS Site-to-Site VPNの外側のアドレスもプライベートIPにする。トランジットVIF＋DXGW＋TGW上で、拠点ルーターからAWSのVPN終端までIPsec（IP通信の暗号化）を行う。"
+            ],
+            [
+              "TLS（Transport Layer Security）",
+              "アプリ同士が使う通信暗号化。DXやVPNが暗号化する区間の外も保護する必要があれば併用する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：企業の決済網をインターネットに出さず、DX拠点の停止にも備える",
+          "items": [
+            "顧客ルーター、キャリアの物理経路、DXロケーションを分散した専用接続を用意する。DX Resiliency Toolkitの設計を参照し、残りの経路だけで処理できる容量が必要か確認する。",
+            "各接続にトランジットVIFを用意し、DXGWとTGWを関連付ける。プライベートIPのVPN外側経路と、IPsec内側で広告する業務経路を区別する。",
+            "拠点側からAWSのVPN終端まではPrivate IP VPNで暗号化し、アプリまで暗号化する要件はTLSで満たす。回線を実際に外したときに切替、経路、暗号、能力を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "インターネットVPNの予備経路は契約次第",
+          "text": "パブリックIPのSite-to-Site VPNをDXの予備にできる場合もあります。ただしインターネット経由禁止なら不採用。MACsecを有効にしただけで拠点からTGWまでの暗号要件を満たしたとも判断しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "別ロケーションのDX＋Private IP VPN",
+          "閉域、IPsec、接続拠点の障害対策",
+          "DXGW・TGW・VIF・VPN設計が必要",
+          "二重回線費用と切替試験",
+          "閉域要件がなく簡素な予備接続で足りる"
+        ],
+        [
+          "DX＋パブリックIP VPNの予備",
+          "インターネットが許容される予備接続",
+          "帯域・経路品質が本線と異なる",
+          "予備だけの性能と維持費",
+          "インターネット経由禁止"
+        ]
+      ]
+    },
+    {
+      "title": "2. VPN・TGW・BGP：どの障害でどの経路に変わるか",
+      "body": "AWS Site-to-Site VPN接続にはAWS側の2本のトンネルがあります。2本があっても拠点側ルーターが1台なら、そのルーター故障には耐えません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "経路を決める三つの部品",
+          "rows": [
+            [
+              "部品",
+              "確認すること"
+            ],
+            [
+              "BGP（Border Gateway Protocol）",
+              "隣接ルーター同士が到達可能なIP範囲を交換する。障害後に経路を取り消せる動的経路を採用し、両方向で広告・優先度を確認する。"
+            ],
+            [
+              "TGWルートテーブル",
+              "関連付けは接続から入った通信に使う表を選ぶ。伝播は接続から学んだ経路を表へ載せる。分離するネットワークでは両方を明示する。"
+            ],
+            [
+              "ECMP（Equal-Cost Multi-Path）",
+              "同じ優先度の複数パスへフロー単位で分散。TGWのVPNで動的BGPとECMPを使う。1つのフローの速度が単純に合算されるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：2台の拠点ルーターで多数の接続を止めずに運ぶ",
+          "items": [
+            "ルーターを2台に分け、各ルーター用のVPN接続で両トンネルを構成する。ルーター・トンネル・上位回線ごとに障害を試す。",
+            "TGWで関連付けと経路伝播を確認する。通常は最長一致が優先。同じ宛先範囲でTGWに伝播したDXGWと一般のSite-to-Site VPNなら、該当する静的経路等がなく他の条件が同じ場合、DXGW経由が先。",
+            "動的BGPと同じ優先条件でECMPを設計する。拠点からの戻りや状態を扱う検査機器、フロー分布、過負荷を測り、片側停止後も必要な容量を満たすか見る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "トンネルが稼働中でも業務サービスが使えるとは限らない",
+          "text": "CloudWatchのトンネル状態と経路の広告・受信に加え、両方向の疎通とアプリのタイムアウト、接続し直した時の振る舞いを確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "複数のBGP VPN接続＋TGW",
+          "拠点ルーター冗長とフロー分散",
+          "対応機器・ECMP条件・戻り経路",
+          "回線容量と運用を監視",
+          "経路を単純な単一接続に限定する"
+        ],
+        [
+          "DX主系＋VPN予備",
+          "平時の安定回線と予備経路が必要",
+          "同一宛先を広告し、切替優先度と暗号を確認",
+          "BGP・アプリ疎通の両方を試験",
+          "本線と予備が同じ物理障害で停止する"
+        ]
+      ]
+    },
+    {
+      "title": "3. Resolver：複数VPCと社内DNSで問い合わせを振り分ける",
+      "body": "DNSは名前をIPアドレスなどへ解決します。ハイブリッド環境では社内で管理する名前と、AWSが管理する名前をそれぞれ適切な側へ送ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰が管理する名前か",
+          "rows": [
+            [
+              "問い合わせ",
+              "必要な設定"
+            ],
+            [
+              "社内→AWSの名前",
+              "社内DNSが該当ドメインをRoute 53 ResolverのInbound endpointへ送る。非公開ホストゾーンは、Inbound endpointを置いたVPCに関連付ける（必要な場合は他のVPCにも関連付け）。"
+            ],
+            [
+              "AWS→社内の名前",
+              "Resolver Outbound endpointと条件付き転送ルールを使う。対象VPCにルールを関連付け、必要ならAWS RAMで共有する。"
+            ],
+            [
+              "内部と外部で同じ名前",
+              "非公開ゾーンと公開ゾーンの応答を分ける。内部の同名ゾーンが一致して対象のレコードがなければ、公開DNSへ自動で問い合わせ直さない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：中央VPCで、社内と複数チームの名前を両方向に引く",
+          "items": [
+            "社内側のcloud.exampleの質問を複数AZのInbound endpointへ送る。非公開ゾーンを中央VPCに関連付け、中央の入口から名前が見えるか検証する。",
+            "AWS側ではcorp.exampleの質問だけをOutbound endpointから社内DNSへ送る。各VPCに転送ルールを関連付け、TCP/UDP 53や通信経路を両方向で確認する。",
+            "Inbound経由で届いた質問を社内へ送り返す同じドメインの設定を避ける。問い合わせログ、名前に対応して返ったIP、アプリ疎通は別に確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "別VPCのゾーンが見えるとは限らない",
+          "text": "VPC同士が接続されていても、中央VPCのResolverが他のVPCにだけ紐付いた非公開ゾーンを読めるわけではありません。転送ルールもエンドポイントを作っただけでは全VPCに反映されません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "中央Resolver＋ルール共有",
+          "複数VPCの社内名前解決を統一",
+          "ゾーンとルールの関連付けは別",
+          "DNS可用性・ループ・監査",
+          "単一VPCで中央化不要"
+        ],
+        [
+          "VPC内の非公開ゾーンだけ",
+          "AWS内の名前だけ解決",
+          "社内へ転送しない",
+          "シンプルなレコード管理",
+          "社内から解決する必要がある"
+        ]
+      ]
+    },
+    {
+      "title": "4. DataSync・Storage Gateway・Transfer Family：移行と日常連携を分ける",
+      "body": "ファイルを何回かまとめて移す、既存の共有を継続する、取引先のファイル転送口を維持する。この三つはS3を使っても入口が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を維持するか",
+          "rows": [
+            [
+              "候補",
+              "設計の軸"
+            ],
+            [
+              "AWS DataSync",
+              "転送タスクでファイルやオブジェクトをコピーする。社内NFS（ファイル共有）の接続では対応するエージェントとアクセスが必要。転送設定で変更分の再転送や検証を選ぶ。"
+            ],
+            [
+              "AWS Storage GatewayのS3 File Gateway",
+              "社内のNFS/SMB（ファイル共有プロトコル）から日常的にS3へ保存し、ローカルキャッシュを使う。オンプレミス側の共有口と保存確定を運用する。"
+            ],
+            [
+              "AWS Transfer Family",
+              "取引先のSFTP（SSHで保護するファイル転送）などにマネージドな接続口を提供。対応するバックエンドへの配置と利用者の認証を設定する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：数十TBの出版素材を移し、停止時間を小さくする",
+          "items": [
+            "初回をDataSyncでコピーし、変更分を繰り返し取り込む。転送の時刻と帯域、所有者情報やファイル属性の互換、暗号鍵を確認する。",
+            "切替前に書込みを止め、最終同期と件数・転送検証を行い、新しい読取先へ切り替える。DataSyncだけで常時マウント可能なファイルサーバーが残るわけではない。",
+            "移行後も社内アプリがSMBを使用し続けるならS3 File Gatewayを比較する。取引先がSFTPクライアントを維持するならTransfer Familyを入口にする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "コピー完了と切替完了は別",
+          "text": "変更を書いたままのコピーは、複数ファイルを含む業務全体の同じ時点を保証するとは限りません。最終同期の停止条件と、切替後のロールバック判断を決めます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "DataSync",
+          "大容量の初回コピーと繰り返し差分",
+          "転送元変更とメタデータ互換",
+          "エージェント、通信、検証",
+          "恒常的なファイル共有口が要件"
+        ],
+        [
+          "S3 File Gateway／Transfer Family",
+          "既存ファイル共有／取引先のSFTPを維持",
+          "ファイル共有と転送プロトコルは別",
+          "キャッシュ・ID・利用料",
+          "一度の大量コピーが主目的"
+        ]
+      ]
+    },
+    {
+      "title": "5. Outposts・Local Zones・Anywhere：設置場所と運用責任",
+      "body": "ハイブリッドで計算処理を置く場所は、自社の敷地、AWSの都市拠点、自社の既存機器のどれかです。どこで管理機能が動くかも確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "計算資源をどこに置くか",
+          "rows": [
+            [
+              "候補",
+              "使いどころと責任"
+            ],
+            [
+              "AWS Outposts",
+              "AWSが提供する機器を自社敷地で使い、対応するAWSサービスを動かす。親リージョンとのサービスリンク（管理と通信の接続）や、地元LANにつなぐ経路を設計する。"
+            ],
+            [
+              "AWS Local Zones",
+              "AWSの都市圏拠点に親リージョンのVPCを延ばして低遅延にする。自社設置ではない。利用できるサービスとリージョン接続時の遅延を確認する。"
+            ],
+            [
+              "Amazon EKS Anywhere",
+              "自社等の既存基盤にKubernetesを構築。利用者がクラスターの運用・更新を担い、AWS管理のEKSと同じ運用責任にはならない。"
+            ],
+            [
+              "Amazon ECS Anywhere",
+              "既存機器をECSの外部インスタンスとして扱う。管理機能への接続と、外部起動方式が対応するネットワーク・負荷分散の制約を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：工場内から出せない検査画像を処理する",
+          "items": [
+            "既存のEC2構成を敷地内で維持する必要ならOutpostsを候補にする。工場LAN、親リージョンへのサービスリンク、画像の保管先と転送しない境界を設計。",
+            "親リージョンとの断線時に続く既存処理、作れない新規リソース、外部依存による停止を実際に確認する。必要なサービスをローカル側へ置き、ネットワーク復旧時の再同期を決める。",
+            "敷地内に置く制約がなく都市への遅延だけが要件ならLocal Zones。手持ち機器でコンテナを管理したいならAnywhere系と運用担当を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "『ハイブリッドだからネットワーク切断に強い』ではない",
+          "text": "親リージョンに依存する管理APIやサービス、ローカルに残る既存処理を分けます。データや装置を置けない場所の規制条件も先に見るべきです。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Outposts",
+          "敷地内にAWS機器、EC2運用を維持",
+          "サービスリンクと対応機能",
+          "拠点の電源・回線・設備費",
+          "敷地内配置が不要で都市拠点で足りる"
+        ],
+        [
+          "Local Zones／Anywhere",
+          "AWSの都市圏拠点／保有機器の活用",
+          "置ける機能、管理責任が異なる",
+          "地域対応と利用者運用を確認",
+          "AWS機器を自社敷地に置く必要"
+        ]
+      ]
+    },
+    {
+      "title": "6. Amazon MQ：既存プロトコルとメッセージの保証を残す",
+      "body": "ブローカーは、送信側と受信側の間でメッセージを受け取り届ける仕組みです。Amazon MQは互換方式を維持した移行に向きますが、送受信の再試行や停止時の行動は別に設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "互換性と復旧の選択",
+          "rows": [
+            [
+              "候補",
+              "意味・制約"
+            ],
+            [
+              "Amazon MQ for ActiveMQ",
+              "既存のJMS（JavaのメッセージングAPI）とOpenWire（通信プロトコル）を維持できる。稼働系・待機系を選ぶ場合は、クライアントが両ブローカーの接続先を含む切替設定を持つようにする。"
+            ],
+            [
+              "Amazon MQ for RabbitMQ",
+              "既存のAMQP（メッセージ転送の通信規格）などを維持。対応するクラスタ構成では、ノード間で複製するQuorum queue（合意を取るキュー）を選べる。"
+            ],
+            [
+              "SQS/SNS/EventBridge",
+              "プロトコル互換が不要でAWSの方式に変更できるなら比較する。既存クライアントの手順を変更せずに移せるとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：社内のActiveMQを、送受信コードを変えずに更新",
+          "items": [
+            "使用プロトコル・JMS機能、認証とVPNでの到達性を確認し、同じエンジンで稼働・待機の構成を検討する。接続先の切替と復旧時の再接続を試す。",
+            "移行中に二重送信・処理漏れが起きないよう、旧ブローカーの滞留を減らし、送信元の切替と復旧条件を決める。業務IDで冪等性（再処理しても結果が重複しないこと）を持たせる。",
+            "CloudWatchで永続保存領域のStorePercentUsage、キュー滞留、接続数を観測する。複数AZの待機系は書込み・読み取り負荷を自動分散する手段ではない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "C03はサービス名より、組合せと障害時の経路",
+          "text": "主対応の1.3.1ではDX・VPN・TGWの障害分離と切替を設計します。DNS、データの移送、敷地内の処理、MQの互換移行は、その回線を業務が実際に使えるかを検証する関連設計です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "既存と同じMQエンジン",
+          "クライアントの互換性を維持",
+          "容量・接続・エンジン仕様を確認",
+          "切替、監視、二重処理対策",
+          "互換不要で運用を大幅削減したい"
+        ],
+        [
+          "AWSネイティブなメッセージ連携",
+          "クライアント変更が可能",
+          "配送、順序、再試行を設計し直す",
+          "段階移行と障害試験",
+          "既存JMS/OpenWire等の変更禁止"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/06/dx-resilience.svg",
+      "alt": "別ルーター、別DXロケーションの2経路が、トランジットVIFとDirect Connectゲートウェイを経由してTransit Gatewayへ達する。Private IP VPNは拠点ルーターからAWSのVPN終端までを暗号化する。",
+      "caption": "1つの経路を失っても残る経路で通信する概念図。各DX回線の共通障害を確認し、TGW側のVPN終端までの暗号化と、VPCアプリまでの暗号化を区別します。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/06/resolver-shared.svg",
+      "alt": "社内DNSのAWS名の質問は中央VPCのInboundへ届き、中央VPCに関連付けた非公開ゾーンで解決する。複数の業務VPCにはルールを関連付け、社内名の質問をOutboundから社内DNSへ送る。",
+      "caption": "VPCをつなぐだけでは非公開ゾーンや転送ルールを共有できません。図の矢印は問い合わせ方向で、各エンドポイントは実構成では複数AZへ置きます。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "SAP-C02からC03への公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13",
+      "task": "1.3"
+    },
+    {
+      "title": "Direct Connectの可用性",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/disaster-recovery-resiliency.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Direct Connect最大冗長性",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/max-resiliency-set-up.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Direct Connect仮想インターフェース",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Direct ConnectゲートウェイとTGW",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-transit-gateways.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Direct Connect MACsec",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/MACsec.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Direct Connect経由のPrivate IP VPN",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Site-to-Site VPNトンネル",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Site-to-Site VPNの静的・動的な経路",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-static-dynamic.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "AWS Transit Gatewayの経路評価",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Transit Gateway VPN接続とECMP",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpn-attachments.html",
+      "checked": "2026-12-13",
+      "task": "1.3.1"
+    },
+    {
+      "title": "Route 53 Resolver接続の設定",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-getting-started.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "Route 53 Resolverと他のAWSアカウント",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-rules-managing.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "プライベートホストゾーンの考慮事項",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "AWS DataSyncの作業の流れ",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/how-datasync-transfer-works.html",
+      "checked": "2026-12-13",
+      "task": "1.3.2"
+    },
+    {
+      "title": "DataSyncのNFSファイルサーバー接続",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/create-nfs-location.html",
+      "checked": "2026-12-13",
+      "task": "1.3.2"
+    },
+    {
+      "title": "DataSyncのファイルとメタデータ",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+      "checked": "2026-12-13",
+      "task": "1.3.2"
+    },
+    {
+      "title": "S3 File Gateway",
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+      "checked": "2026-12-13",
+      "task": "1.3.2"
+    },
+    {
+      "title": "AWS Transfer Family",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+      "checked": "2026-12-13",
+      "task": "1.3.2"
+    },
+    {
+      "title": "Outpostsの仕組み",
+      "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+      "checked": "2026-12-13",
+      "task": "1.3.5"
+    },
+    {
+      "title": "Outpostsのサービスリンク",
+      "url": "https://docs.aws.amazon.com/outposts/latest/userguide/service-links.html",
+      "checked": "2026-12-13",
+      "task": "1.3.5"
+    },
+    {
+      "title": "AWS Local Zones",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/what-is-aws-local-zones.html",
+      "checked": "2026-12-13",
+      "task": "1.3.5"
+    },
+    {
+      "title": "Amazon EKS Anywhereの概要",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-deployment-options.html",
+      "checked": "2026-12-13",
+      "task": "1.3.5"
+    },
+    {
+      "title": "Amazon ECS Anywhere",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+      "checked": "2026-12-13",
+      "task": "1.3.5"
+    },
+    {
+      "title": "Amazon MQ for ActiveMQの配置方式",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "Amazon MQ for ActiveMQの利用ガイド",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/best-practices-activemq.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "RabbitMQ Quorum queue",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/quorum-queues.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "ActiveMQのCloudWatchメトリクス",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/activemq-logging-monitoring.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
