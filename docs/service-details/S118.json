@@ -1,0 +1,385 @@
+{
+  "id": "S118",
+  "status": "complete",
+  "overview": "Gateway Load Balancer（GWLB）は、ルートに入ったIP通信を複数の仮想検査装置へ分配する。GWLBが通信を許可・遮断するのではなく、ファイアウォールなどの装置に渡して検査結果を経路に戻す。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "経路の入口・振り分け・検査を分ける",
+      "body": "AWSは負荷分散装置とVPCエンドポイントを管理する。利用者は検査を経由する経路、装置の設定・容量、ヘルスチェック、故障時の動作を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "Gateway Load Balancerエンドポイント（GWLBE）",
+              "利用側VPCの経路表で次の行き先に指定する入口。AWS PrivateLinkで提供側のエンドポイントサービスへつなぐ。"
+            ],
+            [
+              "GWLB",
+              "IP層（レイヤー3）で全ポートのIP通信を受け、同じ通信の流れを検査装置へ割り当てる。"
+            ],
+            [
+              "アプライアンス",
+              "ファイアウォールなどの仮想検査装置。パケットを調べ、許可する通信をGWLBへ返す。"
+            ],
+            [
+              "GENEVE",
+              "元のIPパケットを外側のパケットで包んで運ぶ方式。GWLBから装置へ送る外側の通信はUDP 6081。"
+            ],
+            [
+              "フローと状態",
+              "一連の通信のまとまりをフローと呼ぶ。状態を覚える検査装置では、先に通過した通信に対する応答かを判定する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "透過的とは",
+          "text": "アプリがGWLBを接続先に指定するのではなく、ルートで経由させる。GWLBの包み込みそのものが通信の暗号化や許可設定を行うわけではない。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "GWLB、通常の負荷分散、マネージド検査",
+      "body": "何を経由させ、何をAWSに任せたいかで候補を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "比較して選ぶ",
+          "rows": [
+            [
+              "候補",
+              "向く要件",
+              "費用・運用の判断"
+            ],
+            [
+              "GWLB＋仮想検査装置",
+              "既存の検査製品や専用ルールを維持し、IP通信を手前で配分。",
+              "装置のライセンス、容量・更新、GWLBと端点の時間・データ処理費用を確認。"
+            ],
+            [
+              "AWS Network Firewall",
+              "AWSが検査サービスを管理し、管理・独自ルールで検査したい。",
+              "装置の導入・パッチ管理を減らせる。サービス端点/処理量、経路とルールの費用を比較。"
+            ],
+            [
+              "ALB / NLB",
+              "利用者の要求や接続をアプリの処理先へ分散する。",
+              "ALBはHTTPの内容、NLBは主に接続の情報を扱う。経路に検査装置を入れ、通過後に元の宛先へ届ける機能の代わりではない。"
+            ],
+            [
+              "VPC Traffic Mirroring",
+              "通信のコピーを監視システムへ渡し、観測したい。",
+              "コピーを観測するだけでは元の通信は遮断できない。実際に許可・拒否するなら経路内に検査を挿入する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：AZ、GENEVE、パケット長",
+      "body": "同じAZ（障害分離する領域）の利用者と検査装置を確保し、経路と包み込みの両方を確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "制約をセットで覚える",
+          "rows": [
+            [
+              "項目",
+              "仕様"
+            ],
+            [
+              "端点のAZ",
+              "一つのGWLBEは一つのAZのサブネット。別AZに経路を作るなら別の端点を作り、提供側も対応AZを有効にする。別アカウントではAZ IDで共通の物理AZをそろえる。"
+            ],
+            [
+              "AZをまたぐ負荷分散",
+              "GWLBの既定は無効。通常は端点と検査能力を各AZに用意する。AZ越えを許可する場合は経路、容量、費用を確認する。"
+            ],
+            [
+              "ターゲット",
+              "仮想装置はインスタンスまたはIPで登録し、GENEVEを受け取り、許可した通信を正しい包みで返せる必要がある。"
+            ],
+            [
+              "IPv6を扱うとき",
+              "対応するdualstack（IPv4/IPv6両対応）のGWLB等でIPv6を検査できる。装置へ送る外側のGENEVEはIPv4。GWLBとegress-only IGWの組合せではIPv6通信が破棄される。"
+            ],
+            [
+              "MTU（送れる最大パケット長）",
+              "GWLB入口は最大8,500バイト、GENEVEで68バイト追加。上限まで通すなら検査装置側で8,568バイト以上を扱える構成が必要。"
+            ],
+            [
+              "パケット分割",
+              "GWLBではIPフラグメント化と、経路上の最大サイズを自動探索するPMTUDをサポートしない。小さい通信が通っても大きな通信は検証する。"
+            ],
+            [
+              "フロー振り分け",
+              "既定では送受信IP、ポート、プロトコルの5項目で同じ流れを見分ける。より少ない項目を使う設定を選ぶと、一部の時間設定等が使えなくなる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "health",
+      "title": "新規フローと既存フローを分けて扱う",
+      "body": "正常性確認は装置への転送を調整するための信号。検査に失敗した通信を絶対に遮断する規則ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "障害時の動作",
+          "rows": [
+            [
+              "状態",
+              "設計の判断"
+            ],
+            [
+              "正常な装置がある",
+              "新規フローは利用可能な正常先へ。すでに開始した流れが自動で他の装置へ移るとは限らない。"
+            ],
+            [
+              "既存フローの再配分",
+              "異常・登録解除の既定はno_rebalance（振り直さない）。rebalanceを選ぶなら両方を同じ値にする。検査装置の状態がなければ通信継続を保証しない。"
+            ],
+            [
+              "TCPを再接続させたい",
+              "条件を満たせば、異常・登録解除後にTCP RST（接続を終了させる通知）を送信する設定を選べる。既定は無効。5項目の照合が必要で、rebalanceと併用できない。UDPは対象外。"
+            ],
+            [
+              "すべての装置が異常",
+              "異常判定された装置へ転送されることがある（フェイルオープン）。通信が検査を経由せず成功するという意味ではない。"
+            ],
+            [
+              "一方向だけ検査する場合",
+              "GWLBが最初のパケットを見ずに応答だけを経由する非対称経路は非対応。最初の方向だけ経由は対応する場合があるが、状態を覚える検査の設計では往復を対称にする。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "異常時は実通信も観測",
+          "text": "健康判定が成功しても、GENEVEの戻り、往復の経路、パケット長、装置の許可によってアプリが接続できないことがある。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：受信検査と複数VPCの集中検査",
+      "body": "端点、通信を検査する装置、検査し終えたパケットの宛先を図で別々に指す。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "公開ワークロードを往復で検査",
+          "ordered": true,
+          "items": [
+            "利用側VPCで各稼働AZに端点用サブネットとアプリ用サブネットを用意する。提供側のエンドポイントサービスを許可された利用側から接続する。",
+            "インターネットゲートウェイの入口側ルートでアプリの範囲宛てをGWLBEへ送る。アプリの外向きルートは同じAZの端点へ、端点側は宛先に応じてアプリまたはインターネットゲートウェイへ送る。",
+            "正常先・全滅・装置の交換を試し、検査必要な通信が設定どおりに止まるかを確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "複数VPCから中央の検査装置へ",
+          "ordered": true,
+          "items": [
+            "Transit Gatewayを使うなら、通常の検査VPCを手動運用する形と、2026年11月からのGWLB型ネットワーク機能アタッチメントを比較する。",
+            "ネイティブ統合ではGWLBエンドポイントサービスを指定し、選択AZの端点をTGWが管理する。経路表の関連付けと静的ルートで検査を通す。機能アタッチメントからの経路伝播は非対応。",
+            "検査製品が対応するなら、TGWから送信元のVPC・サブネット・接続・SG情報を受け取り、IP情報に加えてポリシーに使う。GWLBを置くだけで有効にはならない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "つながらないときの観測順",
+      "body": "エンドポイントに流入しない場合と、検査は行われるがアプリに到達しない場合を分ける。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "端点から処理先まで確認",
+          "ordered": true,
+          "items": [
+            "端点の許可・受諾、AZ ID、往復のルートテーブルを確認する。",
+            "装置の正常性、GENEVE UDP 6081、本来の通信への検査ポリシー、装置からの戻りとパケット長を確認する。",
+            "観測はGWLBの指標と装置ログ、VPCの記録を用途別に使う。正常性監視と障害試験を分け、予備AZの負荷も観測する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "GWLB本体、端点、装置の責任を指し分けて判断する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認を直す",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "インターネットからGWLBをアプリの公開入口として呼ぶ",
+              "GWLBは経路に入る検査用。通常のアプリ入口として使うALB/NLBとは異なる。"
+            ],
+            [
+              "GENEVEがUDPなのでTCPもIPv6も扱えない",
+              "外側UDPと元の通信は別。元のIPv4/IPv6を対応する構成で検査できる。"
+            ],
+            [
+              "障害を理由に切り替えれば既存TCP接続は必ずそのまま続く",
+              "再配分、再接続を促す通知、装置の状態共有を区別する。"
+            ],
+            [
+              "ヘルスチェックが全滅したら入口が自動閉鎖",
+              "異常な装置にも転送され得る。実際の遮断要件を装置・経路で検証する。"
+            ],
+            [
+              "入口のルートだけ設定すれば状態を覚える検査に十分",
+              "復路も同じ流れとして検査されるように設計する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "GWLBはIP通信を仮想検査装置に分配。GWLBEは利用側の経路入口で、装置が検査と許可・遮断を担当。",
+    "経路挿入、宛先への戻り、GWLBとのGENEVEを分ける。"
+  ],
+  "memorization": [
+    "端点のAZ：一つのGWLBEは一つのAZのサブネット。別AZに経路を作るなら別の端点を作り、提供側も対応AZを有効にする。別アカウントではAZ IDで共通の物理AZをそろえる。",
+    "AZをまたぐ負荷分散：GWLBの既定は無効。通常は端点と検査能力を各AZに用意する。AZ越えを許可する場合は経路、容量、費用を確認する。",
+    "ターゲット：仮想装置はインスタンスまたはIPで登録し、GENEVEを受け取り、許可した通信を正しい包みで返せる必要がある。",
+    "IPv6を扱うとき：対応するdualstack（IPv4/IPv6両対応）のGWLB等でIPv6を検査できる。装置へ送る外側のGENEVEはIPv4。GWLBとegress-only IGWの組合せではIPv6通信が破棄される。",
+    "MTU（送れる最大パケット長）：GWLB入口は最大8,500バイト、GENEVEで68バイト追加。上限まで通すなら検査装置側で8,568バイト以上を扱える構成が必要。",
+    "パケット分割：GWLBではIPフラグメント化と、経路上の最大サイズを自動探索するPMTUDをサポートしない。小さい通信が通っても大きな通信は検証する。",
+    "フロー振り分け：既定では送受信IP、ポート、プロトコルの5項目で同じ流れを見分ける。より少ない項目を使う設定を選ぶと、一部の時間設定等が使えなくなる。"
+  ],
+  "comparisons": [
+    "GWLB＋仮想検査装置：既存の検査製品や専用ルールを維持し、IP通信を手前で配分。：装置のライセンス、容量・更新、GWLBと端点の時間・データ処理費用を確認。",
+    "AWS Network Firewall：AWSが検査サービスを管理し、管理・独自ルールで検査したい。：装置の導入・パッチ管理を減らせる。サービス端点/処理量、経路とルールの費用を比較。",
+    "ALB / NLB：利用者の要求や接続をアプリの処理先へ分散する。：ALBはHTTPの内容、NLBは主に接続の情報を扱う。経路に検査装置を入れ、通過後に元の宛先へ届ける機能の代わりではない。",
+    "VPC Traffic Mirroring：通信のコピーを監視システムへ渡し、観測したい。：コピーを観測するだけでは元の通信は遮断できない。実際に許可・拒否するなら経路内に検査を挿入する。"
+  ],
+  "cases": [
+    "公開サービスへの往復をAZ内のGWLBEと検査装置に通す。",
+    "多数のVPCはTGWと検査VPC、または対応するGWLB型ネットワーク機能アタッチメントを比較。"
+  ],
+  "pitfalls": [
+    "インターネットからGWLBをアプリの公開入口として呼ぶ：GWLBは経路に入る検査用。通常のアプリ入口として使うALB/NLBとは異なる。",
+    "GENEVEがUDPなのでTCPもIPv6も扱えない：外側UDPと元の通信は別。元のIPv4/IPv6を対応する構成で検査できる。",
+    "障害を理由に切り替えれば既存TCP接続は必ずそのまま続く：再配分、再接続を促す通知、装置の状態共有を区別する。",
+    "ヘルスチェックが全滅したら入口が自動閉鎖：異常な装置にも転送され得る。実際の遮断要件を装置・経路で検証する。",
+    "入口のルートだけ設定すれば状態を覚える検査に十分：復路も同じ流れとして検査されるように設計する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S118/gwlb-ingress.svg",
+      "alt": "IGWから利用側VPCのGWLBEを経由し、提供側のGWLBが検査装置へGENEVEで配分する。許可されたパケットはGWLBとGWLBEへ戻り、利用側VPCのアプリへ到達する。",
+      "caption": "公開アプリへの受信方向の論理図。①入口のルーティング、②③検査、④宛先へ。応答も同じ検査を経由させる。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Gateway Load Balancerの動作、AZ、MTU",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBのターゲットグループ",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/target-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "再配分とTCPリセット",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLB正常性確認",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/health-checks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アイドルタイムアウト",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/update-idle-timeout.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBEの作成と経路",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-load-balancer-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBとTGWの接続",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/connect-gwlb-tgw.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TGWのネットワーク機能アタッチメント",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "2026年11月のTGW統合",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/transit-gateway-gwlb-integration/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TGWのリソースコンテキスト",
+      "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/introducing-resource-context-for-firewall-policies-with-aws-transit-gateway/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "集中検査の例",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/using-gwlb-with-tg-for-cns.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Traffic Mirroring",
+      "url": "https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Network Firewall",
+      "url": "https://aws.amazon.com/network-firewall/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ELBの製品比較",
+      "url": "https://aws.amazon.com/elasticloadbalancing/features/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBの料金",
+      "url": "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GWLBEの料金",
+      "url": "https://aws.amazon.com/privatelink/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
