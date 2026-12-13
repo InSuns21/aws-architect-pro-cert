@@ -165,7 +165,38 @@
             ],
             [
               "内部と外部で同じ名前",
-              "非公開ゾーンと公開ゾーンの応答を分ける。内部の同名ゾーンが一致して対象のレコードがなければ、公開DNSへ自動で問い合わせ直さない。"
+              "同じ名前空間でも社内向けと公開向けのレコードを分ける。既定では非公開ゾーンに存在しない名前を公開DNSへ送り直さない。ADVANCEDの非公開ホストゾーンで公開DNSフォールバックを明示的に有効にした場合だけ、下の条件で公開側を引く。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "非公開名と公開DNSフォールバックの判定",
+          "rows": [
+            [
+              "VPC Resolverがたどった結果",
+              "フォールバック無効（既定）",
+              "ADVANCEDで明示的に有効"
+            ],
+            [
+              "内部に名前と要求タイプがある",
+              "内部の答えを返す",
+              "内部の答えを返す"
+            ],
+            [
+              "内部に名前はあるが要求タイプがない（NODATA）",
+              "要求タイプの値は返らない",
+              "NODATAのまま。公開側の同じタイプを補わない"
+            ],
+            [
+              "内部に名前が存在しない（NXDOMAIN）",
+              "NXDOMAINを返す",
+              "公開DNSへ再問い合わせ。公開側にもなければ解決しない"
+            ],
+            [
+              "同じドメインの転送ルールがある",
+              "そのルールが優先",
+              "ルールが優先するためこのフォールバックを使わない"
             ]
           ]
         },
@@ -175,7 +206,8 @@
           "items": [
             "社内側のcloud.exampleの質問を複数AZのInbound endpointへ送る。非公開ゾーンを中央VPCに関連付け、中央の入口から名前が見えるか検証する。",
             "AWS側ではcorp.exampleの質問だけをOutbound endpointから社内DNSへ送る。各VPCに転送ルールを関連付け、TCP/UDP 53や通信経路を両方向で確認する。",
-            "Inbound経由で届いた質問を社内へ送り返す同じドメインの設定を避ける。問い合わせログ、名前に対応して返ったIP、アプリ疎通は別に確認する。"
+            "Inbound経由で届いた質問を社内へ送り返す同じドメインの設定を避ける。問い合わせログ、名前に対応して返ったIP、アプリ疎通は別に確認する。",
+            "既存の公開ポータルを残すなら、「社内Aあり」「社内AだけでAAAAなし」「社内に名前なし、公開側にのみAあり」を分けて確かめる。重複する非公開ゾーンでは、その名前に権威を持つゾーンの設定を確認する。"
           ],
           "ordered": true
         },
@@ -183,6 +215,11 @@
           "type": "note",
           "title": "別VPCのゾーンが見えるとは限らない",
           "text": "VPC同士が接続されていても、中央VPCのResolverが他のVPCにだけ紐付いた非公開ゾーンを読めるわけではありません。転送ルールもエンドポイントを作っただけでは全VPCに反映されません。"
+        },
+        {
+          "type": "note",
+          "title": "全関連VPCへの影響とキャッシュ",
+          "text": "設定はVPCごとではなく非公開ホストゾーン単位で、Route 53 Profiles経由を含むすべての関連VPCに適用されます。Resolver DNS Firewallで阻止された名前はフォールバックしても解決しません。設定変更前のNXDOMAINは負のキャッシュ、取得済みの公開応答はTTLが切れるまで残り得ます。未照会の名前で確認するか、キャッシュの失効後に試します。"
         }
       ],
       "rows": [
@@ -606,6 +643,24 @@
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-13",
       "task": "図版"
+    },
+    {
+      "title": "Route 53：プライベートホストゾーンの公開DNSフォールバック",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "Route 53：ホストゾーンのSTANDARDとADVANCED",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-tiers.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "AWS公式発表：公開DNSフォールバック提供開始",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-public-dns-fallback/",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
     }
   ]
 }
