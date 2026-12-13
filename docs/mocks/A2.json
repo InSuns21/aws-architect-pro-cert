@@ -1586,6 +1586,271 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-41",
+      "task": "3.1",
+      "stem": "教育サービスが、前日までに S3 に揃った大量の自由記述を、翌日朝までに一度だけ分類する。利用者は個別結果を待たず、モデルは対応リージョンの Bedrock バッチ推論で使える。少数の試行で完了時刻の要件も検証済み。インタラクティブな専用容量と個別 API 呼び出しの管理を増やさずに、どの方式を使うべきか。",
+      "options": [
+        "文書をKnowledge Basesに取り込み、取り込み結果から各回答の分類ラベルを得る。",
+        "同期推論を回答ごとに呼び出し、並列実行と再試行を独自の処理で制御する。",
+        "入力をバッチ用形式に整え、Bedrockバッチ推論に渡してS3へ出力した結果を処理する。",
+        "Provisioned Throughputを購入し、ワーカーで回答ごとの同期分類と呼び出し制御を行う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "知識ベースの取り込みは検索の準備であり、各回答に対する分類の一括推論ではない。",
+        "同期推論で処理は設計できる場合があるが、個別呼び出しや再試行を管理しない条件に合わない。",
+        "非同期の一括処理で、準備済みの大量入力をまとめて扱える。モデルを常時待機させずに済む。",
+        "専用容量と個別呼び出しの管理が増える。日次の非対話処理には、所要時間の条件を確認済みのバッチ推論で足りる。"
+      ],
+      "en": {
+        "stem": "An education platform categorizes a large set of free-text submissions already assembled in S3 by the next morning. Users do not wait for individual responses; the model supports Bedrock batch inference in the chosen Region. A pilot met the completion window. Which approach avoids dedicated interactive capacity and management of individual API calls?",
+        "options": [
+          "Ingest responses into Knowledge Bases and obtain labels for each response from the ingestion output.",
+          "Invoke synchronous inference for each response and orchestrate parallel calls and retries in custom code.",
+          "Format the input for a Bedrock batch inference job and process the output it writes to S3.",
+          "Purchase Provisioned Throughput and have workers orchestrate synchronous classification calls for each response."
+        ],
+        "rationales": [
+          "Knowledge base ingestion prepares retrieval; it is not batch classification output.",
+          "Synchronous requests may work, but conflict with minimizing per-request calls and retry management.",
+          "Asynchronous batch processing handles large prepared inputs without maintaining always-available interactive capacity.",
+          "This adds dedicated capacity and per-request call management. Batch inference already satisfies the verified timing requirement for the non-interactive daily workload."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Batch inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Knowledge Bases",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-14",
+      "task": "1.4",
+      "stem": "開発部門は IPv6 アドレスだけを持つ VPC サブネットで計算処理を実行する。インターネット上の IPv6 対応 API と、IPv4 の DNS レコードしか持たない別の外部 API の両方にクライアントから接続する。外部からの新規接続を受けず、計算処理に IPv4 アドレスは付けない。必要な変更を二つ選べ。",
+      "options": [
+        "実行環境をデュアルスタックにし、IPv4のデフォルト経路をパブリックNATゲートウェイに設定する。",
+        "IPv4のDNS応答は変えず、IPv6の外向き専用経路から外部APIのIPv4アドレスへ送る。",
+        "DNS64を有効にし、`64:ff9b::/96`をIPv4で外部へ到達できるパブリックNATゲートウェイに向ける。",
+        "通常のIPv6トラフィックは`::/0`を外向き専用インターネットゲートウェイへ向ける。",
+        "IPv6の`::/0`を通常のインターネットゲートウェイに向け、ゲートウェイだけで外部起点の接続を止める。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "IPv4 だけの外部サービスには届くが、計算処理を IPv6 のみに保つ条件を破る。",
+        "IPv6 だけの実行環境から IPv4 の宛先に直接送る経路にはならない。",
+        "DNS64 が IPv4 の宛先から IPv6 形式の宛先を作り、NAT ゲートウェイの NAT64 が IPv4 宛ての通信に変換する。",
+        "直接の IPv6 通信を外向き限定で利用する。合成アドレスはより具体的な経路で NAT64 に向かう。",
+        "通常のインターネットゲートウェイは、外部からの新規 IPv6 接続を経路だけで禁止しない。"
+      ],
+      "en": {
+        "stem": "A development team runs compute in an IPv6-only VPC subnet. Workloads initiate connections both to an IPv6-capable internet API and to a different internet API that has only an IPv4 DNS record. No unsolicited inbound connections are allowed, and the compute instances must remain IPv6-only. Which TWO changes are required?",
+        "options": [
+          "Assign both IP address types to the workload and route the IPv4 default to a public NAT gateway.",
+          "Leave IPv4 DNS responses unchanged and send the IPv4 traffic through an egress-only IPv6 route.",
+          "Enable DNS64 and route `64:ff9b::/96` to a public NAT gateway that can reach the internet over IPv4.",
+          "Route normal IPv6 traffic by sending `::/0` to an egress-only internet gateway.",
+          "Route IPv6 `::/0` to a regular internet gateway and rely on that gateway alone to prevent external initiation."
+        ],
+        "rationales": [
+          "This can reach IPv4 services but violates the IPv6-only workload constraint.",
+          "A native IPv6 route does not let an IPv6-only client contact an IPv4 destination directly.",
+          "DNS64 synthesizes IPv6 destinations for IPv4 names and NAT64 on the NAT gateway translates traffic to IPv4.",
+          "This makes native IPv6 internet traffic outbound-only; the more specific synthesized-address route still directs NAT64 traffic to the NAT gateway.",
+          "A standard internet gateway does not itself block unsolicited inbound IPv6 connections."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — DNS64 and NAT64",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — Egress-only internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-31",
+      "task": "2.3",
+      "stem": "監査チームは複数アカウント・複数リージョンで同じ AWS Config ルールを適用し、結果を一つの画面で見たい。対象リージョンには Config の記録機能が有効で、組織の委任管理者が運用する。設定の配布と結果の集計を両方行う方法はどれか。",
+      "options": [
+        "監査側のアグリゲーターにルールを登録し、そこから配下へ評価ルールを配布する。",
+        "各リージョンに組織用Configルールを配置し、監査側のアグリゲーターで結果を集める。",
+        "一リージョンに組織用Configルールを配置し、他リージョンにも自動適用されるとみなす。",
+        "組織用CloudTrail証跡に管理イベントを集約し、その記録からConfigの準拠結果を参照する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "アグリゲーターは結果を集める読み取り側の機能で、ルールを配布しない。",
+        "配布と集約を別の機能で行うため、各リージョンでの評価結果を一か所から確認できる。",
+        "組織ルールを配布する API はリージョン単位。必要なリージョンごとに処理する。",
+        "CloudTrail は API 操作の監査に使う。Config の準拠評価を配布・集計する機能とは異なる。"
+      ],
+      "en": {
+        "stem": "Auditors want the same AWS Config rule across multiple accounts and Regions and a single dashboard for results. Recording is enabled in the target Regions and a delegated administrator runs the system. Which design covers both rule deployment and result aggregation?",
+        "options": [
+          "Register the rule on the audit aggregator and distribute the evaluation rule from that aggregator.",
+          "Deploy the organization Config rule in each Region and collect the results in the audit aggregator.",
+          "Deploy the organization Config rule in one Region and rely on it to apply automatically in other Regions.",
+          "Aggregate management events in an organization CloudTrail trail and use those events to look up Config compliance results."
+        ],
+        "rationales": [
+          "An aggregator reads results but cannot deploy rules.",
+          "This uses separate deployment and aggregation mechanisms, giving one view of evaluations across Regions.",
+          "Organization rule deployment is Regional and must be performed for the target Regions.",
+          "CloudTrail is for API activity; it does not deploy or aggregate Config compliance evaluation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Config — Organization rules",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/config-rule-multi-account-deployment.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Config — Data aggregation",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-46",
+      "task": "3.3",
+      "stem": "事業部は、月末の支出予測が承認予算を越えそうならチームに通知したい。同時に、予算まで余裕があっても、普段の支出に比べて異常な増加を早く見つけたい。二つの目的を別々の通知として満たす対応を二つ選べ。",
+      "options": [
+        "Cost Anomaly Detectionに承認予算を登録し、月末にその予算を超える予測を通知する。",
+        "Cost Explorerで予測と異常を見られる画面を作り、画面を作っただけで通知を有効にする。",
+        "同じ月次の固定金額に対する実績通知を追加し、平常時の支出からのずれもその金額で検知する。",
+        "AWS Budgetsで月次のコスト予算を設定し、予測が承認額を超えるときに通知する。",
+        "Cost Anomaly Detectionのモニターと通知を設定し、通常の利用パターンからのずれを検知する。"
+      ],
+      "correct": [
+        3,
+        4
+      ],
+      "rationales": [
+        "異常値の検出と予算超過の予測は別の判定であり、一方で置き換えられない。",
+        "分析画面を作るだけでは、二種類の通知先や通知条件を構成したことにならない。",
+        "固定のしきい値は予算基準であり、通常支出からの偏差を学習して判断する目的とは違う。",
+        "予算目標に対して将来の支出を比較し、超過前に警告を送れる。",
+        "予算を超過していなくても、過去の傾向から外れた費用を検出する目的で使える。"
+      ],
+      "en": {
+        "stem": "A business unit wants a notification if forecast monthly spend is likely to exceed its approved budget. It also needs to identify unusual spending spikes even when spend is still well below the budget. Which TWO actions provide separate notifications for these goals?",
+        "options": [
+          "Register the approved budget with Cost Anomaly Detection and alert when the end-of-month forecast exceeds it.",
+          "Create a Cost Explorer view of forecasts and anomalies and assume creating the view enables notifications.",
+          "Add an actual-cost alert at a fixed monthly amount and use that amount to detect deviations from typical spending.",
+          "Set a monthly cost budget in AWS Budgets and alert when the forecast exceeds the approved amount.",
+          "Configure a Cost Anomaly Detection monitor and subscription to detect departures from normal spending patterns."
+        ],
+        "rationales": [
+          "Anomaly detection and forecasting against an approved target are distinct signals.",
+          "Creating an analysis view does not configure either notification channel or threshold.",
+          "Fixed thresholds track comparisons to a target, not deviations from learned normal spending.",
+          "The forecast compares projected spending with a defined target and can alert before the threshold is reached.",
+          "It can surface deviations from normal spending even when the budget is not exceeded."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Budgets — Managing costs",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cost Anomaly Detection — Getting started",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-19",
+      "task": "1.5",
+      "stem": "会計システムは Aurora PostgreSQL を使う。帳簿の更新は一つのリージョンに集約したい。一方、遠隔拠点の報告書は数秒程度の反映遅れを許容するため、遠隔リージョンのデータベースから読みたい。アプリで自前のデータコピーや整合を実装せず、同じ SQL を使い続ける設計はどれか。",
+      "options": [
+        "Aurora Global Databaseで主リージョンに書き込み、遠隔リージョンのクラスターから報告書を読む。",
+        "主クラスターにAuroraレプリカを追加し、レプリカには遠隔リージョンのサブネットを割り当てる。",
+        "DynamoDBグローバルテーブルを使い、同じPostgreSQLのSQLを新しいテーブルで実行する。",
+        "両リージョンに独立したAuroraを設け、アプリから両方に同じ書き込みを送る。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "一つの書き込み先から別リージョンの読み取り用クラスターへデータが複製される。非同期なので鮮度を監視する。",
+        "通常のクラスター内リーダーは同じリージョンで動く。別リージョンで読み取る条件に合わない。",
+        "複数リージョンのデータベースにはなるが、PostgreSQL と同じ SQL とデータモデルではない。",
+        "書き込みが一方だけ成功した場合の整合をアプリが担うことになり、書き込み集約にも反する。"
+      ],
+      "en": {
+        "stem": "An accounting system uses Aurora PostgreSQL. Ledger writes must remain centralized in one Region. Reporting from a distant Region can tolerate several seconds of lag and should read from a local database. The team wants to keep its SQL without implementing application-managed copying or consistency. Which design fits?",
+        "options": [
+          "Use Aurora Global Database, send writes to the primary Region, and read reports from the remote Region's cluster.",
+          "Add an Aurora Replica to the primary cluster and assign it a subnet in the remote Region.",
+          "Use DynamoDB global tables and run the same PostgreSQL statements against the new tables.",
+          "Deploy independent Aurora clusters in both Regions and send each write to both of them from the application."
+        ],
+        "rationales": [
+          "One writer replicates to the read-only cluster in another Region. Replication is asynchronous, so monitor data freshness.",
+          "Readers of the same ordinary cluster are Regional; this does not provide reads in the distant Region.",
+          "This gives multi-Region data but does not run the same PostgreSQL SQL or data model.",
+          "The application must handle divergence if only one write succeeds, and writes would no longer be centralized."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora — Global Database",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
