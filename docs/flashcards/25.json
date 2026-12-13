@@ -1,0 +1,358 @@
+{
+  "id": "25",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "25-F01",
+      "prompt": "CloudWatchアラームで評価対象の直近3枠に欠損がある。ただしCloudWatchが追加で取得した古い点を含めると、実測点が評価に必要な3点そろった。欠損を異常扱いにする設定は使われるか。",
+      "answer": "使われない。評価に必要な数の実測点が取得できる場合は、実測点で判定する。",
+      "distinction": "欠損時の設定は、追加分を含めても必要な実測点が足りないときに使われる。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch アラームが欠損の設定を使う条件",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F02",
+      "prompt": "CloudWatchアラームを評価期間3、発報に必要な点数2に設定した。直近3点が「しきい値超過・正常・しきい値超過」で欠損がない。超過が連続していなくても発報するか。",
+      "answer": "発報する。3点の中で2点がしきい値を超えていて、超過の連続は必須ではない。",
+      "distinction": "3回連続が必要なら、発報に必要な点数と評価の点数を同じにする。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch の M/N 条件によるアラーム評価",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F03",
+      "prompt": "AWS/DynamoDB 名前空間の指標をCloudWatchで監視する。欠損時の扱いを上書きしていないアラームの状態は、値が送られなかったときにどうなるか。",
+      "answer": "欠損を無視し、現在のアラーム状態を維持する。",
+      "distinction": "すべてのサービスに一律の欠損時設定を想定しない。AWS/DynamoDBでは既定がこの動作。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57",
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB メトリクスの欠損時の既定動作",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F04",
+      "prompt": "CloudWatchのアカウント間オブザーバビリティで、中央の監視側はメトリクスだけを許可した。送信元がメトリクスとログの両方を共有するリンクを作ると、メトリクスだけを共有して成功するか。",
+      "answer": "成功しない。送信元が監視側の許可していない種類を含めると、リンク作成自体が失敗する。",
+      "distinction": "監視側が多くの種類を許可しており、送信元がその一部だけを選ぶ場合は、その一部を共有できる。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch アカウント間共有のデータ種類の組み合わせ",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F05",
+      "prompt": "組織で複数リージョンのCloudWatchログを中央リージョンのロググループに実際に複製し、中央側で保管期間を運用したい。オブザーバビリティの参照リンクだけで足りるか。",
+      "answer": "足りない。CloudWatch Logsのクロスアカウント・クロスリージョンのログ集約を用いて、選択したログを中央側に複製する。",
+      "distinction": "同じログを元のアカウントに置いたまま参照できるリンクと、別のリージョンにログ本体を作る集約は別。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch Logs のアカウント・リージョン横断集約",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F06",
+      "prompt": "CloudWatchの監視用アカウントにソースアカウントをリンクした。対象の独自メトリクスを以前は送信していたが、リンク後は値が1点も来ていない。監視側のコンソールで名前が見えない原因になり得るか。",
+      "answer": "なり得る。監視側のコンソールには、リンク作成後に対象メトリクスが新しいデータ点を送ってから、その名前が表示される。",
+      "distinction": "名前が一覧にないことだけではリンクや許可設定の失敗とは断定できない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch 監視用アカウントへのメトリクスの表示条件",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F07",
+      "prompt": "既存アプリのX-Ray SDKとデーモンが保守モードに入った。新機能の提供は今後も継続するか。また、これはX-Rayでトレースを表示するサービス自体の停止を意味するか。",
+      "answer": "どちらも違う。旧SDK・デーモンはセキュリティ修正のみになり、新規計測はOpenTelemetryへ移せる。",
+      "distinction": "データの計測・送信を担う旧部品の保守と、X-Rayという保存・調査先を使えるかは別。",
+      "task": "5.3",
+      "serviceIds": [
+        "S88",
+        "S87"
+      ],
+      "sources": [
+        {
+          "title": "X-Ray SDK とデーモンのサポート方針",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F08",
+      "prompt": "X-Rayで多数のトレースから「plan=gold」の要求だけを検索したい。plan を検索用に索引へ載せるなら、annotation（注釈）とmetadataのどちらに入れるか。",
+      "answer": "annotation。X-Rayのフィルターで検索できるように索引へ登録される。",
+      "distinction": "metadataは詳細をトレースに添えられるが索引付けされない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S88"
+      ],
+      "sources": [
+        {
+          "title": "X-Ray の注釈とメタデータの違い",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F09",
+      "prompt": "ADOTからX-Rayのサンプリング規則を使う。条件に当てはまる要求のうち、一定件数までは毎秒記録し、超えた分だけ割合を下げたい。毎秒の枠を定める項目はどちらか。",
+      "answer": "reservoir（固定のサンプリング枠）。この枠を使い切った後の要求に率を適用する。",
+      "distinction": "rateは固定枠を超えた後の割合。固定件数と割合は、同じ値で調節するものではない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S88",
+        "S87"
+      ],
+      "sources": [
+        {
+          "title": "X-Ray のサンプリング規則と固定枠",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-console-sampling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F10",
+      "prompt": "OpenTelemetryを入れたアプリからADOT Collector（テレメトリの受け取り・転送役）へトレースが届く。Collectorから既存のX-Rayへ送るため、Collectorの処理経路にどのエクスポーターを入れるか。",
+      "answer": "AWS X-Rayエクスポーター（awsxray）。受け取ったトレースをX-Rayへ渡す。",
+      "distinction": "アプリ側の計測でトレースが作られていても、収集役が送り先を設定していなければX-Rayで調べられるとは限らない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S87",
+        "S88"
+      ],
+      "sources": [
+        {
+          "title": "OpenTelemetry への移行と X-Ray エクスポーター",
+          "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F11",
+      "prompt": "CloudWatch Logs Insightsで、索引を作った requestId を `filter requestId like /ABC/` で探す。この部分一致でも索引で読み取り量を減らせるか。",
+      "answer": "減らせない。索引の効果があるのは主に `=` または `IN` での照合で、`like` は索引を使わない。",
+      "distinction": "意味が同じ完全一致を表すなら `=` を使う。部分一致が必要なら、時間・ロググループも絞る。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Logs Insights の filter とフィールド索引",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-Filter.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F12",
+      "prompt": "CloudWatch Logs Insightsで、大量のログから条件に合う行を順序を問わず5件だけサンプルで確認する。5件見つかった段階でスキャンを止めたいとき、`limit 5` と `limit any 5` のどちらか。",
+      "answer": "`limit any 5`。条件に合う5件を取得できた時点で残りをスキャンしない。",
+      "distinction": "時刻順で最新5件など順序が必要なら、`sort` と通常の `limit 5` を使う。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Logs Insights の limit と早期終了",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax-Limit.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F13",
+      "prompt": "CloudWatch Logs Insightsのクエリを修正して費用が減ったかを確かめたい。返った行数と、GetQueryResultsの `statistics.bytesScanned` のどちらを比較するか。",
+      "answer": "`statistics.bytesScanned`。クエリが実際にスキャンしたバイト数を比較する。",
+      "distinction": "返った行数が減っても、検索範囲のログを同じだけ読み取っている場合がある。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Logs Insights のクエリ結果とスキャン統計",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_GetQueryResults.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F14",
+      "prompt": "Application Signalsで、閑散時1分には1件、繁忙時1分には1,000件のAPI要求がある。利用者の1要求を同じ重みでSLOの評価に入れるには、要求単位と時間枠単位のどちらか。",
+      "answer": "要求単位のSLO。成功した要求数と全要求数をもとに判定する。",
+      "distinction": "時間枠単位では、基準を外れた場合にその時間枠全体を失敗に数える。枠内の要求数の違いはそのまま重みに反映されない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S113",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Application Signals の要求単位・時間枠単位の SLO",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F15",
+      "prompt": "Application SignalsのSLOは99%達成が目標。直近の観測区間の失敗率が3%の場合、許容ペースに対する失敗許容量の消費速度（バーンレート）はいくつか。",
+      "answer": "3倍。観測した失敗率3%を、目標の許容割合1%で割る。",
+      "distinction": "バーンレート3は既に予算を3回使い切った意味ではなく、今の速度が基準より3倍速い意味。",
+      "task": "5.3",
+      "serviceIds": [
+        "S113",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Application Signals の SLO バーンレートの計算",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F16",
+      "prompt": "SLOの遵守状況を月ごとの契約報告に使う。常に直近30日を見せるのではなく、各月の開始から月末までの集計を分けたい。カレンダー区間とローリング区間のどちらか。",
+      "answer": "カレンダー区間。月などの固定区切りで表示する。",
+      "distinction": "ローリング区間は観測する時点に応じて対象期間が毎日ずれ、最近の利用者体験を見るのに向く。",
+      "task": "5.3",
+      "serviceIds": [
+        "S113",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Application Signals のカレンダー区間とローリング区間",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F17",
+      "prompt": "Bedrockのストリーミングで、利用者が最初の文字を待つ時間と、全文が届くまでの時間を分けたい。先頭トークンまでの遅れは `TimeToFirstToken` と `InvocationLatency` のどちらか。",
+      "answer": "TimeToFirstToken。対応ストリーミングAPIで要求から最初のトークンまでを計測する。",
+      "distinction": "InvocationLatencyは最後のトークンまでを含むため、長い回答が増えただけでも増加し得る。",
+      "task": "5.3",
+      "serviceIds": [
+        "S39",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Runtime の応答時間のメトリクス",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F18",
+      "prompt": "Bedrock RuntimeのCloudWatchで、呼び出しが制限され `InvocationThrottles` が増えた。処理を受け付けた件数の `Invocations` にも、そのスロットルは含まれるか。",
+      "answer": "含まれない。Invocationsは処理を受け付けた件数で、スロットルされた要求は別の指標に出る。",
+      "distinction": "SDKによる再試行でもスロットル件数が増え得るため、利用者が送った論理的な要求数と同一とは限らない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S39",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Runtime の呼び出し件数とスロットリング",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F19",
+      "prompt": "Bedrock Runtimeの `EstimatedTPMQuotaUsage` がクォータ（上限）以下なのに、要求がスロットルされた。この指標だけで、要求開始時に確保されるトークン量まで正確に分かるか。",
+      "answer": "分からない。指標は推定値で、スロットリングの判定に使う入力トークンとmax_tokensの事前確保量とは一致しない場合がある。",
+      "distinction": "出力を実際に使った量だけで、要求が通るかどうかを判断しない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S39",
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Runtime のトークン枠の推定と事前確保",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "25-F20",
+      "prompt": "CloudWatchの異常検出でBedrockの呼び出し数を監視する。既知の負荷試験で呼び出し数が極端に増えた日を、通常のパターンの学習に入れたくない。何を設定するか。",
+      "answer": "異常検出モデルの学習から、その期間を除外する。",
+      "distinction": "学習期間の除外は、異常検出へ通常値を教える設定。過去に発報したアラーム履歴や実測値を削除する操作ではない。",
+      "task": "5.3",
+      "serviceIds": [
+        "S57",
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch 異常検出のモデルから期間を除外する",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
