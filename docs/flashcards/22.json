@@ -1,0 +1,357 @@
+{
+  "id": "22",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "22-F01",
+      "prompt": "Organizationsのバックアップポリシーで BackupType=Daily のタグを選択条件にした。リソースには BackupType=daily が付いている。ほかに対象へ含める指定がないとき、このリソースは選ばれるか。",
+      "answer": "選ばれない。タグのキーと値の両方を、大文字と小文字を区別して照合する。",
+      "distinction": "同じ単語でも Daily と daily は別の値。組織全体へルールを配る場合も、タグの表記をそろえる。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "Organizations バックアップポリシーのタグ照合",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup_syntax.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F02",
+      "prompt": "Organizationsからメンバーへバックアップポリシーを配ったが、ポリシーが指定するIAMロールが新しいメンバーアカウントに存在しない。ポリシーの適用だけでロールが作られるか。",
+      "answer": "作られない。各アカウントに、AWS Backupが引き受けられる実行ロールを事前に用意する。",
+      "distinction": "組織の方針の継承と、実行に必要な権限を持つロールや保存先の準備は別。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S52",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "Organizations バックアップポリシーと実行ロール",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup_syntax.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F03",
+      "prompt": "AWS Backupの復元テストが成功した。検証用に作ったDBを、そのまま後日の演習にも使える恒久環境とみなしてよいか。",
+      "answer": "よくない。任意の検証が完了するか検証時間が終わると、AWS Backupは復元テストで作った資源を削除する。",
+      "distinction": "定期的な復元テストで一時的に作る資源と、業務用の復元ジョブで作る資源は用途が違う。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup 復元テスト資源のクリーンアップ",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F04",
+      "prompt": "Vault Lock（バックアップ保管庫の削除・保持の制御）のComplianceモードを設定した。作成直後から変更できないか。",
+      "answer": "設定した猶予期間中は変更できる。猶予は最短3日で、その経過後に保管庫のロックを変更・削除できなくなる。",
+      "distinction": "Governanceモードでは、必要な権限を持つ管理者は引き続きロックを変更できる。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "Vault Lock の猶予期間と保護モード",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F05",
+      "prompt": "最短90日の保持を指定したVault Lock保管庫へ、保存30日のコピーを新しく送る。バックアップは自動で保存90日に伸びて成功するか。",
+      "answer": "成功しない。新規バックアップやコピーが指定の保持期間の範囲に合わなければジョブは失敗する。",
+      "distinction": "保管庫の最低期間は、ジョブ側が指定したライフサイクルを書き換える設定ではない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "Vault Lock と最低・最長の保持期間",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F06",
+      "prompt": "AWS Backupの論理的に隔離された保管庫を新設し、暗号化キーを指定しなかった。既定で使われるのは利用者が管理するKMSキーか。",
+      "answer": "いいえ。既定はAWS所有キー。要件があれば作成時にカスタマー管理KMSキーを指定できる。",
+      "distinction": "論理的な隔離やComplianceモードのロックと、暗号化キーの所有者・権限管理は別の設定。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "論理的に隔離されたバックアップ保管庫の暗号化",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F07",
+      "prompt": "AWS Backupで継続バックアップを別リージョンへコピーする。対応リソースでコピーに成功した場合、コピー先でも元と同じ時間帯の任意の時点を指定して復元できるか。",
+      "answer": "できない。別リージョンへのコピーはスナップショットとして作られ、継続バックアップの任意時点復元は引き継がない。",
+      "distinction": "元の保管庫の継続バックアップと、コピー先にある一時点の復旧ポイントを区別する。別アカウントへの対応コピーも同様。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup の継続バックアップコピー",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/point-in-time-recovery-copying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F08",
+      "prompt": "AWS BackupでEBSの標準スナップショットを同じ復旧リージョンに繰り返しコピーしてきた。今度はこれまでとは別のKMSキーを使う保管庫へコピーする。前回分との差分だけで済むか。",
+      "answer": "済まない。EBSのコピーで異なるKMSキーを使う場合は、増分ではなく全量コピーになる。",
+      "distinction": "同じ保管庫・同じ鍵を使い続ける場合の増分コピーと比べ、時間や転送量が増える場合がある。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S25",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup のリージョン間コピーと EBS の暗号化キー",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F09",
+      "prompt": "通常のAWS Backup保管庫のリソースポリシーに、別アカウントのロールがその保管庫から直接復元できる許可を書けば、組織内なら使えるか。",
+      "answer": "使えない。通常のバックアップ保管庫では、保管庫ポリシーで許可できるクロスアカウント操作は CopyIntoBackupVault に限られる。",
+      "distinction": "別アカウント自身の保管庫へコピーしてから復元する設計と、共有された論理的に隔離された保管庫から復元する設計は別。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "通常のバックアップ保管庫で許可できるクロスアカウント操作",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F10",
+      "prompt": "AWS Backupの複数人承認で、復旧組織に復元アクセス保管庫を作った。この保管庫に元の論理隔離保管庫のバックアップ本体がもう1つコピーされるか。",
+      "answer": "コピーされない。復元アクセス保管庫は元の保管庫にある復旧ポイントへアクセスするための入口。",
+      "distinction": "復旧側からポイントが見えても、復旧側に独立したバックアップデータをもう1つ保管しているわけではない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup 複数人承認と復元アクセス保管庫",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F11",
+      "prompt": "S3 Object Lockで以前の正常版を保護した。現在の版の内容が不正に変更されていても、過去の保護済み版の内容も同じ変更で書き換わるか。",
+      "answer": "書き換わらない。Object Lockは個々のバージョンを保護し、新しい書き込みは別のバージョンになる。",
+      "distinction": "オブジェクト名で普通に読むと最新の版を取り出す。復旧時は正常な版をバージョンIDで識別する。",
+      "task": "4.3",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Object Lock の保護単位",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F12",
+      "prompt": "AWS Backup用のGuardDutyマルウェアスキャンで、ある復旧ポイントが `NO_THREATS_FOUND` だった。これだけで業務データの改変や欠落がないことまで証明できるか。",
+      "answer": "できない。検査でマルウェアが見つからなかった結果であり、業務データの内容や件数が正しいかは別の検証が必要。",
+      "distinction": "スキャン結果を復元候補の判断に使っても、隔離環境での整合性チェックを省かない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S65",
+        "S49"
+      ],
+      "sources": [
+        {
+          "title": "GuardDuty のバックアップスキャン結果",
+          "url": "https://docs.aws.amazon.com/guardduty/latest/ug/monitoring-malware-protection-backup-scans.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F13",
+      "prompt": "S3 Object Lockの同じバージョンに保持期間とリーガルホールド（個別の削除保留）の両方を設定した。保持期間が終了しただけで、その版を削除できるようになるか。",
+      "answer": "ならない。リーガルホールドを明示的に解除するまでは保護が残る。",
+      "distinction": "期限付きの保持期間と、解除操作まで残るリーガルホールドは独立した保護。",
+      "task": "4.3",
+      "serviceIds": [
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "S3 Object Lock のリーガルホールドと保持期間",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F14",
+      "prompt": "FIS（障害を模擬するサービス）のターゲットプレビューに意図したEC2が表示された。実験ロールにそのEC2を停止させる権限があることも確認できたとみなしてよいか。",
+      "answer": "よくない。ターゲットプレビューは候補を確認するもので、アクションを実行する権限までは検証しない。",
+      "distinction": "どの資源が対象になるかと、それに対する操作をIAMが許可するかは別。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "FIS ターゲットプレビューで確認できる範囲",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/generate-target-preview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F15",
+      "prompt": "FISの1つの実験で「ネットワーク遅延を注入した後で、DBの負荷を増やす」順番を守りたい。テンプレートにアクションをその順で並べるだけでよいか。",
+      "answer": "よくない。2つ目のアクションに startAfter を設定し、1つ目の完了を待つ依存関係を指定する。",
+      "distinction": "依存関係を指定しないアクションは並行して開始され得る。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "FIS アクションの実行順序",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/action-sequence.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F16",
+      "prompt": "FISで複数アカウントにまたがる実験を実施する。中央の実験アカウントに実験ロールを設定すれば、個別の対象アカウントにロールを設定しなくてもよいか。",
+      "answer": "よくない。各対象アカウントに、そこでの操作を許可する対象アカウント用のIAMロールを用意する。",
+      "distinction": "実験をオーケストレーションする中央のロールと、対象資源に操作を実行するための権限は別。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "FIS 複数アカウント実験の対象アカウント用ロール",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/multi-account-prerequisites.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F17",
+      "prompt": "Resilience Hubに設定したAZ障害時のRTO目標を60分から15分へ短くした。AWSの構成を変更していない場合、推定の復旧時間も設定に合わせて短縮されるか。",
+      "answer": "短縮されない。推定値は実際の構成から計算する。目標を変えると、同じ推定値でも目標を満たすかどうかの判定が変わる。",
+      "distinction": "目標のRTO、構成にもとづく推定、演習で計測したRTOは別の値。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "Resilience Hub の推定RTOと目標RTO",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/review-assessment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F18",
+      "prompt": "Resilience Hubで前回は復旧目標を満たしたが、構成変更で満たさなくなったことを日々検出したい。AWSが構成を自動で直す機能ではなく、何を設定するか。",
+      "answer": "定期評価とドリフト通知（以前の状態からずれたことの通知）を有効にする。",
+      "distinction": "通知は問題の発見に使う。資源の設定を修正したり、実機の復旧時間を計測したりする機能ではない。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "Resilience Hub の定期評価とドリフト通知",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/scheduled-assessment.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F19",
+      "prompt": "Resilience Hubで、追加したキューを登録したアプリの下書きに入れた。新しい構成を通常の評価対象にするには、評価を実行する前に何が必要か。",
+      "answer": "新しいアプリケーションバージョンを公開する。",
+      "distinction": "下書きには変更を加えられるが、通常の耐障害性評価は公開済みバージョンを対象にする。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "Resilience Hub の新しいアプリバージョンの公開",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/applications-publish.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "22-F20",
+      "prompt": "Resilience Hubでシステムを複数のアプリケーションコンポーネントに分けている。プライマリDBと切替用レプリカの組み合わせを、一つのまとまりとして評価できるようにするには、両者をどう登録するか。",
+      "answer": "同じアプリケーションコンポーネントにまとめる。共同で一つの機能を提供する資源として評価させる。",
+      "distinction": "アプリケーションコンポーネントは単なる表示順ではなく、復旧構成を評価するための資源のまとまり。",
+      "task": "4.3",
+      "serviceIds": [
+        "S66"
+      ],
+      "sources": [
+        {
+          "title": "Resilience Hub のアプリケーションコンポーネント",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/concepts-terms.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
