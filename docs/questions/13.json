@@ -1,0 +1,338 @@
+{
+  "id": "13",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "13-01",
+      "stem": "自治体向けサービスの契約は、住民データを所定の AWS リージョンで保存・処理することを求める。原本と同じ内容を含むログ・一時ファイル・バックアップも対象と明記されている。海外の運用担当者へは個人情報のない監視指標だけ渡せる。最も適切な設計はどれか。",
+      "options": [
+        "本番 DB だけを指定リージョンに置く。障害対応を容易にするため、全ログとバックアップは別リージョンに複製する。",
+        "対象データの生成・処理・保管・復旧の経路を棚卸しする。原文を含む処理や保管・複製先は指定リージョン内に限定し、海外運用には個人情報を含まない集計指標だけを別に送る。",
+        "原文を暗号化してから国外に複製し、暗号化は場所の制限と同じ効果とみなす。",
+        "指定リージョンの利用を社内手順に書くのみで、バックアップやログ経路は棚卸ししない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "契約は複製やログにも及ぶ。本番 DB の配置だけで他の経路を管理できない。",
+        "保存先だけでなく派生物や復旧経路も管理できる。暗号化の有無と場所の制約は別なので、暗号化だけで越境を許さない。",
+        "暗号は読み取りを制限するが、コピーがどこに置かれるかは変わらない。",
+        "文書化は必要だが、派生物の作成先や例外を検証しないため制限を強制できない。"
+      ],
+      "en": {
+        "stem": "A municipal service contract requires resident data to be stored and processed in an approved AWS Region. The restriction expressly also covers logs, temporary files, and backups containing the same content. Overseas operators may receive only metrics without personal data. Which design is BEST?",
+        "options": [
+          "Place only the production database in the approved Region. Replicate all logs and backups elsewhere for incident response.",
+          "Inventory where protected data is generated, processed, stored, and recovered. Keep processing, storage, and copies that contain original content within the approved Region. Send only aggregate metrics containing no personal data overseas.",
+          "Encrypt raw content before copying it abroad and treat encryption as equivalent to residency.",
+          "Document the approved Region but do not inventory backup or logging paths."
+        ],
+        "rationales": [
+          "The residency requirement extends to copies and logs. Database placement does not control other flows.",
+          "This governs derivative copies and recovery paths as well as primary storage. Encryption is not a substitute for location restrictions.",
+          "Encryption restricts readability but does not change the copy's location.",
+          "Documentation alone does not enforce the boundary or reveal where derivative copies are produced."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Protecting data at rest and in transit",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS global condition context keys",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup copy behavior",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/recov-point-create-a-copy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-02",
+      "stem": "企業は本番 OU のメンバーアカウントで、承認外リージョンのサービスの API 呼び出しを原則拒否する。一方、業務に必要な IAM などのグローバルな操作は壊したくない。利用可能なリージョンでの API 呼び出しが、複製先に別リージョンを指定できるサービスもある。どの設計で要件を満たすか。",
+      "options": [
+        "IAM に許可されたリージョン名を運用手順として書く。メンバーアカウントの管理者には承認外の操作を許可したままにする。",
+        "`aws:RequestedRegion` の条件だけで全サービスを一律拒否し、例外なしで、他リージョンへの複製も自動的に止まるとみなす。",
+        "承認済みリージョンへの IAM 許可だけを運用者ロールに足す。既存の広い許可は残す。",
+        "SCP の `aws:RequestedRegion` で未承認リージョンの対象操作を拒否し、必要なグローバル操作だけを例外にする。複製先は、対象サービスの設定や利用権限で別に制限・監査する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "文書だけでは未承認リージョンへの呼び出しを拒否しない。",
+        "グローバル操作を誤って止め得る。またこの条件は呼び出し先を見て、操作が及ぼすデータ移動先まで判断しない。",
+        "狭い許可を足しても緩い既存許可は消えない。組織全体の限度として拒否する設計ではない。",
+        "API の呼び出しとデータ移動先は異なる境界。例外の効果を試験用アカウントで確かめ、サービス固有の複製制約を重ねる。"
+      ],
+      "en": {
+        "stem": "A company wants to deny most calls to service endpoints in unapproved Regions from production OU member accounts without breaking required global operations such as IAM. Some services accept replication destinations outside the Region of the called endpoint. Which design meets the requirements?",
+        "options": [
+          "Document approved Regions and leave administrators able to operate in unapproved Regions.",
+          "Apply a blanket aws:RequestedRegion deny with no exceptions, and assume it automatically blocks copies to other Regions.",
+          "Add an IAM allow for approved Regions to operator roles and leave existing broader permissions in place.",
+          "Use an SCP with aws:RequestedRegion to deny targeted calls to unapproved Regions, carving out required global actions only. Separately constrain and audit replication destinations through supported service settings and authorization."
+        ],
+        "rationales": [
+          "Documentation does not deny calls to unapproved Regions.",
+          "This can block required global APIs, and the condition checks the called endpoint rather than the operation's full effects.",
+          "Adding a narrow allow does not remove a broader existing allow or enforce an Organization guardrail.",
+          "The API endpoint and movement of data are separate boundaries. Test exceptions before rollout and add service-specific replication controls."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS requested Region condition key",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Organizations SCP examples for Regions",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-03",
+      "stem": "監査部は CloudTrail の元ログを決められた期間そのまま保管し、提出時にはログが改ざんされていない証拠も示したい。保管中の明示的な削除を防ぎ、提出前にファイルの完全性を点検する。要件を満たす二つの策はどれか。",
+      "options": [
+        "監査用 S3 バケットに Object Lock のコンプライアンスモードで保持期限を設定し、対象ログと検証に必要なファイルを保全する。",
+        "S3 のバージョン管理だけを使い、管理者にも各バージョンが削除できないとみなす。",
+        "CloudTrail の整合性検証を有効にすれば、追加の調査や検証をしなくても提出するファイルが常に検証済みになるとみなす。",
+        "CloudWatch のメトリクスだけを保存し、CloudTrail の元ファイルは早く削除する。",
+        "CloudTrail のログファイル整合性検証を有効にして、署名付きのダイジェスト（ログを照合するための情報）を保管する。提出前に対象期間のファイルを実際に検証する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ロック対象のオブジェクトバージョンは保持中に削除されない。保管と読み出しの権限も監査用途に絞る。",
+        "バージョン管理だけでは、権限がある利用者のバージョン削除を禁止しない。",
+        "この設定は検証用ファイルを配信する。検証処理そのものを実行して、提出対象が一致するか確かめる必要がある。",
+        "集計値では、提出が必要な個々の元ログや完全性の証拠を代替できない。",
+        "変更や欠落を検証できる。機能を有効にする前のファイルに、後から同じ検証情報が作成されるわけではない。"
+      ],
+      "en": {
+        "stem": "Auditors must retain original CloudTrail logs for a defined period and demonstrate their integrity on submission. Prevent deletion during retention and verify files before submission. Which TWO actions meet the requirements?",
+        "options": [
+          "Use S3 Object Lock compliance retention on the audit bucket and preserve the relevant logs and files needed for validation.",
+          "Enable S3 Versioning alone and assume that even administrators cannot delete versions.",
+          "Enable CloudTrail integrity validation and assume that every submitted file is already verified without running a separate check.",
+          "Keep only CloudWatch metrics and delete original CloudTrail files early.",
+          "Enable CloudTrail log file integrity validation and retain the signed digest files used to check logs. Run validation for the relevant period before submission."
+        ],
+        "rationales": [
+          "Retention protects the locked versions from deletion. Keep storage and retrieval permissions scoped to audit use.",
+          "Versioning alone does not prohibit authorized deletion of object versions.",
+          "Enabling the feature delivers validation data; it does not run the actual check for the files being submitted.",
+          "Aggregated metrics do not replace the original records or integrity evidence.",
+          "Validation can detect modification or missing files. Enabling it does not retroactively generate digests for unprotected periods."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail log file integrity validation",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Object Lock",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-04",
+      "stem": "企業は監査人から、AWS が提供するサービスの統制に関する第三者報告書と、自社のクラウド運用の証拠を別々に求められた。自社の証拠には管理者のアクセスレビュー、構成の是正記録、アプリケーション運用が含まれる。どの案が責任の境界を正しく扱うか。",
+      "options": [
+        "AWS Artifact の報告書だけを提出し、自社の IAM やアプリの運用もそこで保証済みとする。",
+        "自社のアクセスログだけを提出し、AWS 側の独立した監査報告書は不要とする。",
+        "対象サービス・期間に合う報告書を AWS Artifact から取得する。顧客側のアクセスレビューや構成是正、アプリ運用の証拠は別に収集して提出する。",
+        "AWS Artifact で契約を確認すれば、自社の運用履歴や監査ログの保存は不要になる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "報告書の対象は該当する AWS 側の統制であり、顧客の実際の構成や運用を証明しない。",
+        "自社の証拠は AWS 側の監査報告書を代替できない。監査人から求められた二種類の証拠は別。",
+        "AWS 側の統制の証明と顧客側の設定・運用の証明を分離して監査範囲を明確にできる。",
+        "契約書は、顧客の統制が実行された時刻や結果を示す証拠ではない。"
+      ],
+      "en": {
+        "stem": "Auditors requested separate evidence for AWS service controls and company cloud operations. The company's evidence includes administrator access reviews, configuration remediation records, and application operations. Which approach correctly handles shared responsibility?",
+        "options": [
+          "Submit AWS Artifact reports only and treat them as assurance of the company's IAM and application operations.",
+          "Provide only company access logs and omit AWS's independent audit reports.",
+          "Retrieve the relevant AWS reports for the services and period from AWS Artifact, and separately collect customer evidence for access reviews, configuration remediation, and app operations.",
+          "View agreements in AWS Artifact and stop retaining the company's operational and audit records."
+        ],
+        "rationales": [
+          "Those reports cover the applicable AWS controls, not the customer's actual configuration and operations.",
+          "Customer logs do not replace AWS's independent audit reports. The auditor requested both classes.",
+          "This separates evidence of AWS controls from evidence of customer implementation and operations.",
+          "Agreements are not execution evidence showing whether or when customer controls operated."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Artifact?",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS shared responsibility model",
+          "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-05",
+      "stem": "医療データの ETL 処理が、承認済み S3 データの読み取りと集計結果の書き込みに共通の実行ロールを使う。脅威の棚卸しで、このロールが誤って組織外の S3 バケットへの書き込み権限を与えられると、機密データを境界の外へ送れてしまうと分かった。承認済みの AWS サービスとの連携は維持したい。最も直接的な対策はどれか。",
+      "options": [
+        "許可する送信先を決め、メンバー側の SCP 等で、対象の S3 書き込みを承認済み送信先以外には拒否する。組織 ID などのリソース側の条件と、必要なサービス連携だけの例外を検証する。",
+        "静止時の暗号化を強化し、ロールが復号できる限り送信先は制限しない。",
+        "社内 S3 バケットだけに組織外主体を拒否するバケットポリシーを付け、外部バケットへの書き込みは管理しない。",
+        "ログの監視だけを増やし、事後に書き込みを調査する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "信頼する主体が信頼しないリソースへ書く経路を制限する。組織の条件と個別の許可範囲、サービス連携がどう評価されるかを検証する。",
+        "実行ロールが読み取った内容を別のバケットへ書ける状態は残る。保管データの暗号化は送信先の許可ではない。",
+        "内向きのアクセス制限であり、内部の実行ロールが外へ書く経路を止めない。",
+        "事後調査には有用だが、承認外への書き込みを事前に拒否する対策ではない。"
+      ],
+      "en": {
+        "stem": "A medical ETL workload uses one role to read approved S3 inputs and write aggregates. Threat modeling finds that granting this role writes to an outside S3 bucket would let sensitive records leave the boundary. Retain approved AWS service integrations. Which control most directly addresses the risk?",
+        "options": [
+          "Define approved destinations and use a member-account guardrail such as an SCP to deny the relevant S3 writes to unapproved destinations. Validate resource-side conditions such as organization ID and narrowly scoped service exceptions.",
+          "Strengthen encryption at rest while leaving destinations unrestricted whenever the role can decrypt.",
+          "Deny external principals on internal buckets, without controlling writes to external buckets.",
+          "Increase logging only and investigate writes after they happen."
+        ],
+        "rationales": [
+          "This constrains writes from a trusted identity to untrusted resources. Test organization membership, application allowlists, and how required service calls are evaluated.",
+          "The role can still send data it reads to another bucket. Encryption at rest does not authorize destinations.",
+          "This controls access into owned buckets, not writes from internal roles to outside buckets.",
+          "Logging helps investigations but does not prevent unauthorized destinations before transfer."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM data perimeter guardrails",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS data perimeter guidance",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/essential-eight-maturity/theme-5.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-06",
+      "stem": "金融会社は、個人データを Bedrock で処理して結果を保存する。契約上、入力と出力、元データを含むログ、バックアップを指定リージョンの外へ移してはいけない。指定リージョン内で推論できる対応モデルがあり、継続計画はリージョン内の復元を求める。要件を満たす二つの設計はどれか。",
+      "options": [
+        "地理範囲の広い推論プロファイルを指定リージョンで呼び出し、同じリージョンで実行されるとみなす。",
+        "対応モデルのリージョン内推論を使用する。推論ログや関連する検査でも越境機能を使わないことを確認し、対象の呼び出しとログの出力先を制限する。",
+        "推論結果を暗号化して別リージョンに保存する。バックアップも同様にコピーする。",
+        "指定リージョンの AWS API エンドポイントだけを許可し、モデルのプロファイルとバックアップのコピー先は確認しない。",
+        "指定リージョンのバックアップ保管庫を使い、コピーを作る場合も送信先を同じリージョンの承認済み保管庫に限る。リージョン内で復元試験し、別リージョンへのコピー設定を監査する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "地理範囲の中でも別リージョンに振り分けられる。呼び出した場所と実行された場所は同じとは限らない。",
+        "モデルだけでなく、関連するログや検査まで含めて処理経路を確認することで、実際に原データが残る場所を指定範囲に収める。",
+        "暗号化は場所の禁止に優先しない。結果やバックアップも制約の対象。",
+        "API の入口だけでは実行先とコピー先を保証できない。サービスの設定も確認する。",
+        "実データと復旧手順の地域制約を両方扱う。リージョン内復元はリージョン全体の停止に備える別リージョン復旧とは異なる。"
+      ],
+      "en": {
+        "stem": "A financial company processes personal data using Bedrock and stores results. Its contract forbids cross-Region movement of inputs, outputs, raw-data logs, and backups. A suitable model supports in-Region inference, and continuity planning requires recovery within the approved Region. Which TWO actions meet the requirements?",
+        "options": [
+          "Invoke a geographic cross-Region profile from the approved Region and assume execution stays there.",
+          "Use a supported model's in-Region inference. Verify that invocation logging and related checks do not use cross-Region features, and restrict allowed invocations and log destinations.",
+          "Encrypt the model results and store them in another Region. Copy backups there as well.",
+          "Allow only the approved AWS API endpoint Region and do not inspect model profiles or backup copy destinations.",
+          "Use a backup vault in the approved Region and limit any copy destination to an approved vault in that same Region. Test in-Region restores and audit copy configuration for any disallowed destination."
+        ],
+        "rationales": [
+          "A geographic profile can route to another Region within its geography. The request endpoint does not guarantee execution locality.",
+          "Check logs and related processing as well as the model so the actual path for sensitive data stays within the boundary.",
+          "Encryption does not override a locality restriction. Outputs and backups are explicitly in scope.",
+          "Endpoint controls alone do not guarantee execution or copy locality. Service-specific settings must also be enforced.",
+          "This enforces locality for both backups and restores. In-Region recovery is not cross-Region disaster recovery for loss of the entire Region."
+        ]
+      },
+      "task": "2.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock inference locality",
+          "url": "https://docs.aws.amazon.com/us_en/bedrock/latest/userguide/inference-profiles-limited-model-selection.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Guardrails cross-Region inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup plan options",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
