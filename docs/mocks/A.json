@@ -167,6 +167,256 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-04",
+      "task": "1.1",
+      "stem": "劇場の字幕アプリは API Gateway WebSocket API でブラウザーと常時接続する。字幕は接続を受け付けた処理とは別の Lambda 関数が後から受け取り、同じ公演を視聴中のブラウザーにだけ届ける。観客が突然タブを閉じても、古い接続先の記録が残り続けないようにしたい。接続を維持するサーバーを自前で運用しない前提で、どの構成が最も適切か。",
+      "options": [
+        "接続情報を接続時 Lambda のメモリに置く。配信用 Lambda を同じサブネットに置き、メモリから接続 ID を読む。",
+        "DynamoDB に公演と接続 ID を記録する。配信時は接続 ID を URL に指定して `$connect` ルートを再実行する。",
+        "DynamoDB に公演と接続 ID を記録し、Management API で配信する。接続記録の削除は `$disconnect` が受信した場合にだけ行う。",
+        "認証済み利用者の公演購読と接続 ID を DynamoDB に記録する。IAM 権限を持つ配信用 Lambda が Management API で配信し、切断通知または配信時の切断応答で記録を削除する。期限切れの記録も定期的に除去する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "同じサブネットは Lambda 関数間でメモリを共有する仕組みではない。別の実行環境から接続情報を取得できない。",
+        "`$connect` は新規 WebSocket 接続を確立する際に動く。確立後の接続への配信には Management API が必要。",
+        "配信はできるが、切断イベントの通知は保証されない。通知されなかった接続が配信先の記録に残り得る。",
+        "別の関数からも公演別の配信先を引ける。接続済み相手への `PostToConnection` と複数の削除経路を組み合わせることで、切断通知の欠落にも対処できる。"
+      ],
+      "en": {
+        "stem": "A theater captioning app maintains browser connections through an API Gateway WebSocket API. A Lambda function separate from the connection handler receives captions later and must deliver them only to browsers watching the relevant performance. Stale connection records must be removed even when viewers abruptly close a tab. Which design is most appropriate without operating servers that maintain the connections?",
+        "options": [
+          "Store connection information in the connection Lambda function's memory. Deploy the delivery Lambda function in the same subnet and read the connection IDs from that memory.",
+          "Record performances and connection IDs in DynamoDB. Deliver captions by putting the ID in the URL and invoking the `$connect` route again.",
+          "Record performances and connection IDs in DynamoDB and use the Management API for delivery. Remove records only when a `$disconnect` event arrives.",
+          "Record authenticated users' performance subscriptions and connection IDs in DynamoDB. Give the delivery Lambda function permission to use the Management API. Delete records on disconnect events or gone responses, and periodically remove expired records."
+        ],
+        "rationales": [
+          "A shared subnet does not share memory between Lambda functions. A separate execution environment cannot retrieve that connection information.",
+          "The `$connect` route runs when establishing a new WebSocket connection. Delivery to an established connection uses the Management API.",
+          "Delivery works, but disconnect events are not guaranteed to arrive. A missed event can leave a stale subscription record.",
+          "The separate function can look up recipients by performance. `PostToConnection` delivers to established connections, and multiple cleanup paths account for missed disconnect notifications."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "API Gateway — Connect and disconnect routes",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "API Gateway — Management API callbacks",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-05",
+      "task": "1.2",
+      "stem": "気象解析会社は、自社で学習した画像判定モデルを使用する。利用者が数百 MB の観測画像を1枚ずつ送信し、結果が得られ次第、通知を受ける。モデルの実行には12分かかり、要求のない日がある。要求を受け付けた直後に受付番号を返し、夜間にまとめて処理する運用や、自前の待ち行列の管理は避けたい。どの方式が要件を最もよく満たすか。",
+      "options": [
+        "SageMaker AI のリアルタイム推論を使用し、画像を要求本体に入れて送る。通常応答をクライアントが待つ。",
+        "SageMaker AI のサーバーレス推論を使用する。画像を要求本体に入れ、アイドル時には料金を抑える。",
+        "画像を S3 に置き、SageMaker AI の非同期推論に保存場所を渡す。返った受付番号を利用者に渡し、S3 への結果保存と SNS の結果通知を使う。待機要求がなければ実行インスタンス数をゼロにできるよう設定する。",
+        "毎夜 SageMaker AI Batch Transform を起動し、日中に S3 に入った画像をまとめて処理する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "通常のリアルタイム応答は長時間・大容量の要件に合わず、即時に受付番号を返す構成にもならない。",
+        "アイドル費用の条件には合うが、サーバーレス推論はこの入力サイズと実行時間を扱えない。",
+        "非同期推論は入力の S3 参照を受け付け、処理を待ち行列に入れた後で識別子を返す。大きな入力・長時間処理・通知・ゼロ台への縮小を満たす。",
+        "事前にそろったデータの一括処理には向くが、夜間まで待たずに要求ごとの処理を始める条件に反する。"
+      ],
+      "en": {
+        "stem": "A weather analytics company uses its own trained image classification model. Users submit individual observation images hundreds of MB in size and receive a notification when each result is ready. Model execution takes 12 minutes, and some days have no requests. The company needs to return a tracking ID immediately, avoid waiting for nightly batches, and avoid managing its own request queue. Which approach best meets the requirements?",
+        "options": [
+          "Use SageMaker AI real-time inference, submit the image in the request body, and have the client wait for a regular response.",
+          "Use SageMaker AI Serverless Inference with the image in the request body to limit idle costs.",
+          "Put the image in S3 and pass its location to SageMaker AI Asynchronous Inference. Return the tracking ID, write results to S3, and enable SNS result notifications. Configure scaling to zero when there is no work.",
+          "Start a nightly SageMaker AI Batch Transform job for all images placed in S3 during the day."
+        ],
+        "rationales": [
+          "Regular real-time responses do not suit this duration or input size, and the client would not receive an immediate tracking ID.",
+          "This addresses idle costs, but Serverless Inference cannot handle the stated input size and processing time.",
+          "Asynchronous Inference queues the S3 input and returns an identifier immediately. It accommodates large inputs and long processing, supports notifications, and can scale to zero.",
+          "Batch Transform suits an offline dataset, but the proposed nightly schedule violates per-request processing without waiting."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI — Inference options",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI — Asynchronous inference",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-06",
+      "task": "1.2",
+      "stem": "配送会社の案内窓口が、毎週書き換わる配送条件を元に回答する生成 AI を開発している。配送条件は S3 にあり、担当者が回答の根拠の文書を開けるようにしたい。モデルの再学習も検索用基盤の管理も行わない方針だ。対象リージョンで必要な Bedrock 機能が使えるとき、どの構成が最も適切か。",
+      "options": [
+        "S3 を Amazon Bedrock Managed Knowledge Base に接続する。文書を取り込んで回答時に関連箇所を検索し、生成した回答と参照元を表示する。",
+        "配送条件を使ってモデルを毎週追加学習し、モデルの回答本文に出典名を自動で生成させる。",
+        "S3 のファイル名一覧を質問に加えて基盤モデルを呼び出す。本文は送らず URL を回答に付けさせる。",
+        "Bedrock Knowledge Bases を自社管理のベクトルストアと接続する。別途、検索基盤の容量や索引を自社で管理する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "検索拡張生成（RAG）は質問時に関連文書を探し、その内容をモデルに渡す。Managed Knowledge Base は取り込み・索引・検索の基盤を管理し、文書への参照を回答に添えられる。",
+        "毎週モデルを学習する点で方針に反し、出力された出典名だけでは実際に参照した文書を確かめられない。",
+        "ファイル名の一覧だけではモデルに本文が渡らない。URL が出力されても、回答が現在の配送条件に基づく保証にはならない。",
+        "検索と文書参照は設計できるが、検索基盤を自社で管理しないという制約に合わない。"
+      ],
+      "en": {
+        "stem": "A delivery company is building a generative AI help desk that answers from delivery rules revised weekly and stored in S3. Staff must be able to open the documents supporting an answer. The team will neither retrain the model nor operate retrieval infrastructure. The required Bedrock features are available in the Region. Which design is most appropriate?",
+        "options": [
+          "Connect S3 to an Amazon Bedrock Managed Knowledge Base. Ingest documents, retrieve relevant passages at query time, and show generated answers with their source references.",
+          "Fine-tune the model weekly on the delivery rules and ask it to generate document names in its answers.",
+          "Include a list of S3 filenames in the prompt to a foundation model. Do not provide the documents; ask the model to append their URLs.",
+          "Connect Bedrock Knowledge Bases to a customer-managed vector store. Separately operate the retrieval capacity and indexes."
+        ],
+        "rationales": [
+          "Retrieval-augmented generation (RAG) finds relevant documents at query time and gives their content to the model. The managed knowledge base operates ingestion, indexing, and retrieval infrastructure and supports references to documentation.",
+          "Weekly training violates policy, and generated document names do not establish which sources support the answer.",
+          "Filenames alone do not provide document content. Emitting a URL does not make an answer grounded in the current rules.",
+          "This enables retrieval and references, but it violates the prohibition on operating retrieval infrastructure."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Knowledge Bases",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-07",
+      "task": "1.2",
+      "stem": "出版グループは EU の文書を Amazon Bedrock で要約する。本番アカウントは AWS Organizations で管理され、EU 外で推論を実行できない。特定の EU リージョンに処理が集中すると制限が掛かるため、対象モデルが対応する EU 内の複数リージョンへ、呼び出し側が振り分けを実装せずに分散したい。必要な変更を二つ選べ。",
+      "options": [
+        "グローバル推論プロファイルを使い、最初の呼び出し先を EU リージョンにする。",
+        "対象モデル用の EU 地域別クロスリージョン推論プロファイルを使用する。",
+        "対象モデルを単一 EU リージョンで直接呼び出し、Bedrock が自動的に別リージョンへ振り替えることを期待する。",
+        "推論プロファイルと同じモデル向けの Provisioned Throughput を購入し、プロファイル経由でその専用容量を利用する。",
+        "呼び出し元にプロファイルの利用を許可し、SCP（組織の権限の上限）がプロファイルの全宛先リージョンを拒否しないようにする。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "発信元が EU 内でも、グローバルプロファイルは推論先を EU に制限しない。",
+        "地域別プロファイルは定義済み地域内の対応リージョンに処理を分散し、呼び出し側に振り分けの実装を要求しない。",
+        "単一リージョンのモデル呼び出しにはクロスリージョン推論プロファイルの経路選択は適用されない。",
+        "公式仕様上、推論プロファイルと Provisioned Throughput は組み合わせられない。",
+        "地域別プロファイルを成立させるには、呼び出し元の権限と全宛先リージョンに適用される組織側制約の両方を満たす必要がある。"
+      ],
+      "en": {
+        "stem": "A publishing group summarizes EU documents with Amazon Bedrock. Its production account is managed through AWS Organizations, and inference must not run outside the EU. A single EU Region hits throttling, so requests must spread to several supported EU Regions without routing code in the caller. Which TWO changes are required?",
+        "options": [
+          "Use a global inference profile and place the source endpoint in an EU Region.",
+          "Use the geographic EU cross-Region inference profile for the model.",
+          "Invoke the model directly in one EU Region and rely on Bedrock to automatically reroute to another Region.",
+          "Purchase Provisioned Throughput for the same model and use that dedicated capacity through the inference profile.",
+          "Authorize the caller to use the profile and ensure the SCP, the organization-level upper limit on permissions, does not deny any of its destination Regions."
+        ],
+        "rationales": [
+          "An EU source endpoint does not constrain the global profile's inference destinations to the EU.",
+          "The geographic profile distributes inference within its defined geography without caller-written routing.",
+          "Invoking a model directly in one Region does not activate cross-Region profile routing.",
+          "Inference profiles do not support Provisioned Throughput.",
+          "The caller needs invocation permissions and the organization controls must permit all destinations in the geographic profile."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Cross-Region inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-08",
+      "task": "1.2",
+      "stem": "食品卸の担当者は、既存の AI エージェントで倉庫の引当可能数を答えたい。引当可能数は分単位で変わり、認証付きの社内 API が唯一の正本である。別の社内サービスには読み取り専用 Lambda 関数があり、将来は複数のエージェントから同じ道具を再利用したい。会社が採用したエージェントは MCP（AI が外部の道具を見つけて呼ぶための共通手順）クライアントを備える。独自の MCP 中継サーバーを管理しない場合、どの方式が最も適切か。",
+      "options": [
+        "在庫の時点コピーを Knowledge Base に取り込み、質問のたびに検索する。",
+        "社内 API の仕様をモデルの指示文に追加するだけにし、モデル自体が URL に接続して在庫を取得することを期待する。",
+        "エージェントごとに API と Lambda の呼び出しコードと認証処理を個別に持たせる。",
+        "AgentCore Gateway に API の仕様と Lambda 関数を道具の接続先として登録する。呼び出し元と接続先それぞれの認証を設定し、エージェントから共通の MCP 接続点を利用する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "検索結果は取り込み時点の在庫であり、正本の API を現在の値で読み取る要件を満たさない。",
+        "説明文だけでは API 呼び出しも認証も実行されない。エージェントが実際に使える道具が必要。",
+        "現在の値は取得できるが、エージェントごとに同じ結合処理を維持する。管理される共通の MCP 接続点を使う条件に合わない。",
+        "Gateway は API や Lambda を MCP から呼べる道具として提供し、受け付ける認証と接続先の認証を管理する。在庫は呼び出した時点で正本から取得できる。"
+      ],
+      "en": {
+        "stem": "A food wholesaler wants its existing AI agent to answer questions about allocatable inventory. Availability changes by the minute, and an authenticated internal API is the sole authoritative source. Another internal service exposes a read-only Lambda function. The tools must eventually be reusable by several agents. The agent already includes a Model Context Protocol (MCP) client for discovering and invoking tools. Which design best avoids operating a custom MCP bridge?",
+        "options": [
+          "Ingest inventory snapshots into a knowledge base and search them at query time.",
+          "Put the internal API description in the model prompt and rely on the model itself to connect to the URL and fetch inventory.",
+          "Implement and authenticate the API and Lambda calls separately in each agent.",
+          "Register the API definition and Lambda function as AgentCore Gateway tool targets. Configure inbound and outbound authentication and use the shared MCP endpoint from the agents."
+        ],
+        "rationales": [
+          "Retrieval returns indexed snapshots rather than calling the authoritative API for current inventory.",
+          "An API description alone does not execute calls or authenticate them. The agent needs an invocable tool.",
+          "This can obtain current values, but duplicates integration code instead of using a managed, shared MCP entry point.",
+          "Gateway exposes APIs and Lambda as MCP tools and handles inbound and outbound authentication. The authoritative inventory is read when the tool is invoked."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock AgentCore — Gateway",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
