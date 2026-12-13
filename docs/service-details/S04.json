@@ -1,0 +1,417 @@
+{
+  "id": "S04",
+  "status": "complete",
+  "overview": "AWS Cloud WAN は、複数のAWSリージョン、VPC、拠点を、AWSの広域ネットワーク上で接続するサービス。中央のポリシーで本番、開発、共通基盤などの経路を分け、リージョンをまたぐルートや検査の経由を管理する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "中央で決めるが経路表は一枚ではない",
+      "body": "AWSは広域網とリージョン内の接続中枢を運用する。利用者は接続対象の分類、経路の共有、検査、各VPCのルート、拠点回線の冗長化を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "構成の基本",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "コアネットワーク",
+              "接続対象を乗せる広域網。どのリージョンに展開するかをポリシーで指定する。"
+            ],
+            [
+              "コアネットワークエッジ（CNE）",
+              "指定したリージョン内に置かれる中継点。エッジ同士はAWSネットワークで接続される。"
+            ],
+            [
+              "セグメント",
+              "経路が見える範囲。本番と開発を別にしただけでは相互に経路を共有しない。"
+            ],
+            [
+              "アタッチメント",
+              "VPC、Site-to-Site VPN、Direct Connectゲートウェイなどをコアへ接続する設定。"
+            ],
+            [
+              "アタッチメントポリシー",
+              "接続をどのセグメントまたはネットワーク機能グループに入れるか決める規則。タグや承諾を使い制御する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "経路表の位置",
+          "text": "各CNEに、そのリージョンに存在するセグメントごとの経路表がある。グローバルに一枚の経路表を全利用者が共有する方式ではない。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "どの接続方式を使うか",
+      "body": "接続対象の数、リージョンの数、必要な経路制御の範囲を先に見積もる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "四つの候補",
+          "rows": [
+            [
+              "方式",
+              "適する要件",
+              "費用・運用"
+            ],
+            [
+              "AWS Cloud WAN",
+              "多数のリージョン・VPC・拠点間で、共通の経路分類や検査を管理したい。",
+              "CNE・アタッチメント、データ処理・リージョン間転送等を評価。ポリシーで一貫性を高める一方、展開前の変更影響確認が必要。"
+            ],
+            [
+              "AWS Transit Gateway",
+              "一つのリージョンを中心として、多数のVPCや拠点を集約したい。",
+              "リージョン単位が基本。複数リージョンなら接続とルート管理が必要。既設TGWとCloud WANの動的経路交換で移行できる場合がある。"
+            ],
+            [
+              "VPC ピアリング",
+              "少数のVPC間を直接結ぶ。",
+              "接続の第三者への中継はしない。接続数と経路管理が増える場合は中枢型を比較。"
+            ],
+            [
+              "AWS PrivateLink / Amazon VPC Lattice",
+              "接続をアプリやリソースの単位に絞りたい。",
+              "一般のIP経路を交換したい場合の代替ではない。エンドポイントやサービス単位で費用を見積もる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：経路の分類と広告",
+      "body": "広告は「このアドレス範囲への道がある」と他の中継点に知らせること。設定が中央にあることと、すべての接続へ道が広がることは別。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "いつ道が見えるか",
+          "rows": [
+            [
+              "設定",
+              "試験での判断"
+            ],
+            [
+              "セグメント別の分離",
+              "標準では別セグメントの経路を共有しない。同一セグメント内でも isolate-attachments で接続同士の直接到達を制限できる。"
+            ],
+            [
+              "アタッチメントの承諾",
+              "共有先のアカウントが接続を作れるかと、承諾なくタグで割当が変わるかは別。タグ変更も制御対象にする。"
+            ],
+            [
+              "セグメント共有",
+              "通常の共有は双方への経路広告。attachment-route方式は直接つながるアタッチメントの経路を共有し、静的経路や他セグメントから共有された経路までは引き継がない。"
+            ],
+            [
+              "VPCのルートテーブル",
+              "コアのルートだけではサブネットがCloud WANへ送るようにならない。該当する宛先をコアネットワークへ向け、戻り側も確認する。"
+            ],
+            [
+              "Direct Connectゲートウェイ",
+              "Transit Gatewayを介さずCloud WANへ直接接続可能。BGP（経路を自動交換する方式）で学習する。Cloud WANの静的経路の次の中継先としてこの接続を指定できない。"
+            ],
+            [
+              "既存TGWとの接続",
+              "Cloud WANとのピアリング上に、TGWルートテーブルとセグメントをつなぐアタッチメントを作り、経路交換の対象を選べる。"
+            ],
+            [
+              "ポリシー版",
+              "作成済みの版は不変。変更用の版を作り、変更セットを確認して適用する。2025.11以降はBGP経路ポリシーを利用でき、2026.10以降は等価なリージョン間経路の選択が変わる場合がある。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026.10への更新前",
+          "text": "同等の候補経路があると、明示的な優先設定なしでは選ぶ地域が一度変わることがある。現行の経路と変更後の候補を照合する。"
+        }
+      ]
+    },
+    {
+      "key": "inspection",
+      "title": "検査を途中に挿入する",
+      "body": "ネットワーク機能グループは、ファイアウォールなどを経由させるために用意する接続の集合。単にセグメント間で経路を共有することとは別。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの方向の通信を検査するか",
+          "rows": [
+            [
+              "設定",
+              "意味"
+            ],
+            [
+              "send-via",
+              "セグメントや接続の間（東西通信）を検査させ、Cloud WAN側へ戻して最終宛先へ送る。"
+            ],
+            [
+              "send-to",
+              "セグメントから検査を経由して外側へ出す（例: インターネット出口）。"
+            ],
+            [
+              "同一セグメントを検査する",
+              "同じセグメント内の接続間ではisolate-attachmentsが必要。直通経路が設計を迂回しないか確認。"
+            ],
+            [
+              "状態を覚えるファイアウォール",
+              "同じ通信の往復が同じ検査先を通る必要がある。検査用VPCアタッチメントのappliance modeと、検査VPC内のルートを合わせる。"
+            ],
+            [
+              "機能グループの接続がない",
+              "ポリシー適用が成功しても、検査経路に該当する通信は破棄され得る。グループにリージョン単位の必要な接続があるか検証する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "resilience",
+      "title": "複数経路とDNS：2026年の追加機能",
+      "body": "リージョン間の回線保護、DNS解決、アプリの復旧はそれぞれ異なる仕組み。各要件を個別に検証する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "追加機能と適用範囲",
+          "rows": [
+            [
+              "機能",
+              "境界"
+            ],
+            [
+              "Multipath Resilience",
+              "対応する別リージョン間のCNEペアでパケットを複数経路に複製し、到着側で重複を除く。コアポリシーで有効化。全体または指定ペアに限定できる。"
+            ],
+            [
+              "99.999%のSLA",
+              "提供条件に合う対象ネットワーク経路の、日次稼働率に対するSLA。すべてのリージョン、拠点回線、アプリの可用性を意味しない。複製費用も確認。"
+            ],
+            [
+              "Route 53 Global Resolver連携",
+              "AWS Cloud WANの対応する構成から、許可した拠点の私設DNS問い合わせをGlobal Resolverへ到達させられる。アプリ自体の経路と別に設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "複製はデータベースの同期ではない",
+          "text": "パケット複製は通信経路を保護する。リージョンのアプリ停止時にDBを昇格したり、利用者を別リージョンに切り替えたりする機能ではない。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：拠点統合と検査付き共有",
+      "body": "セグメント名を付けるだけでは検査や分離を証明できない。必要な到達性と禁止したい到達性の両方を確認する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "複数リージョンの本番・開発と社内拠点を接続",
+          "ordered": true,
+          "items": [
+            "本番・開発・共通サービスのセグメントを区別し、所管アカウントとタグから接続を分類する。必要なら手動承諾を要求する。",
+            "拠点はDirect Connectゲートウェイを対象セグメントへ接続し、許可する経路と戻りを確認。既存のTGWはルートテーブルを区切って段階接続する。",
+            "共通サービスへの必要な接続だけを公開し、本番と開発に意図しない相互到達がないか、拠点機器からもテストする。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "開発から共通サービスへの通信を検査",
+          "ordered": true,
+          "items": [
+            "検査用VPCのアタッチメントをネットワーク機能グループに入れ、開発から共通基盤への経路をsend-viaで検査経由にする。",
+            "検査VPCの往復ルートを組み、接続にappliance modeを有効化。ファイアウォールが通信を許可・遮断する。",
+            "変更セットを読み、対応構成ならDry Runで影響を確認。適用後は往路・復路、禁止経路と検査用接続の障害を試す。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "どの表の経路が変わるのか、どの障害の対策になっているかを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と修正",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "コアポリシーは全世界で一つの経路表",
+              "各CNEが自リージョンのセグメントごとの表を持つ。"
+            ],
+            [
+              "セグメントの共有はすべて推移的で静的経路も自動で伝わる",
+              "attachment-route方式では直接接続側の経路が対象。他の経路は別に設計。"
+            ],
+            [
+              "検査は裏で挿入されるのでVPC側のルートは不要",
+              "VPCルート、検査機器、往復の対称性を確認する。"
+            ],
+            [
+              "適用成功なら検査経路は通る",
+              "機能グループに接続がないため、正常に適用できても通信が破棄される場合がある。"
+            ],
+            [
+              "リージョンをまたげば全経路に99.999%が適用される",
+              "Multipathを有効化した適格ペアの対象経路のSLA。アプリや社内回線は別。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Cloud WANのコアポリシーでエッジ・接続・セグメントを決める。経路表はエッジとセグメント単位。",
+    "接続対象の分類、経路の共有と検査、両端での戻りは利用者が設計。"
+  ],
+  "memorization": [
+    "セグメント別の分離：標準では別セグメントの経路を共有しない。同一セグメント内でも isolate-attachments で接続同士の直接到達を制限できる。",
+    "アタッチメントの承諾：共有先のアカウントが接続を作れるかと、承諾なくタグで割当が変わるかは別。タグ変更も制御対象にする。",
+    "セグメント共有：通常の共有は双方への経路広告。attachment-route方式は直接つながるアタッチメントの経路を共有し、静的経路や他セグメントから共有された経路までは引き継がない。",
+    "VPCのルートテーブル：コアのルートだけではサブネットがCloud WANへ送るようにならない。該当する宛先をコアネットワークへ向け、戻り側も確認する。",
+    "Direct Connectゲートウェイ：Transit Gatewayを介さずCloud WANへ直接接続可能。BGP（経路を自動交換する方式）で学習する。Cloud WANの静的経路の次の中継先としてこの接続を指定できない。",
+    "既存TGWとの接続：Cloud WANとのピアリング上に、TGWルートテーブルとセグメントをつなぐアタッチメントを作り、経路交換の対象を選べる。",
+    "ポリシー版：作成済みの版は不変。変更用の版を作り、変更セットを確認して適用する。2025.11以降はBGP経路ポリシーを利用でき、2026.10以降は等価なリージョン間経路の選択が変わる場合がある。"
+  ],
+  "comparisons": [
+    "AWS Cloud WAN：多数のリージョン・VPC・拠点間で、共通の経路分類や検査を管理したい。：CNE・アタッチメント、データ処理・リージョン間転送等を評価。ポリシーで一貫性を高める一方、展開前の変更影響確認が必要。",
+    "AWS Transit Gateway：一つのリージョンを中心として、多数のVPCや拠点を集約したい。：リージョン単位が基本。複数リージョンなら接続とルート管理が必要。既設TGWとCloud WANの動的経路交換で移行できる場合がある。",
+    "VPC ピアリング：少数のVPC間を直接結ぶ。：接続の第三者への中継はしない。接続数と経路管理が増える場合は中枢型を比較。",
+    "AWS PrivateLink / Amazon VPC Lattice：接続をアプリやリソースの単位に絞りたい。：一般のIP経路を交換したい場合の代替ではない。エンドポイントやサービス単位で費用を見積もる。"
+  ],
+  "cases": [
+    "拠点とVPCを分類し、共通基盤への必要な道だけを共有。",
+    "開発→共通基盤に検査VPCをsend-viaで挿入。ルートとモードを設定し往復を検証。"
+  ],
+  "pitfalls": [
+    "コアポリシーは全世界で一つの経路表：各CNEが自リージョンのセグメントごとの表を持つ。",
+    "セグメントの共有はすべて推移的で静的経路も自動で伝わる：attachment-route方式では直接接続側の経路が対象。他の経路は別に設計。",
+    "検査は裏で挿入されるのでVPC側のルートは不要：VPCルート、検査機器、往復の対称性を確認する。",
+    "適用成功なら検査経路は通る：機能グループに接続がないため、正常に適用できても通信が破棄される場合がある。",
+    "リージョンをまたげば全経路に99.999%が適用される：Multipathを有効化した適格ペアの対象経路のSLA。アプリや社内回線は別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S04/send-via.svg",
+      "alt": "開発VPCからCloud WANへ入り、送信元セグメントのsend-via規則により検査VPCへ。検査後はCloud WANへ戻り共通基盤VPCへ到達する。",
+      "caption": "同一リージョン内でのsend-viaの論理図。番号順は往路。戻りも対称な検査経路にする。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WAN概要",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WANルーティング",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コアポリシー仕様",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policies-json.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アタッチメント",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-create-attachment.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "別アカウントとの共有",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-shared-attachments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アタッチメントの分類",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-attachments.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "セグメント共有と経路",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network-actions-routes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "検査経路の挿入",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-service-insertion.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ネットワーク機能グループ",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network-function-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "検査VPC接続の設定",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-attachments-viewing-editing-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Direct Connect接続",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-dxattach-about.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transit Gatewayとの接続",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-peerings.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "経路制御ポリシー",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-routing-policies.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "変更前のDry Run",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-dry-run.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multipath Resilienceの有効化",
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/enable-multipath-resilience-cloudwan.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "対象経路のSLA",
+      "url": "https://aws.amazon.com/vpc/features/vpc-multipath-resilience/sla/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global ResolverのCloud WAN対応",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-global-resolver-cloud-wan/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cloud WANの料金",
+      "url": "https://aws.amazon.com/cloud-wan/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC接続方式の比較",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/transit-vpc-solution.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
