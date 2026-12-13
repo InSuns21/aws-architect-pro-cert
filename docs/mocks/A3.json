@@ -5,7 +5,7 @@
     {
       "id": "A3-61",
       "task": "5.1",
-      "stem": "大学連合は既存のサービス管理型 CloudFormation StackSets で、3リージョンの部局アカウントへ設定を配布する。過去に部局固有の権限で更新が失敗し、後続リージョンでも同じ失敗が広がった。次回は検証リージョンを先頭にし、そこで失敗の許容数を超えたら次のリージョンに進まない。1リージョン内では同時実行を夜間だけ最大10まで許すが、許容失敗数が2の場合に最初から10アカウントを実行中にしたくない。新しい配布システムを導入せず、この要件を満たす三つの設定はどれか。",
+      "stem": "大学連合は既存のサービス管理型 CloudFormation StackSets で、3リージョンの部局アカウントへ設定を配布する。過去に部局固有の権限で更新が失敗し、後続リージョンでも同じ失敗が広がった。次回は検証リージョンを先頭にし、そこで失敗の許容数を超えたら次のリージョンに進まない。1リージョン内では同時実行を夜間だけ最大10まで許すが、許容失敗数が2の場合に最初から10アカウントを実行中にしたくない。新しい配布システムを導入せず、この要件を満たす三つの設定はどれか。 失敗許容数2と最大同時実行アカウント数10は設定済みで、変更しない。",
       "options": [
         "リージョンの同時実行方式を順次にする。",
         "リージョンの同時実行方式を並列にし、各リージョンの失敗許容数を2にする。",
@@ -28,7 +28,7 @@
         "自動デプロイは組織単位へのアカウント追加などを扱う設定であり、既存更新のリージョン順序とは異なる。"
       ],
       "en": {
-        "stem": "A university consortium updates departmental accounts in three AWS Regions using an existing service-managed CloudFormation StackSet. A departmental permissions difference broke a previous update, and the same failure reached later Regions. For the next release, start in the test Region and do not proceed to other Regions if the failure tolerance is exceeded there. An overnight window permits up to ten concurrent accounts within one Region, but when only two failures are tolerated, the consortium does not want ten accounts already in flight at the start. Which THREE settings meet these requirements without introducing a separate rollout system?",
+        "stem": "A university consortium updates departmental accounts in three AWS Regions using an existing service-managed CloudFormation StackSet. A departmental permissions difference broke a previous update, and the same failure reached later Regions. For the next release, start in the test Region and do not proceed to other Regions if the failure tolerance is exceeded there. Failure tolerance is already set to two and maximum concurrency to ten. Keep these settings, but avoid ten accounts in flight at the start. Which THREE settings meet these requirements without introducing a separate rollout system?",
         "options": [
           "Configure sequential Region concurrency.",
           "Configure parallel Region concurrency and allow two failures in each Region.",
@@ -72,7 +72,7 @@
         "監視アカウントでメトリクスストリームを作り、リンク元も含めて名前空間を絞る。",
         "リンクの設定だけを変更し、リンクを通過する指標が別リージョンへ継続的に書き込まれるようにする。",
         "監視アカウントのストリームから、分析先リージョンに直接置いた Firehose 配信ストリームを選ぶ。",
-        "監視アカウント・同一リージョンの Firehose を使い、配信先として別リージョンのデータレイクを設定する。",
+        "監視アカウント・同一リージョンの Firehose を使い、配信先として別リージョンのAmazon S3データレイクを設定する。",
         "監視アカウントのダッシュボードを分析先へコピーし、その更新を指標の保存に使う。"
       ],
       "correct": [
@@ -87,12 +87,12 @@
         "画面は指標を可視化できるが、更新を別リージョンに連続配信・保存しない。"
       ],
       "en": {
-        "stem": "A manufacturer investigates equipment metrics from factory accounts in one Region through a separate monitoring account. CloudWatch cross-account observability is already linked, and those metrics appear in the monitoring account. Auditors now want a continuous feed of new updates for selected namespaces into an approved data lake in a different Region. Retain the existing dashboard access and do not install exporters or periodic pollers in the factory accounts. Matching metrics from the monitoring account itself may be included, and destination permissions are available. Which TWO actions meet these requirements?",
+        "stem": "A manufacturer investigates equipment metrics from factory accounts in one Region through a separate monitoring account. CloudWatch cross-account observability is already linked, and those metrics appear in the monitoring account. Auditors now want a continuous feed of new updates for selected namespaces into an approved Amazon S3 data lake in a different Region. Retain the existing dashboard access and do not install exporters or periodic pollers in the factory accounts. Matching metrics from the monitoring account itself may be included, and destination permissions are available. Which TWO actions meet these requirements?",
         "options": [
           "Create a metric stream in the monitoring account, include linked source metrics, and filter by namespace.",
           "Modify only the observability links so shared metrics are written continuously to the other Region.",
           "For the metric stream, select a Firehose delivery stream located directly in the analytics Region.",
-          "Use Firehose in the monitoring account and the same Region, with delivery configured to the data lake in the other Region.",
+          "Use Firehose in the monitoring account and the same Region, with delivery configured to the S3 data lake in the other Region.",
           "Copy the monitoring account dashboard to the analytics account and use dashboard refresh to persist metrics."
         ],
         "rationales": [
@@ -555,46 +555,46 @@
     {
       "id": "A3-05",
       "task": "1.2",
-      "stem": "図面を参照する社内チャットは同じAWSアカウント・リージョンのBedrockを経由して各部門を処理している。システム指示と共通の技術用語集は数分間に多数の要求で一致するが、図面の抜粋と利用者の質問は毎回変わる。応答には毎回その質問に対応した図面を使う必要があり、以前生成した回答は共有できない。モデルは利用するAPIの明示的なプロンプトキャッシュに対応し、共通部分はモデルの最小サイズを満たしている。共通の前処理を再利用しつつ、変動する入力を毎回処理する配置はどれか。",
+      "stem": "製造会社のAmazon Bedrock Knowledge Basesは、製品名が似ている古い手順書を回答の根拠にすることがある。評価では正しい資料が検索候補の上位30件には入るが、現在の順位では生成に渡す上位5件に入らない。検索基盤や埋め込みモデルを置き換えず、生成へ渡す情報量を増やさない。どの変更が適切か。",
       "options": [
-        "共通部分を先頭に置き、その直後をキャッシュ境界にする。その後に今回の図面抜粋と質問を続ける。",
-        "共通部分の後ろに図面と質問を続け、その後ろにキャッシュ境界を置く。図面が変わっても共通部分の再利用を期待する。",
-        "今回の図面と質問を先頭にし、その後ろの共通部分を含めてキャッシュする。図面が違っても共通部分の再利用を期待する。",
-        "共通部分と個別質問をモデルに送るが、結果のキャッシュは用語集の版番号だけをキーにして問い合わせ間で共有する。"
+        "検索結果を上位5件に絞り、その5件を再順位付けして生成へ渡す。",
+        "検索で上位30件を取り、質問との関連性に基づいて再順位付けし、上位5件だけを生成へ渡す。",
+        "検索候補の上位30件をすべて生成モデルへ渡し、回答の文字数を減らす。",
+        "検索順は変えず、生成モデルの出力文字数と温度を下げる。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "キャッシュ対象を同じ先頭部分に限定する。境界の後ろは各リクエストで変えても、同じ先頭部分を再利用できる。",
-        "境界より前に変動部分が入るため、異なる抜粋や質問間で共通のキャッシュ境界まで一致しない。",
-        "先頭に変わる情報があるため、その後ろに同じ語句を置いても共通の先頭部分にはならない。",
-        "プロンプト前半の処理の再利用とは異なる。出力共有は異なる入力への再回答や利用者別の安全な文脈に反する。"
+        "元の上位5件にない正解候補は、5件の並べ替えでは拾えない。",
+        "広い候補から質問に関連する項目を再順位付けして上位だけを渡す。正しい項目が候補に存在する今回の条件で有効。",
+        "生成へ渡す情報量が増え、文字数制限は出力にしか作用しない。",
+        "生成設定を変えても生成前に除外された資料を取り戻せない。"
       ],
       "en": {
-        "stem": "An internal drawing assistant serves departments using one Bedrock model from the same AWS account and Region. Its system instructions and glossary are identical across many requests over several minutes, but the drawing excerpts and the user question vary every time. Each answer must use the drawings for the current request; the application cannot reuse previously generated responses. The chosen model supports explicit prompt caching on the API in use, and the common content meets the model's minimum size. Which layout reuses processing of the common inputs but still processes the changing inputs for each request?",
+        "stem": "An Amazon Bedrock knowledge base sometimes uses outdated instructions for similarly named factory products. The correct document is among the first 30 retrieved chunks but outside the first five sent to generation. Keep the retrieval backend and embedding model without increasing context sent to generation. What should change?",
         "options": [
-          "Place the common content first and put a cache checkpoint immediately after it, followed by the current excerpts and question.",
-          "Put the excerpts and question after the common content, then place a cache checkpoint and expect reuse across different drawings.",
-          "Put the current excerpts and question first, followed by the common content and a cache checkpoint. Expect reuse across different drawings.",
-          "Send common content and individual questions to the model, but cache generated responses across users using only the glossary revision as the cache key."
+          "Retrieve only the first five chunks and rerank them before generation.",
+          "Retrieve 30 candidates, rerank them by relevance to the query, and pass only the top five to generation.",
+          "Pass all 30 candidates to the model and shorten the generated answer.",
+          "Keep the retrieval ranking and reduce the model's output length and temperature."
         ],
         "rationales": [
-          "Only the shared prefix is cached. Each request can still supply its distinct suffix after the checkpoint.",
-          "Variable excerpts or questions before the checkpoint change the full cached prefix.",
-          "Stable text appearing after a changing beginning is not a shared prefix between requests.",
-          "This reuses generated answers rather than processing the shared prompt prefix. It violates the need to answer from each current request."
+          "Reranking five chunks cannot recover a candidate that was excluded from those five.",
+          "A wider retrieval set combined with reranking can promote the relevant chunk while preserving the generation context limit.",
+          "This increases the context supplied to the model and limits only its output.",
+          "Generation settings do not restore a document filtered out before generation."
         ]
       },
       "sources": [
         {
-          "title": "SAP-C03第1領域",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "title": "Knowledge Basesの検索と候補の再順位付け",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-how-retrieval.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Bedrockのプロンプトキャッシュ",
-          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "title": "RetrieveAndGenerateの検索設定",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1413,7 +1413,7 @@
         "固定UTCのrate(1 day)を使い、夏時間と平日判定はスケジューラが自動検出すると見なす。",
         "柔軟な実行時間枠を15分にして、通知や配送失敗保管を使わず遅延を検知する。",
         "柔軟な時間枠を無効にし、配信再試行の有効期間と失敗を送る専用キューを設定する。",
-        "予定時刻をメッセージに含め、配信時刻との差を記録する。ワーカーでは締切と処理済み状態を確認し、遅延・重複時は確定しない。",
+        "予定時刻をメッセージに含め、配信時刻との差を記録する。期限切れを拒否し、確定前に予定時刻のキーを原子的に取得する。",
         "キューへの配信成功を集計の成功と見なし、作業側では予定と確定済み状態を検査しない。"
       ],
       "correct": [
@@ -1430,13 +1430,13 @@
         "配送の成功は入隊の成功であり、業務処理が始まった、完了した、あるいは期限に間に合ったことを示さない。"
       ],
       "en": {
-        "stem": "A maintenance settlement job starts at 06:15 local time on weekdays at one site that observes daylight saving time. Auditors must detect delivery more than 15 minutes late. It is safer to skip expired work than to insert it into a later settlement run. An EventBridge Scheduler schedule sends a message to a work queue; failures after the queue accepts a message are monitored separately. The worker can verify the scheduled occurrence time and prevent a settlement from being committed twice. Which THREE choices meet the scheduling, late-delivery, and execution requirements?",
+        "stem": "A maintenance settlement job starts at 06:15 local time on weekdays at one site that observes daylight saving time. Auditors must detect delivery more than 15 minutes late. It is safer to skip expired work than to insert it into a later settlement run. An EventBridge Scheduler schedule sends a message to a work queue; failures after the queue accepts a message are monitored separately. The worker can verify the scheduled occurrence time and atomically claim an occurrence's key to prevent duplicate settlement commits. Which THREE choices meet the scheduling, late-delivery, and execution requirements?",
         "options": [
           "Use a weekday cron schedule with an explicit local time zone.",
           "Use a fixed UTC rate(1 day) schedule and rely on it to infer daylight saving time and weekdays.",
           "Enable a flexible 15-minute window and rely on it alone to report late or failed delivery.",
           "Disable the flexible window and configure a delivery retry age and a separate dead-letter queue.",
-          "Include scheduled time in the message and log the difference from delivery time. Check deadlines and prior commits at the worker, rejecting expired or duplicate work.",
+          "Include scheduled time in the message and log the difference from delivery time. Reject expired work and atomically claim the scheduled-time key before committing settlement.",
           "Treat successful delivery to the queue as successful settlement and omit deadline and duplicate checks from the worker."
         ],
         "rationales": [
@@ -3531,46 +3531,46 @@
     {
       "id": "A3-11",
       "task": "1.3",
-      "stem": "銀行は社内ルーターからDirect Connectのトランジット仮想インターフェイスを使い、複数VPCを収容するTransit Gatewayに接続している。既存の専用経路は維持しつつ、ルーター間はIPsecで暗号化する。VPNの両端にはプライベートIPだけを使用し、中継機器の運用は増やさない。どの構成を採るか。",
+      "stem": "工場の二拠点は、同じAWSパーティション内の異なるDirect Connectロケーションで既存のトランジット仮想インターフェイスを使う。両方とも同じDirect Connectゲートウェイへつなぎ、既存のVPC接続は維持する。拠点間通信はAWSリージョンのVPCを経由させず、Direct Connectロケーション間のAWS網を使いたい。対応ロケーションでBGP経路を調整できる。どう構成するか。",
       "options": [
-        "トランジット仮想インターフェイスを使い続け、Direct Connectが専用の接続なので追加のIPsecを構成しない。",
-        "既存のトランジット仮想インターフェイスを使い、Transit Gatewayで終端するプライベートIPのAWS Site-to-Site VPNを構成する。",
-        "Direct Connectの公開仮想インターフェイスを追加し、公開IPで終端するAWS Site-to-Site VPNで暗号化する。",
-        "Direct Connectのプライベート仮想インターフェイスに切り替え、VPCのEC2上に独自のVPN終端を増設する。"
+        "既存の両仮想インターフェイスでSiteLinkを有効にし、拠点のプレフィックスを交換する。",
+        "一方だけでSiteLinkを有効にする。もう一方は同じゲートウェイへの接続だけで拠点経路を交換できるとみなす。",
+        "ゲートウェイ経由で到達できるVPCに自設ルーターを置き、拠点間の通信をVPC経由で転送する。",
+        "両方を公開仮想インターフェイスに置き換え、SiteLinkを設定する。"
       ],
       "rationales": [
-        "専用回線であってもIPsecが自動で提供されるわけではなく、暗号化要件を満たさない。",
-        "プライベートIPのSite-to-Site VPNを既存のトランジット仮想インターフェイス上で構成し、Transit Gatewayとオンプレミスの機器でIPsecを終端する。",
-        "IPsecは使えるが、公開IPをVPN終端に使わない制約に反する。",
-        "プライベートIPでの構成は考えられても、既存の仮想インターフェイスを維持せず、新たな自主管理のVPN機器を必要とする。"
+        "SiteLinkを有効にした仮想インターフェイス間で、Direct Connectロケーション間のAWS網を使える。",
+        "両側でSiteLinkを有効にする。ゲートウェイの共有だけでは拠点間の直接経路の条件を満たさない。",
+        "VPCと自設機器を経由するので、拠点間をリージョン内のVPCに寄せない条件に反する。",
+        "SiteLinkは公開仮想インターフェイスでは使えない。"
       ],
       "correct": [
-        1
+        0
       ],
       "en": {
-        "stem": "A bank connects its on-premises routers through a Direct Connect transit virtual interface to a Transit Gateway serving multiple VPCs. Keep the dedicated path, and encrypt traffic between the routers and the AWS termination point with IPsec. Use only private IP addresses at both VPN endpoints and do not add self-managed network appliances. Which design meets these requirements?",
+        "stem": "Two factories use existing Direct Connect transit virtual interfaces at different Direct Connect locations in the same AWS partition. Both use one Direct Connect gateway and must keep their current VPC access. Inter-site traffic must use the AWS network between Direct Connect locations without traversing a Regional VPC. Both locations support the feature and BGP routes can be adjusted. Which design works?",
         "options": [
-          "Keep the transit virtual interface without adding IPsec because Direct Connect is a dedicated connection.",
-          "Keep the transit virtual interface and configure an AWS Site-to-Site VPN with private IP endpoints terminating on Transit Gateway.",
-          "Add a Direct Connect public virtual interface and encrypt with an AWS Site-to-Site VPN that terminates on public IP addresses.",
-          "Migrate to a Direct Connect private virtual interface and add self-managed VPN endpoints on EC2 in the VPC."
+          "Enable SiteLink on both existing virtual interfaces and exchange the site prefixes.",
+          "Enable SiteLink on one interface and rely on the shared gateway alone for the other side to exchange site routes.",
+          "Deploy self-managed routers in a VPC reachable through the gateway and send the inter-site traffic through the VPC.",
+          "Replace both virtual interfaces with public virtual interfaces and enable SiteLink."
         ],
         "rationales": [
-          "A dedicated link does not automatically provide IPsec and does not meet the encryption requirement.",
-          "Private IP Site-to-Site VPN operates over the existing transit virtual interface and terminates IPsec on Transit Gateway and the on-premises device.",
-          "This enables IPsec but violates the restriction on public endpoint addresses.",
-          "While private addresses are possible, this changes the virtual interface and adds appliances the team must operate."
+          "SiteLink-enabled interfaces can use the AWS network between Direct Connect locations.",
+          "Both sides must enable SiteLink. Sharing a gateway alone does not meet the direct inter-site routing requirement.",
+          "Traffic would traverse the VPC and self-managed appliances instead of the requested path.",
+          "SiteLink does not run on public virtual interfaces."
         ]
       },
       "sources": [
         {
-          "title": "Direct Connect上のプライベートIP Site-to-Site VPN",
-          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+          "title": "Direct Connectの仮想インターフェイスとSiteLink",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Direct ConnectとIPsecの方式の比較",
-          "url": "https://docs.aws.amazon.com/wellarchitected/latest/hybrid-networking-lens/aws-direct-connect-and-ipsec-vpn.html",
+          "title": "トランジット仮想インターフェイスのSiteLink設定",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/create-transit-vif-dx.html",
           "checked": "2026-12-13"
         }
       ]
