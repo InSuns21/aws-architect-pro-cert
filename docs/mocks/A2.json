@@ -3206,6 +3206,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-65",
+      "task": "5.2",
+      "stem": "リリース管理会社は開発アカウントの CodePipeline で一度だけ生成した成果物を、同一リージョンの本番アカウントにデプロイする。本番での再ビルドは行わず、承認後のみ対象ロールが復号して同一成果物を使用する。必要な設定を二つ選べ。",
+      "options": [
+        "本番アクションは承認後にソースを取得し、同じビルド仕様で成果物を本番側で生成する。",
+        "パイプラインにAWS管理キーだけを使い、そのキーポリシーで本番ロールに復号を許可する。",
+        "本番用IAMユーザーのアクセスキーを成果物に格納し、デプロイ時に取り出して使う。",
+        "本番アクションの前に承認を置き、パイプラインが引き受ける本番側のアクションロールを設定する。",
+        "開発の成果物をカスタマー管理キーで暗号化し、本番ロールに対象S3の読み取りと復号を許可する。"
+      ],
+      "correct": [
+        3,
+        4
+      ],
+      "rationales": [
+        "再ビルド禁止に反し、承認した成果物と一致する保証がない。",
+        "別アカウントの利用を許可できるカスタマー管理キーを用意する。AWS 管理キーのポリシーを任意に編集できない。",
+        "認証情報を成果物に含めると漏えいの恐れがあり、対象ロールによる一時的な委任を置き換えない。",
+        "承認と別アカウントの実行権限を分け、検証した同じ成果物を段階的に展開できる。",
+        "成果物へのアクセスにはバケット側・ロール側の S3 許可と KMS 許可が必要。"
+      ],
+      "en": {
+        "stem": "A release team builds an artifact once using CodePipeline in a development account, then deploys it to a production account in the same Region. Production must not rebuild, and its designated role should decrypt and use the same artifact only after approval. Which TWO settings are needed?",
+        "options": [
+          "Have the production action fetch source after approval and generate the artifact in production using the same build specification.",
+          "Use only an AWS managed key for the pipeline and grant the production role decryption in that key's policy.",
+          "Store production IAM user access keys in the artifact and extract those credentials during deployment.",
+          "Place approval before the production action and configure a production action role that the pipeline can assume.",
+          "Encrypt development artifacts with a customer managed key and grant the production role reads of the intended S3 objects and decryption."
+        ],
+        "rationales": [
+          "This violates the build-once requirement and can deploy something other than the approved artifact.",
+          "Cross-account artifact access uses a customer managed key with configurable permissions; AWS managed key policies cannot be edited this way.",
+          "This risks exposing credentials and does not use delegated temporary role access.",
+          "This separates approval from target-account execution and promotes the same tested artifact.",
+          "Reading the cross-account artifact requires scoped S3 permissions and permission to use the KMS key."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipeline — Cross-account pipeline",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodePipeline — Manual approval",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-22",
+      "task": "2.1",
+      "stem": "AWS 外の研究装置が、同じチームの S3 バケットに検査結果を送る。各装置は社内認証局が発行した証明書と秘密鍵を持つ。人はログインせず、既存の証明書を使って一時的な AWS 認証情報を取得したい。検査用の書き込み以外は許可しない。どの方式が最も適切か。",
+      "options": [
+        "Roles Anywhereで社内CAを信頼し、証明書で制限した信頼条件とS3書き込み用ロールで短期認証を得る。",
+        "研究装置にEC2インスタンスプロファイルを関連付け、装置からメタデータサービスの認証情報を取得する。",
+        "IAM Identity Centerで装置ごとの従業員IDを登録し、対話ログインで短期セッションを更新する。",
+        "S3バケットをKMSで暗号化し、外部装置は社内CAの証明書だけでS3の書き込みを呼び出す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "既存の X.509 証明書で装置を認証して、最小権限のロールによる短期認証情報を取得できる。",
+        "EC2 ではない装置は EC2 のインスタンスプロファイルを直接使えない。",
+        "人手を使わない既存証明書によるワークロード認証の条件に合わない。",
+        "保存時暗号化は、S3 API を呼び出す認証情報・書き込み許可の代わりにはならない。"
+      ],
+      "en": {
+        "stem": "Instruments outside AWS upload inspection results to the team's S3 bucket. Each instrument has a certificate and private key issued by the company's certificate authority. There is no human login. The company wants temporary AWS credentials using its existing certificates and no permissions beyond uploading inspection results. Which approach is most appropriate?",
+        "options": [
+          "Trust the internal CA with Roles Anywhere and obtain short-lived credentials for a write-only S3 role with certificate-based trust restrictions.",
+          "Associate an EC2 instance profile with each external device and retrieve credentials from its instance metadata service.",
+          "Register a workforce ID for each device in IAM Identity Center and renew short-lived sessions by interactive sign-in.",
+          "Encrypt the S3 bucket with KMS and let external devices invoke S3 writes using only a certificate issued by the internal CA."
+        ],
+        "rationales": [
+          "X.509 certificate authentication exchanges the instrument's identity for temporary least-privilege role credentials.",
+          "The instruments are not EC2 instances, so an EC2 instance profile cannot be attached to them.",
+          "Interactive workforce sign-in does not meet unattended certificate-based workload authentication.",
+          "Encryption at rest does not issue credentials or authorize S3 API writes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Roles Anywhere — Introduction",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Roles Anywhere の証明書属性と信頼ポリシー",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/attribute-mapping-and-trust-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-42",
+      "task": "3.2",
+      "stem": "報告書処理のプライベートサブネットでは、同じリージョンの S3 と DynamoDB への処理が NAT ゲートウェイの転送量の大半を占める。一方、外部サービスへの既存 HTTPS 通信には NAT が必要で、利用する AZ は変えられない。S3 と DynamoDB への通信に新しい時間課金や処理量課金を増やさずに、NAT の処理費を減らす方法はどれか。",
+      "options": [
+        "S3とDynamoDBのゲートウェイエンドポイントを対象ルートテーブルに関連付け、外部向けは既存NATに残す。",
+        "NATを別AZの一台に集約し、S3とDynamoDBも既存の経路を通るようにする。",
+        "S3をインターフェイスエンドポイントへ移し、DynamoDBと外部通信はNATを使い続ける。",
+        "処理をパブリックサブネットへ移し、全通信をインターネットゲートウェイから送る。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "同一リージョンの対象サービスは追加利用料金なしで NAT を経由せず、その他の外部通信の経路は変わらない。",
+        "対象通信の NAT 処理費は残り、AZ をまたぐ経路が増える可能性もある。",
+        "S3のNAT処理は減るが、インターフェイスエンドポイントの追加料金が発生し、DynamoDBはNATを通り続ける。",
+        "プライベートサブネットで稼働する構成を崩す。外部通信の既存 NAT を維持する条件にも合わない。"
+      ],
+      "en": {
+        "stem": "In private subnets, access to same-Region S3 and DynamoDB accounts for most bytes through NAT gateways. Existing external HTTPS traffic still requires NAT, and the workload must stay in its current AZs. Which change reduces NAT processing spend without introducing hourly or per-GB endpoint charges for S3 and DynamoDB?",
+        "options": [
+          "Associate gateway endpoints for S3 and DynamoDB with the relevant route tables and retain the existing NAT for external access.",
+          "Consolidate NAT into one gateway in a different AZ while keeping the existing paths for S3 and DynamoDB.",
+          "Move S3 access to an interface endpoint and continue to use NAT for DynamoDB and external services.",
+          "Move the workload into public subnets and send all traffic through an internet gateway."
+        ],
+        "rationales": [
+          "Eligible same-Region requests bypass NAT without additional gateway endpoint charges, and other external traffic keeps its NAT route.",
+          "It keeps NAT processing and may add cross-AZ data transfer.",
+          "This reduces S3 traffic through NAT but introduces interface endpoint charges and leaves DynamoDB traffic on NAT.",
+          "This changes private placement and does not preserve the existing NAT path for external traffic."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — Gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC — NAT gateway pricing",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-16",
+      "task": "1.4",
+      "stem": "証券取引の集計会社は、二つのリージョンの Network Load Balancer で独自 TCP プロトコルを受ける。顧客の許可リストには固定の公開 IPv4 アドレスを登録する必要がある。リージョンに障害が発生した後の新規接続を別リージョンへ切り替える際、顧客のアドレス更新や DNS キャッシュの失効を待ちたくない。どの構成が最適か。",
+      "options": [
+        "Route 53のDNS切替で二つのNLBを切り替え、TTLを短くしてキャッシュの影響を減らす。",
+        "標準のGlobal Acceleratorに両リージョンのNLBを登録し、固定公開IPを顧客と共有する。",
+        "同じElastic IPを両リージョンのNLBに割り当て、障害が起きたら有効な方だけに使う。",
+        "CloudFrontに二つの配信元を設定し、既存クライアントが使う独自TCP通信を転送する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "DNS による切替では古い応答が有効な間は前の宛先を使う可能性がある。クライアントへ示す一組の固定アドレスを共通に保つ構成でもない。",
+        "公開 IP がリージョン別の接続先と分離される。正常性に基づく新規接続の切替はアクセラレーター側で行われ、DNS 応答の更新に依存しない。",
+        "Elastic IP はリージョンに属する。同じリージョンのアドレスを別リージョンの NLB に付け替えられない。",
+        "CloudFront の配信は HTTP 系を対象とし、汎用 TCP 接続をそのまま中継する仕組みではない。"
+      ],
+      "en": {
+        "stem": "A securities analytics company receives a proprietary TCP protocol through Network Load Balancers in two Regions. Customers must allowlist fixed public IPv4 addresses. After a Regional failure, new connections should switch to the other Region without customer allowlist updates or waiting for DNS caches to expire. Which design is most appropriate?",
+        "options": [
+          "Configure Route 53 DNS failover between the NLBs and use a low TTL to reduce caching effects.",
+          "Register both Regions' NLBs with a standard Global Accelerator and give customers its static public IP addresses.",
+          "Attach the same Elastic IP to both Regions' NLBs and use it on only the active load balancer after a failure.",
+          "Configure two CloudFront origins and forward the custom TCP traffic from existing clients."
+        ],
+        "rationales": [
+          "DNS-based failover can leave clients using cached answers. It also does not present one shared stable address pair.",
+          "Static client-facing addresses are separate from the Regional endpoints. The accelerator directs new connections based on health without requiring a different DNS answer.",
+          "An Elastic IP is Regional and cannot be reassigned to an NLB in another Region.",
+          "CloudFront distributes HTTP-based traffic; it is not a generic TCP proxy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator — How it works",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Global Accelerator routing",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/ga-request-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-35",
+      "task": "2.4",
+      "stem": "保険会社は規制対象の生成 AI アプリで、サポート対象の Bedrock Runtime 呼び出しについて、認可された事故調査員が質問と生成された回答を再確認できるようにする。機密本文は通常の開発者には開示せず、指定期間だけ保持する。必要な対応を二つ選べ。",
+      "options": [
+        "ログ保存先の暗号化と保持期間を設定し、事故調査ロールにだけ必要な読み取りと復号を許可する。",
+        "CloudTrailでBedrockの管理イベントを保存し、各イベントから質問と回答の全文を読む。",
+        "対象のアカウント・リージョンでモデル呼び出しログを有効にし、入出力を保護した保存先に出す。",
+        "開発用ロググループへ本文を出力し、既存の全開発者に閲覧権限を残す。",
+        "呼び出し回数と処理時間をCloudWatchに記録し、その数値から個々の問答を復元する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "ログ自体が機密データになるため、本番の入出力と同様に保存先で利用者と保持を制限する。",
+        "CloudTrail の API 操作記録は本文の保存機能の代わりではない。",
+        "モデル呼び出しログは対応する要求・応答の本文を保存できる。既定では無効なので有効化が必要。",
+        "通常開発者には本文を開示しない条件に反する。",
+        "メトリクスは数値の観測に使い、本文の監査証拠は持たない。"
+      ],
+      "en": {
+        "stem": "An insurer runs a regulated generative AI application. Authorized investigators need to retrieve prompts and generated responses for supported Bedrock Runtime calls. Content must not be exposed to ordinary developers and must be retained only for the specified period. Which TWO actions are needed?",
+        "options": [
+          "Configure encryption and retention at the log destination, and grant only investigator roles the required read and decrypt permissions.",
+          "Store Bedrock management events in CloudTrail and read the full prompts and responses from those events.",
+          "Enable model invocation logging in the relevant account and Region and deliver inputs and outputs to a protected destination.",
+          "Send full content to the development log group and let all developers retain their existing read access.",
+          "Record invocation counts and duration in CloudWatch and use those values to reconstruct individual prompts and responses."
+        ],
+        "rationales": [
+          "Invocation content is itself sensitive, so its destination needs access and retention controls.",
+          "CloudTrail API activity is not a substitute for invocation content logs.",
+          "Invocation logging can record supported request and response content. It is disabled by default.",
+          "This violates the requirement to keep content from ordinary developers.",
+          "Metrics are numerical observations and do not contain the original content."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Model invocation logging",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Monitoring API calls",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
