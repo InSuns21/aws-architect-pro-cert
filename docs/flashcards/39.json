@@ -1,0 +1,357 @@
+{
+  "id": "39",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "39-F01",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "EC2のConvertible Reserved Instance（種類を後から交換できる割引契約）を、残り期間の料金総額が下がる契約へ1対1で交換し、差額を受け取りたい。交換だけで契約の総価値を減らせるか。",
+      "answer": "減らせない。交換後の総価値は交換前と同じか、それ以上になる。",
+      "distinction": "機種などを変えられる柔軟性と、未消化の契約を低額にして払い戻してもらうことは別。",
+      "sources": [
+        {
+          "title": "EC2 Convertible RIの交換条件",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-convertible-exchange.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F02",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "EC2の容量予約を特定のバッチ専用に確保した。予約の照合条件を `targeted` にした場合、型とAZが同じ通常の起動でも、予約先を指定しなければこの枠を自動利用するか。",
+      "answer": "利用しない。`targeted` は属性が一致し、かつその予約先を明示して起動したインスタンスだけを受け入れる。",
+      "distinction": "属性が一致する起動を自動で受け入れる `open` とは別。専用枠を確保したあと、対象の起動設定にも予約先を指定する。",
+      "sources": [
+        {
+          "title": "EC2容量予約のopenとtargetedの照合",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/cr-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F03",
+      "task": "3.1",
+      "serviceIds": [
+        "S13"
+      ],
+      "prompt": "来月から使うEC2の将来日付付き容量予約を確保したが、開始直前に計画が中止になった。まだ課金対象インスタンスを起動していないので、予約を取り消す費用は必ず0円か。",
+      "answer": "必ず0円ではない。将来日付付き容量予約では、開始日までの期間や契約期間内かどうかにより、キャンセル料が発生する。",
+      "distinction": "実行中インスタンスの利用料と、予約した将来容量の契約を取り消す費用は別。",
+      "sources": [
+        {
+          "title": "将来日付付きEC2容量予約のキャンセル条件",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-release.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F04",
+      "task": "3.3",
+      "serviceIds": [
+        "S74",
+        "S67"
+      ],
+      "prompt": "AWS Cost Categoriesで、同じ明細が『本番アカウント』と『分析チームのタグ』の両方のルールに一致した。1つのコストカテゴリの値は、どのルールで決まるか。",
+      "answer": "並び順で最初に一致したルールで決まる。",
+      "distinction": "重複する条件を順番なしの分類として考えない。広い分類より具体的な例外を先に置く。",
+      "sources": [
+        {
+          "title": "AWS Cost Categoriesのルール評価順序",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/create-cost-categories.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F05",
+      "task": "3.3",
+      "serviceIds": [
+        "S74",
+        "S67"
+      ],
+      "prompt": "月の途中でAWS Cost Categoriesの分類条件を直す。更新APIの有効開始日を指定しない場合、変更当日以降の明細だけが新しい分類になるか。",
+      "answer": "ならない。既定の有効開始日は当月1日なので、当月初めからの明細が新しい分類の対象になる。",
+      "distinction": "いま編集した時刻と費用分類が効く開始日は別。ルール変更は元のAWS利用料金を変える操作ではない。",
+      "sources": [
+        {
+          "title": "AWS Cost Categoriesの編集時の既定開始日",
+          "url": "https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_UpdateCostCategoryDefinition.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F06",
+      "task": "3.3",
+      "serviceIds": [
+        "S67",
+        "S16",
+        "S13"
+      ],
+      "prompt": "同じEC2上で稼働するECSタスクに、AWSのSplit Cost Allocation Dataで元ホストの費用を配る。ホストの未使用CPU・メモリ分の配賦額は、タスクの実使用量と同じ項目で記録されるか。",
+      "answer": "同じではない。未使用分の配賦額はCUR 2.0の `split_line_item_unused_cost` に記録される。",
+      "distinction": "元ホストの費用をタスクへ配賦した内訳であり、新しいAWS利用料を追加したことではない。",
+      "sources": [
+        {
+          "title": "AWS Data Exportsの分割明細と未使用費用",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2-split-line-item.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F07",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "prompt": "初めてAWSの利用料を計測し始めた環境で、来月の予測額に基づくBudgets通知を初週から出したい。過去の利用実績がほとんどなくても、予測額はすぐ生成されるか。",
+      "answer": "すぐには生成されない。予算の予測には約5週間の利用データが必要。",
+      "distinction": "反映された実績額に対する通知と、過去の傾向から先の利用額を推定する通知は別。",
+      "sources": [
+        {
+          "title": "AWS Budgetsの通知と予測に必要な履歴",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F08",
+      "task": "3.3",
+      "serviceIds": [
+        "S106",
+        "S21"
+      ],
+      "prompt": "AWS Cost Anomaly Detectionの異常通知を、日次のまとめではなく、検出ごとに運用チームの連携先へ流したい。個別通知の配信に何を使うか。",
+      "answer": "個別アラートを選び、Amazon SNSトピックを通知先にする。",
+      "distinction": "検出したあとに通知する仕組みであり、サービス利用が発生した瞬間に請求を検出するという意味ではない。",
+      "sources": [
+        {
+          "title": "AWS Cost Anomaly Detectionの個別通知とSNS",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F09",
+      "task": "3.3",
+      "serviceIds": [
+        "S67"
+      ],
+      "prompt": "AWS Budgetsのアクションを手動承認方式で作った。予算がしきい値を超えた時点で、承認する前から設定した利用制限が実施されるか。",
+      "answer": "実施されない。手動承認方式では、しきい値到達後のアクションを承認してから実行する。",
+      "distinction": "予算到達の通知と、支出を制限する操作が完了したことは別。",
+      "sources": [
+        {
+          "title": "AWS Budgetsアクションの自動実行と手動承認",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F10",
+      "task": "3.3",
+      "serviceIds": [
+        "S57",
+        "S67"
+      ],
+      "prompt": "東京と大阪で使うAWSサービスの合計見込み料金を、CloudWatchの請求メトリクスで監視する。東京リージョンでメトリクスが表示されない場合、どのリージョンで見るか。",
+      "answer": "米国東部（バージニア北部、`us-east-1`）で見る。このリージョンの請求メトリクスは全リージョン分を表す。",
+      "distinction": "メトリクスの公開リージョンと、費用が発生したリージョンは別。課金アラームを使うには請求アラートも有効にする。",
+      "sources": [
+        {
+          "title": "CloudWatchの請求メトリクスのリージョン",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/monitor_estimated_charges_with_cloudwatch.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F11",
+      "task": "3.2",
+      "serviceIds": [
+        "S01"
+      ],
+      "prompt": "リージョン型NATゲートウェイを使うが、接続先の企業は各AZの承認済み公開IPv4だけを許す。企業が指定したElastic IPをAZごとに自分で割り当てるには、自動と手動のどちらのモードを使うか。",
+      "answer": "手動モードを使う。AZ別のIPアドレスや拡張を利用者が管理できる。",
+      "distinction": "自動モードで必要に応じて展開させることと、外部の許可リストに合わせて自分で公開アドレスを管理することは別。",
+      "sources": [
+        {
+          "title": "リージョン型NATゲートウェイのアドレス割り当て",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F12",
+      "task": "3.2",
+      "serviceIds": [
+        "S11",
+        "S13"
+      ],
+      "prompt": "Network Load BalancerでAZをまたぐ負荷分散を有効にし、別AZのサーバーへ実際に通信が流れた。Application Load Balancerと同様に、この区間のリージョン内データ転送料はかからないと見積もってよいか。",
+      "answer": "よくない。Network Load BalancerのAZをまたぐデータ転送にはリージョン内転送料がかかる。",
+      "distinction": "分散先のAZが増える可用性上の利点と、実際にAZをまたいで転送された通信の費用は別に比較する。",
+      "sources": [
+        {
+          "title": "Elastic Load BalancingのAZ間データ転送料",
+          "url": "https://aws.amazon.com/elasticloadbalancing/faqs/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F13",
+      "task": "3.2",
+      "serviceIds": [
+        "S03",
+        "S01"
+      ],
+      "prompt": "AWS PrivateLinkのインターフェイス型VPCエンドポイントを3つのAZに用意した。ある日は転送データが0だった場合、エンドポイントの時間料金も0になるか。",
+      "answer": "ならない。インターフェイス型では配置したAZごとに、エンドポイントを維持した時間の料金が発生する。",
+      "distinction": "時間料金とデータ処理料金は別。使わないAZの固定費を下げることと、障害時の接続先を確保することを比較する。",
+      "sources": [
+        {
+          "title": "AWS PrivateLinkのインターフェイスエンドポイント料金",
+          "url": "https://aws.amazon.com/privatelink/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F14",
+      "task": "3.1",
+      "serviceIds": [
+        "S76",
+        "S28"
+      ],
+      "prompt": "ライセンス込みのAmazon RDS for SQL ServerをDatabase Savings Plansで安くしたい。条件に合うインスタンスなら、Windows ServerとSQL Serverのライセンス料金まで同じ割引がかかるか。",
+      "answer": "かからない。RDS for SQL Serverで対象になるのはインスタンス料金で、Microsoftのライセンス料金は割引対象外。",
+      "distinction": "割引率をDB請求全体に一律で掛けない。対象料金と分離して請求される項目を明細で確認する。",
+      "sources": [
+        {
+          "title": "Database Savings PlansのSQL Server利用料金の範囲",
+          "url": "https://aws.amazon.com/savingsplans/database-pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F15",
+      "task": "3.4",
+      "serviceIds": [
+        "S29",
+        "S28"
+      ],
+      "prompt": "自動休止に対応するAurora Serverless v2で、最小容量を0 ACU（処理容量の単位）にした。RDS ProxyがDBへの接続を保持していても、利用者がSQLを発行しなければ自動で休止できるか。",
+      "answer": "できない。RDS ProxyがDBへの接続を開いたままにするため、自動休止しない。",
+      "distinction": "SQLが動いていないことと、休止条件として接続が残っていないことは別。接続管理の利点と待機コストを比較する。",
+      "sources": [
+        {
+          "title": "Aurora Serverless自動休止に対するRDS Proxyの影響",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F16",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "S3の長期保管データはほとんど読まないが、障害時は事前の復元要求なしに `GET` で直ちに取り出したい。S3 Glacier Instant RetrievalとFlexible Retrievalのどちらを選ぶか。",
+      "answer": "Glacier Instant Retrieval。Flexible Retrievalは `GET` の前に復元が必要。",
+      "distinction": "低頻度の保存に適していても、読み出しまでの待ち時間と取得料金はクラスごとに違う。",
+      "sources": [
+        {
+          "title": "S3 Glacierストレージクラスの取り出し手順",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F17",
+      "task": "3.4",
+      "serviceIds": [
+        "S25",
+        "S99"
+      ],
+      "prompt": "EBSの標準階層にある増分スナップショットを長期保存向けにアーカイブする。料金は、以前の版から変わったブロックの容量だけに対して計算されるか。",
+      "answer": "計算されない。アーカイブすると全体のスナップショットへ変換され、完全なコピーの容量を見積もる。",
+      "distinction": "アーカイブ階層の容量単価が低くても、標準階層との比較には保存する容量の違いを含める。",
+      "sources": [
+        {
+          "title": "EBSスナップショットのアーカイブ時の容量",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/archiving-guidelines.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F18",
+      "task": "3.4",
+      "serviceIds": [
+        "S25"
+      ],
+      "prompt": "EBSの高速スナップショット復元を、訓練の際に2つのAZで同じスナップショットへ一時的に有効化した。時間料金はスナップショット1個分として見積もればよいか。",
+      "answer": "よくない。高速復元はスナップショットとAZの組み合わせごとに課金され、最短課金は1時間。",
+      "distinction": "機能が必要なのが訓練時だけなら、どのスナップショットをどのAZで高速化するかを絞って見積もる。",
+      "sources": [
+        {
+          "title": "EBS高速スナップショット復元の単位と料金",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/manage-fsr-enable.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F19",
+      "task": "3.4",
+      "serviceIds": [
+        "S65"
+      ],
+      "prompt": "AWS Backupで保護するデータを、将来は別リージョンにも持ちたい。保存費を抑えるため元の復旧ポイントを先にコールドストレージへ移し、その後でリージョンをまたいでコピーできるか。",
+      "answer": "コピーできない。コールドストレージなどに入ったAWS Backupの復旧ポイントはコピーの対象外。",
+      "distinction": "節約のために先に移すと、後のコピー要件を満たせない。必要なコピーは、対象が対応する階層にあるうちに設計する。",
+      "sources": [
+        {
+          "title": "AWS Backupのコピーとコールドストレージの制約",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/recov-point-create-a-copy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-F20",
+      "task": "3.3",
+      "serviceIds": [
+        "S57"
+      ],
+      "prompt": "CloudWatchで同じ名前のカスタムメトリクスに注文IDをディメンション（系列の分類軸）として付け、各注文に一意の値を渡す。メトリクス名が1種類なら料金上も1メトリクスと考えてよいか。",
+      "answer": "よくない。CloudWatchはディメンションの値の組み合わせごとに別のメトリクスとして扱う。",
+      "distinction": "注文単位の追跡はログなどと分け、時系列で集計する指標の分類軸は必要な範囲に限定する。",
+      "sources": [
+        {
+          "title": "CloudWatchメトリクスのディメンションと料金",
+          "url": "https://aws.amazon.com/cloudwatch/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
