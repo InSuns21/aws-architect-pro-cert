@@ -1,0 +1,353 @@
+{
+  "id": "32",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "32-01",
+      "stem": "物流会社は `10.42.0.0/16` の VPC で二つの AZ を使う。各 AZ の新しい非公開アプリサブネットには、同時に60個以上の割り当て可能な IPv4 アドレスが必要。既存の公開サブネットに AZ ごとの NAT ゲートウェイがあり、新しいアプリから外部の更新サイトへ接続する。要件を満たす最小のサブネットはどれか。",
+      "options": [
+        "各 AZ に `/26` を作り、アプリルートの `0.0.0.0/0` を同じ AZ の NAT ゲートウェイに向ける。",
+        "両 AZ のアプリを一つの `/25` に置き、ルートテーブルから AZ ごとの NAT ゲートウェイを選択する。",
+        "各 AZ に`/25` を作り、アプリルートの `0.0.0.0/0` を同じ AZ の NAT ゲートウェイに向ける。",
+        "各 AZ に `/24` を作り、同じ AZ の NAT ゲートウェイへの既定ルートを設定して将来の枯渇を避ける。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "AWS は各サブネットで5個の IPv4 アドレスを予約する。`/26` の64個から引くと59個しか使えない。",
+        "一つの VPC サブネットは一つの AZ に属する。サブネット一つでは二つの AZ にアプリを置けない。",
+        "各サブネットの128個から予約済み5個を除くと123個。`/26` では不足するため `/25` が最小である。",
+        "要件は満たせるが、同じ機能をより小さい `/25` で提供できるため最小ではない。"
+      ],
+      "en": {
+        "stem": "A logistics company uses two AZs in a `10.42.0.0/16` VPC. Each new private application subnet needs at least 60 simultaneously assignable IPv4 addresses. Existing public subnets have a NAT gateway in each AZ, and applications must reach external update sites. Which design uses the smallest qualifying application subnets?",
+        "options": [
+          "Create a `/26` in each AZ and route application `0.0.0.0/0` to the NAT gateway in that AZ.",
+          "Use one `/25` for applications in both AZs and choose a NAT gateway per AZ from its route table.",
+          "Create a `/25` in each AZ and route application `0.0.0.0/0` to the NAT gateway in that AZ.",
+          "Create a `/24` per AZ with a default route to its local NAT gateway to leave additional headroom."
+        ],
+        "rationales": [
+          "AWS reserves five IPv4 addresses in each subnet. A `/26` has 64 total, leaving only 59 assignable.",
+          "A VPC subnet belongs to one AZ. One subnet cannot host applications in both AZs.",
+          "Each subnet has 128 addresses, of which 123 remain after reservations. A `/26` is too small, so `/25` is the minimum.",
+          "This can meet the requirements, but a smaller `/25` provides the same required functionality."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Subnet sizing and reserved addresses",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Example subnet route tables",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-route-tables.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NAT gateway use cases",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-02",
+      "stem": "ニュース配信のバックエンドは IPv4 と IPv6 の両方を持つ非公開サブネットにある。IPv4 専用と IPv6 専用の外部配信元の両方から更新を取り込みたい。アプリの IPv4 は私用アドレスのままにし、外部からの新規 IPv6 接続は経路の段階で遮断する。既存の公開 NAT ゲートウェイを再利用する場合、どれが適切か。",
+      "options": [
+        "IPv4 の既定ルートを公開 NAT ゲートウェイへ、IPv6 の既定ルートを送信専用インターネットゲートウェイへ向ける。",
+        "両方の既定ルートを同じ公開 NAT ゲートウェイへ向け、NAT64 に IPv4 宛ても IPv6 宛ても変換させる。",
+        "IPv4 を公開 NAT ゲートウェイへ、IPv6 を通常のインターネットゲートウェイへ向け、IPv6 の受信は全許可にする。",
+        "IPv4 と IPv6 の既定ルートを通常のインターネットゲートウェイへ向け、インスタンスには私用 IPv4 のみを維持する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "NAT によりプライベート IPv4 から外部 IPv4 に接続できる。送信専用ゲートウェイは内部からの IPv6 接続と応答を通し、外部からの新規発信を止める。",
+        "NAT64 は IPv6 の送信元から IPv4 の宛先へ接続する変換で、IPv6 専用の外部配信元に向かう一般的な出口ではない。",
+        "IPv6 で外部から新規接続できる構成となり、ゲートウェイで遮断する条件に反する。",
+        "通常のインターネットゲートウェイへ直接接続する IPv4 クライアントには公開 IPv4 が必要。IPv6 の送信専用制約も満たさない。"
+      ],
+      "en": {
+        "stem": "A news backend uses dual-stack private subnets and must fetch updates from both IPv4-only and IPv6-only internet providers. Application IPv4 addresses must remain private, and new connections from the IPv6 internet must be blocked at the gateway. A public NAT gateway already exists. Which design fits?",
+        "options": [
+          "Point the IPv4 default route to the public NAT gateway and the IPv6 default route to an egress-only internet gateway.",
+          "Point both default routes to the public NAT gateway and use NAT64 to translate both IPv4 and IPv6 destinations.",
+          "Use the public NAT gateway for IPv4 and a regular internet gateway for IPv6, allowing inbound IPv6 traffic.",
+          "Use a regular internet gateway for both default routes while keeping instances' IPv4 addresses private only."
+        ],
+        "rationales": [
+          "NAT gives privately addressed workloads outbound IPv4. The egress-only gateway permits IPv6 requests and replies but not new sessions initiated from the internet.",
+          "NAT64 connects IPv6 sources to IPv4 destinations; it is not a general egress gateway for IPv6-only destinations.",
+          "This permits new IPv6 sessions from the internet, violating the requirement to block them at the gateway.",
+          "Direct IPv4 access through a regular internet gateway requires public IPv4 addressing, and this does not enforce IPv6 egress-only behavior."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NAT gateway basics",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Egress-only internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DNS64 and NAT64",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-03",
+      "stem": "決済 API を呼ぶクライアントは、VPC 内の DNS で宛先名を正しく解決できるが、TCP 443 の接続がタイムアウトする。両側のセキュリティグループは初回要求を許可済み。クライアント側のネットワーク ACL は送信先 TCP 443 を許可するが、返答が届くクライアントの一時ポート範囲への受信を許可していない。修正と通信記録の確認に使う二つはどれか。",
+      "options": [
+        "クライアントのセキュリティグループで TCP 443 の受信を許可し、ネットワーク ACL は変更しない。",
+        "クライアント側の ACL に限り、API からクライアントが実際に使う一時ポート範囲への応答を受信許可する。",
+        "Route 53 Resolver のクエリログを確認し、DNS の応答を根拠に TCP 443 が通るようファイアウォールを除外する。",
+        "クライアント側 ACL の送信ルールに一時ポート範囲を追加し、受信は現状のままにする。",
+        "クライアント側の VPC Flow Logs で、宛先ポートと `ACCEPT`・`REJECT` の変化を確認する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "セキュリティグループはステートフルで、許可した通信への応答は追跡する。ACL の拒否はセキュリティグループ設定で上書きできない。",
+        "ACL は通信状態を追跡しないため、往路・復路の許可が必要。応答の宛先ポートは要求元が選んだ一時ポートである。",
+        "名前解決と TCP 疎通は別。クエリログは DNS の結果を示しても、アプリ通信が ACL を通ったことは示さない。",
+        "問題の応答はクライアントへ向かう受信方向。送信ルールの追加では返答を許可できない。",
+        "Flow Logs で問題の TCP フローの記録を確認できる。`REJECT` 単独では、どの種類のルールが拒否したかまでは判別できない。"
+      ],
+      "en": {
+        "stem": "A client resolves the private DNS name of a payments API correctly inside a VPC, but TCP 443 connections time out. Both security groups allow the opening request. The client subnet network ACL allows outbound TCP 443 but does not allow inbound responses to the client's ephemeral port range. Which two actions correct the problem and inspect flow evidence?",
+        "options": [
+          "Allow inbound TCP 443 on the client security group and leave the network ACL unchanged.",
+          "On the client subnet ACL, allow return traffic from the API to the ephemeral port range actually used by clients.",
+          "Check Route 53 Resolver query logs and use the DNS result to rule out packet filtering on TCP 443.",
+          "Add the ephemeral range as an outbound ACL rule on the client side and leave inbound rules unchanged.",
+          "Inspect VPC Flow Logs for the client interface and compare destination ports and `ACCEPT` or `REJECT` actions."
+        ],
+        "rationales": [
+          "Security groups are stateful and track replies to permitted connections. A security group rule cannot override the ACL.",
+          "Network ACLs are stateless, so both directions must be allowed. The reply destination port is the ephemeral port chosen by the client.",
+          "Name resolution and TCP reachability are separate. DNS query logs cannot show whether application packets passed the ACL.",
+          "The replies travel inbound to the client. Adding an outbound rule does not allow the return traffic.",
+          "Flow Logs provide records for the TCP flows. A `REJECT` entry alone does not identify the specific rule category that rejected the traffic."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network ACL basics",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Flow Log record fields",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 Resolver query logging",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-04",
+      "stem": "ECS on Fargate の Linux タスク（プラットフォーム 1.4 以降）が、インターネット経路を持たない IPv4 サブネットから同一リージョンのプライベート ECR リポジトリのイメージを取得する。イメージはすでに登録済みで、外部レジストリの取得や CloudWatch Logs への送信は行わない。標準のサービス DNS 名を変えずに接続するにはどれか。",
+      "options": [
+        "`ecr.dkr` のインターフェイスエンドポイントだけを作り、プライベート DNS と HTTPS を有効にする。",
+        "S3 のゲートウェイエンドポイントを作り、ECR の標準 DNS への通信も S3 のルート経由にする。",
+        "`ecr.api` と `ecr.dkr` のインターフェイスエンドポイントにプライベート DNS を設定し、S3 接続は作らない。",
+        "`ecr.api` と `ecr.dkr` のプライベート DNS 付きエンドポイントと、S3 のゲートウェイエンドポイントを作る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "この構成の Fargate は `ecr.api` も必要で、S3 に保存されるイメージレイヤーへの経路も足りない。",
+        "S3 への接続はイメージのレイヤーを取得するために使う。ECR の API とレジストリへの接続は別に必要。",
+        "ECR の API とレジストリへ届いても、イメージ本体のレイヤーを取得する S3 側の経路がない。",
+        "インターフェイスエンドポイントが ECR の標準名での HTTPS 接続を受け持ち、S3 の経路がレイヤーの取得を受け持つ。タスク実行ロールへの許可とルートも必要。"
+      ],
+      "en": {
+        "stem": "Linux ECS tasks on Fargate platform 1.4 or later must pull an image already stored in a private ECR repository in the same Region. Their IPv4 subnets have no internet route. They do not fetch from external registries or send logs to CloudWatch. Which configuration works without changing standard service DNS names?",
+        "options": [
+          "Create only the `ecr.dkr` interface endpoint and enable private DNS and HTTPS access.",
+          "Create an S3 gateway endpoint and use its route for traffic to the standard ECR DNS names as well.",
+          "Set up `ecr.api` and `ecr.dkr` interface endpoints with private DNS, but omit S3 connectivity.",
+          "Create `ecr.api` and `ecr.dkr` interface endpoints with private DNS and an S3 gateway endpoint."
+        ],
+        "rationales": [
+          "These Fargate tasks also need `ecr.api` and connectivity to the S3-hosted image layers.",
+          "S3 connectivity retrieves image layers, but the ECR API and registry require separate connectivity.",
+          "The tasks can reach the ECR API and registry but cannot download layers stored in S3.",
+          "The interface endpoints handle HTTPS to standard ECR names; the S3 route handles layers. Execution-role permissions and routing must also be configured."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR interface endpoints",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon S3 gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-05",
+      "stem": "企業は複数のメンバーアカウントを将来 Transit Gateway で接続する。既存の IPv4 に重複があり、これ以上増やしたくない。新規 VPC には重複しない IPv4 と管理された IPv6 を割り当てるが、既存環境は計画的に移行する。各部署が個別の表計算でアドレスを管理しない構成はどれか。",
+      "options": [
+        "各アカウントで別々の IPAM を作り、同じ親 IPv4 ブロックを全アカウントのプールに登録する。",
+        "組織の IPAM で IPv4 と IPv6 のプールを管理・共有し、新規 VPC の割り当てを集約する。既存重複は別途移行する。",
+        "既存 VPC へ一律に IPv6 を追加し、重複した IPv4 も今のまま Transit Gateway で到達できるようにする。",
+        "VPC ごとに別の Route 53 プライベートホストゾーンを用意し、異なる名前を割り当てて既存 CIDR の重複を吸収する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "各アカウント内では管理できても、同じ範囲を別々の管理元から割り当てるためアカウント間の重複を防げない。",
+        "同じ用途のアドレスは重ならないプールから配り、既存の重複を検出する。IPAM は既存 CIDR を自動で変更したり経路を変換したりしない。",
+        "IPv6 の追加は IPv4 の経路衝突を解消しない。IPv4 通信を継続するなら移行や別の接続方式が必要。",
+        "異なる名前でも解決後の IPv4 アドレスが重なれば、ルーティングがどちらの宛先か判断できない。"
+      ],
+      "en": {
+        "stem": "An organization will connect several member accounts with Transit Gateway. Some existing IPv4 blocks overlap and the company wants no further overlap. New VPCs need unique IPv4 allocations and managed IPv6 pools, while legacy networks will migrate in phases. Which design avoids departmental spreadsheets?",
+        "options": [
+          "Create independent IPAMs per account and register the same parent IPv4 block in every account's pools.",
+          "Share organization-level IPv4 and IPv6 IPAM pools; allocate centrally and migrate existing overlaps separately.",
+          "Add IPv6 to all existing VPCs and use Transit Gateway to keep their overlapping IPv4 addresses reachable as-is.",
+          "Create a different Route 53 private hosted zone for each VPC and use distinct names to absorb CIDR overlap."
+        ],
+        "rationales": [
+          "Each account can manage its own allocations, but independent allocators using the same parent range cannot prevent cross-account overlap.",
+          "Allocate connected networks from non-overlapping pools and identify existing conflicts. IPAM does not automatically renumber existing CIDRs or translate routes.",
+          "Adding IPv6 does not remove IPv4 routing conflicts. Continued IPv4 traffic requires migration or a different connectivity design.",
+          "Different names do not let routing distinguish destinations that resolve to the same overlapping IPv4 addresses."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Integrate IPAM with AWS Organizations",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Share an IPAM pool using AWS RAM",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/share-pool-ipam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway VPC attachments",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "32-06",
+      "stem": "ゲーム会社は Transit Gateway につないだ複数 AZ の VPC 間通信を、専用検査 VPC へ集めたい。既存の外部ベンダー製ファイアウォールには必須の独自機能があり、Gateway Load Balancer が使う GENEVE に対応する。双方向が同じ検査経路を通る必要があり、アプリは接続先を変更しない。どの二つか。",
+      "options": [
+        "検査 VPC に Gateway Load Balancer とファイアウォール群を配置し、エンドポイントを経由するよう検査経路を構成する。",
+        "既存ファイアウォールを AWS Network Firewall に置き換え、同じ通信が検査されれば独自機能も同等とみなす。",
+        "経路変更は行わず、各アプリにファイアウォールの名前を新しい接続先として設定し、アプリ側で往復を検査する。",
+        "検査 VPC の Transit Gateway アタッチメントでアプライアンスモードを有効にし、往復を検査 VPC に通すルートを構成する。",
+        "全通信の往路だけを検査 VPC へ送り、復路は Transit Gateway で直接配信して検査負荷を抑える。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "Gateway Load Balancer は対応する透過型アプライアンスへ通信を転送し、アプリの宛先をプロキシの名前に置き換えずに検査できる。",
+        "AWS Network Firewall は管理型の選択肢だが、特定ベンダー機能を保持する要件を満たしたことにはならない。",
+        "透過的なネットワーク検査ではないため、既存の宛先を変えない制約に反する。",
+        "モードがフローの存続中に検査側で選ぶ AZ をそろえる。両方向が検査に入るルートと組み合わせて、ステートフル検査で必要な対称性を確保する。",
+        "ステートフルなファイアウォールは往復を対応付ける。復路が検査を迂回する案は経路対称性の要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A gaming company must inspect traffic between multi-AZ VPCs attached to a Transit Gateway. It must retain a third-party firewall appliance with a required proprietary feature; the appliance supports Gateway Load Balancer's GENEVE protocol. Both directions need the same inspection path without changing application destinations. Which two actions are required?",
+        "options": [
+          "Deploy a Gateway Load Balancer and firewall fleet in the inspection VPC and route inspection traffic via its endpoints.",
+          "Replace the appliances with AWS Network Firewall and treat equivalent traffic coverage as equivalent proprietary functionality.",
+          "Leave the network routes unchanged and reconfigure each application to connect to the firewall as its destination.",
+          "Enable appliance mode on the inspection VPC attachment to Transit Gateway and route both directions through the inspection VPC.",
+          "Send only the forward path through inspection and deliver return traffic directly through Transit Gateway to reduce load."
+        ],
+        "rationales": [
+          "Gateway Load Balancer forwards traffic to the supported transparent appliances without replacing application destinations with a proxy address.",
+          "AWS Network Firewall is a managed alternative, but traffic coverage does not preserve the required vendor-specific feature.",
+          "It changes application destinations instead of providing transparent network inspection.",
+          "Appliance mode keeps the selected inspection-side AZ consistent for the life of the flow. Explicit routing through inspection in both directions supports stateful inspection symmetry.",
+          "A stateful firewall correlates requests and replies. A return path that bypasses inspection violates the symmetry requirement."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway with third-party appliances",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/integrate-third-party-services/architecture-3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How Transit Gateway works",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway Load Balancers",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
