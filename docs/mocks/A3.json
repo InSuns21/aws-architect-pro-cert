@@ -2520,6 +2520,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-44",
+      "task": "3.2",
+      "stem": "工場の保守データをAmazon S3に `site/year/month/day` で保存し、Glue Data Catalogは実際にデータが届いた日だけを登録している。保守履歴のない組合せが大半だ。Athenaで工場と期間を指定しても、クエリ統計ではS3からの読取りより、膨大なパーティション情報を絞り込む時間が長い。既存S3配置とレコードを維持し、存在しない組合せへの確認も増やさずに改善する必要がある。どの方法を選ぶか。",
+      "options": [
+        "パーティション投影で各キーの全範囲を定義し、Glueの登録パーティションはクエリの絞り込みに使わない。",
+        "AthenaでGlueの全パーティションを毎晩再検出し、パーティションフィルターは使わず現在のクエリを維持する。",
+        "現在の登録を維持して、条件の先頭に使う工場・日付のキーにGlueパーティションインデックスを作成し、Athenaのパーティションフィルターを有効にする。",
+        "現在の配置を維持して、Athenaの結果再利用を有効にする。工場・期間によって値が異なるクエリも同じ結果で処理する。"
+      ],
+      "rationales": [
+        "投影はメタデータの取得を省けるが、疎な範囲では存在しないS3位置を確認する処理が多くなり得る。",
+        "すでに存在するデータだけが登録されているため、再検出はメタデータの検索経路を改善しない。",
+        "実在する登録パーティションを対象に、条件に合う候補を索引で絞る。Athenaが利用する設定と、索引の先頭キーに合う述語が必要。",
+        "結果を再利用するにはクエリの一致などの条件が必要で、異なる工場・期間には同じ結果を使えない。"
+      ],
+      "correct": [
+        2
+      ],
+      "en": {
+        "stem": "A maintenance team stores records in Amazon S3 under `site/year/month/day`. Its Glue Data Catalog contains partitions only for days on which data arrived. Most possible combinations have no maintenance records. Athena query statistics show that filtering a large partition catalog takes longer than scanning S3, even when an analyst specifies the site and period. Improve this without changing the existing S3 layout or records and without increasing checks for nonexistent combinations. Which approach is appropriate?",
+        "options": [
+          "Define the full range of each key with partition projection and stop using registered Glue partitions for query pruning.",
+          "Rediscover all partitions for Athena every night. Keep the current queries and leave partition filtering disabled.",
+          "Keep registered partitions, index the site and date keys used first by the predicates in Glue, and enable partition filtering for Athena.",
+          "Keep the existing layout and enable Athena result reuse. Use the same result for queries with different sites and periods."
+        ],
+        "rationales": [
+          "Projection saves metadata retrieval, but a sparse range can generate many checks for nonexistent S3 locations.",
+          "Rediscovery does not improve the metadata lookup path when the catalog already contains only existing partitions.",
+          "The index narrows the set of registered, existing partitions. Athena must be configured to use it, and predicates must match the leading key of the index.",
+          "Reuse requires matching queries among other conditions. Different sites or periods cannot share an identical cached result."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Athenaのパーティション最適化と索引",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning-data-optimization-techniques.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "疎なデータとパーティション投影の制約",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
