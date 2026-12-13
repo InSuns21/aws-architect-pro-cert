@@ -1480,6 +1480,162 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-02",
+      "task": "1.1",
+      "stem": "編集システムの二つのECSサービスを別のAWSアカウントで運用する。クライアントは短いサービス名を使い、再配置でIPが変わっても新しい宛先を追いたい。プラットフォーム部門が名前空間を一つだけ所有し、新しいAPIの接続ではECSが管理するプロキシを通す。両VPC間のルートと許可する通信ポートは準備済みで、アプリに固定IPや独自のプロキシを配布できない。サービス提供側のタスク定義には名前付きのポート割り当てがある。どの二つの対応を行うか。",
+      "options": [
+        "AWS RAMでプラットフォーム部門のCloud Map名前空間を共有し、各ECSサービスが同じ名前空間を使用できるようにする。",
+        "各部門で同じ名前の別々のCloud Map名前空間を作り、名前が同じなら登録先が一つになるとみなす。",
+        "提供側をService Connectサーバーとして名前付きポートと別名を設定し、利用側も同じ名前空間のService Connectを有効にする。",
+        "提供側だけをService Connectに参加させ、利用側は管理プロキシを配置せずにその短い名前を使う。",
+        "名前空間を共有するだけにして、タスクを固定したIPで登録・照会し、利用者は登録IPへ直接接続する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "同一の名前空間をAWS RAMで共有すれば、所有者を変えず利用側・提供側が参加できる。通信経路自体は別途必要で、本問では準備済みである。",
+        "名前が同じでも別の名前空間は別リソース。サービス登録が同じ場所にまとめられない。",
+        "名前付きのポートで提供側を登録し、利用側にも管理されたプロキシを配置して、一つの名前空間の別名を使う。",
+        "提供側の登録だけでは利用側のService Connectプロキシは動かない。共有した名前空間で両側を設定する。",
+        "共有は接続方式を自動的に変更しない。固定IPの配布もプロキシを使う要件も満たさない。"
+      ],
+      "en": {
+        "stem": "Two ECS services for an editorial system run in separate AWS accounts. Clients must use a short service name even as task IP addresses change. The platform team must own one namespace, and new API connections should traverse an ECS-managed proxy. Routes and applicable network ports between the VPCs are ready. Application teams cannot distribute static addresses or maintain their own proxies. The provider's task definition already has a named port mapping. Which TWO changes meet the naming and connection requirements?",
+        "options": [
+          "Share the platform-owned Cloud Map namespace through AWS RAM so both ECS services can use the same namespace.",
+          "Create separate Cloud Map namespaces with the same name in each account and treat them as one registry.",
+          "Configure a Service Connect server with the named port and client alias, and enable Service Connect on the client in the same namespace.",
+          "Enroll only the server in Service Connect and have clients use its short name without adding the managed client proxy.",
+          "Share the namespace, register static task addresses, and have clients resolve and connect directly to those IPs."
+        ],
+        "rationales": [
+          "RAM lets the two services participate in the same namespace without changing ownership. Network reachability is separate and is already available.",
+          "Equal names do not merge distinct namespaces or combine their service registrations.",
+          "Register the provider via the named port, and use the managed client configuration in the same namespace to connect by the alias.",
+          "Server registration alone does not configure the client with a Service Connect proxy. Configure both sides in the shared namespace.",
+          "A namespace share does not change the traffic path by itself. Static addresses also violate the requirements."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS Service Connectと共有名前空間",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-shared-namespaces.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Service Connect構成",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-06",
+      "task": "1.2",
+      "stem": "文具メーカーは、社内の依頼文から商品コードと数量を抽出する。後段の倉庫システムは固定のJSON形式しか受け付けず、文字型や必須項目が違えば取り込めない。ある商品コードが廃止済みか、数量が契約上限を超えていないかは、毎日更新される商品台帳でしか確認できない。選んだBedrockモデルは構造化出力に対応し、形式の揺れを防ぐために再生成の繰り返しや独自の構文修復は避けたい。形式と業務上の妥当性を両方確認し、どちらかが成立しない応答では発注を起こさない設計はどれか。",
+      "options": [
+        "構造化出力でJSONの項目・型を指定し、生成結果を最新の商品台帳で検証してから倉庫側へ渡す。",
+        "構造化出力でJSONの項目・型を指定し、型が一致した応答は最新台帳を確認せず倉庫側へ渡す。",
+        "商品台帳で値を検証するが、JSON形式はプロンプトの自由文だけで指示し、形式が揃うまで再生成する。",
+        "商品台帳をプロンプトへ添え、正常なJSONに見える結果は形式の制約・最新台帳の照合を行わず倉庫側へ渡す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "モデルの構造化出力で形式を制約し、アプリケーションで変動する業務上の正しさを別に確認する。いずれかが失敗した場合は発注を行わない。",
+        "正しい型の文字列が廃止されたコードである可能性は残る。JSONの制約だけでは商品台帳の現在値を保証しない。",
+        "照合はできるが、自由文の指示は形式の厳格な制約ではない。その補いとして再生成する方式も条件に反する。",
+        "モデルに台帳を提示するだけでは出力の形式や選択値を強制しない。最新の状態をアプリが検証する必要がある。"
+      ],
+      "en": {
+        "stem": "A stationery manufacturer extracts item codes and quantities from internal requests. Its warehouse importer accepts only JSON in a fixed shape, so wrong field types and missing required fields are rejected. The item catalog changes daily and determines whether a code is retired or an amount exceeds a contract limit. The chosen Bedrock model supports structured output. The team wants to avoid repeated generation or custom repair of invalid syntax. Which design validates both shape and business constraints and prevents ordering when either check fails?",
+        "options": [
+          "Request structured output with the required JSON fields and types, then validate the values against the current catalog before warehouse ingestion.",
+          "Request structured output with the required fields and types, and send well-shaped output to the warehouse without checking the current catalog.",
+          "Validate values against the catalog, but request JSON only through prose and regenerate until the expected shape appears.",
+          "Include the catalog in the prompt and send apparently valid JSON to the warehouse without schema enforcement or current-catalog validation."
+        ],
+        "rationales": [
+          "Use constrained model output for structure and application validation for changing business rules. Reject the result on either failure.",
+          "A correctly typed string can still name a retired item. JSON constraints do not verify live catalog state.",
+          "Catalog validation helps correctness, but prose does not enforce response structure; regeneration conflicts with the requirements.",
+          "Supplying background does not enforce format or validate the actual output against current state."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrockの構造化されたJSON出力",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-10",
+      "task": "1.3",
+      "stem": "施設管理会社は、停電対応手順をAWS Systems Managerから、工場に残すLinuxサーバーとAWS上のEC2に共通で配布したい。EC2は既に管理対象である。工場側の運用規約は、サーバーに長期アクセスキーを置くことも、外から受信する管理接続も認めない。事前構成済みの出口経路からSystems Managerの必要なエンドポイントへTLSで接続でき、工場側でエージェントを導入する短い保守時間は確保した。登録用の情報は必要な台数だけに短期間配り、登録後の日常運用は登録情報の有効期限に依存させない。どの構成が合うか。",
+      "options": [
+        "工場サーバーにEC2のインスタンスプロファイルを渡す。SSM AgentがローカルのEC2メタデータサービスから認証を取得するとみなす。",
+        "SSM Agentと台数・期間を絞ったハイブリッド用の登録を使う。登録後は工場側からの通信と割り当てられた権限で管理する。",
+        "SSM Agentを入れ、工場サーバーごとに長期アクセスキーを発行する。登録情報の有効期限だけを短くする。",
+        "登録情報の有効期限を長期の運用周期と同じにし、満了前に全台を再登録する。エージェントは外部の受信通信で起動する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "工場の物理・仮想サーバーにはEC2用のメタデータ認証をそのまま提供できない。",
+        "ハイブリッドアクティベーションで登録台数・登録期間を制限できる。期限は新規登録のためで、登録済みノードの有効期間と同義ではない。",
+        "長期キーを配布する設計は工場の規約に反する。短い登録期間だけではその問題は解消しない。",
+        "登録情報の期限は通常運用で全台の再登録を求める理由にならない。エージェントは受信要求ではなく必要な宛先へ外向きに接続する。"
+      ],
+      "en": {
+        "stem": "A facilities company wants to deliver the same AWS Systems Manager outage runbook to factory Linux servers and EC2 systems. EC2 is already managed. Factory policy forbids long-lived cloud access keys on servers and inbound management connections. A configured egress path can reach required Systems Manager endpoints over TLS, and operators have a short window to install an agent. Bootstrap material must be distributed for only the required number of registrations and a short interval; routine management must not depend on that bootstrap interval. Which design meets these requirements?",
+        "options": [
+          "Give factory servers EC2 instance profiles and rely on their SSM Agents to retrieve credentials from a local EC2 metadata service.",
+          "Install SSM Agent and use hybrid activations limited by registration count and time. Manage registered nodes with their assigned authority over outbound connections.",
+          "Install SSM Agent and issue permanent access keys per factory server. Set only the bootstrap activation to expire sooner.",
+          "Keep bootstrapping valid for the full operational period, then re-register every node before expiry. Wake agents through inbound management connections."
+        ],
+        "rationales": [
+          "An EC2 instance metadata provider is not automatically available on factory machines outside EC2.",
+          "Hybrid activation limits registrations and the enrollment window. Enrollment expiration is not the lifetime of a managed node after registration.",
+          "Permanent keys violate plant policy. A separate short activation does not eliminate that risk.",
+          "Activation expiry does not require routine re-enrollment of existing nodes, and agents reach required AWS services through outbound connectivity."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Managerのハイブリッドアクティベーション",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/activations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ハイブリッド機器の登録設定",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/hybrid-activation-managed-nodes.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
