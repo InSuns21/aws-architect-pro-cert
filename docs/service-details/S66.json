@@ -1,0 +1,385 @@
+{
+  "id": "S66",
+  "status": "complete",
+  "overview": "AWS Resilience Hubで構成を目標と照合し、AWS FISで限定した障害を試します。評価の推定、実験の中止、利用者の復旧とデータの保持を別々に確かめます。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "目標に足りるかを評価し、実際に復旧できるかを試す",
+      "body": "通販の注文APIが止まったとき、30分以内に再開し、失う注文は直前5分までとします。AWS Resilience Hubで設計がこの条件を満たせそうか評価し、AWS Fault Injection Service（AWS FIS）で承認済みの環境に限って想定した障害を起こし、注文を再開できた時刻と最後の確定注文を測ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目標・評価・実測は別",
+          "rows": [
+            [
+              "用語",
+              "何を決めるか"
+            ],
+            [
+              "RTO（Recovery Time Objective、目標復旧時間）",
+              "障害の発生から利用者が再び処理できるまでの許容時間。30分なら15:00に停止した業務を15:30までに再開する。"
+            ],
+            [
+              "RPO（Recovery Point Objective、目標復旧時点）",
+              "障害直前の何分のデータまで失ってよいか。5分なら15:00の障害で14:55以降の状態へ戻せる必要がある。"
+            ],
+            [
+              "AWS Resilience Hub",
+              "構成や依存関係をモデルにし、目標に照らした評価と改善候補を提示する。評価結果は実測された復旧時間ではない。"
+            ],
+            [
+              "AWS FIS",
+              "試験対象へ指定した作用を加える。AWSは実験の実行基盤を提供し、利用者が範囲・実行権限・停止条件・後処理と合否を設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "先に安全条件を決める",
+          "text": "本番へ影響を出せないなら、隔離した試験環境と合成データで確認する。何を止められるかだけでなく、どの指標が悪化したら中止し、誰が通常状態へ戻すかを決める。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "従来版のRTO/RPO評価と次世代の障害モード評価",
+      "body": "試験で「アプリケーションと復旧方針」と書かれている場合の用語と、次世代版で「サービスと利用経路」と書かれている場合を混同しないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "現行の二つのモデル",
+          "rows": [
+            [
+              "対象",
+              "覚える条件"
+            ],
+            [
+              "従来版（v1）の評価単位",
+              "アプリケーションを構成する資源を登録・確認し、アプリの回復力方針にRTOとRPOを定義する。基盤障害とAZ（アベイラビリティーゾーン）障害を評価でき、複数リージョンのアプリではリージョン障害も方針に含められる。"
+            ],
+            [
+              "従来版（v1）の評価結果",
+              "構成に対する推定RTO/RPOや推奨事項。文書化した手順やテスト等を含むスコアを、実際の可用性の割合や復旧時間と同一視しない。"
+            ],
+            [
+              "次世代版の評価単位",
+              "サービスを基本単位に、システムと利用者の処理経路をモデル化する。生成AIを用いる障害モード評価で、どの依存がどう止まり得るかを検討する。"
+            ],
+            [
+              "次世代版の方針",
+              "DR（災害復旧）、可用性SLO（Service Level Objective、サービス水準の目標）、データ復旧の条件を組み合わせる。依存関係の自動検出は利用できる環境・範囲を確認し、外部依存や未検出の処理は担当者が点検する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "提供範囲と見積り",
+          "text": "次世代版は一般提供済みですが、提供リージョンはAWS公式一覧で確認する。次世代版は登録サービスと対象資源・評価回数等による料金体系で、依存検出やFISの実験は別の費用が生じる。v1と同じ単位だと考えない。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "評価、障害試験、切替の実行、バックアップ復元を選ぶ",
+      "body": "構成図から弱点を探したいのか、隔離環境で実際の停止を確かめたいのか、障害時の切替順を運用したいのかを先に分けると、同時に使う場合でも責任の空白が生まれません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件から候補を選ぶ",
+          "rows": [
+            [
+              "必要な結果",
+              "候補",
+              "費用・運用・採らない条件"
+            ],
+            [
+              "設計の弱点と改善候補を見つける",
+              "AWS Resilience Hub",
+              "資源・依存と目標を登録し結果を読み直す。評価だけでは実障害を起こさず、実測が必要なら別に試験する。"
+            ],
+            [
+              "一定範囲の障害で利用者への影響を実測",
+              "AWS FIS",
+              "各アクションの実行時間（1アクション当たりの分単位）と追加対象アカウントを見積もり、準備と後処理も計画。権限と影響限定ができなければ実行しない。"
+            ],
+            [
+              "優先順に従って別リージョンへ計画的に切り替える",
+              "Amazon Application Recovery Controller（ARC）",
+              "依存や権限を準備しRegion switchで順序を定義。目標の評価や障害注入の代替ではない。"
+            ],
+            [
+              "保存した復旧点を別環境で復元できるか確かめる",
+              "AWS Backupの復元テスト",
+              "対応資源の復元試験を自動化できるが、実際に使えるかは業務処理で検査。復元先の資源や保管の費用も見積もる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "受注の停止と復旧点の二つを別々に検証する",
+      "body": "実験終了を合格にせず、注文環境の普段の成功率と復旧後の業務成立を別々に確かめます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：一部サーバーが失われても受付を続ける",
+          "ordered": true,
+          "items": [
+            "注文受付を二つのAZに置く。AWS Resilience Hubの評価で、片側を切っても必要な台数とDB接続が残るかを確認する。",
+            "隔離環境で平常時の注文成功率・応答時間を測り、片側の限られた対象で障害を試す。誤ったアカウントが対象に入らないか、実験ロールの権限と対象一覧を人が確認する。",
+            "許容できないエラーはCloudWatchアラームで中止し、通常状態への片付けは別手順で実施。受付再開時刻、注文の二重確定、残る側の処理余力を確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "ケース2：誤削除から過去の注文を戻す",
+          "ordered": true,
+          "items": [
+            "今回の目的は容量不足の再現ではなく、安全な復旧点を使えること。AWS Backupの復元テストを選び、試験アカウントの鍵・権限・復元後の接続先を整える。",
+            "直前の復旧点が破損を含むなら前のものを選び、実際に戻った最終正常注文と業務再開までの時間を計測する。復旧点が古すぎた場合は保存頻度や復旧手順を改善する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "experiment",
+      "title": "FISテンプレートと安全な停止",
+      "body": "実験用のテンプレートは試験を再現する設計書で、それを起動した一回が実験です。テスト成功の基準と、安全上の中止条件の両方を定めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "起動前に確認する項目",
+          "rows": [
+            [
+              "設定",
+              "要点"
+            ],
+            [
+              "アクションとターゲット",
+              "アクションは起こす作用、ターゲットはその対象。対象は対応する資源の識別子・タグなどで絞り、ALL（全件）・COUNT（固定数）・PERCENT（割合）などの選定方式を区別する。タグが想定外の資源に付いていないかも確認する。"
+            ],
+            [
+              "実験ロール",
+              "FISが必要な操作を行うために引き受けるIAMロール。実行者の承認や権限とは別。複数アカウントでは実験を管理するアカウントと対象側の権限を分ける。"
+            ],
+            [
+              "平常状態の仮説と中止条件",
+              "ふだん続くはずの業務指標を決め、許容外の状態はAmazon CloudWatchアラームで実験を停止させる。停止した実験は再開できない。"
+            ],
+            [
+              "安全レバー（Safety lever）",
+              "一つの実験の中止条件とは別。アカウント・リージョン単位で進行中の実験を止め、新規開始も防ぐ。"
+            ],
+            [
+              "停止と回復",
+              "実験停止ではアクションに定義された後処理が完了してから止まる。全資源と業務状態を元通りにする保証はないので、担当者が状態と復旧を別途確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同しやすい境界",
+      "body": "「推定した」「止めた」「復元した」のどれが必要な結果かを、一つの事実で全部満たしたと扱わないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "よくある誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "設計上の判断"
+            ],
+            [
+              "回復力スコアが高ければRTOは達成済み",
+              "推定と手順の確認は有益だが、障害発生から実際の取引再開までを訓練で測る。"
+            ],
+            [
+              "先にRTOだけを測ればRPOも分かる",
+              "再開時刻と回収できた最後の正常データ時点は別。"
+            ],
+            [
+              "停止条件を設定すれば実験対象の絞り込みは不要",
+              "CloudWatchの通知と停止には観測条件がある。対象の識別・上限・権限・安全レバーを先に設計する。"
+            ],
+            [
+              "AWS FISが実験を止めればすべて復旧した",
+              "中止・アクションの後処理を確認し、業務の復旧は別に測る。"
+            ],
+            [
+              "v1と次世代はデータモデル・料金が同じ",
+              "対象はv1アプリケーションと次世代サービスで異なる。方針の構成、提供範囲と料金も分ける。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "AWS Resilience Hubは構成と目標を評価し、改善候補を提示する。評価は本番の復旧実績ではない。",
+    "AWS Fault Injection Service（AWS FIS）は承認した対象へ作用を加える。試験者は指標、中止条件、後処理と業務合否を決める。"
+  ],
+  "memorization": [
+    "RTOは障害から業務再開まで、RPOは許容データ損失の時間幅。",
+    "v1はアプリケーションと回復力方針を評価する。次世代はサービスとモジュール式方針を区別する。",
+    "次世代はDR・可用性SLO・データ復旧の条件を組み合わせる。",
+    "テンプレートは定義、実験はその一回の実行。対象選定と作用を別々に設定する。",
+    "実験ロールはFISが引き受け、実行者の承認・権限と分ける。",
+    "CloudWatchアラームの停止条件と、アカウント・リージョンの安全レバーを区別する。",
+    "停止した実験は再開できず、停止が業務全体の自動復旧を保証しない。"
+  ],
+  "comparisons": [
+    "Resilience Hubは評価、FISは障害試験、ARCは切替順の運用、AWS Backupは復旧点の復元確認。",
+    "次世代版のサービスと評価の費用、FISの作用時間と追加対象アカウントの費用を分けて見積もる。"
+  ],
+  "cases": [
+    "片側AZの障害を隔離環境で限定して試し、注文成功率と再開時刻、二重確定の有無を確認する。",
+    "誤削除の事例は安全な復旧点と復元先の権限・鍵、最終正常注文と再開時刻を確認する。"
+  ],
+  "pitfalls": [
+    "回復力スコアは実測の可用性や復旧時間ではない。",
+    "復旧時刻とデータの復旧点は別々に測る。",
+    "中止条件は対象の制限と後処理の代わりにならない。",
+    "停止は業務全体の自動復旧ではない。",
+    "従来版と次世代版の評価単位、方針、料金を混同しない。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S66/evaluate-test-recover.svg",
+      "alt": "AWS Resilience Hubの評価を人が確認し、承認した隔離環境へAWS FISで実験する。CloudWatchアラームで中止し、後処理と復旧の実測は別途行う。",
+      "caption": "設計評価、承認、限定した実験、中止、業務の回復判定は別々の段階です。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "task": "4.2.3 / 4.2.5 / 4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03公式 分野4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "task": "4.2.3 / 4.2.5 / 4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resilience Hub：RTO・RPOの設定",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/setup-resiliency-policy.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resilience Hub：評価レポート",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/review-assessment.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Resilience Hub：従来版の回復力スコア",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/calculate-score.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS公式発表：次世代Resilience Hubの一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/05/aws-announces-next-gen-aws-resilience-hub/",
+      "checked": "2026-12-13",
+      "task": "4.2.3 / 4.2.5"
+    },
+    {
+      "title": "次世代Resilience Hub：変更点",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-what-changes.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "次世代Resilience Hub：障害モード評価",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-how-assessments-work.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "次世代Resilience Hub：対応リージョン",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-supported-regions.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "次世代Resilience Hub：料金",
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-pricing.html",
+      "task": "4.2.3 / 4.2.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：テンプレート",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：対象の指定",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/targets.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：停止条件",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：中止と後処理",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-experiment.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：アカウント・リージョンの安全レバー",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/safety-lever.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：実験用ロール",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/getting-started-iam-service-role.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：複数アカウントの実験",
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/multi-account.html",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS FIS：料金",
+      "url": "https://aws.amazon.com/fis/pricing/",
+      "task": "4.3.2 / 4.3.5",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Backup：復元テスト",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "task": "4.3.2",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ARC：Region switch",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch-plans.html",
+      "task": "4.2.4",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "task": "図版",
+      "checked": "2026-12-13"
+    }
+  ]
+}
