@@ -1,0 +1,348 @@
+{
+  "id": "11",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "11-01",
+      "stem": "同一 AWS アカウントの処理ロールは、顧客管理の AWS KMS キーで暗号化された業務データを復号する必要がある。ロールの IAM ポリシーには対象キーへの `kms:Decrypt` があるが、鍵のポリシーは管理者権限だけを定義し、IAM に利用権限を委ねず Grant もない。明示的な拒否はない。ほかのロールへ許可を広げずに直す設計はどれか。",
+      "options": [
+        "ロールの IAM ポリシーに同じ `kms:Decrypt` をもう一度追加する。",
+        "キーの別名を変更し、ロールから新しい名前で呼び出す。",
+        "キーポリシーで必要な処理ロールを名指しし、対象キーの `kms:Decrypt` だけを許可する。",
+        "キーを自動ローテーションし、生成された次の鍵材料で復号を試す。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "現在のキーポリシーでは、IAM 側の許可だけで鍵の利用を認めない。重複しても結果は変わらない。",
+        "別名はキーを見つけるための名前であり、キーの利用許可を与えない。",
+        "同一アカウントならキーポリシーで主体を直接許可できる。復号操作だけに絞るので、別のロールやキーの管理権限を広げない。",
+        "鍵材料の交換は利用者の許可を変更しない。既存データの復号権限不足は残る。"
+      ],
+      "en": {
+        "stem": "A workload role in the same AWS account needs to decrypt data protected by a customer-managed AWS KMS key. The role already allows kms:Decrypt on that key. The key policy grants administrative permissions only, does not delegate key use to IAM, and has no grants. There is no explicit denial. Which fix avoids expanding access to other roles?",
+        "options": [
+          "Add a second identical kms:Decrypt allow to the role's IAM policy.",
+          "Rename the key alias and use the new name in calls from the role.",
+          "Directly grant kms:Decrypt on this key to the required workload role in the key policy.",
+          "Enable automatic key rotation and retry decryption with newly generated key material."
+        ],
+        "rationales": [
+          "The current key policy does not recognize the IAM allow on its own. Duplicating it has no effect.",
+          "An alias identifies a key but does not grant permission to use it.",
+          "A key policy can directly authorize a principal in the same account. Limiting it to decrypt does not broaden other roles' permissions or grant key administration.",
+          "Rotating key material does not change who is authorized to decrypt."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS key policies",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Default key policy and IAM delegation",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-02",
+      "stem": "災害復旧担当は、社内バックアップアカウント B に隔離した Amazon EBS スナップショットのコピーを用意する。運用アカウント A の元スナップショットは AWS 管理キーで暗号化されている。初回の移管中は必要な共有を許可するが、移管後 B が復元する際に A の鍵権限に依存してはならない。暗号化を維持して実現できる方法はどれか。",
+      "options": [
+        "A で顧客管理キーを使って暗号化コピーを作り、そのコピーとキーの必要な権限を B に共有する。B で自分の顧客管理キーを指定して再コピーする。B の復元を確認してから A の一時共有を外す。",
+        "元のスナップショットの共有だけを変更し、B の IAM に復号権限を付ける。",
+        "A の顧客管理キーでコピーして B へ共有するが、B ではその共有スナップショットだけを参照する。",
+        "A でキーの名前を B のキーと同じに変更し、B がその別名で元の暗号を復号する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "AWS 管理キーで暗号化した元スナップショットをそのまま別アカウントへ共有できない。B が自分のキーでコピーを作れば、A の鍵に依存せず復元できる。",
+        "AWS 管理キーのキーポリシーを変更して別アカウントを許可できない。B の IAM 単独では足りない。",
+        "共有先が A のキーを使い続ける。A が利用許可を外せば復元の依存が残る。",
+        "名前が同じでも鍵材料やアクセス権限が同じにはならない。"
+      ],
+      "en": {
+        "stem": "A recovery team needs a private copy of an Amazon EBS snapshot in backup account B. The original snapshot in operations account A uses an AWS managed key. Temporary sharing during transfer is allowed, but after the transfer B must restore without depending on A's key permissions. Which option keeps the snapshot encrypted and meets the requirements?",
+        "options": [
+          "In A, make an encrypted copy using a customer-managed key and share that copy and required key permissions with B. In B, copy and encrypt with B's customer-managed key. Verify restoration in B before removing A's temporary sharing.",
+          "Change only the original snapshot sharing settings and give B an IAM decrypt policy.",
+          "Share a copy encrypted with A's customer-managed key, but have B rely only on the shared snapshot.",
+          "Set A's key alias to the same string as B's alias and use that alias to decrypt in B."
+        ],
+        "rationales": [
+          "A snapshot encrypted by an AWS managed key cannot be shared unchanged across accounts. B's own encrypted copy removes the dependency on A for restore.",
+          "An AWS managed key policy cannot be changed to authorize B, and B's IAM policy is insufficient alone.",
+          "B remains dependent on permission to use A's key.",
+          "Matching aliases do not make the cryptographic material or authorization equivalent."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Share an EBS snapshot",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Use shared EBS snapshots",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/view-shared-snapshot.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cross-account KMS permissions",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-03",
+      "stem": "病院のアプリは大きな検査画像を送信前に暗号化する。AWS KMS のキーそのものは外に出さない。短期の処理ロールが画像プロジェクト A 向けのデータ鍵だけを扱えるよう、暗号化時に機密ではない `Project=A` を付ける。アプリは画像と復号に必要な資料を保存し、平文のデータ鍵を残さない。要件を満たす二つの方法はどれか。",
+      "options": [
+        "画像全体を KMS `Encrypt` に送り、発行された KMS キーの材料を後で取得して復号に使う。",
+        "`GenerateDataKey` が返す平文のデータ鍵で画像を暗号化し、平文の鍵は使用後に破棄する。暗号化された画像、KMS で暗号化されたデータ鍵、機密ではない暗号化コンテキストを保持する。",
+        "平文データ鍵を画像と同じ共有ディレクトリーに置き、復号時に読み出す。",
+        "暗号化コンテキストに患者名を入れ、その値はログには出ないとみなす。",
+        "処理ロールへの KMS Grant（一部の鍵操作を許す仕組み）に、必要なデータ鍵の作成・復号だけを入れ、暗号化コンテキストを `Project=A` に限定する。ほかに同じ操作を無条件で許可する権限は付けない。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "KMS の暗号化 API は画像のような大きいデータを直接処理する用途ではない。KMS キーの材料を取り出す構成も要件に反する。",
+        "画像を守る鍵と、その鍵を守る KMS キーを分けるエンベロープ暗号化。復号時は対応するコンテキストで暗号化済みデータ鍵を KMS に渡す。",
+        "暗号文と一緒に平文の鍵を取得できてしまい、鍵を保存しない要件に反する。",
+        "暗号化コンテキストは秘密ではなく、CloudTrail のログなどに平文で現れる可能性がある。",
+        "Grant の制約は指定したコンテキストのある要求だけにこの許可を適用する。暗号化コンテキストは実データに結び付くが、他の無条件の許可まで打ち消すわけではない。"
+      ],
+      "en": {
+        "stem": "A hospital application encrypts large images before upload without exporting its AWS KMS key. A temporary workload role may use data key operations only with non-sensitive Project=A metadata for the authorized project. Store what is necessary for decryption without persisting plaintext data keys. Which TWO actions meet these requirements?",
+        "options": [
+          "Send every entire image to KMS Encrypt and export the KMS key material later for decryption.",
+          "Encrypt the image with the plaintext key returned by GenerateDataKey, then discard that plaintext key. Store the encrypted image, KMS-encrypted data key, and non-sensitive encryption context.",
+          "Persist the plaintext data key next to the encrypted image for later reads.",
+          "Put the patient name in the encryption context and assume it will not appear in logs.",
+          "Give the role a KMS grant for required data key generation and decryption operations, constrained to the Project=A encryption context, with no independent unconditional allow for those operations."
+        ],
+        "rationales": [
+          "KMS Encrypt is not a bulk image encryption API, and the design must not export KMS key material.",
+          "Envelope encryption separates the data key that protects the image from the KMS key that protects the data key. Supply the matching context when decrypting the encrypted data key.",
+          "This allows recovery of the plaintext key alongside the ciphertext and violates the no-plaintext-key-storage requirement.",
+          "Encryption context is not secret and may appear in plaintext in CloudTrail logs.",
+          "The constraint scopes this grant to requests with the specified context. Context is bound to the encrypted data key; a constrained grant does not override unrelated unconditional allows."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS GenerateDataKey",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/data-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS encryption context",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create KMS grants",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-grant-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-04",
+      "stem": "社内の管理画面は Application Load Balancer（ALB）で TLS を終端する。社内端末は組織の私設認証局の証明書チェーンを信頼する。組織管理の認証局でサーバー証明書を発行し、対応する ALB に取り付けた証明書の更新を自動化したい。自分で認証局サーバーやハードウェアを運用しない。最適な構成はどれか。",
+      "options": [
+        "ACM からパブリック証明書だけを取得する。端末の信頼設定は組織の私設認証局だけのままにする。",
+        "AWS CloudHSM のクラスターを用意するだけで、証明書の発行と更新をすべて自動化する。",
+        "AWS Private CA API で直接発行した証明書を ACM にインポートし、その証明書が ACM で自動更新されるとみなす。",
+        "AWS Private CA の認証局を組織の信頼チェーンに組み込む。ACM からその認証局による私設証明書を要求し、対応 ALB に関連付け、更新に必要な権限を維持する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "パブリック CA の証明書では指定する組織の発行元を満たせない。",
+        "CloudHSM は鍵を保護するハードウェアを提供するが、それだけでは組織の認証局運用や ALB の証明書更新を管理しない。",
+        "AWS Private CA API の直接発行は ACM の管理更新対象ではない。インポートした証明書を ACM が自動で更新する設計にはならない。",
+        "Private CA は発行元を提供し、ACM から要求した適格な私設証明書なら ALB での利用と管理更新を組み合わせられる。"
+      ],
+      "en": {
+        "stem": "An internal administration site terminates TLS at an Application Load Balancer. Devices trust the company's private CA chain. Issue a server certificate under the company's CA hierarchy and automate renewal of the eligible certificate attached to the ALB. Do not run CA servers or hardware. Which design is BEST?",
+        "options": [
+          "Request only a public ACM certificate and leave devices configured to trust only the private hierarchy.",
+          "Create an AWS CloudHSM cluster alone and assume it automates issuance and renewal.",
+          "Issue directly via the AWS Private CA API, import into ACM, and expect ACM to renew the imported certificate automatically.",
+          "Place an AWS Private CA issuer in the organization's trust chain. Request its private certificate through ACM, associate it with the supported ALB, and maintain required renewal permissions."
+        ],
+        "rationales": [
+          "A public CA certificate does not meet the required issuing hierarchy.",
+          "CloudHSM provides hardware-backed key protection, not a complete CA issuance and ALB renewal service on its own.",
+          "Direct private CA issuance is not managed by ACM, and imported certificates do not get automatic ACM renewal.",
+          "Private CA supplies the issuer, and an eligible ACM-requested private certificate can be used with the ALB and receive managed renewal."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM private certificate managed renewal",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Private CA overview",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ACM imported certificates",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-05",
+      "stem": "保険会社の処理サーバーは、対応リージョンの AWS KMS エンドポイントに HTTPS で直接接続する。現在のサービスと保存時の対称暗号化を維持しつつ、新しいクライアントで、将来の量子計算による通信記録からの復号リスクを低減したい。従来の鍵交換も組み合わせ、接続ごとに実際の方式を確認する。どの改修を選ぶか。",
+      "options": [
+        "保存データの KMS キーをローテーションすれば、HTTPS も自動的に耐量子鍵交換に切り替わるとみなす。",
+        "クライアント証明書の有効期間だけを短くする。TLS の鍵交換設定は変更しない。",
+        "KMS の対応エンドポイントとの通信で、従来の楕円曲線方式と ML-KEM を組み合わせるハイブリッド TLS に対応するクライアントを使用する。通信の実測で選択された鍵交換方式を確認する。",
+        "対称 KMS キーを廃止し、アプリのデータをすべてクライアントの TLS 証明書で暗号化する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "保存の暗号鍵と接続時の TLS 鍵交換は別。ローテーションでは TLS の接続方式は変わらない。",
+        "証明書の更新は身元証明の寿命を変えるが、記録済み通信に対する鍵交換の前提は変えない。",
+        "クライアントと接続先が対応し、実際にその方式を選ぶ必要がある。ハイブリッド鍵交換で通信を保護する話であり、保存時の暗号方式や証明書署名を置き換える話ではない。",
+        "保存時の暗号を維持する条件に反するうえ、TLS 鍵交換をハイブリッドにする設定でもない。"
+      ],
+      "en": {
+        "stem": "An insurer's workload connects directly over HTTPS to an AWS KMS endpoint that supports post-quantum TLS. Preserve the service and its symmetric encryption at rest. For upgraded clients, reduce the risk that captured traffic becomes decryptable by future quantum computation, retain classical key exchange in the combination, and verify network negotiation. Which change is BEST?",
+        "options": [
+          "Rotate the KMS key protecting stored data and assume that HTTPS automatically upgrades to a post-quantum key exchange.",
+          "Shorten only the client certificate lifetime without changing TLS key exchange.",
+          "Use a client that supports hybrid TLS key exchange combining classical elliptic-curve exchange with ML-KEM on the supported KMS endpoint. Verify the negotiated key exchange.",
+          "Remove the symmetric KMS keys and encrypt all stored application data using client TLS certificates."
+        ],
+        "rationales": [
+          "At-rest key rotation and TLS key exchange are separate. Rotating the KMS key does not change network negotiation.",
+          "Certificate lifetime affects authentication credential duration, not the key-exchange assumptions for recorded traffic.",
+          "Both peers must support and negotiate the hybrid method. This protects the transport key exchange; it does not replace at-rest encryption or certificate signatures.",
+          "This violates the at-rest requirement and does not configure hybrid TLS key exchange."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using hybrid post-quantum TLS with AWS KMS",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS data protection",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/data-protection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-06",
+      "stem": "地図会社は、アプリ側で暗号化したデータと暗号化済みデータ鍵を第二リージョンに複製する。AWS は鍵材料を二つのリージョン間で複製してよい。主リージョンの KMS に依存せず復号しつつ、リージョンごとに許可するロールを分けたい。鍵材料は AWS KMS が生成し、定期ローテーション後も過去の暗号文を読める必要がある。要件を満たす二つの設定はどれか。",
+      "options": [
+        "対応するマルチリージョンの対称 KMS キーを主と複製の関係で用意する。第二リージョンの復号は現地の複製キーを呼び、各リージョンのキーポリシー・権限を個別に設定する。",
+        "各リージョンで独立したシングルリージョンキーを作成し、同じ別名を付ける。主側で暗号化した鍵は再暗号化しない。",
+        "マルチリージョンキーの権限は主からすべて自動同期されるとみなし、第二リージョンで許可を作らない。",
+        "適格な主キーで自動ローテーションを有効にする。関連キーで新しい鍵材料が同期され、古い暗号文の復号に必要な材料も KMS に保持されることを確認する。",
+        "ローテーションのたびに旧キーをすぐ削除し、過去データは現在の鍵材料で復号する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "関連キーは復号できる鍵材料を共有するが、権限の構成は自動同期されない。データの複製はアプリ側で別に行う。",
+        "同じ別名でも独立したキーの材料は異なる。そのまま第二リージョンで元の暗号文を復号できない。",
+        "キーポリシーや Grant はリージョンのリソースごとに管理する。鍵材料の複製と権限の付与は別。",
+        "ローテーションでキーの識別子やアプリの暗号文を変える必要はない。新規暗号化には新しい材料が使われ、古い暗号文は適切な旧材料で復号できる。",
+        "暗号文に合う鍵材料が失われれば復号できない。自動ローテーションはキーを削除して置き換える操作ではない。"
+      ],
+      "en": {
+        "stem": "A mapping company copies application-encrypted data and encrypted data keys to a second Region. Replicating key material across the two Regions is authorized. Decrypt there without relying on primary Region KMS, while allowing different workload roles in each Region. Use KMS-generated material with periodic rotation and keep old ciphertext readable. Which TWO configurations meet the requirements?",
+        "options": [
+          "Use related multi-Region symmetric KMS primary and replica keys. Decrypt via the local replica in the second Region and configure each Region's key policy and permissions separately.",
+          "Create independent single-Region keys and give them the same alias. Do not re-encrypt data keys from the primary.",
+          "Assume that all multi-Region key permissions synchronize from the primary and do not configure authorization in the second Region.",
+          "Enable automatic rotation on the eligible primary key. Confirm that new key material synchronizes to related keys and that KMS retains the material needed for older ciphertext.",
+          "Delete the old key immediately on every rotation and decrypt old data only with current key material."
+        ],
+        "rationales": [
+          "Related keys share compatible key material, but permissions do not synchronize automatically. The application still replicates the data separately.",
+          "The alias does not make independent keys share their material. The destination cannot decrypt the unchanged ciphertext.",
+          "Key policies and grants are managed on the regional resources. Replicated key material does not replicate authorization.",
+          "Rotation does not require changing the key identity or rewriting the application's ciphertext. New encryption uses current material and older ciphertext remains decryptable with the corresponding old material.",
+          "Losing the material that protects ciphertext prevents decryption. Automatic rotation is not deleting and replacing the key."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS multi-Region keys",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS multi-Region access control",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-auth.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enable KMS automatic rotation",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotating-keys-enable.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
