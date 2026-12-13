@@ -353,52 +353,67 @@
     },
     {
       "id": "B2-24",
-      "task": "2.2",
-      "stem": "規制対象の基盤は KMS を呼ぶ既存アプリを維持するが、顧客側の鍵素材は AWS の外側だけで保管・使用しなければならない。暗号要求を処理する社外側経路の可用性も設計する。二つの対応はどれか。",
+      "stem": "測定機器会社はイメージ管理アカウントで更新済みの EC2 AMI を作る。AMI の EBS スナップショットは同じリージョンにあるイメージ管理側のカスタマーマネージド KMS キーで暗号化されている。アプリ運用アカウントの Auto Scaling はその AMI から起動したいが、イメージの再コピーは認められない。また、暗号操作は事前に指定された専用の Auto Scaling サービスリンクロールに限定する。どの三つを組み合わせるか。",
       "options": [
-        "外部で作成した素材をKMSへインポートし、AWSの外だけで素材が使われるとみなす。",
-        "KMS 外部キーストアを構成し、顧客管理の外部鍵管理システムへプロキシを接続する。",
-        "外部の鍵管理・プロキシ・通信の冗長化を検討し、切断時の失敗と回復を検証する。",
-        "AWS内の CloudHSM キーストアで専用ハードウェアを使う。",
-        "標準のAWS管理キーを選び、外部キー管理装置が停止してもAWSに同じ素材のコピーがあると見なす。"
+        "AMI の起動許可をアプリ運用アカウントへ追加し、既存のイメージとスナップショットを利用できるようにする。",
+        "AMI は共有せず、スナップショットの共有許可と EC2 の `RunInstances` 許可だけで元 AMI を指定する。",
+        "元のスナップショットを AWS 管理キー `aws/ebs` で暗号化し直して、サービスリンクロールの権限設定を省く。",
+        "KMS キーの所有側で、アプリ運用アカウントの承認済み設定担当者に、必要なキー権限と Grant の作成経路を許可する。",
+        "KMS キーの `Decrypt` をデプロイ担当者へ許可し、Auto Scaling がその担当者の一時資格情報で新規起動すると見なす。",
+        "指定されたサービスリンクロールを委任先とする KMS Grant を作成し、Auto Scaling グループにそのロールを選ぶ。"
       ],
       "correct": [
-        1,
-        2
+        0,
+        3,
+        5
       ],
       "rationales": [
-        "インポートされた素材はKMSの中で使われるので要件と異なる。",
-        "外部素材を AWS 側へインポートせず、外部で使う選択肢である。",
-        "外部経路に依存するため、接続不能時の暗号操作の失敗も運用で扱う。",
-        "専用の装置でも AWS 外に素材を置いて使う条件は満たさない。",
-        "顧客がAWS外で保有する鍵素材で暗号を行う設計ではない。"
+        "AMI の起動許可と KMS キーの使用権限は別で、両方を用意する。共有先は AMI をコピーせず起動元として指定できる。",
+        "スナップショットを共有しても、別アカウントの元 AMI を指定して起動する権限にはならない。",
+        "AWS 管理キーで暗号化されたスナップショットは、必要なクロスアカウントの暗号化 AMI 共有に使えない。",
+        "クロスアカウントの Grant 作成にはキー側の許可とアプリ側の IAM 許可が必要。担当者を、設定のために必要な操作へ絞る。",
+        "継続的にインスタンスを起動するのは Auto Scaling のサービスリンクロールで、開始時の担当者の資格情報ではない。",
+        "Auto Scaling が実際に使うロールへ、暗号化 EBS の起動に必要な操作を Grant で付与する。"
       ],
       "en": {
-        "stem": "A regulated platform must retain its application calls to KMS, but the customer's key material must be held and used only outside AWS. Design for availability of the external cryptographic path. Which TWO actions fit?",
+        "stem": "An instrumentation company creates patched EC2 AMIs in an image account. The AMI's EBS snapshots are protected by that account's customer managed KMS key in the same Region. An application account must launch the AMI through EC2 Auto Scaling without making another image copy. Cryptographic use must be limited to a designated Auto Scaling service-linked role. Which THREE actions should be combined?",
         "options": [
-          "Import externally generated material into KMS and assume it is used only outside AWS.",
-          "Configure a KMS external key store with a proxy to the customer-managed external key manager.",
-          "Design redundancy for the key manager, proxy, and connectivity; test failure and recovery.",
-          "Use a CloudHSM key store with dedicated hardware inside AWS.",
-          "Use a standard AWS managed key and assume an identical external key copy is available in AWS."
+          "Add AMI launch permissions for the application account so it can use the existing image and snapshots.",
+          "Leave the AMI unshared and rely on snapshot sharing and `RunInstances` permissions to reference the original AMI.",
+          "Re-encrypt the source snapshots under the AWS managed `aws/ebs` key to avoid configuring service-role access.",
+          "On the key-owning side, authorize the approved setup path in the application account to use the key and create a scoped grant.",
+          "Grant `Decrypt` to the deployment operator and assume Auto Scaling will make future launches under that operator's session.",
+          "Create the KMS grant for the designated service-linked role and configure the Auto Scaling group to use that role."
         ],
         "rationales": [
-          "KMS uses imported material inside AWS, conflicting with the requirement.",
-          "The external material is used externally rather than imported into AWS.",
-          "Operations depend on the external path, whose failure and recovery require planning.",
-          "Dedicated hardware inside AWS does not satisfy external-only custody and use.",
-          "This does not use the customer's externally held key material."
+          "AMI launch authorization and KMS authorization are separate; both are needed. The shared AMI can be referenced without copying it.",
+          "Sharing snapshots does not grant permission to launch the original AMI from another account.",
+          "Snapshots using the AWS managed key are not suitable for the required cross-account encrypted AMI sharing.",
+          "Creating the cross-account grant requires permission from the key policy and the caller's IAM policy. Restrict the setup identity to needed administration.",
+          "Subsequent launches use the Auto Scaling service-linked role, not the deployment operator's session.",
+          "The grant authorizes the actual launch identity for the KMS operations needed for encrypted EBS volumes."
         ]
       },
+      "task": "2.2",
       "sources": [
         {
-          "title": "KMS 外部キーストア",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "外部キーストアの鍵操作",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external-key-manage.html",
+          "title": "KMS policies for encrypted volumes in EC2 Auto Scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/key-policy-requirements-EBS-encryption.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Share an AMI with specific accounts",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/sharingamis-explicit.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Auto Scaling service-linked roles",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/autoscaling-service-linked-role.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1620,52 +1635,62 @@
     },
     {
       "id": "B2-20",
-      "task": "2.1",
-      "stem": "外部の GitHub Actions から通常環境と本番環境の AWS ロールを分ける。本番ロールは特定リポジトリの本番環境を宣言したワークフローだけが引き受ける。長期間のAWSキーを保存しない。二つの設定はどれか。",
+      "stem": "海運会社はデータセンターの集荷エージェントから、署名済みの作業報告だけを AWS に送る。各エージェントは社内 CA が発行した X.509 証明書を持つが、同じ CA は別アプリの証明書も発行している。物理拠点のエージェントに IAM ユーザーキーを保存せず、証明書に埋め込んだ部署用の署名済み属性で許可する送信ロールを区別したい。契約解除した機器は新規セッションを取得できないよう定期的に失効情報を反映する。どの二つを組み合わせるか。",
       "options": [
-        "GitHub の OIDC プロバイダーを登録し、STS の Web Identity フェデレーションを使う。",
-        "リポジトリ単位のアクセスキーを恒久的なシークレットに保存する。",
-        "STS 向け aud だけを検査し、発行元の sub を不問にする。",
-        "GitHub の利用者名をアプリ側で読み取り、ロールの AWS 信頼ポリシーでは条件を付けない。",
-        "本番ロールの信頼ポリシーを、STS の aud と指定リポジトリ・環境の sub に絞る。"
+        "CA をトラストアンカーに登録し、同じ CA が発行したすべての証明書を共通の送信ロールに割り当てる。",
+        "IAM Roles Anywhere に社内 CA を登録し、証明書属性をマップしてトラストアンカーと属性をロールの信頼条件にする。",
+        "機器ごとに IAM ユーザーを作成し、アクセスキーを定期更新する。部署名は機器が付けるセッションタグで制御する。",
+        "IAM Roles Anywhere に CA の証明書失効リスト（CRL）を登録し、更新して廃止機器の新しいセッションを拒む。",
+        "部署の証明書を AWS Private CA が新たに発行するまで、署名済みの属性を検査せずに送信ロールを利用させる。"
       ],
       "correct": [
-        0,
-        4
+        1,
+        3
       ],
       "rationales": [
-        "検証済みトークンを短期認証情報に交換する。",
-        "長期間のAWSキーを持たない要件と矛盾する。",
-        "aud は対象 API であり、当該リポジトリと環境の識別には sub の制限も必要。",
-        "ロール引き受け時点で条件を強制できない。",
-        "対象のトークンを条件で識別し、ワイルドカードによる広い引き受けを避ける。"
+        "同じ CA のほかのアプリも対象になり、部署や用途による分離がなくなる。",
+        "証明書による一時資格情報を使い、署名された属性と固定した信頼元で目的のエージェントだけを選ぶ。",
+        "物理拠点に長期キーを持たせない条件に反する。機器の自己申告タグだけでは署名済みの証明書属性にならない。",
+        "対応する CRL で失効した証明書の認証を拒否できる。一時資格情報の既発行分を、この操作だけで即時無効にするわけではない。",
+        "既存の社内 CA を利用できる。認可を緩める案は異なるアプリの証明書を分けられない。"
       ],
       "en": {
-        "stem": "GitHub Actions uses separate AWS roles for ordinary and production environments. Only workflows from one repository referencing its production environment may assume the production role. Do not store long-lived AWS keys. Which TWO settings meet the requirements?",
+        "stem": "A shipping company sends signed work reports from agents in its own data centers to AWS. Each agent has an X.509 certificate signed by the corporate CA, which also issues certificates to unrelated applications. No IAM user keys may reside at the sites. Access to the upload role must depend on a signed certificate attribute identifying the department. Retired devices must be prevented from creating new sessions as revocations are published. Which TWO actions should be combined?",
         "options": [
-          "Register the GitHub OIDC provider and use STS web identity federation.",
-          "Store a repository-specific access key in a long-lived secret.",
-          "Check only the STS audience and accept any issuer subject.",
-          "Read a GitHub username only in the application and leave the AWS role trust unconstrained.",
-          "Restrict the production role trust to the STS audience and the specific repository/environment subject."
+          "Register the CA as a trust anchor and let every certificate from that CA use one upload role.",
+          "Use IAM Roles Anywhere with the corporate CA and restrict role trust to the trust anchor and mapped certificate attributes.",
+          "Create an IAM user per device and rotate keys regularly. Use a device-supplied session tag for department checks.",
+          "Import and update the CA's certificate revocation list in IAM Roles Anywhere to block new sessions from retired devices.",
+          "Allow the upload role without checking signed attributes until AWS Private CA starts issuing the department's certificates."
         ],
         "rationales": [
-          "A verified OIDC token can be exchanged for temporary credentials.",
-          "This conflicts with the no-long-lived-key requirement.",
-          "Audience does not identify the precise repository and environment; constrain the subject too.",
-          "This fails to enforce the conditions when assuming the role.",
-          "Token conditions identify the authorized workload without a broad trust wildcard."
+          "Other applications signed by the same CA could use the upload role; it does not enforce department or workload boundaries.",
+          "This issues temporary credentials from certificates while limiting the role to the expected trust anchor and signed attributes.",
+          "This violates the no-long-lived-key requirement, and a self-declared tag is not an authenticated certificate attribute.",
+          "An updated CRL blocks authentication by revoked certificates. It does not immediately invalidate temporary credentials already issued.",
+          "The existing private CA can be used. Dropping authorization checks would leave other applications indistinguishable."
         ]
       },
+      "task": "2.1",
       "sources": [
         {
-          "title": "IAM OIDC フェデレーション",
-          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "IAM GitHub 信頼条件の検証",
-          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html",
+          "title": "IAM Roles Anywhere trust model",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Attribute mapping and trust policy",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/attribute-mapping-and-trust-policy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Certificate revocation in IAM Roles Anywhere",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/crl.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2018,33 +2043,33 @@
       "id": "B2-16",
       "stem": "交通情報会社は IPv6 専用サブネットへデータ収集サービスを移す。通常の配信先は IPv6 に対応するが、監督機関の認証 API は IPv4 の A レコードしか返さない。サービスの接続先の名前は変えられず、新規の外部接続を受け付けない。既設の公開 NAT ゲートウェイと VPC 内蔵リゾルバーを使い、IPv4 のためだけに IPv6 ネイティブ通信まで NAT に通さない構成はどれか。",
       "options": [
-        "すべての IPv6 宛先への既定ルートを送信専用インターネットゲートウェイに向け、A レコードもその経路で解決する。",
-        "サブネットで DNS64 を有効にし、合成アドレスの `64:ff9b::/96` を NAT ゲートウェイへ、`::/0` を送信専用ゲートウェイへ送る。",
-        "IPv6 の既定ルートを NAT ゲートウェイ一つへ向け、DNS64 は無効のままリゾルバーのキャッシュで補う。",
-        "送信専用ゲートウェイの既定ルートを維持し、IPv4 API のアドレスを社内 DNS の AAAA レコードへそのまま登録する。"
+        "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は通常のインターネットゲートウェイへ送る。",
+        "DNS64 を有効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は送信専用ゲートウェイへ送る。",
+        "DNS64 を無効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は送信専用ゲートウェイへ送る。",
+        "DNS64 を無効にする。`64:ff9b::/96` は NAT ゲートウェイ、`::/0` は通常のインターネットゲートウェイへ送る。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "送信専用ゲートウェイは IPv6 の接続を通すが、IPv6 専用の送信元を IPv4 宛先へ変換しない。",
+        "IPv4 専用 API には合成アドレス経由で届くが、通常のインターネットゲートウェイは IPv6 接続を送信専用にしない。",
         "DNS64 は IPv4 しかない名前に合成 IPv6 を返す。その範囲だけをより具体的なルートで NAT64 に送り、通常の IPv6 は別経路を通す。",
-        "キャッシュは A レコードを IPv6 に合成しない。NAT64 はネイティブ IPv6 の一般的なインターネット出口を提供しない。",
-        "AAAA は IPv6 アドレスを表す。DNS に名前を追加しても、IPv4 への通信変換と対応ルートは準備されない。"
+        "IPv6 の送信経路としては適切だが、IPv4 専用名への問い合わせに合成 IPv6 を返さない。変更できないアプリは NAT64 用の宛先を得られない。",
+        "DNS64 が無いため IPv4 専用名へ到達できず、IPv6 の出口も外部発信を経路の段階で遮断しない。"
       ],
       "en": {
         "stem": "A transport service is moving its data collector to an IPv6-only subnet. Most destinations support IPv6, but a regulator's authentication API publishes only an IPv4 A record. The application cannot change destination hostnames and must not accept unsolicited inbound internet connections. It should use the existing public NAT gateway and VPC resolver, without sending native IPv6 traffic through translation just to reach IPv4. Which design fits?",
         "options": [
-          "Use an egress-only internet gateway as the only IPv6 default route and rely on that path for destinations returned as A records.",
-          "Enable DNS64 on the subnet, route synthesized `64:ff9b::/96` addresses to the NAT gateway, and send `::/0` through an egress-only gateway.",
-          "Send the IPv6 default route to the NAT gateway alone and leave DNS64 off, relying on resolver caching.",
-          "Keep the egress-only default route and place the IPv4 API address directly into an internal AAAA record."
+          "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to a regular internet gateway.",
+          "Enable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to an egress-only internet gateway.",
+          "Disable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to an egress-only internet gateway.",
+          "Disable DNS64. Route `64:ff9b::/96` to NAT and `::/0` to a regular internet gateway."
         ],
         "rationales": [
-          "An egress-only internet gateway supports outbound IPv6, but does not translate IPv6 clients to IPv4 destinations.",
+          "The synthesized address reaches the IPv4-only API, but a regular internet gateway does not enforce outbound-only IPv6.",
           "DNS64 synthesizes IPv6 addresses for IPv4-only names. The more specific route sends those destinations to NAT64, while native IPv6 uses the default route.",
-          "Caching does not synthesize an IPv6 address from an A record. NAT64 is not a general route for native IPv6 internet traffic.",
-          "An AAAA record represents IPv6. Adding DNS records does not create IPv4 translation or the required route."
+          "The IPv6 egress route fits, but without DNS synthesis the unchanged app does not get an IPv6 destination for the IPv4-only hostname.",
+          "There is no synthesized address for the IPv4-only name, and the IPv6 gateway does not block internet-initiated traffic."
         ]
       },
       "task": "1.4",
