@@ -1,0 +1,581 @@
+{
+  "id": "23",
+  "status": "complete",
+  "summary": "IaCで再現できるのは定義に書いた構成です。依存順、承認した生成物、ドリフト、秘密の更新、配備前拒否と配備中の復旧を分け、安全な変更としてつなげます。",
+  "sections": [
+    {
+      "title": "1. CloudFormation：依存順序と変更の影響を個別に確認",
+      "body": "IaC（Infrastructure as Code）は構成をコードで記述します。CloudFormationではテンプレートが望む状態を示し、スタックは作成・更新をまとめて管理する単位です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "実行順序と更新の確認",
+          "rows": [
+            [
+              "仕組み",
+              "判断"
+            ],
+            [
+              "参照による依存",
+              "`Ref`や`Fn::GetAtt`で他の資源の値を参照すると、CloudFormationが依存を認識する。テンプレートに記述した順は作成順ではない。"
+            ],
+            [
+              "`DependsOn`",
+              "暗黙の参照がなくても作成・更新の順序が必要な場合に宣言する。必要な権限ポリシーを別資源にしている場合、ロール参照だけではそのポリシーの適用順は決まらない。"
+            ],
+            [
+              "変更セット（Change set）",
+              "実行前に追加・更新・削除や置換の見込みを確認する。作成しただけでは資源を変更しない。実行時の権限・上限・アプリの正常動作を保証しない。"
+            ],
+            [
+              "失ってはいけないデータ",
+              "置換で旧資源をどう扱うか、削除時の振る舞い、事前バックアップを確認する。`UpdateReplacePolicy`と`DeletionPolicy`の適用場面を分ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：別に定義したIAM権限を必要とする処理資源の更新",
+          "items": [
+            "処理資源からポリシーへの明示的な依存を設定し、適用後に作成・更新される構成を検証する。ポリシーと処理資源を同時に置く順序が見えるようにする。",
+            "変更セットで置換や削除、既存の接続名への影響を確認し、データの保持・容量、回復手順を用意する。",
+            "承認した変更を小さく展開し、プロビジョニング成功のほか実際の初期化と業務状態を試す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "`DependsOn`はアプリの健全性チェックではない",
+          "text": "対象資源の処理順序を制御する設定です。外部依存への接続や権限反映後にアプリが正常に動くことは、別の検証で確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "参照＋必要箇所だけDependsOn",
+          "並列展開を保ちつつ初期化順を守る",
+          "準備完了の業務確認は別",
+          "依存グラフと試験",
+          "宣言だけで外部の応答を待つ要件"
+        ],
+        [
+          "変更セット＋承認",
+          "置換や削除を事前に検査",
+          "実行成功・ドリフト解消を常に保証しない",
+          "承認とロールバック準備",
+          "実施手順が変更セットを利用しない手動作業に限定される"
+        ]
+      ]
+    },
+    {
+      "title": "2. StackSets：複数アカウント・リージョンへの配布境界",
+      "body": "StackSetは同じCloudFormation定義を複数アカウント・リージョンに展開します。Stack instanceは特定アカウントとリージョンへの適用です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "管理方法と障害の広がり",
+          "rows": [
+            [
+              "設定",
+              "使い分け"
+            ],
+            [
+              "サービス管理の権限",
+              "Organizationsの信頼されたアクセスを使い、対象のOU（組織単位）などへ配布。自動展開を使うと対象に加わったアカウントにも配布される。"
+            ],
+            [
+              "自己管理の権限",
+              "管理側と対象側のIAMロールを利用者が管理。組織に依存できない場合等に比較。OUへの自動展開ではサービス管理方式を使う。"
+            ],
+            [
+              "操作設定（Operation preferences）",
+              "リージョン順、同時並行数、許容失敗数を設計。小さな検証OUと本番への別操作を使い、広い一括実行を避ける。"
+            ],
+            [
+              "対象の離脱時",
+              "自動展開の設定で、組織対象から外れたアカウントのスタックを残すか削除するかを確認する。安全に管理を引き継ぐ。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：新規アカウントにも監視構成を配り、更新は検証OUから",
+          "items": [
+            "組織の信頼されたアクセスを構成し、サービス管理のStackSetで対象OUとリージョンを登録、自動展開を有効にする。",
+            "既存アカウントの変更は検証OUを先に対象とする別操作で確認。リージョン順と同時実行・許容失敗を絞り、成功後に対象を広げる。",
+            "将来のアカウント移動と離脱、デプロイ失敗時の復旧と通知を試す。StackSet全体の状態だけでなくアカウントごとの成否を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "自動展開と、既存アカウントへの段階更新は別",
+          "text": "新規アカウントへの自動適用をオンにしても、既存への更新が検証OUから安全に始まるわけではありません。操作の順序は設計します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "サービス管理＋自動展開",
+          "同じ組織のOUへ繰り返し配布",
+          "信頼されたアクセスと権限管理",
+          "段階配布、離脱と失敗の監視",
+          "Organizationsを共有できない"
+        ],
+        [
+          "自己管理StackSets",
+          "組織を共有せず明示ロール",
+          "ロールの作成・更新を自己管理",
+          "対象と信頼の追加運用",
+          "OU内の新規アカウントに自動展開"
+        ]
+      ]
+    },
+    {
+      "title": "3. CDK：本番へ持っていく生成物を確認する",
+      "body": "AWS CDKはTypeScript等のコードからCloudFormationテンプレートを生成します。ソースが承認されても、依存ライブラリや設定が変われば生成物が変わり得ます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "いつ何が作られるか",
+          "rows": [
+            [
+              "段階",
+              "確認すること"
+            ],
+            [
+              "`cdk synth`",
+              "クラウドアセンブリ（配置用の生成テンプレートと関連データ）を生成。AWSリソースの配備は行わない。アプリの設定やキャッシュ済みの環境情報も固定する。"
+            ],
+            [
+              "属性テスト、`cdk diff`",
+              "暗号化や公開範囲を生成されたテンプレートで検査し、配備済みテンプレートと比較を行う。どのアカウント・リージョンの生成物を見たか記録する。"
+            ],
+            [
+              "承認済み生成物の展開",
+              "検証したクラウドアセンブリと資産の版を保存し、本番では同じ成果物を指定して展開する。ソースから暗黙に再生成しない。"
+            ],
+            [
+              "ブートストラップ",
+              "CDKが資産を置く格納場所やロールを対象環境に準備する。ビルド時の権限と展開時の権限を分ける。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：公開禁止・暗号化を確認したテンプレートだけ本番へ",
+          "items": [
+            "検証段階でアセンブリを合成し、本番用の対象とバケット公開・暗号設定を自動テストする。ライブラリと環境設定を固定。",
+            "成果物と資産のハッシュを保存し、承認対象を記録する。承認と実運用で異なる環境変数や未管理の設定値が使われないか確認する。",
+            "本番では保存したアセンブリを使い、CloudFormationの差分・必要操作を再確認してから展開する。承認していない再合成は行わない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "CDKとCloudFormationは一方を選べば他方が不要ではない",
+          "text": "CDKは記述の抽象化、CloudFormationは生成された定義の適用です。生成された構成とデプロイ権限を読み解くことが重要です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "承認済みCDKアセンブリを配布",
+          "生成内容と本番適用の一致が必須",
+          "資産・環境・依存ライブラリの固定",
+          "保管、署名やハッシュ、テスト",
+          "単一の固定テンプレートで十分"
+        ],
+        [
+          "直接CloudFormation",
+          "宣言の明示と変更の追跡",
+          "共通設計の再利用が別に必要",
+          "方針検査と変更セット",
+          "複数環境で共通抽象化したい"
+        ]
+      ]
+    },
+    {
+      "title": "4. ドリフト検知：差を判定してから現状を採るか戻すか",
+      "body": "ドリフトは、前回適用した定義と実際の資源の設定が想定外にずれることです。緊急変更の直後、まず読み取って意図を確認し、いきなり書き戻しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目的が違う検査",
+          "rows": [
+            [
+              "方法",
+              "できること・制約"
+            ],
+            [
+              "スタックのドリフト検知",
+              "宣言済みで対応する資源・プロパティの期待値と実値を比較。検知だけならデプロイしない。暗黙の既定値や非対応属性は全て検査できない。"
+            ],
+            [
+              "通常の変更セット",
+              "基本は前回のテンプレートと新テンプレートの差を表示。実際の資源状態との差を自動で全て取り込むわけではない。"
+            ],
+            [
+              "ドリフトを考慮する変更セット",
+              "対応範囲では実状態・前回適用・希望状態の三つを比較する。対応しない資源・属性は通常の比較へ戻ることがあり、表示と対象範囲を確認する。"
+            ],
+            [
+              "是正",
+              "意図的ならコードを改め、意図しないなら復旧手順で変更を戻す。資源の置換やデータ、承認を先に検討。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：コンソールで緊急変更したパラメーターを確認",
+          "items": [
+            "本番を変えず、ドリフト検知で対象資源と明示済み属性の差を調べる。未検査の項目は別途読み取る。",
+            "インシデント記録と変更履歴で意図を判定する。必要なら定義を更新し、戻す場合は変更セットで置換や接続への影響を見る。",
+            "同種の変更を継続検出するならAWS Config等を比較する。検出を自動化しても、是正は対象と安全な手順を検証してから行う。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "検知結果が同期済みでも、対象外まで一致とは限らない",
+          "text": "何を検査したかを先に読みます。手動変更の削除と、緊急措置を定義へ採り込むことを反対にしないよう、運用責任者と確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ドリフト検知のみ",
+          "本番を触らず現状確認",
+          "対応する明示属性に限定",
+          "証跡と影響の整理",
+          "差を解消する変更が承認済み"
+        ],
+        [
+          "正式な変更セットと是正",
+          "意図が確定し安全に戻す／採る",
+          "置換・欠測・非対応属性",
+          "承認・段階展開・復旧",
+          "差の意図をまだ決めていない"
+        ]
+      ]
+    },
+    {
+      "title": "5. Secrets ManagerとParameter Store：値の寿命で取得方法を選ぶ",
+      "body": "秘密情報をテンプレートの固定値に書かず、アプリを動かす権限と、秘密を取得する権限を分けます。公開してよい設定か、定期更新する資格情報かで選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "値をどこで取得するか",
+          "rows": [
+            [
+              "機能",
+              "候補と注意"
+            ],
+            [
+              "Secrets Manager",
+              "資格情報の保管・取得と対応するローテーションを提供。実行時に取得するアプリは、期限付きキャッシュと更新後の再接続を設計する。"
+            ],
+            [
+              "Systems Manager Parameter Store",
+              "パスで共通設定値を管理。文字列や`SecureString`も扱えるが、DB資格情報の更新を自動で組み合わせる設計は利用要件で比較する。"
+            ],
+            [
+              "CloudFormation動的参照",
+              "テンプレートへ平文で埋めずに値を参照。参照先だけの更新では、すでに設定したCloudFormation資源が自動更新されるとは限らない。"
+            ],
+            [
+              "ログ・成果物",
+              "秘密値をテンプレート出力、ビルドログ、成果物に出さない。参照と取得のIAM、鍵の利用、差し替え時の監査を点検。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：DBパスワードの定期更新とアプリの表示設定",
+          "items": [
+            "DB資格情報をSecrets Managerに移し、対応のローテーション設定を用意。アプリが実行時に読み、正しい版で再接続できるようにする。",
+            "公開の動作・設定値はParameter Store等で共通管理する。別の読み取り権限とパスを切り、明確に秘密と区別する。",
+            "ローテーション実施中の接続、キャッシュの更新、接続失敗時の再取得を試す。秘密の更新たびにスタックの配備を前提にしない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "`SecureString`かどうかだけでは選ばない",
+          "text": "要求が定期ローテーションと実行中の追従なら、保存時に暗号化できるだけでは不足です。実行時にどの版をいつ取得するかまで設計します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Secrets Manager＋実行時取得",
+          "定期更新する資格情報",
+          "アプリの再取得と認可、鍵が必要",
+          "更新試験・取得料金",
+          "公開設定が対象で資格情報ではない"
+        ],
+        [
+          "Parameter Store",
+          "設定値のパス・版管理",
+          "必要に応じアクセスと更新機構を管理",
+          "構成の参照・履歴",
+          "継続するDBローテーションが主要求"
+        ]
+      ]
+    },
+    {
+      "title": "6. Policy as codeとロールバック：違反防止と稼働異常を分ける",
+      "body": "Policy as codeは構成や操作の規則をコードで表し、機械的に確認できるようにします。配備前に拒否する規則と、配備中の稼働異常で戻す規則は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "予防・検出・復旧の役割",
+          "rows": [
+            [
+              "手段",
+              "タイミングと限界"
+            ],
+            [
+              "CloudFormation Hooks",
+              "対象リソースの作成・更新等に先立って構成を検査し、失敗モードに応じ拒否できる。フック対象のスコープを網羅する。"
+            ],
+            [
+              "CDK Aspects／CloudFormation Guard",
+              "コードの構造や生成後のテンプレートを検査する。パイプラインの検査は、そのパイプラインを経ないすべての変更を止めるとは限らない。"
+            ],
+            [
+              "AWS Config／Organizations SCP",
+              "Configで構成を検出、SCPで適用範囲のAPI権限を制限。SCPは任意のテンプレート属性の検証装置ではない。"
+            ],
+            [
+              "CloudFormationロールバックトリガー",
+              "対象CloudWatchアラームが監視中にALARMになればスタック操作を戻す。監視期間とデータ欠測時の扱いを確認。業務データの変更や外部副作用まで自動で巻き戻さない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：非公開の構成を守りつつ、配備に伴うエラー率上昇を戻す",
+          "items": [
+            "生成テンプレートをCIで検査し、CloudFormation Hooksを拒否するモードで設定。公開設定や必須の暗号化を違反リソースに対して確認する。",
+            "変更セット承認後はCloudWatchの業務アラームをロールバックトリガーに登録する。ALARM、欠測、初期化期間、正常時の挙動を事前に試す。",
+            "アプリとDBの互換性、更新前の保存、更新結果として生じる外部操作を検証し、戻せないものには別の復旧手順を用意する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "事前に止めることと、途中から戻すことの両方が要る",
+          "text": "5.1.1のIaC、5.1.4の複数環境配布に加え、5.1.2の事前検証・ドリフト対応、5.1.3の秘密管理を別の制約として扱います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Hooks＋CI検査",
+          "違反を配備前に拒否",
+          "対象の全経路を網羅する必要",
+          "規則の更新・例外・監査",
+          "運用時の異常だけを扱う"
+        ],
+        [
+          "CloudWatchロールバックトリガー",
+          "更新中・後の稼働悪化で戻す",
+          "データ外部副作用の復旧は別",
+          "監視期間・欠測の扱い",
+          "配備前の属性違反を止めたい"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/23/stacksets-waves.svg",
+      "alt": "CloudFormation StackSetからOrganizationsの検証OUと本番OUへ監視設定を配る。既存環境の変更は検証から段階的に実施し、新規アカウントへの展開は対象OUの自動展開で行う。",
+      "caption": "新規アカウントの自動展開と、既存アカウントの段階的な更新は別の制御です。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/23/precheck-rollback.svg",
+      "alt": "配備前にCloudFormation Hooksで違反構成を拒否し、通過した構成だけ展開する。展開中はCloudWatchアラームを監視し、異常時はCloudFormationのロールバックを行う。",
+      "caption": "違反属性は作る前に拒否し、配備中の業務悪化は監視で戻します。データを戻せるかは別に検証します。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.1"
+    },
+    {
+      "title": "CloudFormation DependsOn",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-dependson.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "CloudFormation変更セット",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "CloudFormation UpdateReplacePolicy",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "CloudFormation DeletionPolicy",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "StackSetsの権限と概念",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html",
+      "checked": "2026-12-13",
+      "task": "5.1.4"
+    },
+    {
+      "title": "サービス管理権限のStackSets",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-associate-stackset-with-org.html",
+      "checked": "2026-12-13",
+      "task": "5.1.4"
+    },
+    {
+      "title": "StackSetsの自動デプロイ",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+      "checked": "2026-12-13",
+      "task": "5.1.4"
+    },
+    {
+      "title": "StackSets操作設定",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_StackSetOperationPreferences.html",
+      "checked": "2026-12-13",
+      "task": "5.1.4"
+    },
+    {
+      "title": "AWS CDKのアプリ展開",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/deploy.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "AWS CDK CLI：synth",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-synth.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "AWS CDK CLI：diff",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-diff.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "AWS CDKのテスト",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/testing.html",
+      "checked": "2026-12-13",
+      "task": "5.1.1"
+    },
+    {
+      "title": "AWS CDK Aspects",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "CloudFormationドリフト検知",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "ドリフトを考慮する変更セット",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "Secrets Managerのローテーション",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+      "checked": "2026-12-13",
+      "task": "5.1.3"
+    },
+    {
+      "title": "Systems Manager Parameter Store",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+      "checked": "2026-12-13",
+      "task": "5.1.3"
+    },
+    {
+      "title": "CloudFormationのSecrets Manager動的参照",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+      "checked": "2026-12-13",
+      "task": "5.1.3"
+    },
+    {
+      "title": "CloudFormation Hooks",
+      "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/what-is-cloudformation-hooks.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "CloudFormation Guard",
+      "url": "https://docs.aws.amazon.com/cfn-guard/latest/ug/what-is-guard.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "CloudFormationロールバックトリガー",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html",
+      "checked": "2026-12-13",
+      "task": "5.1.2"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
