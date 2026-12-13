@@ -1,0 +1,343 @@
+{
+  "id": "S30",
+  "status": "complete",
+  "overview": "DynamoDBは、主キーから項目を素早く取り出せる管理型データベース。先に検索方法と書込みの偏りを洗い出し、キーを設計する。",
+  "understanding": [
+    "DynamoDBは、主キーから項目を素早く取り出せる管理型データベース。先に検索方法と書込みの偏りを洗い出し、キーを設計する。",
+    "同じ項目を最新状態で確認する処理と、多少古い一覧でよい処理を分け、元テーブルとGSI（別のキーで引く索引）を使い分ける。",
+    "複数リージョンに複製する可用性対策と、誤削除前へ戻す復旧対策は別に考える。"
+  ],
+  "memorization": [
+    "Queryはパーティションキーの等号指定が必須。同じキー内の範囲はソートキーで絞る。フィルターは読み取り後に適用される。",
+    "GSIは元テーブルと異なる主キーを持てて後から追加可能。読取りは結果整合性のみ。必要な索引キーが欠ける項目は載らない。",
+    "LSIは元テーブルと同じパーティションキーで別のソートキーを使う。作成時のみ設定でき、強い読取りが可能。LSIを持つ項目集合はキー値ごとに10 GBまで。",
+    "TTLは有効期限を過ぎた項目を非同期に削除する。DynamoDB Streamsの変更記録は最大24時間。どちらも確実な即時処理やバックアップではない。",
+    "Global Tables: MREC（リージョン間は結果整合性）は非同期で同じ項目の競合を最終書込みで解決。MRSC（リージョン間でも強い整合性）は別リージョンへの同期を成功応答の条件とする。",
+    "MRSCは所定の3リージョンを使い、3複製または2複製＋witness（読書きできない同期参加先）。TTL・LSI・トランザクション不可。",
+    "Warm throughputは即時に扱える処理量の目安。明示的に引き上げる事前準備は一時料金の対象になり得る。オンデマンドの従量課金と別。",
+    "PITR（指定時点への復元）は最大35日の範囲で新しいテーブルに復元する。元のテーブルは巻き戻らない。"
+  ],
+  "comparisons": [
+    "Aurora/RDS：結合、リレーション、変わる集計条件が中心ならSQL向けの管理型DBも比較する。注文IDなど既知キーの低遅延照会ならDynamoDBが候補。",
+    "DAX：少し古くてもよい繰り返し読取りを短くできる補完キャッシュ。強い読取りはDynamoDBへ通り、キャッシュでは応答しない。",
+    "オンデマンド：不規則な負荷で実際のリクエスト量に課金。プロビジョンド：見積もった容量に課金し、安定負荷で自動調整も含めて比較。",
+    "MRECとMRSC：遠隔でも最新が必要か、書込み往復と対応機能の制約を受け入れられるかで選ぶ。"
+  ],
+  "cases": [
+    "受注審査: 注文IDから確定状態は元テーブルを強く読む。未審査一覧は審査待ちの項目だけに付けるGSIキーで検索。状態が更新済みの場合の二重処理を条件付き書込みで拒否する。",
+    "複数リージョンの予約枠: 対応する3リージョンと単一項目で表現可能ならMRSCを比較。枠の確保は条件付き書込み、リージョン間の同時更新競合は失敗時の扱いを設計。TTL・複数項目の一括更新が必須なら別方式。",
+    "誤削除から復旧: PITRで別テーブルを復元し、正規の後続更新を比較・救済。書込みを制御した上で接続先・IAM・Streamsなどを切り替え、戻し手順を検証。"
+  ],
+  "pitfalls": [
+    "GSIのConsistentReadを有効にして最新一覧を保証できない。最新の状態は元テーブルの主キーで読む。",
+    "容量を増やしても少数キーへの集中は直らない。書込みを分けるなら一覧を読む際の追加問合せも評価する。",
+    "Warm throughputは上限設定や料金前払いではない。オンデマンド最大スループットも厳密な請求上限ではない。",
+    "Global Tablesは正常な削除も複製する。リージョン冗長化と誤削除復旧を兼用できない。",
+    "DAXの項目キャッシュと検索結果キャッシュは別。項目更新直後のQueryに必ず反映されるとは限らない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "検索方法からキーを決める",
+      "body": "DynamoDBは、主キーから項目を素早く取り出せる管理型データベース。先に検索方法と書込みの偏りを洗い出し、キーを設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どのキーで、何を読むか",
+          "rows": [
+            [
+              "要件",
+              "設計",
+              "引き換え条件"
+            ],
+            [
+              "注文IDから確定値",
+              "元テーブルを主キーでGetItem（1項目取得）。必要なら強い読取り。",
+              "複合主キーならパーティションキーとソートキーの両方を渡す。"
+            ],
+            [
+              "担当区分ごとの未審査一覧",
+              "GSIを担当区分でまとめ、受付時刻などのソートキーで順番・範囲を指定。未審査だけ索引キーを付ける。",
+              "索引の反映は遅れる場合がある。対象のIDを引いてから元テーブルで状態を確認する。"
+            ],
+            [
+              "一つの区分に大量の書込み",
+              "必要ならキーに分割用の値を加えて書込みを分散する。",
+              "一覧は複数の分割を個別にQueryし、結果をまとめる必要がある。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "用語",
+          "text": "パーティションキーは、データを配置・検索するための値。ソートキーは同じパーティションキーの中で並びや範囲を指定する値。強い読取りは、読み始める直前までに成功した対象への書込みを反映します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：索引・期限・処理量",
+      "body": "名前だけでなく、何が保証されないかも対で覚えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検索・非同期処理",
+          "rows": [
+            [
+              "機能",
+              "固定して覚えること"
+            ],
+            [
+              "Query",
+              "Queryはパーティションキーの等号指定が必須。同じキー内の範囲はソートキーで絞る。フィルターは読み取り後に適用される。"
+            ],
+            [
+              "GSI",
+              "GSIは元テーブルと異なる主キーを持てて後から追加可能。読取りは結果整合性のみ。必要な索引キーが欠ける項目は載らない。"
+            ],
+            [
+              "LSI",
+              "LSIは元テーブルと同じパーティションキーで別のソートキーを使う。作成時のみ設定でき、強い読取りが可能。LSIを持つ項目集合はキー値ごとに10 GBまで。"
+            ],
+            [
+              "TTLとStreams",
+              "TTLは有効期限を過ぎた項目を非同期に削除する。DynamoDB Streamsの変更記録は最大24時間。どちらも確実な即時処理やバックアップではない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "容量・復元",
+          "rows": [
+            [
+              "機能",
+              "設計での使い方"
+            ],
+            [
+              "Warm throughput",
+              "テーブルやGSIごとに、現在すぐ扱える読取り・書込み処理量。オンデマンドとプロビジョンドの両方に関係。トラフィックに合わせた自動上昇に追加料金はなく、明示的な引上げは一時料金の対象。"
+            ],
+            [
+              "オンデマンド最大スループット",
+              "料金抑制目的で指定できるが、ベストエフォート。超過要求が常に拒否されるわけではなく、請求上限とは別。"
+            ],
+            [
+              "PITR",
+              "有効化し復元期間を1〜35日で設定。復元可能範囲の時刻から別テーブルを作成。元テーブル変更・切替は行わない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "SQL・キャッシュ・複数リージョンとの比較",
+      "body": "必要な保証と費用を、処理ごとに分けて選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補の使い分け",
+          "rows": [
+            [
+              "候補",
+              "採る境界",
+              "費用・運用"
+            ],
+            [
+              "Aurora/RDS",
+              "SQL結合や複数表の関係を中心に設計。",
+              "クエリと索引、計算容量を管理する。DynamoDBでは検索経路とキー分布を先に設計。"
+            ],
+            [
+              "DAX",
+              "同じ結果を繰り返し読む、多少の遅れが許される処理。",
+              "クラスターが追加。強い読取りはキャッシュでは返さず、検索結果キャッシュは書込みでは更新されない。"
+            ],
+            [
+              "オンデマンド／プロビジョンド",
+              "変動や予測しにくい新規負荷／容量を予測できる安定負荷。",
+              "前者は処理量で課金、後者は設定容量に課金。索引による負荷と料金も含める。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Global Tables：作成時に選び後から変更できない整合性モード",
+          "rows": [
+            [
+              "判断",
+              "MREC",
+              "MRSC"
+            ],
+            [
+              "成功応答と読取り",
+              "リージョン間は非同期。書き込んだリージョン内で強い読取りを行うのと、他リージョンで最新を保証するのは別。",
+              "成功を返す前に別リージョンへ同期する。どの複製でも強い読取りなら最新値を返す。"
+            ],
+            [
+              "同一項目の競合",
+              "最終書込みを残す。二つの独立更新が両方残る保証はない。",
+              "異なるリージョンから同じ項目への更新が重なると競合として失敗し得る。再試行時は条件を評価し直す。"
+            ],
+            [
+              "配置・制約",
+              "非同期なのでリージョン障害で未複製の書込みを失い得る。トランザクションの原子性は実行元リージョン内。",
+              "対応する3リージョンに3複製、または2複製と読書き不可のwitnessを配置。TTL・LSI・トランザクションには非対応。同期の往復も評価。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "実務ケース：一覧、世界の予約、誤削除",
+      "body": "正常時の速さだけでなく、失敗時に何を真実の状態とするかを決めます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "受注審査",
+          "items": [
+            "審査待ちだけにGSIのキーを付け、担当区分と受付時刻で一覧を引く。",
+            "審査ボタンは元テーブルで、状態が審査待ちの場合だけ書き換える。一覧に古い項目が残っても二重処理しない。",
+            "一覧担当のIAMロールには必要なテーブル・索引操作のみ付与。キーやGSIごとの制限発生を分けて調査する。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "list",
+          "title": "世界の予約枠",
+          "items": [
+            "確定済みの枠を別リージョンでも最新で読むなら、対応リージョンと書込み遅延を確認してMRSCを候補にする。",
+            "空き枠の判定と更新は同じ項目への条件付き書込みにまとめる。競合や通信障害を成功と見なさず、再試行前に状態を確かめる。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "list",
+          "title": "夜間の誤削除",
+          "items": [
+            "対象の時刻を特定し、PITRで別テーブルを復元。件数・キー・アプリが必要とする状態を検証する。",
+            "復元時点以後の正当な更新を比較し、書込み停止または整合を確保してから接続先と権限を切り替える。",
+            "TTL、Streams、アラームなど必要な周辺設定は復元先で確認して再構成する。平時から切替と戻し方を試す。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同する判断",
+      "body": "要件に「常に最新」「即時」「費用上限」「復元」が出たら保証の対象を絞ります。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤りを見抜く",
+          "items": [
+            "GSIのConsistentReadを有効にして最新一覧を保証できない。最新の状態は元テーブルの主キーで読む。",
+            "容量を増やしても少数キーへの集中は直らない。書込みを分けるなら一覧を読む際の追加問合せも評価する。",
+            "Warm throughputは上限設定や料金前払いではない。オンデマンド最大スループットも厳密な請求上限ではない。",
+            "Global Tablesは正常な削除も複製する。リージョン冗長化と誤削除復旧を兼用できない。",
+            "DAXの項目キャッシュと検索結果キャッシュは別。項目更新直後のQueryに必ず反映されるとは限らない。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S30/dynamodb-access.svg",
+      "alt": "審査担当は元テーブルで注文状態を確認し、一覧画面は反映遅れがある未審査の索引を参照する",
+      "caption": "元テーブルで最新状態を確認する経路と、未審査だけを検索する経路を分ける。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/services/S30/dynamodb-mrsc.svg",
+      "alt": "MRSCの3リージョン構成。二つの複製は読書きが可能で、第三のwitnessは同期に参加するが読書き不可",
+      "caption": "MRSCの2複製＋witness方式。成功応答前に別リージョンへ同期する。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Queryのキー条件",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDBの読取り整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "パーティションキー設計",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GSI",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LSI",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TTL",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDB Streams",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Tablesの動作と制約",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Tablesの基本",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-CoreConcepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Warm throughput",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オンデマンド最大スループット",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode-max-throughput.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "従量と設定容量の比較",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PITRの期間",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PITRからの復元",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/pointintimerecovery_restores.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DAXの整合性",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
