@@ -259,52 +259,57 @@
     },
     {
       "id": "B2-37",
-      "task": "2.5",
-      "stem": "社内調達エージェントが Gateway 経由で単価照会・発注・取消ツールを呼び出す。認証済みの担当者の種類と、リクエストに含まれる金額によって許可範囲が異なる。プロンプトに規則を書くだけでは足りず、エージェントが異なるツールや金額を選んでも実行時に拒否できる必要がある。二つの策はどれか。",
+      "stem": "保険会社は、米国英語の社内チャットで契約条件についての一般説明を生成する。禁止語や形式だけを調べても、完結した回答が待機期間や資格要件などの規則と矛盾する事故は防げなかった。規則は形式化でき、回答の完成まで待てる。あいまい・未検証の回答は表示せず、人に確認を回す。承認済みの規則への適合を検査し、公開を実際に制御するにはどの二つか。",
       "options": [
-        "ツールの直接呼び出しを制限し、エージェントを Gateway 経由に固定する。",
-        "Gateway の強制モードで、Cedar により主体・ツール・引数を認可する。",
-        "Gateway の認証を IAM に限定し、利用者が認証済みならすべての引数を許容してプロンプトに上限を書く。",
-        "Gateway でログモードを使い、違反した操作を実行後に調査する。",
-        "ツール一覧取得時に認可し、後続の実行時は個別引数を確認しない。"
+        "承認済みの規則を Automated Reasoning のポリシーに定義し、対応 API で完成した回答をその版に照らして検査する。",
+        "Bedrock の単語フィルターに待機期間の用語を登録し、それらを含まない回答は規則に従っているとみなす。",
+        "構造化 JSON を必須にし、項目名と型が合えば規則や不明点の追加検査を行わずに表示する。",
+        "アプリで検査結果と対象範囲を確認し、検証済みの回答だけを表示する。判定が曖昧、欠落、または対象外なら担当者へ回す。",
+        "モデルの出力を断片ごとにストリーミング表示し、全文の検査結果が出てから違反した部分を画面から取り除く。"
       ],
       "correct": [
         0,
-        1
+        3
       ],
       "rationales": [
-        "ツール側の直接アクセスを制御しないと、検証済みの Gateway 経路と同等の制限を保証できない。",
-        "ツール呼び出しの境界でポリシー判定を行えば、生成モデルの指示遵守に依存しない。",
-        "認証だけでは注文金額など引数の許可範囲を強制しない。",
-        "記録は違反の把握に有用だが、実行を拒否するものではない。",
-        "一覧時に具体的な呼び出しの入力量を確認できないので、実行時の発注金額の制限を満たせない。"
+        "形式化した規則と回答の整合性を検査できる。判定は定義した変数や規則に限られ、回答全体の事実性を保証するものではない。",
+        "単語の有無は、資格要件や日数の組合せが形式化した規則を満たすかを示さない。",
+        "構造が正しいことと、値の組合せが保険規則に整合することは別である。",
+        "Automated Reasoning は検出モードであり、結果を返すが表示を自動で止めない。未検証や検査エラーも許可として扱わない。",
+        "対応する検査には完成したテキストが必要で、検査前に表示した部分の開示を後から取り消せない。"
       ],
       "en": {
-        "stem": "An internal procurement agent calls price lookup, ordering, and cancellation tools through a Gateway. Permissions vary by the authenticated employee's category and the amount in the request. A prompt is not sufficient: unauthorized selections or amounts must be rejected at execution. Which TWO actions meet these requirements?",
+        "stem": "An insurer generates general explanations of contract conditions for an internal US English chat. Checking words and format alone has allowed otherwise complete answers to contradict waiting periods and eligibility rules. Those rules can be formalized, and the client can wait for a complete response. Ambiguous or unvalidated answers must go to human review rather than being displayed. Which TWO actions validate conformance to the policy and enforce the display decision?",
         "options": [
-          "Restrict direct calls to tools and require the agent to use the Gateway.",
-          "Use Gateway enforcement with Cedar authorization for principal, tool, and arguments.",
-          "Require IAM authentication at the gateway, then accept any arguments for authenticated callers and put limits in the prompt.",
-          "Use Gateway log mode and investigate violations after tool execution.",
-          "Authorize tool discovery without evaluating each invocation's arguments."
+          "Put the approved rules into an Automated Reasoning policy and use a supported API to check the complete response against that policy version.",
+          "Add waiting-period terms to a Bedrock word filter and assume that answers without those terms comply with the policy.",
+          "Require structured JSON and display any output with matching fields and types without a separate policy check.",
+          "Use application logic to release covered, validated answers only and escalate ambiguous, missing, or out-of-scope findings.",
+          "Stream each fragment to the user, then remove any violating text after the complete response has been checked."
         ],
         "rationales": [
-          "A direct-access path would bypass the evaluated Gateway controls unless independently restricted.",
-          "Authorization at tool invocation does not depend on the model following instructions.",
-          "Authentication alone does not enforce argument constraints such as a spending limit.",
-          "Logging supports observation, but does not reject execution.",
-          "Discovery does not know concrete invocation arguments, so it cannot enforce the order amount."
+          "This checks consistency with the formal rules. Findings cover modeled variables and rules, not the truth of every statement.",
+          "Word matching cannot establish that dates and eligibility conditions satisfy the formal policy.",
+          "A valid structure does not show that the values jointly comply with the policy.",
+          "Automated Reasoning is detect-only. It returns findings rather than blocking display; treat missing or failed validation as non-approval.",
+          "The checks need complete text, and later removal cannot undo releasing unvalidated content."
         ]
       },
+      "task": "2.5",
       "sources": [
         {
-          "title": "AgentCore Gateway の Policy",
-          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-getting-started.html",
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Gateway の認可の仕組み",
-          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/use-gateway-with-policy.html",
+          "title": "Automated Reasoning checks and limitations",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-automated-reasoning-checks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Integrate Automated Reasoning checks",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/integrate-automated-reasoning-checks.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1891,7 +1896,7 @@
       "options": [
         "CloudHSM を同じ AZ に2台置き、PKCS #11 で接続する。",
         "PKCS #11 のソフトウェア実装へ鍵を読み込み、複数 AZ で同じ設定のインスタンスを動かす。",
-        "CloudHSM を別々の AZ に置き、PKCS #11 で接続する。",
+        "同一 CloudHSM クラスターの HSM を異なる AZ に配置し、既存の PKCS #11 で接続する。",
         "標準の KMS キーを作り、既存の PKCS #11 で KMS に接続する。"
       ],
       "correct": [
@@ -1908,7 +1913,7 @@
         "options": [
           "Place two CloudHSM devices in one AZ and connect via PKCS #11.",
           "Load the key into a software PKCS #11 implementation and run it on instances in multiple AZs.",
-          "Place CloudHSM devices in different AZs and connect via PKCS #11.",
+          "Place HSMs in different AZs in one CloudHSM cluster and connect through PKCS #11.",
           "Create a standard KMS key and connect with the existing PKCS #11 interface."
         ],
         "rationales": [
@@ -3593,7 +3598,7 @@
     {
       "id": "B2-32",
       "task": "2.4",
-      "stem": "病院が委託先から受けたファイルを承認済み Amazon S3 バケットに保存している。監査部門は30日ごとに、指定バケットの特定接頭辞にある対応形式のファイルから、一般的な個人情報に加えて、既知の書式を持つ病院固有の患者番号を検出する必要がある。少数のランダム調査ではなく、この範囲の対象を全て調査する構成はどれか。",
+      "stem": "病院が委託先から受けたファイルを承認済み Amazon S3 バケットに保存している。監査部門は月次に、指定バケットの特定接頭辞にある対応形式のファイルから、一般的な個人情報に加えて、既知の書式を持つ病院固有の患者番号を検出する必要がある。少数のランダム調査ではなく、この範囲の対象を全て調査する構成はどれか。",
       "options": [
         "S3 Inventory を30日ごとに出力し、暗号化と既存タグの情報から対象データを分類する。",
         "Macie の定期ジョブで全対象を調べ、管理済みと病院独自の識別子を指定する。",
@@ -3610,7 +3615,7 @@
         "自動検出によるサンプリングは範囲内の全件を確認した証明ではない。"
       ],
       "en": {
-        "stem": "A hospital stores files received from suppliers in approved Amazon S3 buckets. Every 30 days, auditors must check supported files in specified bucket prefixes for common personal information and a hospital-specific patient identifier with a known format. Inspect all eligible objects in scope, not a small random sample. Which design is appropriate?",
+        "stem": "A hospital stores files received from suppliers in approved Amazon S3 buckets. Each month, auditors must check supported files in specified bucket prefixes for common personal information and a hospital-specific patient identifier with a known format. Inspect all eligible objects in scope, not a small random sample. Which design is appropriate?",
         "options": [
           "Use S3 Inventory every 30 days and classify the dataset using encryption attributes and existing tags.",
           "Scan all in-scope files with recurring Macie jobs using managed and custom identifiers.",
@@ -3794,7 +3799,7 @@
       "stem": "AWS Organizations の組織で、各業務アカウントの承認済み EBS ボリュームを同じ基準で AWS Backup の日次バックアップ対象としたい。アカウントが業務 OU に追加されたときも、個別にバックアップ計画を作成する運用は避けたい。一方で、それぞれのアカウントに適用された設定を確認する必要がある。どの構成が適切か。",
       "options": [
         "業務 OU の SCP で実行 API を許可し、毎日のジョブを自動生成する。",
-        "OUのバックアップポリシーに既存の役割と保管庫を指定し、有効ポリシーを確認する。",
+        "OU のバックアップポリシーで対象 EBS をタグ条件で選び、ロール・ボールトを用意して有効ポリシーを確認する。",
         "業務 OU にタグポリシーを付け、タグ名で保管庫と時刻を設定する。",
         "管理アカウントだけでバックアッププランを作り、メンバーのタグを付ければ新規アカウントに自動継承すると見なす。"
       ],
@@ -3811,7 +3816,7 @@
         "stem": "An AWS Organizations organization wants the same AWS Backup daily backup standard for approved EBS volumes across workload accounts. Avoid creating separate plans manually when an account joins the workload OU. The team also needs to verify settings applied to each account. Which design is appropriate?",
         "options": [
           "Authorize the backup API in a workload OU SCP to generate daily jobs.",
-          "Use the OU backup policy with provisioned roles and vaults; verify the effective policy.",
+          "Use an OU backup policy with tag selection for eligible EBS volumes, prepared roles and vaults, and effective-policy verification.",
           "Attach an OU tag policy and encode backup vaults and schedules in tags.",
           "Create a backup plan only in the management account and assume member-account tags cause it to be inherited."
         ],
