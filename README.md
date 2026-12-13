@@ -23,3 +23,7 @@ Settings → Pages → Build and deployment → Deploy from a branch → main /d
 [参考サイトと利用方針](REFERENCES.md)。フラッシュカードは端末内に習熟度と次回復習日を保存する。
 
 サービス別逆引き：初期要点一覧と各日で監査した詳細、関連一問一答。AWS構成図は公式アイコンを使用する。
+
+## v2 独立執筆計画
+
+日別講義30、日英6問×30、暗記552枚、サービス別68計画、独立模試2×75問。詳細は plan/README.md と plan/tasks.json。初期サンプル以外は未完成。

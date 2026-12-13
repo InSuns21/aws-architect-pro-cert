@@ -1,49 +1,75 @@
-import json, pathlib, re
+import json, pathlib, re, collections
 root=pathlib.Path(__file__).resolve().parents[1]
 docs=root/'docs'
-days=json.loads((docs/'manifest.json').read_text())
+load=lambda p: json.loads(p.read_text())
+days=load(docs/'manifest.json')
+services=load(docs/'services.json')
+tasks=load(root/'plan/tasks.json')
 assert [d['id'] for d in days]==[f'{i:02}' for i in range(1,31)]
-services=json.loads((docs/'services.json').read_text())
 assert len({s['id'] for s in services})==len(services)
-assert all(s['day'] in {d['id'] for d in days} for s in services)
-all_ids=set()
-flash_ids=set()
+assert len({t['id'] for t in tasks})==len(tasks)
+assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
-    i=d['id']
-    locations=[root/p/f'DAY-{i}.md' for p in ('plan','plan_progress','plan_done')]
-    assert sum(p.exists() for p in locations)==1, i
-    f=docs/'content'/f'{i}.json'
-    if not f.exists():
-        assert not locations[2].exists(), i
+    for prefix in ('DAY','QUIZ','FLASH'):
+        assert f"{prefix}-{d['id']}" in {t['id'] for t in tasks}
+def sources(items):
+    assert items
+    for s in items:
+        assert s['title'] and s['url'].startswith('https://') and re.fullmatch(r'\d{4}-\d{2}-\d{2}',s['checked'])
+def strings(items,minimum=1):
+    assert len(items)>=minimum and all(isinstance(x,str) and x.strip() for x in items)
+def diagrams(items,prefix):
+    for fig in items:
+        assert fig['src'].startswith(prefix) and (docs/fig['src']).is_file() and fig['alt'] and fig['caption']
+qid=set(); fid=set(); counts=collections.Counter()
+for t in tasks:
+    id=t['id']; kind=t['kind']
+    loc=[root/p/f'{id}.md' for p in ('plan','plan_progress','plan_done')]
+    assert sum(p.exists() for p in loc)==1,id
+    if not t['asset']: continue
+    path=root/t['asset']
+    if not path.exists():
+        assert not loc[2].exists(),id
         continue
-    x=json.loads(f.read_text())
-    assert x['id']==i and x['status'] in ('sample','complete')
-    assert (x['status']=='complete')==locations[2].exists(), i
-    for k in ('summary','sections','diagrams','questions','sources'): assert k in x
-    if x['status']=='complete':
-        target=int(re.search(r'\d+',d['target']).group())
-        assert len(x['questions'])>=target and x['sections'] and x['sources'], i
-    if x['status']=='complete':
-        required={s['id'] for s in services if s['day']==i}
-        notes=x.get('services',[])
-        assert required <= {s['id'] for s in notes}, i
-        for s in notes: assert s['detail'] and s['sources']
-    cards=x.get('flashcards',[])
-    if x['status']=='complete' and (2<=int(i)<=14 or 16<=int(i)<=26): assert len(cards)>=20, i
-    for c in cards:
-        assert c['id'].startswith(i+'-F') and c['id'] not in flash_ids
-        flash_ids.add(c['id'])
-        assert all(c[k] for k in ('prompt','answer','distinction','task','sources'))
-        for s in c['sources']: assert s['url'].startswith('https://') and re.fullmatch(r'\d{4}-\d{2}-\d{2}',s['checked'])
-    for fig in x['diagrams']:
-        assert fig['src'].startswith(f'diagrams/{i}/') and (docs/fig['src']).is_file()
-        assert fig['alt'] and fig['caption']
-    for q in x['questions']:
-        assert q['id'].startswith(i+'-') and q['id'] not in all_ids
-        all_ids.add(q['id'])
-        n=len(q['options']); c=q['correct']
-        assert c and len(set(c))==len(c) and all(type(j)==int and 0<=j<n for j in c)
-        assert n>= (4 if len(c)==1 else 5) and len(q['rationales'])==n
-        assert q['stem'] and q['task'] and q['sources'] and all(q['rationales'])
-        for s in q['sources']: assert s['url'].startswith('https://') and re.fullmatch(r'\d{4}-\d{2}-\d{2}',s['checked'])
-print(f'Validated {len(days)} day plans and {len(all_ids)} questions and {len(flash_ids)} flashcards')
+    x=load(path);complete=x['status']=='complete'
+    assert x['status'] in ('sample','complete') and complete==loc[2].exists(),id
+    expected=id.removeprefix('SERVICE-') if kind=='service' else id[-1] if kind=='mock' else t['day']
+    assert x['id']==expected,id
+    if kind=='lesson':
+        assert x['summary']; sources(x['sources'])
+        diagrams(x['diagrams'],f"diagrams/{expected}/")
+        if complete:
+            assert len(x['sections'])>=6 and sum(bool(s.get('rows')) for s in x['sections'])>=2,id
+        for s in x['sections']: assert s['title'] and s['body']
+    elif kind in ('quiz','mock'):
+        qs=x['questions']
+        if complete: assert len(qs)==t['count'],id
+        multi=0; domain=collections.Counter()
+        for q in qs:
+            assert q['id'].startswith(expected+'-') and q['id'] not in qid
+            qid.add(q['id']);counts[kind]+=1
+            n=len(q['options']);c=q['correct']
+            assert c and len(set(c))==len(c) and all(type(j)==int and 0<=j<n for j in c)
+            assert (n==4 if len(c)==1 else n>=5) and len(c)<n
+            multi+=len(c)>1
+            strings(q['options'],n);strings(q['rationales'],n);assert len(q['rationales'])==n and q['stem']
+            en=q['en'];assert en['stem'] and len(en['options'])==n and len(en['rationales'])==n
+            strings(en['options'],n);strings(en['rationales'],n)
+            assert re.fullmatch(r'[1-5]\.[1-5]',q['task']);domain[q['task'][0]]+=1;sources(q['sources'])
+        if complete and kind=='quiz': assert multi==2,id
+        if complete and kind=='mock': assert domain=={'1':19,'2':19,'3':11,'4':11,'5':15},id
+    elif kind=='flash':
+        if complete: assert len(x['flashcards'])>=t['count'],id
+        for c in x['flashcards']:
+            assert c['id'].startswith(expected+'-F') and c['id'] not in fid
+            fid.add(c['id']);counts[kind]+=1
+            assert all(c[k] for k in ('prompt','answer','distinction','task'))
+            assert re.fullmatch(r'[1-5]\.[1-5]',c['task'])
+            assert set(c.get('serviceIds',[]))<={s['id'] for s in services}
+            sources(c['sources'])
+    elif kind=='service':
+        assert x['overview'];sources(x['sources'])
+        for k,n in [('understanding',2),('memorization',6),('comparisons',2),('cases',2),('pitfalls',3)]: strings(x[k],n if complete else 1)
+        diagrams(x.get('diagrams',[]),f'diagrams/services/{expected}/')
+        counts[kind]+=1
+print(f'Validated {len(tasks)} task plans; {dict(counts)}')
