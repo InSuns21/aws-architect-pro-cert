@@ -1,0 +1,389 @@
+{
+  "id": "13",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "13-F01",
+      "prompt": "データを東京リージョン内に置く方針がある。機器や施設の障害に備え、東京の別々のAZ（障害を分離した区画）へ複製する場合、リージョンをまたぐ構成になるか。",
+      "answer": "ならない。AZは同じリージョン内で物理的に分離された区画。",
+      "distinction": "複数AZへの配置はリージョン全体の停止対策とは別。別リージョンへ複製する場合は配置方針を別に確認する。",
+      "task": "2.4",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "AWS のアベイラビリティーゾーン",
+          "url": "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F02",
+      "prompt": "保存する場所を国内に限定した文書を東京のS3に置いた。CloudFrontのキャッシュ（配信先の近くに保存するコピー）を使っても、S3が東京ならコピーもすべて東京に残るか。",
+      "answer": "そうとは限らない。CloudFrontは地理的に分散した配信拠点にファイルのコピーを保存する。",
+      "distinction": "保管元のリージョンと、利用者への配信の過程でデータを保存する場所は別に確認する。",
+      "task": "2.4",
+      "serviceIds": [
+        "S09",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudFront のエッジへの配信と保存",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F03",
+      "prompt": "DynamoDBグローバルテーブルを東京と海外のリージョンに用意した。アプリからの書き込みを東京だけにしておけば、データの保存も東京だけになるか。",
+      "answer": "ならない。東京で書き込んだ内容は、設定した海外側の複製テーブルにも伝わる。",
+      "distinction": "アプリがどこへ要求を送るかと、データベースがどこに複製を作るかは別。",
+      "task": "2.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB グローバルテーブルの設計",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-global-table-design.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F04",
+      "prompt": "SCP（組織内のメンバーに適用する権限の上限）を aws:RequestedRegion で絞った。許可リージョンのS3に対して行う操作が、許可外リージョンへ複製する設定を作ることまで防げるか。",
+      "answer": "この条件だけでは防げない。aws:RequestedRegion が見るのは呼び出し先。操作の影響が及ぶリージョンをすべて表すわけではない。",
+      "distinction": "複製先の制約は、複製の設定や権限などでも別に制御する。",
+      "task": "2.4",
+      "serviceIds": [
+        "S42",
+        "S52",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "IAM のグローバル条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F05",
+      "prompt": "東京以外を拒否するリージョン制限のSCP（組織による権限の上限）を設計する。単一のグローバル接続先を使うIAMなどが誤って拒否されないよう、Deny文で対象外のAPIを何で指定するか。",
+      "answer": "NotAction。リージョン制限のDeny文から、必要なグローバルサービスの操作だけを外す。",
+      "distinction": "NotActionで外しても、操作権限が追加されるわけではない。他の制約とIAMの許可は引き続き必要。",
+      "task": "2.4",
+      "serviceIds": [
+        "S42",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "呼び出しリージョンを制限する IAM ポリシー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F06",
+      "prompt": "Control Towerの統制対象リージョンから、利用したくないリージョンを外した。リージョン拒否のコントロール（統制規則）や別の禁止設定はない。そのリージョンへのEC2配置は自動で止まるか。",
+      "answer": "止まらない。統制対象外であることと、利用を拒否することは別。",
+      "distinction": "配置を止めるには、リージョン拒否のコントロールなどを別途設定する。",
+      "task": "2.4",
+      "serviceIds": [
+        "S53",
+        "S13",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "Control Tower でのリージョン統制",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/region-how.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F07",
+      "prompt": "S3の監査で、機密ファイルを GetObject で取得した主体をCloudTrailに記録したい。証跡で管理イベントだけを記録していれば足りるか。",
+      "answer": "足りない。対象のS3バケットやオブジェクトに対する読み取りのデータイベントを記録する。",
+      "distinction": "CreateBucketなどの管理操作と、保管したオブジェクトを読む操作は分類が異なる。",
+      "task": "2.4",
+      "serviceIds": [
+        "S55",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudTrail の S3 データイベント",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-s3-data-events-governance.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F08",
+      "prompt": "CloudTrailのログファイル整合性検証を有効にした。ログについてS3へ検証用のファイルが配信されたら、検証そのものもすでに実行されたとみなせるか。",
+      "answer": "みなせない。設定により署名付きのダイジェスト（検証用の摘要）は配信されるが、比較・検証処理は利用者が実行する。",
+      "distinction": "ファイルの改変を検出する仕組みであり、削除や書き換えを物理的に阻止する保持機能ではない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S55",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "CloudTrail ログファイルの整合性検証",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F09",
+      "prompt": "CloudWatch Logsのアカウント単位の保持ポリシーが、対象ロググループに適用されている。ロググループだけに別の保持期間を書いたら、その期間でログが期限切れになるか。",
+      "answer": "ならない。アカウント単位の保持ポリシーが適用されている間は、そちらが有効。",
+      "distinction": "グループへの設定を保存できても、アカウント側のルールが外れるまでは期限の判定に使われない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S57"
+      ],
+      "sources": [
+        {
+          "title": "CloudWatch Logs ロググループと保持期間",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs の保持設定とアカウントポリシー",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutRetentionPolicy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F10",
+      "prompt": "AWS Audit Managerで、CloudTrailのAPI操作が証拠として自動収集された。収集できたことだけで、その業務ルールに準拠していると自動判定できるか。",
+      "answer": "できない。CloudTrail等の操作記録だけでは準拠を自動判定できず、人による確認や追加証拠が必要な場合がある。",
+      "distinction": "証拠を集めることと、証拠を評価して要件を満たすか判定することは別。",
+      "task": "2.4",
+      "serviceIds": [
+        "S55"
+      ],
+      "sources": [
+        {
+          "title": "Audit Manager の証拠の収集",
+          "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/how-evidence-is-collected.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F11",
+      "prompt": "監査担当から、AWS自体の統制を対象とする第三者のSOC報告書を入手してほしいと言われた。自社の操作ログではなくこの報告書はどこから取得するか。",
+      "answer": "AWS Artifactの報告書機能。AWSが提供する監査・コンプライアンス報告書を取得できる。",
+      "distinction": "この報告書だけでは、自社がIAMやバケットを正しく設定していることは証明できない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S104"
+      ],
+      "sources": [
+        {
+          "title": "AWS Artifact の報告書と契約",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS の責任共有モデル",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F12",
+      "prompt": "組織単位で受諾できるAWS Artifactの契約を、すべてのメンバーアカウントに適用する。各アカウントで受諾する代わりに、どのアカウントで組織を対象に受諾するか。",
+      "answer": "AWS Organizationsの管理アカウント。AWS Artifactで組織アカウント向けの契約を受諾する。",
+      "distinction": "アカウント個別の契約受諾や、AWSの監査報告書をダウンロードする操作とは別。",
+      "task": "2.4",
+      "serviceIds": [
+        "S104",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "Artifact の組織単位の契約",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/accept-org-agreement.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F13",
+      "prompt": "自社アプリをAmazon EC2で動かす。EC2内で動くゲストOSに脆弱性修正を適用する責任は、AWSと利用者のどちらか。",
+      "answer": "利用者。ゲストOSと、その上に追加したアプリやパッケージを管理する。",
+      "distinction": "AWSは物理設備や仮想化基盤を管理する。クラウドに置くことだけでゲストOS管理まで移るわけではない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "AWS の責任共有モデル",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F14",
+      "prompt": "設計の脅威モデリング（守りたい対象に対する脅威を整理する作業）で、個人情報が別組織のサービスへ渡る箇所を洗い出したい。資源一覧だけでなく、何を図に書くか。",
+      "answer": "データの流れと、信頼の前提が変わる境界。誰がどこから、どの情報をどの方向へ送るかを記す。",
+      "distinction": "構成要素の一覧だけでは、機密データが境界を越える場所や通過時の制御が見えない。",
+      "task": "2.4",
+      "serviceIds": [],
+      "sources": [
+        {
+          "title": "脅威と対策を整理する脅威モデル",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp06.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F15",
+      "prompt": "自社のIAMロールが、組織外のアカウント所有のS3バケットへデータを送らないようにしたい。対応した要求で、操作対象の資源がどの組織に属するかを調べる条件キーは何か。",
+      "answer": "aws:ResourceOrgID。操作対象の資源を所有するアカウントが所属する組織を確認する。",
+      "distinction": "aws:PrincipalOrgID は呼び出す主体の所属組織であり、送信先の所有者を確認しない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S42",
+        "S52",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "IAM のグローバル条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM のデータ境界",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F16",
+      "prompt": "特定のVPCエンドポイント（AWSサービスへの私設接続口）からの要求だけを許すデータ境界を設計した。AWSサービスが元の利用者の権限で別サービスを呼ぶと、元の接続口の条件が使えない場合がある。代理呼び出しを識別する条件キーは何か。",
+      "answer": "aws:ViaAWSService。元の主体の権限でAWSサービスが代理呼び出しする要求を区別する。",
+      "distinction": "AWSサービス自身の身元で直接送る要求を見分ける aws:PrincipalIsAWSService とは別。例外を設ける場合は必要な呼び出しだけに絞る。",
+      "task": "2.4",
+      "serviceIds": [
+        "S42",
+        "S03"
+      ],
+      "sources": [
+        {
+          "title": "IAM のグローバル条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM のデータ境界",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F17",
+      "prompt": "Bedrockでリージョンをまたぐ推論を実行した。CloudTrailのイベントが記録された場所ではなく、実際に推論が行われたリージョンをどの項目で確認するか。",
+      "answer": "additionalEventData.inferenceRegion。処理されたリージョンを示す。",
+      "distinction": "CloudTrailの awsRegion はイベントの記録側のリージョンであり、推論先と一致するとは限らない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S39",
+        "S55"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock のリージョン間推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F18",
+      "prompt": "Bedrockのモデル呼び出しログで、入力・出力を保存するS3の保存先を設定する。中央監査用のS3が別アカウント・別リージョンにあるとき、そのバケットを直接指定できるか。",
+      "answer": "直接は指定できない。ログ保存のS3バケットはログ設定と同じAWSアカウント・リージョンに置く。",
+      "distinction": "推論の入力・出力も監査ログに含まれ得る。中央へ別途転送するなら、ログにもデータ配置の条件を適用する。",
+      "task": "2.4",
+      "serviceIds": [
+        "S39",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock のモデル呼び出しログ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F19",
+      "prompt": "AWS Backupのコピー先を、対応するバックアップについて承認済みの保管庫だけに絞りたい。コピー処理が指定したコピー先保管庫を条件で照合するには、何を使うか。",
+      "answer": "backup:CopyTargets。コピー元からの操作で指定された保管庫を条件とし、承認済みの宛先だけに制限できる。",
+      "distinction": "暗号化やVault Lockで保管庫を保護しても、コピー先のリージョンやアカウントが承認済みかは別の制御。",
+      "task": "2.4",
+      "serviceIds": [
+        "S65",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup の対応操作と条件キー",
+          "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_backup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup のコピー先を制限する設計",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "13-F20",
+      "prompt": "AWS BackupでEBSの暗号化スナップショットを、同じアカウントの承認済み別リージョンへ複製する。宛先の保管庫には顧客管理KMSキーを設定した。コピーは元のリージョンのキーで保護し続けるか。",
+      "answer": "いいえ。AWS Backupは、宛先の保管庫に設定された宛先リージョンの顧客管理キーでコピーを暗号化する。",
+      "distinction": "元のバックアップとは別の復旧点になる。コピー時には元キーの利用権限も必要で、宛先キーを設定するだけではコピーの許可にならない。",
+      "task": "2.4",
+      "serviceIds": [
+        "S65",
+        "S25",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "AWS Backup のアカウント間・リージョン間コピーの暗号化",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/encryption.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup のリージョン間コピー",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
