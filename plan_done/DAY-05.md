@@ -38,12 +38,12 @@
 
 ## 学習時間・完了条件
 - 要点20分、設計比較25分、QUIZ-05 6問15分＋解説20分、FLASH-05 10〜15分（模試日は追加180分）。講義に問題・カード・サービス詳細を混在させない。
-- [ ] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
-- [ ] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
-- [ ] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
+- [x] 6節の要件・代替・誤り例と公式出典（具体URL・確認日）を記述
+- [x] 図のAWS公式素材・通信経路、比較表、C03差分の技術監査
+- [x] JSON status complete、CI、表示確認、レビュー結果・未実施項目を記録して plan_done へ
 
-## 着手
-- Dot。講義JSONと図だけを編集し、QUIZ/FLASHは変更しない。
-
-### チェックポイント
-- 6節と公式SVGを用いた2図の初稿、公式23件、比較表を作成。QUIZ-05/FLASH-05と整合。レビュー、Chromium/CI前のためstatus sampleで保存。
+## 実施記録
+- 2026-12-13 15:06 JST、claim [#150](https://github.com/InSuns21/aws-architect-pro-cert/pull/150) が Validate 49074886363 成功後にマージ。講義・図・計画以外は変更しない。
+- SAP-C03公式1.2.1〜1.2.4を6節で追跡。基礎用語から、設計ケース、採否、別案、落とし穴に進む。比較表4件、用語・権限表も掲載。CloudCamp／Brains4Cloudの公開ページは比較と対策範囲の観点だけ参照し、技術根拠と原文は AWS 公式資料、例と図は独自。QUIZ-05の6問・FLASH-05の20枚と整合を照合した。
+- C03差分、Managed Knowledge Baseと顧客管理型のAPI差、OpenSearch Classicの冗長化、SageMaker AIの4推論方式、Bedrockの地域別推論とSCP、Agents Classic保守移行を公式資料で再読。S3／索引／モデルのデータの向きと、AgentCore／Lambdaの認可の別を2図で表現。公式SVG版とSHA-256は図のREADME。
+- Python構造検証とJS構文、Chromium 1280/360px（6節、2画像のデコードと図内文字境界、目次へのキーボード移動、S39/S41導線、既存QUIZの日英切替、横溢れなし）を確認。AWSアカウント内で試験構成のデプロイは未実施。完了PRのCIはChecks欄。
