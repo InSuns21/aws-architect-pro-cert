@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 完了記録（2026-12-13 JST）
+- 3サービス、7節、6表、2手順。V2の実行制御・成果物の権限、CodeBuildの試験とVPC、CodeDeployの3対象・監視/切戻し、ECSネイティブ方式と既存のCodeDeploy経路の違いを一次資料に照合。
+- 公式 AWS Architecture Icons 2026-07-31 AWS CodePipeline、AWS CodeBuild、AWS CodeDeploy SVGを未改変の埋込みで利用（https://aws.amazon.com/architecture/icons/ の利用条件）。線と枠は教材用。
+- Python全検証、app.js構文・差分検査、Chromium 1280px/360pxで7節、表、手順、図・TOC・関連リンク・カテゴリ往復を確認。両CI成功をマージ条件にする。
+- DAY24、FLASH24、QZ24との役割・承認・成果物制約・失敗の挙動に矛盾なし。AWS環境とデプロイは実作成していない。
+
