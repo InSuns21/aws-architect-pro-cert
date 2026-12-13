@@ -3406,7 +3406,7 @@
       "options": [
         "バックエンドで認証済み本人と固有のセッションIDの対応を保持し、所属を確認してから呼び出す。",
         "利用者が送る任意のセッションIDをそのまま利用し、署名を付けて呼び出す。",
-        "署名付き呼び出しに、バックエンドが確認した利用者IDをRuntimeの利用者IDヘッダーとして含める。",
+        "署名付き呼び出しに、初回作成時から毎回、確認済み利用者IDをRuntimeの利用者IDヘッダーとして含める。",
         "別セッションに対しても常に一つの利用者IDを固定で送り、バックエンドロールが共通であることを表す。",
         "署名だけを送る。Runtimeは同じロールの署名から自動で各ブラウザ利用者を識別する。"
       ],
@@ -3426,7 +3426,7 @@
         "options": [
           "Maintain the binding between each authenticated user and a unique session ID in the backend, and check it before invoking.",
           "Forward any session ID supplied by the user as-is in the signed call.",
-          "Include the user ID verified by the backend as the Runtime user ID header in the signed invocation.",
+          "Include the verified user ID as the Runtime user ID header in every signed invocation, starting with session creation.",
           "Send one constant user ID for every session, representing the common backend role.",
           "Send only the signature and rely on Runtime to infer each browser user from the shared signing role."
         ],
@@ -3537,6 +3537,110 @@
         {
           "title": "Direct ConnectとIPsecの方式の比較",
           "url": "https://docs.aws.amazon.com/wellarchitected/latest/hybrid-networking-lens/aws-direct-connect-and-ipsec-vpn.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-38",
+      "task": "2.5",
+      "stem": "自治体の文書分類にAmazon Bedrockを使う。特定のAWSリージョン内でのみ、モデル推論と安全性ポリシー評価の両方を実施する。地域内の別リージョンであっても、機微なプロンプトや生成結果を処理させられない。このリージョンには、要件を満たすローカルモデルとGuardrails機能がある。どの二つの設定を組み合わせるか。",
+      "options": [
+        "呼び出し先は指定リージョンで実行されるモデルに固定し、モデルのクロスリージョン推論プロファイルを使わない。",
+        "モデルは地理的範囲を限定した推論プロファイルに変更する。対象地域内なら別リージョンのモデルでもよいとみなす。",
+        "指定リージョンのAmazon Bedrock Guardrailsを使い、安全性ポリシー評価にクロスリージョン推論を有効化しない。",
+        "安全性ポリシー評価のクロスリージョン推論を有効にする。設定情報を指定リージョンに残すことで処理場所の条件も満たせるとみなす。",
+        "モデルIDと安全性ポリシーのIDは変えず、ログ保存先を指定リージョンへ固定するだけで処理場所も制限する。"
+      ],
+      "rationales": [
+        "モデルに渡すデータの処理先を別リージョンへ広げない。安全性の評価場所は別の設定なので、モデルと合わせて確認する。",
+        "地理的範囲が限定されても、指定リージョン一つに固定する設計ではない。",
+        "Guardrailsの評価にも独立したリージョン間推論の設定がある。処理を単独リージョンへ留めるには使わない。",
+        "設定自体の保存場所と、入力や生成結果が検査される場所は別。クロスリージョン評価では後者が別リージョンへ移り得る。",
+        "ログの保存地を制御しても、別機能で指定されたモデル推論やGuardrails評価の実行地は変わらない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A municipality uses Amazon Bedrock to classify documents. Both model inference and safety-policy evaluation must run in only one specified AWS Region. Sensitive prompts and generated output must not be processed even in a different Region within the same geography. A supported local model and the required guardrail features are available in the specified Region. Which two configurations meet the requirements?",
+        "options": [
+          "Invoke a model running in the specified Region without using a cross-Region inference profile for the model.",
+          "Select a geographic model inference profile. Treat any Region in the permitted geography as equivalent to the specified Region.",
+          "Use Amazon Bedrock Guardrails in the specified Region without enabling cross-Region inference for safety-policy evaluation.",
+          "Enable cross-Region guardrail evaluation. Rely on guardrail configuration remaining stored in the specified Region to enforce the processing location.",
+          "Keep existing model and guardrail IDs and rely on setting the log destination to the specified Region."
+        ],
+        "rationales": [
+          "This avoids expanding where model inputs are processed. The separate evaluation location for safety must be checked too.",
+          "Limiting the geography does not pin execution to one Region.",
+          "Guardrails have their own cross-Region evaluation settings. Do not enable them when processing must stay in one Region.",
+          "Configuration storage and processing of prompts and outputs are distinct. Evaluation can run elsewhere when cross-Region guardrails are enabled.",
+          "Log storage does not constrain model inference or guardrail evaluation locations configured separately."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Guardrailsのリージョン間評価とデータの処理場所",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "モデルの地理的クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-54",
+      "task": "4.1",
+      "stem": "販売会社はオンプレミスのSQL Serverから対応するAmazon RDS for SQL Serverへ業務DBを移す。同じデータベースのスキーマ、ストアドプロシージャ、トリガーをそのまま移したい。移行時は停止でき、ネイティブのフルバックアップファイルがある。サーバーホストへのOSアクセスを得ずに、AWSの管理機能で復元するにはどの2手順を行うか。",
+      "options": [
+        "RDSのSQLSERVER_BACKUP_RESTOREオプションを準備し、対象S3バケットを読めるIAMロールを関連付ける。",
+        "バックアップファイルをRDSホストのローカルファイルシステムへ転送し、OSシェルからSQL Serverを再起動する。",
+        "対象リージョンのS3へバックアップを置き、RDSが提供するネイティブ復元のストアドプロシージャから参照する。",
+        "AWS DMSの変更データキャプチャだけを起動し、既存のストアドプロシージャやトリガーも変更データとして転送されるとみなす。",
+        "オンプレミスのバックアップファイルをRDSスナップショットとして登録し、スナップショット復元を実行する。"
+      ],
+      "rationales": [
+        "ネイティブ復元用のオプションを有効にし、そのオプションがS3へアクセスできるロールを指定する。",
+        "RDSの基盤OSにアクセスしてファイルを置く方法は使えない。",
+        "ネイティブ復元機能は対応バージョンの `.bak` をS3から読み、バックアップに含まれるDBのコードも復元できる。完了状態を確認してから切り替える。",
+        "変更データキャプチャはネイティブバックアップ全体の復元ではない。変更データだけから既存のDBコードまで復元することはできない。",
+        "SQL ServerのネイティブバックアップはRDSのDBスナップショットと別形式で、そのまま登録できない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A retailer is migrating an on-premises SQL Server business database to a compatible Amazon RDS for SQL Server instance. Retain its schema, stored procedures, and triggers. Downtime is permitted and a native full backup file already exists. Which two steps restore it with AWS-managed features and without host operating-system access?",
+        "options": [
+          "Prepare the SQLSERVER_BACKUP_RESTORE option for RDS and associate an IAM role that can read the target S3 bucket.",
+          "Transfer the backup to the RDS host's local file system and restart SQL Server from the operating-system shell.",
+          "Place the backup in S3 in the target Region and reference it through the RDS native restore stored procedure.",
+          "Run only AWS DMS change data capture, assuming existing stored procedures and triggers will transfer as change records.",
+          "Register the on-premises backup file as an RDS snapshot and restore the snapshot."
+        ],
+        "rationales": [
+          "Enable the native backup and restore option and give it the role needed to access S3.",
+          "You cannot access the underlying RDS operating system to place a local file.",
+          "Native restore reads a supported .bak file from S3 and restores database code in the backup. Check task completion before cutover.",
+          "Change data capture is not native backup restore and does not reconstruct all existing database code from change records.",
+          "SQL Server native backups are a different format from RDS snapshots and cannot be registered as such."
+        ]
+      },
+      "sources": [
+        {
+          "title": "RDS for SQL Serverのネイティブバックアップと復元オプション",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.SQLServer.Options.BackupRestore.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS for SQL ServerのS3経由の移行",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/SQLServer.Procedural.Importing.html",
           "checked": "2026-12-13"
         }
       ]
