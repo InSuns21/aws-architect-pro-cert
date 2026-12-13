@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-13 JST）
+
+- EC2の責任、EBS/インスタンスストア・停止/終了、購入方式の費用とAZ容量、配置グループ、Spotの再試行、Capacity Blocks/Capacity Manager等をAWS一次資料21件で照合。7節6表2ケース。関連カード候補: Regional/Zonal RIとODCR、Spot、EBSとインスタンスストア（カードは変更しない）。
+- 図 multi-az-capacity.svg: AWS Architecture Icons 2026-07-31。AWS EC2、EC2 Auto Scaling、ALBの未加工SVG（SHA-256 `5a7a0cef7a9f44ccdd544564ce9076abec3024090be0d6454504c49d149ce9ec`、`5b29692d2607450f8b52bfd0d6d1912e30199d6b7a668487e5fe42355db4e43d`、`27bea44fffd83cc42ce68411e659761a114d41d6b89efc556afef969f96414aa`）。配布元・利用条件は docs/diagrams/README.md。
+- `python3 scripts/validate.py`・`node --check docs/app.js`・`git diff --check` 成功。実Chromium 1280/360で7節・6表・2手順、直接リンク、図の表示と位置、キーボード、カテゴリとLambdaの相互導線、横はみ出し・JS例外なし。AWS実機は未実施、公開Pagesはデプロイ後に確認。
+- claim #346。一般公開教材の扱いはREFERENCES.md、仕様はAWS公式のみ。本文・図は独自作成。
