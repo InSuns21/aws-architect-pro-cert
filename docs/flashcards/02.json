@@ -57,8 +57,8 @@
     {
       "id": "02-F04",
       "prompt": "注文の処理が繰り返し失敗する。一定の受信回数を超えるものを通常処理から隔離するには何を設定するか。",
-      "answer": "送信元キューのリドライブポリシーに、DLQと maxReceiveCount を指定する。",
-      "distinction": "可視性タイムアウトは一時的にメッセージを隠すだけで、失敗メッセージの隔離ルールではない。",
+      "answer": "送信元キューの再配送ポリシーに、隔離先のキュー（DLQ）と最大受信回数（maxReceiveCount）を指定する。",
+      "distinction": "DLQは何度も処理に失敗したメッセージを通常の処理から外す場所。可視性タイムアウトは受信したメッセージを一時的に隠すだけで、隔離しない。",
       "task": "1.1",
       "serviceIds": [
         "S20"
@@ -79,7 +79,7 @@
     {
       "id": "02-F05",
       "prompt": "特定のSNSトピックからだけ、購読先のSQSキューへメッセージを送信できるようにする。キュー側の許可に必要な絞り込みは何か。",
-      "answer": "キューポリシーでSNSに sqs:SendMessage を許可し、aws:SourceArn を対象トピックのARNに限定する。",
+      "answer": "キューポリシーでSNSに sqs:SendMessage を許可し、aws:SourceArn を対象トピックのARN（AWSリソースの識別子）に限定する。",
       "distinction": "SNSに購読設定を作るだけでなく、SQS側でも配送元を許可する。送信元トピック以外のSNS呼び出しまで広く許可しない。",
       "task": "1.1",
       "serviceIds": [
@@ -90,6 +90,11 @@
         {
           "title": "Amazon SNS：SQSをトピックにサブスクライブ",
           "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM：ARN（AWSリソースの識別子）",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html",
           "checked": "2026-12-13"
         }
       ]
@@ -169,9 +174,9 @@
     },
     {
       "id": "02-F10",
-      "prompt": "障害原因の修正後、大量のDLQメッセージを本来のキューに戻す。後続処理を再び過負荷にしないため、リドライブはどの速度で開始するか。",
-      "answer": "カスタム最大速度を低めに設定し、処理状況を見て上げる。",
-      "distinction": "修復したことと、滞留分を一度に処理できることは別。戻したイベントは通常処理の新規イベントと競合し得る。",
+      "prompt": "障害を修正した。処理失敗メッセージを隔離するDLQから、大量のメッセージを本来のキューへ戻したい。後続処理に負荷をかけすぎないため、リドライブ（隔離先からの再投入）をどの速度で始めるか。",
+      "answer": "最大速度を低めに設定し、処理状況を見て上げる。",
+      "distinction": "修復済みでも、たまった分を一気に処理できるとは限らない。戻した分は新しく届くメッセージと処理能力を取り合う。",
       "task": "1.1",
       "serviceIds": [
         "S20"
@@ -180,6 +185,11 @@
         {
           "title": "Amazon SQS：DLQリドライブの設定",
           "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon SQS：処理に失敗したメッセージの隔離",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
           "checked": "2026-12-13"
         }
       ]
@@ -248,9 +258,9 @@
     },
     {
       "id": "02-F14",
-      "prompt": "Kinesisで特定の大口顧客の書き込みに偏りが出ている。ExplicitHashKeyを指定しない場合、Kinesisがパーティションキーをハッシュして選ぶものは何か。",
-      "answer": "レコードの書き込み先シャード。",
-      "distinction": "同じキーの過度な集中はシャード数を増やすだけでは分散しない場合がある。順序を守る単位を変えてよいか確認してからキー設計を見直す。",
+      "prompt": "Kinesisでは、パーティションキー（関連レコードを振り分ける手がかり）を指定できる。割り当てを手動指定する ExplicitHashKey がない場合、Kinesisはこのキーをハッシュして何を決めるか。",
+      "answer": "書き込み先のシャード（データの読み書きを分担する区画）。",
+      "distinction": "同じキーに書き込みが集中すると、区画を増やすだけでは負荷が分散しないことがある。キーの変更で必要な順序が崩れないかも確認する。",
       "task": "1.1",
       "serviceIds": [
         "S32"
@@ -260,14 +270,19 @@
           "title": "Kinesis Data Streams：PutRecord",
           "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecord.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Kinesis Data Streams：シャードとパーティションキー",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "02-F15",
-      "prompt": "Kinesisの新規コンシューマーを作り、保持されている過去レコードをシャードの先頭から再処理したい。開始位置は何を使うか。",
+      "prompt": "Kinesisに新しい読み取り処理を追加し、シャード（読み書きを分担する区画）に今も残っている最古のレコードから読み直したい。開始位置は何を指定するか。",
       "answer": "TRIM_HORIZON。",
-      "distinction": "保持範囲内で最も古い位置から読む。新着を待つ LATEST や、既に保持期限を過ぎたレコードを復元する設定ではない。",
+      "distinction": "TRIM_HORIZONは保持範囲の先頭から読み、LATESTは新着から読む。どちらも保持期限を過ぎたレコードは復元しない。",
       "task": "1.1",
       "serviceIds": [
         "S32"
@@ -277,14 +292,19 @@
           "title": "Kinesis Data Streams：GetShardIterator",
           "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_GetShardIterator.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Kinesis Data Streams：シャードとパーティションキー",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "02-F16",
-      "prompt": "複数のKinesisコンシューマーが同じシャードの共有読み出し帯域を奪い合っている。コンシューマーごとに読み出し帯域を確保する機能は何か。",
-      "answer": "Enhanced Fan-Out。",
-      "distinction": "共有読み出しのコンシューマーを増やすだけでは競合は解消しない。拡張ファンアウトの追加料金と読み出し要件を比較する。",
+      "prompt": "Kinesisで複数の読み取り処理が同じシャード（読み書きを分担する区画）の読み取り容量を取り合っている。各処理に専用の読み取り容量を確保する機能は何か。",
+      "answer": "拡張ファンアウト（Enhanced Fan-Out）。",
+      "distinction": "通常の読み取り処理を増やすだけでは、同じ容量を使う。専用の容量にかかる追加料金と、必要な読み取り量を比較する。",
       "task": "1.1",
       "serviceIds": [
         "S32"
@@ -293,6 +313,11 @@
         {
           "title": "Amazon Kinesis：専用スループットの拡張ファンアウト",
           "url": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Kinesis Data Streams：シャードとパーティションキー",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
           "checked": "2026-12-13"
         }
       ]
@@ -318,8 +343,8 @@
     {
       "id": "02-F18",
       "prompt": "RDBの注文更新とイベント送信を別々に実行すると、片方だけ失敗して状態が食い違う。注文更新と同じDBトランザクションに何を書き込むか。",
-      "answer": "送るべきイベントをアウトボックス表に書き込む。",
-      "distinction": "確定したアウトボックスを後続処理が配送し、送信失敗を再試行できるようにする。再配送され得るので、受信側の冪等性は別に確保する。",
+      "answer": "配信待ちのイベントをアウトボックス表（未送信イベントをためるDB表）に書き込む。",
+      "distinction": "確定したイベントを後から送ることで、送信失敗時も再試行できる。受信側では冪等性、つまり同じイベントを再処理しても業務結果が変わらない性質を別に確保する。",
       "task": "1.1",
       "serviceIds": [
         "S28",
@@ -350,9 +375,9 @@
     },
     {
       "id": "02-F20",
-      "prompt": "LambdaがSQS FIFOのメッセージを処理し、部分バッチ応答を有効にしている。最初の失敗で処理を止めたとき、batchItemFailures に何を返すか。",
-      "answer": "失敗したメッセージと、まだ処理していないメッセージの両方のID。",
-      "distinction": "失敗分のみを返すと未処理分を成功扱いする。FIFOで順序を保つため、最初の失敗以降を処理せず報告する。",
+      "prompt": "LambdaがSQS FIFOのメッセージを順に処理している。部分バッチ応答（1件ごとの処理失敗を返す機能）を使い、最初の失敗で処理を止めた。batchItemFailuresに何のIDを返すか。",
+      "answer": "失敗したメッセージと、その後の未処理メッセージのID。",
+      "distinction": "失敗分だけを返すと、処理していない後続分も成功とみなされる。順序を維持するため、後続分は実行せず再処理の対象に残す。",
       "task": "1.1",
       "serviceIds": [
         "S15",
@@ -369,7 +394,7 @@
     {
       "id": "02-F21",
       "prompt": "リージョンAのEventBridgeルールに一致したイベントを、同じアカウントの対応リージョンBにあるバスへ送る。リージョンAのルールのターゲットには何を指定するか。",
-      "answer": "リージョンBにある受信イベントバスのARN。",
+      "answer": "リージョンBにある受信イベントバスのARN（AWSリソースの識別子）。",
       "distinction": "イベントパターンは何を転送するか、ターゲットARNはどこへ転送するかを決める。送信側バスのARNを指定してもリージョンBへ配送されない。",
       "task": "1.1",
       "skill": "1.1.5",
@@ -386,14 +411,19 @@
           "title": "Amazon EventBridge：AWSリージョン間のイベント配送",
           "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-region.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM：ARN（AWSリソースの識別子）",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "02-F22",
-      "prompt": "別リージョンのイベントバスをEventBridgeルールのターゲットに追加する。宛先のARNにevent-busv2が含まれる場合、そのまま指定できるか。",
+      "prompt": "別リージョンのイベントバスをEventBridgeルールの宛先にする。そのバスのARN（AWSリソースの識別子）にevent-busv2が含まれる場合、指定できるか。",
       "answer": "指定できない。event-busv2のCustom Event Busは別リージョンのターゲットとして拒否される。",
-      "distinction": "別リージョン宛てにはClassicのカスタムバスやデフォルトバスなど、対応する宛先を選ぶ。IAM許可だけでバス種別の制約は解消しない。",
+      "distinction": "宛先には、従来型のカスタムバス（Classic）やデフォルトバスなど、対応するバスを選ぶ。IAMで送信を許可しても、宛先の種類による制約は変わらない。",
       "task": "1.1",
       "skill": "1.1.5",
       "serviceIds": [
@@ -414,14 +444,19 @@
           "title": "Amazon EventBridge：Custom Event BusとClassic Event Bus",
           "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM：ARN（AWSリソースの識別子）",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html",
+          "checked": "2026-12-13"
         }
       ]
     },
     {
       "id": "02-F23",
       "prompt": "別アカウント・別リージョンの受信バスで、特定EventBridgeルールからの転送だけを許可したい。受信ポリシーでどの値を照合するか。",
-      "answer": "aws:SourceArnに転送元ルールのARNを指定する。",
-      "distinction": "events:eventBusInvocationは別リージョンへの転送ではfalseになる。同一リージョンのアカウント間ルール転送向けのtrue条件をそのまま流用しない。",
+      "answer": "aws:SourceArnに、転送元のルールのARN（AWSリソースの識別子）を指定する。",
+      "distinction": "events:eventBusInvocationは別リージョンへの転送ではfalseになる。同じリージョンの別アカウントに送るときのtrue条件を流用しない。",
       "task": "1.1",
       "skill": "1.1.5",
       "serviceIds": [
@@ -442,6 +477,11 @@
         {
           "title": "Amazon EventBridge：AWSリージョン間のイベント配送",
           "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-region.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS IAM：ARN（AWSリソースの識別子）",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html",
           "checked": "2026-12-13"
         }
       ]
