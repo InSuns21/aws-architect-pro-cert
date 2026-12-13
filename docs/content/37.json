@@ -38,6 +38,53 @@
             "クライアントを書き換えられるならAmazon SQSやSNSなどの管理型も比較。互換を優先する場合は、旧ブローカーのメッセージをどう処理し切るか、再送・順序をどう検証するかを決めてから接続先を変える。"
           ],
           "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "既存形式をどこでAWS側の形式に変換するか",
+          "rows": [
+            [
+              "入口・手段",
+              "適する制約",
+              "できることと境界"
+            ],
+            [
+              "API Gateway REST API：パラメータマッピング",
+              "既存HTTPクライアントのパス・クエリ・ヘッダーの差だけ吸収する",
+              "統合リクエストのパラメータを写すが本文は書き換えない。要求側は対応するプロキシ・非プロキシ統合で使用可能。応答側のパラメータマッピングは非プロキシ統合が必要。"
+            ],
+            [
+              "API Gateway REST API：非プロキシのマッピングテンプレート",
+              "既存HTTPの要求・応答の固定的な形式をアプリへ持ち込まない",
+              "コンテンツ型に応じたVTL（テンプレートの記述言語）で要求／応答本文を写す。入力側の基本検証は別設定。対応しないコンテンツ型を通すか拒否するか決める。"
+            ],
+            [
+              "API GatewayからLambdaで変換・検証",
+              "値の組み合わせ、参照データ、複数版の条件分けをテスト可能にする",
+              "RESTの基本検証（必須パラメータや対応モデル）の後にも、Lambdaで業務規則やエラー応答を扱える。Lambdaプロキシでは関数側が本文の変換と応答形式を管理する。"
+            ],
+            [
+              "Amazon MQの既存プロトコル＋Lambdaのイベントソース",
+              "既存ActiveMQ／RabbitMQクライアントの接続方式を維持する",
+              "Lambdaのイベントソースマッピングが対応キューを読み、関数が既存本文を検証・変換してAWS側に渡す。RESTの変換設定はMQプロトコルの受け口ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：物流のHTTP要求とMQ配送通知を同じ業務イベントにそろえる",
+          "items": [
+            "既存HTTPの項目名を固定的に写すだけならAPI Gateway RESTの非プロキシVTLを選ぶ。配送方法と指定時間帯の条件を照合する場合はLambdaに置き、受入・拒否のテストを維持する。HTTP APIの別機能を、このREST APIの機能に置き換えて考えない。",
+            "旧配送端末はAmazon MQの対応プロトコル・認証をそのまま使う。Lambdaが同一アカウントの対応するキューを読み、受け取った本文を検証し、共通の配送ID・イベント種別・時刻を含む形式へ写す。ブローカーへの接続、認証情報、実行権限も検証する。",
+            "変換済みイベントを次の処理先に確実に書いてから処理成功にする。MQのイベントソースは少なくとも1回で、関数エラー時にはバッチ全体が再試行され得る。配送IDなどで再実行を重複登録しないようにし、不正な形式を隔離する手順と再処理を定める。",
+            "HTTP側は不正な要求への即時応答、MQ側は受取後の確認・再試行が問題になる。旧側の送信受付と、AWS側で業務処理が完了したことを同じ確認応答とはみなさない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "プロトコル互換、データ変換、業務検証は別の要件",
+          "text": "名前を置換するだけなら入口で簡単に処理できます。業務ルールが複雑ならテスト可能なコードへ置き、旧ブローカーに対応できることと、変換後のイベントが重複なく業務に反映されたことを分けて検証します。"
         }
       ]
     },
@@ -290,6 +337,12 @@
       "alt": "Outpostsは顧客施設内、Local ZonesはAWSの都市側設備にある。いずれも親リージョンとの経路と依存機能を確認する。",
       "caption": "現地にAWS設備を置く要件と、都市で低遅延にする要件を区別する。",
       "section": 4
+    },
+    {
+      "src": "diagrams/37/hybrid-format-boundary.svg",
+      "alt": "既存HTTPクライアントからAPI Gateway RESTの入口へ要求を送る。単純な変換はREST側、業務検証が必要ならLambdaを選ぶ。既存MQクライアントはAmazon MQに送り、Lambdaのイベントソースでクラウド側の共通業務形式に変換する。",
+      "caption": "HTTP要求はAPI Gateway RESTへ、既存のMQ通信はAmazon MQへ。必要な変換や検証を行い、どちらもAWS側の業務形式にそろえます。",
+      "section": 1
     }
   ],
   "sources": [
@@ -412,6 +465,36 @@
       "title": "DMS CDC",
       "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "API Gateway REST API：要求・応答のデータ変換",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "API Gateway REST API：リクエスト検証",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "API Gateway REST API：Lambdaプロキシ統合",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "Lambda：Amazon MQイベントソース",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
+    },
+    {
+      "title": "Lambda：Amazon MQイベントソースの設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/process-mq-messages-with-lambda.html",
+      "checked": "2026-12-13",
+      "task": "1.3.3"
     }
   ]
 }
