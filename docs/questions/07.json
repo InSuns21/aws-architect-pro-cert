@@ -1,0 +1,348 @@
+{
+  "id": "07",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "07-01",
+      "stem": "倉庫会社は、買収先 VPC から自社の既存 TCP 在庫 API を呼びたい。両 VPC の IPv4 範囲は重複し、今は変更できない。在庫 API は Network Load Balancer（NLB、接続を処理先へ分ける装置）の背後で稼働中。買収先に他の自社サービスへのネットワーク経路は開かず、既存の NLB を使い続ける。最小の変更で満たす構成はどれか。",
+      "options": [
+        "VPC ピアリングで二つの VPC を直接つなぎ、API のサブネットだけへの経路を追加する。",
+        "既存 NLB を使う PrivateLink のエンドポイントサービスを作る。買収先に接続を許可し、買収先 VPC に接続口（インターフェイスエンドポイント）を作成する。",
+        "Transit Gateway に両 VPC を接続し、重複する範囲をそのまま相互に伝える。",
+        "既存 NLB を廃止し、VPC Lattice のサービスネットワークへアプリと両 VPC を移行する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "ピアリングは片方の IPv4 範囲が重なると作成できない。経路を絞るだけでは解決しない。",
+        "相手 VPC 全体への経路を交換せず、利用側 VPC の接続口から在庫 API だけに到達できる。重複する IPv4 範囲を変更しない。",
+        "Transit Gateway は重複した VPC 経路をそのまま相互に通す解決にならない。VPC 全体の経路交換も不要。",
+        "Lattice はサービス単位の接続を提供できるが、この案では既存の NLB を使い続ける条件に反し、変更も増える。"
+      ],
+      "en": {
+        "stem": "A warehouse company needs its acquired VPC to call an existing TCP inventory API. The VPCs have overlapping IPv4 ranges that cannot be renumbered now. The API is behind an existing Network Load Balancer (NLB). Keep that NLB and do not give the acquired VPC network reachability to other company services. Which design meets the requirements with the LEAST change?",
+        "options": [
+          "Create VPC peering and add routes only to the API subnets.",
+          "Create a PrivateLink endpoint service backed by the existing NLB. Authorize the acquired account and create an interface endpoint in its VPC.",
+          "Attach both VPCs to Transit Gateway and propagate the overlapping address ranges to each other unchanged.",
+          "Decommission the existing NLB and migrate the application and both VPCs to a VPC Lattice service network."
+        ],
+        "rationales": [
+          "Peering does not support overlapping IPv4 CIDRs. More specific routes do not remove that restriction.",
+          "Clients reach only the inventory service through an interface in their own VPC without exchanging VPC routes or renumbering overlapping IPv4 space.",
+          "Transit Gateway does not resolve overlapping VPC address ranges by unchanged propagation. VPC-level route exchange is also unnecessary.",
+          "Lattice can provide service-level connectivity, but this proposal violates the NLB retention requirement and increases migration scope."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "PrivateLink endpoint services",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC peering limitations",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit Gateway VPC attachments",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Hybrid overlap with PrivateLink",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/best-practices-api-gateway-private-apis-integration/rest-api.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-02",
+      "stem": "ゲーム会社は二つのリージョンにまたがる AWS Cloud WAN を運用する。本番 VPC と開発 VPC の間には経路を持たせたくない。ただし両環境は、両リージョンにある共通の監視サーバーと通信する。どちらのリージョンでも監視基盤を利用でき、共通の監視ネットワークは単純な経路中継器にはしない。VPC ごとの個別トンネルは追加しない。どの設計を選ぶか。",
+      "options": [
+        "本番・開発・監視を一つのセグメントに参加させ、名前だけで区別する。",
+        "監視を本番セグメントに入れ、本番の全経路を開発へ共有する。",
+        "本番・開発を別セグメントにし、監視への経路は作らない。",
+        "本番・開発・監視を三つのセグメント（経路のグループ）に分ける。監視の接続から学んだ経路は両環境と個別に共有し、戻り経路も確保する。本番と開発は直接共有しない。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "同じセグメントで経路を共有すれば、名前を分けるだけでは本番と開発を隔離できない。",
+        "開発に本番への経路が入り、監視だけを共用する条件に反する。",
+        "環境間の隔離はできるが、必要な監視通信も遮断される。",
+        "監視との共有は個別に設定でき、共有で得た経路を別の共有先へそのまま中継しない。監視側でも環境間を転送するルーターを置かない。"
+      ],
+      "en": {
+        "stem": "A gaming company operates AWS Cloud WAN across two Regions. Production and development VPCs must not have routes to each other. Both environments need to reach shared monitoring servers deployed in both Regions. Monitoring must be reachable in both Regions, and the monitoring network must not act as a generic transit router. Do not add per-VPC tunnels. Which design should it choose?",
+        "options": [
+          "Attach production, development, and monitoring to one segment and distinguish environments by name only.",
+          "Put monitoring in the production segment and share all production routes with development.",
+          "Use separate segments for production and development and add no monitoring routes.",
+          "Use three routing segments: production, development, and monitoring. Separately share monitoring attachment routes with each environment, including required return routes. Do not share directly between production and development."
+        ],
+        "rationales": [
+          "Names alone do not isolate production and development when routing is shared within the segment.",
+          "Development receives production routes instead of only routes for shared monitoring.",
+          "It isolates the environments but also prevents required monitoring traffic.",
+          "Attachment route sharing with monitoring can be configured separately. Routes learned through one share are not transitively shared through another. Do not add an environment-to-environment router in monitoring."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How Cloud WAN routing works",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cloud WAN segment actions",
+          "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network-actions-routes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-03",
+      "stem": "小売グループは買収した複数アカウントで、既存の IPv4 アドレス範囲（CIDR）の重複を一覧で把握したい。既存ネットワークは今すぐ変更できないが、今後は計画した範囲から新規 VPC に割り当てる。新規アプリは対応する経路で IPv6 を使い、移行中は IPv4 も残す。どの二つの対応が適切か。",
+      "options": [
+        "Amazon VPC IP Address Manager（IPAM）で各アカウントの既存範囲を、比較対象が同じ管理範囲に入るように監視する。新規 VPC には計画した IPAM プールから割り当てる。",
+        "既存の重複 VPC をすべて別の IPAM スコープへ分け、それだけで全社の重複を検出する。",
+        "既存 VPC を新しいプールへ登録し、IPAM が既存 IPv4 アドレスを自動的に付け直すのを待つ。",
+        "IPv6 を VPC へ追加した直後にすべての IPv4 を停止する。",
+        "必要な VPC とサブネットに IPv6 の範囲を追加し、対応する経路と通信許可を設定する。IPv4 と IPv6 を併用して、対象のアプリと相手側の到達性を順に確認する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "同じ範囲内の重複を検出し、新規の払い出しを管理できる。既存の重複を見つけても、IPAM が既存 VPC の番号を自動で振り替えるわけではない。",
+        "重複判定は同じスコープ内で行う。別スコープに分けると、その間の重複を同一の比較で見つけられない。",
+        "台帳で管理を始める操作と既存アドレスを変える作業は別。通信するアプリや経路も含めた移行が必要。",
+        "IPv4 の継続条件に反する。VPC に IPv6 を追加するだけでは全てのアプリや拠点の経路が IPv6 になるわけではない。",
+        "両方のアドレスを使う構成をデュアルスタックという。段階移行ができるが、これだけで重複した IPv4 経路が正しく通信できるようになるわけではない。"
+      ],
+      "en": {
+        "stem": "A retailer needs a central inventory of overlapping IPv4 address ranges (CIDRs) across acquired accounts. Existing networks cannot be renumbered immediately. Future VPCs must draw from planned pools. New applications should use IPv6 on supported paths while retaining IPv4 during migration. Which TWO actions are appropriate?",
+        "options": [
+          "Use Amazon VPC IP Address Manager (IPAM) to monitor the existing ranges across accounts in the same scope where overlap must be detected. Allocate future VPC CIDRs from planned IPAM pools.",
+          "Put every existing overlapping VPC in a different IPAM scope and rely on that alone to detect enterprise-wide overlaps.",
+          "Register existing VPCs in a new pool and wait for IPAM to replace their IPv4 addresses automatically.",
+          "Turn off all IPv4 as soon as the VPC has IPv6.",
+          "Add IPv6 CIDRs to the required VPCs and subnets, configure IPv6 routes and permissions, and verify app and peer reachability while keeping both IPv4 and IPv6."
+        ],
+        "rationales": [
+          "This detects overlaps within a scope and governs future allocations. It does not automatically renumber existing overlapping VPCs.",
+          "IPAM overlap checks operate within a scope. Separating the VPCs prevents that comparison across those scopes.",
+          "Managing addresses in IPAM is not renumbering. A migration must account for applications and routes.",
+          "This violates the IPv4 continuity requirement. Associating IPv6 with a VPC does not enable it throughout applications and remote paths.",
+          "Dual stack runs both address families and supports gradual migration. It does not make existing overlapping IPv4 routes usable."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Monitor IPAM allocation compliance",
+          "url": "https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Add IPv6 support for a VPC",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-migrate-ipv6-add.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-04",
+      "stem": "監査会社は Transit Gateway につながる複数 VPC 間の通信を、既存の検査用 VPC に集約したい。接続の状態を記憶して検査する必要があり、往路と復路を同じ検査経路に通す。自社でファイアウォール装置を運用せず、複数 AZ で検査する。既存の検査用 VPC を維持する構成はどれか。",
+      "options": [
+        "通信元 VPC の経路だけを検査用 VPC に向け、復路は Transit Gateway の近道へ流す。",
+        "Gateway Load Balancer だけを配置する。検査を行う処理先は作らない。",
+        "検査用 VPC の複数 AZ に AWS Network Firewall の接続口を配置する。Transit Gateway の検査 VPC 接続でアプライアンスモードを有効化し、両方向を同じ検査経路に通るよう経路表を組む。",
+        "各 VPC で送信側のセキュリティグループを設定し、中央では検査しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "検査経路が片方向に偏り、状態を使う検査で往路と復路を対応付けられない。",
+        "負荷分散装置は検査装置へ通信を渡す役割を持つが、それ自身はファイアウォール規則で検査しない。",
+        "AWS がファイアウォールを管理する。アプライアンスモードは一つの通信の検査 VPC 側の AZ 選択を維持する。これだけでは経路は作られないので、経路表も検査口を経由するよう設定する。",
+        "基本的な通信許可は設定できるが、中央のファイアウォールに両方向を通す検査要件は満たさない。"
+      ],
+      "en": {
+        "stem": "An audit firm centralizes inspection of traffic between VPCs attached to Transit Gateway in its existing inspection VPC. Inspection must be stateful and see both directions of each flow. Do not manage firewall appliances, and inspect across multiple AZs. Which design keeps the existing inspection VPC?",
+        "options": [
+          "Send only forward traffic through the inspection VPC and let return traffic take a direct Transit Gateway route.",
+          "Deploy only Gateway Load Balancer without any inspection targets.",
+          "Deploy AWS Network Firewall endpoints in multiple AZs of the inspection VPC. Enable appliance mode on its Transit Gateway attachment and set both directions' route tables for symmetric inspection.",
+          "Use outbound security groups in each VPC and do not inspect centrally."
+        ],
+        "rationales": [
+          "Asymmetric inspection prevents a stateful appliance from matching both directions of a flow.",
+          "The load balancer sends traffic to inspection appliances; it does not apply firewall rules itself.",
+          "AWS manages the firewall. Appliance mode keeps attachment AZ selection consistent over the flow lifetime. It does not create the routes, so explicitly route both directions through inspection.",
+          "This can control basic connectivity but does not implement centralized firewall inspection of both flow directions."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall multi-AZ transit gateway setup",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-tgw-multi-az.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall troubleshooting and routing symmetry",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/troubleshooting-general-issues.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-05",
+      "stem": "交通情報会社は TCP のデータ配信を二つのリージョンの NLB で提供する。一部の顧客は接続先 IP をファイアウォールの許可リストに登録しており、運用中の IP 変更はできない。一方のリージョンが停止したとき、顧客側の DNS キャッシュが切れるのを待たず、再接続を正常なリージョンへ届けたい。既存 NLB を維持する構成はどれか。",
+      "options": [
+        "AWS Global Accelerator の標準アクセラレーターを使い、各リージョンの NLB を接続先として登録する。顧客は最初にアクセラレーターの固定 IP を許可リストに登録する。",
+        "Route 53 のフェイルオーバーレコードで切り替え、DNS のキャッシュ有効時間を短くする。",
+        "両リージョンの NLB に EC2 の同じ Elastic IP を同時に割り当てる。",
+        "CloudFront の HTTP オリジングループで既存 TCP サービスをそのまま公開する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "利用者が接続する IP と選択されるリージョンを分離できる。正常な接続先への新規接続を切り替える仕組みであり、切れた TCP 接続自体を別リージョンへ移すわけではない。",
+        "新しい DNS 応答は正常側を示せるが、キャッシュが残る間の切替には依存できない。リージョンをまたいで同じ宛先 IP を保つ仕組みでもない。",
+        "Elastic IP はリージョンに属し、同じアドレスを二つのリージョンにまたがって同時に付ける設計ではない。",
+        "CloudFront の HTTP オリジン切替は、一般の TCP 配信接続をそのまま扱う機能ではない。"
+      ],
+      "en": {
+        "stem": "A traffic information company delivers TCP data from NLBs in two Regions. Some customers allowlist destination IP addresses and cannot change them during operations. If one Region fails, new connections after reconnect must reach a healthy Region without waiting for customer DNS cache expiry. Which design keeps the existing NLBs?",
+        "options": [
+          "Use a standard AWS Global Accelerator with each Regional NLB as an endpoint. Have customers allowlist the accelerator's static IPs during initial setup.",
+          "Use Route 53 failover records with a short DNS TTL.",
+          "Assign the same Elastic IP addresses to both Regional NLBs at the same time.",
+          "Expose the unchanged arbitrary TCP service through a CloudFront HTTP origin group."
+        ],
+        "rationales": [
+          "The client-facing IPs are independent of the chosen Region. New connections can be routed to healthy endpoints; an interrupted TCP session is not migrated.",
+          "New DNS responses can identify healthy endpoints, but the change still depends on cached DNS expiring and does not maintain the same destination IPs across Regions.",
+          "Elastic IPs are Regional and cannot be assigned simultaneously across two Regions.",
+          "CloudFront HTTP origin failover is not proxying arbitrary TCP streams."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator standard accelerators",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator endpoints",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator request routing",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/ga-request-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-06",
+      "stem": "会員サイトは公開用の Application Load Balancer（ALB）で HTTPS を受ける。Web の攻撃パターンを入口で検査し、異常に多い要求も抑えたい。内部の処理サーバーが読む S3 バケットは非公開で、承認した VPC の特定の接続口を経由した操作だけを許可する。ほかのアクセス経路では、IAM 上の読み取り許可があっても拒否する。必要な二つの対策はどれか。",
+      "options": [
+        "S3 接続用の VPC エンドポイントに AWS WAF の Web ACL を関連付け、ALB は変更しない。",
+        "公開 ALB に AWS WAF の Web ACL（ウェブ要求を検査するルールの集合）を関連付け、管理ルールと頻度ベースの制限を設定する。",
+        "S3 のエンドポイントポリシーだけを制限し、バケットポリシーには経路の条件を置かない。",
+        "処理サブネットの経路表に S3 ゲートウェイエンドポイントを関連付ける。バケットポリシーで指定した接続口の ID（aws:SourceVpce）を持たない対象操作を明示的に拒否する。",
+        "ALB と S3 の通信許可をセキュリティグループだけで設定し、要求内容を検査しない。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "S3 の接続口は WAF の関連付け先ではなく、公開 ALB に届く HTTP 要求の検査も行わない。",
+        "WAF は公開 Web 要求を ALB で検査できる。S3 の VPC 接続元の制約は別の仕組みで行う。",
+        "エンドポイントを使う要求は制限できるが、その口を使わない要求にエンドポイントポリシーは適用されない。",
+        "正しい接続口をアプリが使い、経由しなかった操作にはバケット側の明示的拒否が働く。AWS コンソール等もその接続口を通らなければ拒否される点に注意する。",
+        "セキュリティグループはネットワーク通信の許可を扱い、Web 要求のルール検査や S3 バケットの経由条件は設定しない。"
+      ],
+      "en": {
+        "stem": "A member site receives public HTTPS requests at an Application Load Balancer (ALB). Inspect web attack patterns and limit excessive requests at the entry point. Keep an internal processing bucket private and permit operations only through a designated endpoint in an approved VPC. Reject operations on other paths even when IAM allows reads. Which TWO measures meet the requirements?",
+        "options": [
+          "Associate an AWS WAF web ACL with the S3 VPC endpoint and make no ALB change.",
+          "Associate an AWS WAF web ACL (a set of web inspection rules) with the public ALB and configure managed rules and rate-based limits.",
+          "Restrict only the S3 endpoint policy; add no path condition in the bucket policy.",
+          "Associate an S3 gateway endpoint with the processing subnet route tables. Explicitly deny the relevant bucket actions if aws:SourceVpce does not identify the approved endpoint.",
+          "Use only security groups for the ALB and S3 access, with no request inspection."
+        ],
+        "rationales": [
+          "An S3 VPC endpoint is not a WAF association target and does not inspect public HTTP requests arriving at the ALB.",
+          "WAF can inspect public web requests at the ALB. A separate control must constrain the S3 network path.",
+          "The endpoint policy limits calls through that endpoint, not calls that bypass it.",
+          "The app uses the approved path, and explicit bucket denial blocks requests from other paths. Console operations are also denied if they do not arrive through that endpoint.",
+          "Security groups control network connectivity, not web request inspection or an S3 bucket's endpoint-origin condition."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Resources protected by AWS WAF",
+          "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS WAF rate-based rules",
+          "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 gateway endpoint access controls",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
