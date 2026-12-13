@@ -37,6 +37,8 @@ for s in coverage['skills']:
         mapped=by_id.get(s[k],{})
         assert mapped.get('kind')==typ and mapped.get('day')==s['day'], (s['id'],k,'invalid mapping')
 for t in tasks:
+    if t['kind']=='quiz':
+        assert type(t.get('count')) is int and t['count']>=6, (t['id'],'quiz count must be at least six')
     if t['kind']=='revision':
         old=by_id.get(t['target'],{})
         assert old.get('kind') in {'lesson','quiz','flash','service'} and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
@@ -106,7 +108,8 @@ for t in tasks:
             en=q['en'];assert en['stem'] and len(en['options'])==n and len(en['rationales'])==n
             strings(en['options'],n);strings(en['rationales'],n)
             assert q['task'] in task_ids, (q['id'],'invalid official task');domain[q['task'][0]]+=1;sources(q['sources'])
-        if complete and kind=='quiz': assert multi==2,id
+        if complete and kind=='quiz':
+            assert multi>=2 and len(qs)-multi>=4, (id,'at least four single-answer and two multiple-response questions')
         if (complete or public_review) and kind=='mock': assert domain=={'1':19,'2':19,'3':11,'4':11,'5':15},id
         if public_review: assert multi==25 and all(len(q['correct'])<=2 for q in qs),id
     elif kind=='flash':
