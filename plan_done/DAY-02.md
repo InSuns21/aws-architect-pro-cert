@@ -44,6 +44,8 @@
 
 ## 完了監査
 
+- 実装PR：[DAY-02 #19](https://github.com/InSuns21/aws-architect-pro-cert/pull/19)。
+
 - 2026-12-13 12:56 JST 着手。claim [#14](https://github.com/InSuns21/aws-architect-pro-cert/pull/14) は Validate 49064055170 成功後にマージ。
 - 6節・比較表6件・構成図2枚。SAP-C03スキル1.1.1との対応を再確認。配送と処理の重複、FIFOの順序範囲、DLQと再試行、EventBridgeの両側の許可、Kinesis保有区間、Lambda部分失敗・外部副作用を公式資料と照合して全節を再読。一般公開教材は分野別学習構成のみ参考にし、説明・問題は転載なし。
 - Day 02 fanout図はINFRA-ICONS #8で監査済みの版をそのまま使用。追加のEventBridge図はAWS Architecture Icons公式2026-07-31版の64px SVGを無改変で埋め込み、アカウント境界とイベントの方向を表示。
