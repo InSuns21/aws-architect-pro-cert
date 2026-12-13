@@ -1,0 +1,410 @@
+{
+  "id": "12",
+  "status": "complete",
+  "summary": "組織にまとめたアカウントの権限、基盤の初期設定、資源共有、ログ、脅威検知を別々に設計する。誰を止め、何を守り、誰が検出後に対処するかを業務例で確認する。",
+  "sections": [
+    {
+      "title": "1. Organizations：誰を止めるか、何を守るか（2.3.1・2.3.4）",
+      "body": "例：本番アカウントで運用担当の操作を制限し、誤ったバケットポリシーで別組織へ公開されることも防ぎたい。操作する側と、操作される側の両方に境界を置く。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "組織単位（OU）",
+              "同じルールを適用したいアカウントのグループ。本番と検証を分ける。OUの親をたどると組織の最上位（ルート）に着く。"
+            ],
+            [
+              "管理アカウント",
+              "組織の最上位の管理を行う特別なアカウント。業務システムを置かない。"
+            ],
+            [
+              "プリンシパル",
+              "アクセス要求を行う主体。例：IAMロールを使う運用担当者。"
+            ],
+            [
+              "SCP／RCP",
+              "SCP（サービスコントロールポリシー）はメンバー側の主体の権限上限、RCP（リソースコントロールポリシー）は対象メンバーの対応リソースの権限上限。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "導入と確認",
+          "items": [
+            "操作する部署を制約するならその主体の属するOUにSCP。対応リソースを別組織の主体から守るなら、所有側OUのRCPでアクセスを絞る。後者を相手側SCPに頼ってはいけない。",
+            "規則は権限を付与しない。適用対象の経路で拒否された操作はIAMの許可で復活しない。SCPの許可リスト方式では組織ルートからアカウントまで各段階に必要な許可を残す。",
+            "先に検証OUで想定するアクセスと拒否するアクセスを両方試す。AWSサービスによる正当な配送、サービスが使うロール、復旧操作も試してから本番に広げる。RCP非対応リソースは個別のリソースポリシー等で守る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "管理アカウントやサービスに対する例外",
+          "text": "SCPは管理アカウントの主体に適用されない。RCPは管理アカウントのリソースに適用されない。サービスリンクロール（AWSサービス専用のIAMロール）をSCP/RCPで縛れるとは考えない。RCPを有効にすると RCPFullAWSAccess が自動で付くが、アクセス権の付与ではない。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SCP",
+          "自組織のメンバー主体を制限",
+          "管理アカウント主体やサービスリンクロールは対象外",
+          "検証OUから導入し権限上限を確認",
+          "外部主体に対して自組織の資源を守ることだけが目的"
+        ],
+        [
+          "RCP",
+          "自組織内の対応資源への操作を制限",
+          "対応サービス、サービスリンクロールなど例外を確認",
+          "所有側のOUで検証しAWSサービス連携を試す",
+          "対応しない資源を同じ方法で制御したい"
+        ]
+      ]
+    },
+    {
+      "title": "2. Control Tower：標準設定を新規・既存の両方に適用（2.3.1）",
+      "body": "例：買収で加わった既存アカウントを残したまま、今後作るアカウントも同じ初期設定で管理したい。新しいOrganizations組織を作り直す必要はない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "統制のタイミング",
+          "rows": [
+            [
+              "種類",
+              "何をするか",
+              "例外・確認点"
+            ],
+            [
+              "予防的",
+              "違反する操作を未然に拒否。組織ポリシー等を使う。",
+              "管理アカウントを同じ方法で保護できると考えない。"
+            ],
+            [
+              "検出的",
+              "作成・変更後に設定が規則を満たすかを判定。例：AWS Config。",
+              "必要な設定の記録・リージョンを確認。通知されても自動で修復するとは限らない。"
+            ],
+            [
+              "予測的（proactive）",
+              "AWS CloudFormationが資源を作る前に、指定の規則で設定を確認する。",
+              "フック（作成前の検査）を通る操作が対象。コンソール等の別経路にも同じ検査が効くとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "初期設定と段階的な移行",
+          "items": [
+            "ランディングゾーン（アカウント共通の初期基盤）に必要なリージョン・統合を選び、監査用とログ保存用の役割を分ける。新規はAccount Factory（標準設定でアカウントを作る仕組み）を使う。",
+            "既存は検証用OUから登録する。Configの記録設定や既存のCloudTrail証跡などを事前に棚卸しし、重複・移行順を確認。組織内に置いただけでは対象アカウントにすべての統制がそろうわけではない。",
+            "標準化の管理負担を下げたいならControl Tower。独自の統制基盤があり部分変更が必要なら、Organizationsと個々のサービスを用い、作成・更新・記録の運用を自ら持つ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "バージョン差を読む",
+          "text": "ランディングゾーン4.0から必須と分類されるコントロールも既定では適用されない。版と有効化した統合・コントロール・リージョンを確認し、設定済みとみなさない。"
+        }
+      ]
+    },
+    {
+      "title": "3. AWS RAM：所有権と利用権を分ける（2.3.3）",
+      "body": "例：ネットワークチームが基盤を一元管理し、製品チームは自分のアカウントの仮想サーバーなどを共有サブネットに配置したい。製品チームにルート表の管理権限は不要。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "共有で変わること・変わらないこと",
+          "rows": [
+            [
+              "担当",
+              "責任"
+            ],
+            [
+              "ネットワーク所有者",
+              "共有対象のサブネット、ルート表、ネットワークACL（区画の通行規則）などを管理する。"
+            ],
+            [
+              "参加者",
+              "共有されたサブネットで対応する自社アカウント資源を作成・維持する。所有者のルート表は変更できない。"
+            ],
+            [
+              "AWS RAM",
+              "対応資源の利用を許可する。受け手のIAM権限、通信条件、資源の所有権は別に判定される。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "適用判断",
+          "items": [
+            "VPCサブネットの共有先は同じAWS Organizations組織に限られる。組織内共有をRAMの方法で有効にし、対象OUと必要なサブネットだけを選ぶ。",
+            "参加者側で資源を作成できること、ルート表を変更できないことを試す。共有だけでは安全に通信できるとみなさず、セキュリティグループ等も別に設計する。",
+            "別VPC・別組織と特定のサービスだけに接続する必要があるなら、共有したいのは資源か接続かを見直す。接続はPrivateLink等を比較し、サブネット共有の対象を広げようとしない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. CloudTrailとConfig：操作の記録と設定の履歴（2.3.2・2.3.5）",
+      "body": "例：監査担当が「誰が設定を変更したか」と「その結果、どの設定が規則違反になったか」を同じ組織の多くのリージョンで調べたい。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "証跡が取れていることを確認",
+          "items": [
+            "組織の証跡を作り、標準の管理イベントに加え、必要なS3データ操作などは対象とイベント種別を明示する。改ざんや削除から隔離したログ保管先に限定して書き込ませる。",
+            "Configでは対象リージョンにレコーダー（資源構成の記録機能）と規則を設定してから集約する。集約先は読み取りの窓口で、作成しただけでは各アカウントの記録や監視を開始しない。",
+            "生成AIの監査ではAPI証跡と推論の入出力を区別する。対応するAmazon Bedrockモデル呼び出しログを別途有効化し、保存先・アクセス・保持を設計する。機密データを含む入出力は必要範囲だけ記録する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CloudTrail 組織証跡",
+          "誰がいつ何をしたかを長期保管",
+          "イベント種別・対象リージョンとS3/KMS権限が必要",
+          "対象を選びログ保管・分析費を見積もる",
+          "設定履歴・準拠状態を一覧することが主目的"
+        ],
+        [
+          "AWS Config集約",
+          "複数アカウント／リージョンの資源構成・準拠状況を読む",
+          "元のアカウント・リージョンに記録や規則の設定が必要",
+          "記録する資源・評価頻度・費用を設定",
+          "API操作主体や発生時刻の証跡が主目的"
+        ]
+      ]
+    },
+    {
+      "title": "5. GuardDuty、Inspector、Security Hubの分担（2.3.5・2.3.6）",
+      "body": "例：漏えいが疑われる認証情報による異常な操作と、仮想サーバーの古いライブラリーを見つけたい。検出だけでなく、対応先と修正後の確認方法を決めておく。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "安全に運用を委任",
+          "items": [
+            "セキュリティ専用のメンバーアカウントを、対象サービスの委任管理者（管理アカウントから業務を任された管理者）にする。全サービスの権限が一度に移るわけではない。対象リージョンと新規参加時の自動有効化をサービス別に確認する。",
+            "対策は検出元に合わせる。GuardDutyは認証情報や対象資源を調査し、Inspectorが指摘したOSソフトは、対象の承認済み更新をSystems Manager Patch Managerで段階適用する。脆弱性を分類して終わりにしない。",
+            "影響の大きい更新は検証用の対象から始める。更新後に再スキャンし、未解決の所見は対象外ソフトや更新不能等の理由を確認する。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Amazon GuardDuty",
+          "不審なAPI利用などの脅威を検知",
+          "対象リージョンと追加保護機能の構成を確認",
+          "対象データ・機能による費用を評価",
+          "既知のソフトウェア脆弱性の棚卸しが目的"
+        ],
+        [
+          "Amazon Inspector",
+          "対応するEC2、ECRのイメージ、Lambda等の脆弱性を検査",
+          "対象や方式によって準備が必要。自動修正はしない",
+          "対象台数や画像・関数のスキャンを管理",
+          "侵害の兆候やAPI振る舞いの検知が目的"
+        ],
+        [
+          "AWS Security Hub CSPM",
+          "統制チェックと連携サービスの検出結果をまとめる",
+          "対象地域、標準、連携元の有効化が必要",
+          "扱う結果・管轄地域と対応先を管理",
+          "単体で元サービスの検査やパッチ修復を行いたい"
+        ]
+      ]
+    },
+    {
+      "title": "6. Security Lakeと自動対応を分離（2.3.2）",
+      "body": "例：監査担当には承認済みログ種別だけを検索させる一方、特定の重大な検出結果だけを運用チームへ通知したい。蓄積・分析と即時通知を別の経路にする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "似た構成の選び分け",
+          "rows": [
+            [
+              "要件",
+              "採る経路",
+              "避ける誤解"
+            ],
+            [
+              "長期の横断調査とSQL",
+              "Amazon Security Lakeに対象データを集め、SQLを使う購読者を対象のソース・リージョンに絞る。",
+              "全員にログのS3バケットへの無条件な読み取りを与える必要はない。"
+            ],
+            [
+              "重大な所見への対応",
+              "AWS Security Hub CSPMからAmazon EventBridgeへ所見を送り、条件を絞り通知・承認済み処理に渡す。",
+              "全ログ検索の結果を待ってから通知する必要はない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "人と自動化の境界",
+          "items": [
+            "Security Lakeは対応する異なるデータを、OCSF（セキュリティ記録の共通形式）へそろえる。監査側はクエリ購読者として許されたデータを参照し、Lake Formationの共有・設定を確認する。",
+            "処理先は同じイベントを受け直しても通知や操作を重複させない。失敗を保存して再処理できるようにし、重大度だけで本番資源を停止せず、所有者と承認経路を決める。",
+            "C03公式比較では、旧版の組織統制・集中管理・自動監視は2.3へ整理された。旧版の設問番号を暗記せず、主体／資源の境界、モデルログ、監視と修正を現行技能で見直す。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/12/landing-zone.svg",
+      "alt": "管理アカウントのControl TowerとOrganizationsが業務OUの基盤を統制し、セキュリティOUで監査とログ保管を別アカウントに分ける。",
+      "caption": "役割分離の例。業務アカウントは段階的に登録し、統制の対象を確認する。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/12/evidence-flow.svg",
+      "alt": "組織証跡は操作イベントをログ保管アカウントのS3へ送る。元で記録するAWS Configの構成と準拠結果は監査アカウントで集約する。",
+      "caption": "操作イベントの配送と、構成・準拠結果の集約を分ける。集約を作っても元の記録は始まらない。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 Domain 2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C02/C03比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "委任管理と信頼されたアクセス",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_integrate_services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Control Towerの仕組み",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/how-control-tower-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コントロール挙動",
+      "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "既存アカウントの登録",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/enroll-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "統制するリージョン",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/region-how.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RAMの組織共有",
+      "url": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サブネット共有の責務",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "組織証跡",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Config集約",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CSPMの統合",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-internal-providers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "GuardDutyの委任",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_organizations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Inspectorの対象",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Security Lake",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/what-is-security-lake.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Security Lakeの購読",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CSPMとEventBridge",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-cloudwatch-events.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockモデル呼び出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Patch Manager",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Security Lake：SQLで読む購読者",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-query-access.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
