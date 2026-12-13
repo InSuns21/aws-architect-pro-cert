@@ -169,5 +169,74 @@ const makeFixture = () => ({
       await versionPage.close();
       console.log(width,'mock A and A2: old resume and score preserved, new attempt isolated');
     }
+    for (const width of [360,1280]) {
+      const page = await browser.newPage({viewport:{width,height:850}});
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      const fixture = (id, status='complete') => {
+        const paper = makeFixture();
+        paper.id = id; paper.status = status;
+        for (const q of paper.questions) q.id = q.id.replace(/^A-/, id+'-');
+        return paper;
+      };
+      const pages = {A:fixture('A'), A2:fixture('A2','sample'), A3:fixture('A3'), B:fixture('B'), B2:fixture('B2','sample')};
+      pages.A2.publicReview = true;
+      const multi = pages.A3.questions[0];
+      multi.correct = [0,2,4];
+      for (const c of [multi,multi.en]) {
+        c.options.push('Option 5','Option 6');
+        c.rationales.push('Rationale 5','Rationale 6');
+      }
+      for (const id of Object.keys(pages)) {
+        await page.route('**/mocks/'+id+'.json',r=>r.fulfill({json:pages[id]}));
+      }
+      const panel=page.locator('#mock');
+      const go = id => page.goto(base+'#mock'+(id ? '-'+id : ''));
+      const click = name => panel.getByRole('button',{name,exact:true}).click();
+      const saved = id => page.evaluate(id => localStorage.getItem('sap03-mock-v1-'+id),id);
+      await page.clock.install({time:now});
+      await go('');
+      const catalog = panel.getByRole('link',{name:'模試 A（新版）',exact:true});
+      await catalog.waitFor();
+      assert.equal(await panel.locator('li > a').evaluateAll(a=>a.map(x=>x.hash).join(',')),'#mock-A3,#mock-A2,#mock-A,#mock-B');
+      await go('B2'); await panel.getByText('準備中',{exact:true}).waitFor();
+      assert.equal(await panel.getByRole('button',{name:'開始',exact:true}).count(),0);
+      for (const id of ['A','A2','B']) {
+        await go(id); await click('開始'); await panel.locator('input').nth(1).check();
+        if (id==='A2') continue; // Keep one older edition in progress, the other two submitted.
+        await click('提出'); await click('提出を確定');
+        await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      }
+      const originals = await Promise.all(['A','A2','B'].map(saved));
+      assert(originals.every(Boolean));
+      await go('A2');
+      await panel.getByRole('link',{name:'模試 A（新版）',exact:true}).click();
+      await click('開始'); assert.equal(await panel.locator('input:checked').count(),0);
+      assert.equal(await panel.locator('input').count(),6);
+      for(const i of [0,2,4]) await panel.locator('input').nth(i).check();
+      await page.reload();await panel.locator('input:checked').last().waitFor();
+      assert.deepEqual(await panel.locator('input:checked').evaluateAll(inputs=>inputs.map(e=>+e.value)),[0,2,4]);
+      await click('提出'); await click('提出を確定');
+      await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      pages.B2.status='complete';
+      await go(''); await page.reload();
+      await panel.getByRole('link',{name:'模試 B（新版）',exact:true}).click();
+      await click('開始');
+      assert.equal(await panel.locator('input:checked').count(),0);
+      await panel.locator('input').nth(1).check();
+      const startedAt = JSON.parse(await saved('B2')).startedAt;
+      await page.clock.setSystemTime(new Date(startedAt+duration+1000));
+      await page.reload();
+      await panel.getByText('時間切れで提出しました。',{exact:true}).waitFor();
+      assert.deepEqual(await Promise.all(['A','A2','B'].map(saved)),originals);
+      assert(await saved('A3') && await saved('B2'));
+      await go('A2');
+      await panel.getByText('時間切れで提出しました。',{exact:true}).waitFor();
+      // A2 reaches its own deadline after re-opening; the original saved bytes were compared before opening it.
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);
+      await page.close();
+      console.log(width,'mock A3 and B2: sample hidden, new links, three answers, exact scores, expiry and unchanged older records');
+    }
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
