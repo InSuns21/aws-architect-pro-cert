@@ -1,0 +1,352 @@
+{
+  "id": "33",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "33-F01",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "アカウントAのIAMロールを削除し、同じ名前とパスで作り直した。別アカウントBの信頼ポリシーの `Principal` にAの古いロールのARN（AWS上の識別名）を直接指定していた場合、新しいロールは同じ信頼を引き継ぐか。",
+      "answer": "引き継がない。信頼ポリシーの `Principal` に書いたロールARNは、保存時にロール固有のIDへ変換される。",
+      "distinction": "同じ名前で作り直しても固有IDは異なる。新ロールも承認する場合は、B側の信頼ポリシーを確認して更新する。",
+      "sources": [
+        {
+          "title": "IAM信頼ポリシーのPrincipalと固有ID",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F02",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "AWSサービスへ署名付きのリクエストを送る処理で、長期のアクセスキーをSTS（短時間の認証情報の発行サービス）の一時認証情報に入れ替えた。同じようにアクセスキーIDと秘密アクセスキーだけ使えば認証できるか。",
+      "answer": "できない。一時認証情報を使うリクエストには、STSが発行したセッショントークンも含める。",
+      "distinction": "長期キーと一時認証情報では必要な値が異なる。SDKで引き受けた認証情報を使う場合も、3つの値を一組として扱う。",
+      "sources": [
+        {
+          "title": "AWS STS一時認証情報でのセッショントークン",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F03",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "アカウントAでLambdaの実行ロールを指定したい。運用者に `iam:PassRole` を許可すれば、別アカウントBのロールをAのLambdaへ実行ロールとしてそのまま渡せるか。",
+      "answer": "渡せない。`iam:PassRole` でサービスへ渡すロールは、そのサービスの対象リソースと同じアカウントに置く。",
+      "distinction": "サービスに実行ロールを渡すことと、実行中にアプリが承認済みの別アカウントのロールをSTSで引き受けることは別。",
+      "sources": [
+        {
+          "title": "IAMロールをサービスへ渡す場合の同一アカウント要件",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F04",
+      "task": "2.1",
+      "serviceIds": [
+        "S43",
+        "S52"
+      ],
+      "prompt": "AWS Organizationsの管理アカウントで、AWSアカウントへのアクセス管理を有効にせずにIAM Identity Centerの組織インスタンスを新規作成した。登録済みの社員は直ちにメンバーアカウントのAWSマネジメントコンソールに入れるか。",
+      "answer": "入れない。AWSアカウントへのアクセス管理を有効にし、対象アカウントへの利用権限も割り当てる必要がある。",
+      "distinction": "組織インスタンスで対応するアプリへサインインすることと、各AWSアカウントの管理コンソールの利用権限は別。",
+      "sources": [
+        {
+          "title": "IAM Identity Centerの組織インスタンスとAWSアカウントへのアクセス",
+          "url": "https://aws.amazon.com/about-aws/whats-new/2026/08/aws-identity-center-accounts-optional/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F05",
+      "task": "2.1",
+      "serviceIds": [
+        "S43"
+      ],
+      "prompt": "IAM Identity Centerのアカウントにすでに割り当てた権限セットを、自動化で `PutInlinePolicyToPermissionSet` により更新した。既存の割り当て先へ更新内容を反映するため、続けて何を呼ぶか。",
+      "answer": "`ProvisionPermissionSet` を呼び、割り当て済みアカウントへ対応するIAMポリシーを反映する。",
+      "distinction": "権限セットの定義を更新するAPIと、既存のアカウント割り当てへ定義を反映するAPIは別。",
+      "sources": [
+        {
+          "title": "IAM Identity Centerの権限セット更新の反映",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_PutInlinePolicyToPermissionSet.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F06",
+      "task": "2.1",
+      "serviceIds": [
+        "S97",
+        "S43"
+      ],
+      "prompt": "オンプレミスのMicrosoft Active Directoryへの認証を、AWS Directory ServiceのAD Connectorで中継している。拠点との接続が途切れたとき、新しい認証をAWS上のディレクトリの複製で継続できるか。",
+      "answer": "できない。AD Connectorは要求を元のディレクトリへ取り次ぐ機能で、ディレクトリの情報をAWS側に複製しない。",
+      "distinction": "AD Connectorでの接続と、AWS上でディレクトリを運用する構成は別。新しい認証を続けるには元のディレクトリへの到達性を確保する。",
+      "sources": [
+        {
+          "title": "AWS Directory ServiceのAD Connectorが保持しない情報",
+          "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ad_connector_getting_started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F07",
+      "task": "2.1",
+      "serviceIds": [
+        "S95"
+      ],
+      "prompt": "Verified PermissionsのCedarポリシーで、担当者グループには契約書の取得を `permit` している。ある契約書は法的保留中で、同じ要求に一致する `forbid` も設定した。どちらの判定になるか。",
+      "answer": "拒否になる。要求に一致する `forbid` があれば、適用できる `permit` があっても拒否する。",
+      "distinction": "先に書いた許可が優先するわけではない。適用する禁止があるかを先に設計し、アプリは返った拒否を実行時に反映する。",
+      "sources": [
+        {
+          "title": "Amazon Verified PermissionsにおけるCedarの許可と禁止",
+          "url": "https://aws.amazon.com/blogs/security/building-secure-b2c-applications-with-fine-grained-access-control-using-amazon-cognito-and-amazon-verified-permissions/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F08",
+      "task": "2.1",
+      "serviceIds": [
+        "S95"
+      ],
+      "prompt": "Amazon Verified Permissionsのポリシーテンプレートで、契約書を操作できるユーザーと契約書IDを、作成するポリシーごとに差し替える。実行する操作も同じ方法でプレースホルダーにできるか。",
+      "answer": "できない。テンプレートのプレースホルダーは主体と資源の一方または両方に設定できる。",
+      "distinction": "操作が違う場合は、必要な操作を定義したテンプレートを設計する。主体や資源ごとの割り当てを変えることとは別。",
+      "sources": [
+        {
+          "title": "Amazon Verified Permissionsのテンプレートで変更できる項目",
+          "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-templates.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F09",
+      "task": "2.1",
+      "serviceIds": [
+        "S44"
+      ],
+      "prompt": "Cognitoユーザープールでサインインし、カスタムAPIを呼ぶ権限の範囲（OAuthスコープ）をバックエンドで確認する。プロフィール用のIDトークンとアクセストークンのどちらの `scope` を見るか。",
+      "answer": "アクセストークンの `scope` を確認する。",
+      "distinction": "IDトークンは識別子や表示名など利用者の身元・属性に使う。どちらも署名されたトークンでも、用途と検証条件は異なる。",
+      "sources": [
+        {
+          "title": "Amazon Cognitoのアクセストークンとスコープ",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F10",
+      "task": "2.1",
+      "serviceIds": [
+        "S95",
+        "S44"
+      ],
+      "prompt": "Cognitoから受け取った1人分のトークンを使い、同じ利用者について契約書一覧の各行で実行可能な操作を検査する。Amazon Verified Permissionsの `BatchIsAuthorizedWithToken` は、複数の判定を1回のAPIリクエストにまとめられるか。",
+      "answer": "まとめられる。同じ主体について、複数の操作や資源に対する判定を1回で要求できる。",
+      "distinction": "一覧表示でボタンを出し分けても、書き込みや取得を実行するバックエンドでの認可は省略しない。",
+      "sources": [
+        {
+          "title": "Amazon Verified Permissionsでのトークンを使った一括認可判定",
+          "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/authorization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F11",
+      "task": "2.1",
+      "serviceIds": [
+        "S98"
+      ],
+      "prompt": "Verified Accessで同じアプリを複数部門に提供する。1つのVerified Accessインスタンスへ部門ごとに別のユーザーIDの信頼プロバイダーを追加して、2つを同時に使えるか。",
+      "answer": "使えない。1インスタンスにつき、ユーザーの身元を確認する信頼プロバイダーは1つ。",
+      "distinction": "端末の状態を確認するデバイスの信頼プロバイダーは複数使える。ユーザーIDと端末の確認は別の役割。",
+      "sources": [
+        {
+          "title": "AWS Verified Accessの信頼プロバイダーの構成",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F12",
+      "task": "2.1",
+      "serviceIds": [
+        "S98"
+      ],
+      "prompt": "AWS Verified Accessで、同じグループのアプリ共通のポリシーと、給与アプリ固有のエンドポイントポリシーを両方設定した。給与アプリ固有の側が許可すれば、共通ポリシーが許可しないユーザーも通るか。",
+      "answer": "通らない。両方のポリシーを設定した場合、グループ側とエンドポイント側がともに許可する必要がある。",
+      "distinction": "エンドポイント固有の条件は共通の制限を上書きする例外ではない。共通の条件に各アプリの制限を重ねる。",
+      "sources": [
+        {
+          "title": "AWS Verified Accessのグループ・エンドポイントの評価",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/auth-policies-policy-eval.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F13",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "IAMで、AWSサービスがサービス名を主体として直接行う呼び出しだけを識別したい。AWSサービスがサービス用IAMロールを使った操作でも、`aws:PrincipalIsAWSService` は `true` か。",
+      "answer": "`true` ではない。この条件が真なのは、AWSサービス主体が直接呼び出した場合。",
+      "distinction": "サービスが処理を実行していても、サービスロールの認証情報を使う場合はIAMロールによる要求。直接呼び出しだけの条件を、すべてのAWS連携の例外として使わない。",
+      "sources": [
+        {
+          "title": "IAMの直接サービス主体を判別する条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-principalisawsservice",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F14",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S55"
+      ],
+      "prompt": "対称KMSキーを使う処理で、復号時の照合に使う暗号化コンテキスト（鍵操作に結びつける属性）へ個人情報を入れようとしている。暗号化コンテキストは秘密情報として保護されるか。",
+      "answer": "保護されない。暗号化コンテキストは秘密ではなく、CloudTrailのログに平文で記録される。",
+      "distinction": "暗号化コンテキストは暗号操作の整合性や権限の条件に使う。秘密情報は入れず、監査に適した非機密の識別子を選ぶ。",
+      "sources": [
+        {
+          "title": "KMSの暗号化コンテキストとCloudTrailへの記録",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F15",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S96"
+      ],
+      "prompt": "組織専用のCloudHSMに作ったAWS KMSカスタムキーストアで、対称KMSキーを使っている。通常の対称の顧客管理KMSキーと同様に、KMSの自動ローテーションを設定できるか。",
+      "answer": "設定できない。CloudHSMのカスタムキーストアに作ったKMSキーは、自動ローテーションに非対応。",
+      "distinction": "KMS APIで暗号化できることと、通常のKMSキーストアと同じ鍵の更新方式を利用できることは別。",
+      "sources": [
+        {
+          "title": "CloudHSMキーストアのKMS機能制約",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F16",
+      "task": "2.2",
+      "serviceIds": [
+        "S102"
+      ],
+      "prompt": "AWS Private CAで有効期間30日の社内向け証明書を発行したい。短期証明書専用モードの認証局から30日で発行できるか。",
+      "answer": "できない。短期証明書専用モードは最大7日なので、30日が必要なら汎用モードを選ぶ。",
+      "distinction": "発行する証明書の有効期間と、認証局そのものの有効期間は別。",
+      "sources": [
+        {
+          "title": "AWS Private CAの短期証明書専用モード",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-usage-mode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F17",
+      "task": "2.3",
+      "serviceIds": [
+        "S52",
+        "S42"
+      ],
+      "prompt": "Organizationsのメンバーアカウントで、AWSサービスが機能を提供するために使うサービスリンクロールを利用している。通常のアプリ用IAMロールと同じように、そのサービスリンクロールにもSCPで操作制限を掛けられるか。",
+      "answer": "掛けられない。SCPはサービスリンクロールを制限しない。",
+      "distinction": "利用者がそのサービスを設定・起動する操作をSCPで制限することと、サービスが自分のサービスリンクロールで行う操作を制限することは別。",
+      "sources": [
+        {
+          "title": "AWS OrganizationsのSCPが適用されないロール",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F18",
+      "task": "2.3",
+      "serviceIds": [
+        "S52"
+      ],
+      "prompt": "OrganizationsでRCP（組織内の資源に対する操作の上限）を有効にした。AWS管理の `RCPFullAWSAccess` を組織から取り外し、許可する操作だけを自作のRCPとして付ける運用にできるか。",
+      "answer": "できない。`RCPFullAWSAccess` は自動で付与され、取り外せない。",
+      "distinction": "RCPで独自の許可リストを積み上げるのではなく、対応する操作への上限を明示的な拒否で定める。RCP自体はアクセス権を付与しない。",
+      "sources": [
+        {
+          "title": "RCPFullAWSAccessが取り外せない理由とRCPの評価",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F19",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "開発者がIAMロールを作成するとき、運用部門が承認した権限境界（許可の上限を定める管理ポリシー）を指定した場合だけ作成を許可したい。`iam:CreateRole` の許可で指定された境界を照合するキーは何か。",
+      "answer": "`iam:PermissionsBoundary` を使う。",
+      "distinction": "作成時の指定を検査する規則とは別に、作成後に権限境界を変更・削除する操作も管理する。",
+      "sources": [
+        {
+          "title": "IAMの権限境界を要求する条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-F20",
+      "task": "2.1",
+      "serviceIds": [
+        "S42"
+      ],
+      "prompt": "STSの `AssumeRole` で、セッションポリシーの文字数を制限以内にしたが、ポリシーと多数のセッションタグを同時に渡すとサイズ超過になる。文字数を確認した後はどの制限を見るか。",
+      "answer": "AWSがポリシーやタグをまとめた内部形式のサイズ制限を見る。成功応答の `PackedPolicySize` はその上限に対する割合。",
+      "distinction": "平文の文字数制限と、セッション設定の内部サイズ制限は別。必要最小限のタグやポリシーに整理する。",
+      "sources": [
+        {
+          "title": "STS AssumeRoleの圧縮サイズ制限",
+          "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
