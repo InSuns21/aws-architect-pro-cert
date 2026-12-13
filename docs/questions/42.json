@@ -1,6 +1,6 @@
 {
   "id": "42",
-  "status": "sample",
+  "status": "complete",
   "questions": [
     {
       "id": "42-01",
@@ -245,7 +245,7 @@
       "stem": "画像保管アプリは、バージョニングを有効にした S3 バケットを二つのリージョンに持つ。一つの S3 マルチリージョンアクセスポイント（MRAP）から通常は主リージョンだけへ読み書きし、障害時は予備を有効にする計画である。初期の画像も予備で読めるようにし、予備稼働中に書いた画像を、主側へ戻した後に欠落させたくない。戻す直前は書き込みを停止できる。どの構成と運用が適切か。",
       "options": [
         "既存画像も含めて MRAP の対象を二つのバケットにする。予備へ切り替えた直後にサンプルを読み、MRAP 経由のアクセスを確認したら同期済みとして運用する。",
-        "既存分を S3 Batch Replication で予備へコピーし、新規画像には双方向のリージョン間複製を設定する。戻す前は書き込みを止め、予備で受けた画像の複製完了を照合してから MRAP を戻す。",
+        "双方向のリージョン間複製を設定し、既存画像は S3 Batch Replication で予備へコピーする。戻す前は書き込みを止め、予備で受けた画像の複製完了を照合してから MRAP を戻す。",
         "既存画像を S3 Batch Replication で予備へコピーし、新規画像は主から予備へ複製する。戻す前に書き込みを止め、主の稼働と MRAP の到達性だけを確認して復帰する。",
         "新規画像を双方向に複製し、既存画像も同じ複製ルールに任せる。戻す前に書き込みを止め、MRAP の経路が戻ったことだけを確認して再開する。"
       ],
@@ -254,7 +254,7 @@
       ],
       "rationales": [
         "MRAP は要求の宛先を変える機能。経路が到達しても、両バケットに同じデータがあるとは限らない。",
-        "既存画像と新規書き込みを別に扱い、復旧後の戻しでも現在の書き込み元から主側への反映を確認できる。",
+        "既存画像は後から一括で処理し、完了報告を確認する。新規分は予備稼働中も元へ複製できる。戻す直前は書き込み停止後に対象画像を照合し、未複製のまま切り替えない。",
         "最初の切替に備えられるが、予備で新規に書き込んだ画像が主側へ戻らない。",
         "通常の複製ルールだけでは既存分を一括で移せない。双方向にしても非同期なので、経路切替がデータ照合の代わりにはならない。"
       ],
@@ -262,13 +262,13 @@
         "stem": "An image archiving app has versioned S3 buckets in two Regions. It uses one S3 Multi-Region Access Point (MRAP) to read and write only in the primary Region during normal operation and activate the standby during disruption. Existing images must be available in the standby. Images written while it is active must not be missing after returning to the primary. Writes can pause just before failback. Which design and procedure are appropriate?",
         "options": [
           "Include both buckets in the MRAP for existing and new images. After switching to standby, confirm that a sample read works through the MRAP and proceed on the assumption that data has synchronized.",
-          "Copy existing images to the standby with S3 Batch Replication and use two-way Cross-Region Replication for new images. Pause writes before failback and confirm replication of images accepted in the standby before switching the MRAP back.",
+          "Configure two-way Cross-Region Replication, then use S3 Batch Replication for existing images. Pause writes before failback and confirm replication of images accepted in the standby before switching the MRAP back.",
           "Copy existing images to standby with S3 Batch Replication and replicate new images from primary to standby. Pause writes before failback, verify primary health and MRAP reachability only, then switch back.",
           "Enable two-way replication for new images and rely on the same live rules for older images. Pause writes before failback and resume as soon as the MRAP route points back to the primary."
         ],
         "rationales": [
           "MRAP changes request routing. A reachable destination does not establish that data is synchronized.",
-          "This covers existing images and new writes separately. It verifies replication from the current writer before traffic returns to the primary.",
+          "Batch-process existing images and check the completion report. New standby writes can replicate back to the primary. Before failback, pause writes and reconcile the relevant images rather than switching before replication completes.",
           "This prepares for initial failover, but does not return new images written in the standby to the primary.",
           "Live replication alone does not backfill existing objects. Two-way replication remains asynchronous, so route switching is not a data validation step."
         ]
