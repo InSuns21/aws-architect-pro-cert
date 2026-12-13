@@ -44,6 +44,8 @@
 
 ## 完了監査（2026-12-13 JST）
 
+- 実装: [DAY-03 PR #37](https://github.com/InSuns21/aws-architect-pro-cert/pull/37)。
+
 - Claim: [PR #28](https://github.com/InSuns21/aws-architect-pro-cert/pull/28)・Validate run 49064701259 成功後にマージ。
 - 0節でイメージ、コンテナ、ECSタスク定義・タスク・サービス、Kubernetes Pod・Deployment・Service、Fargateの責任境界を復習し、1〜6節で設計判断に進む。決定表は7件。
 - 実本文による公式スキルの対応: 1.1.6＝0〜3節（ECS/EKS/Fargate、実行/業務ロール、Pod Identity/IRSA、計算容量と責任）。1.1.7＝5節とVPC Lattice図（発見・通信・認可・観測）。1.1.8＝6節（スキャン方式・ライフサイクルプレビュー・保持・既存イメージのbackfill・安全な配布）。1.1.10＝4節（ALB/NLB、EKSコントローラー、API Gateway VPC Link、ヘルスチェック）。この講義以外のスキルへの網羅性は主張しない。
