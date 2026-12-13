@@ -3493,6 +3493,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-11",
+      "task": "1.3",
+      "stem": "銀行は社内ルーターからDirect Connectのトランジット仮想インターフェイスを使い、複数VPCを収容するTransit Gatewayに接続している。既存の専用経路は維持しつつ、ルーター間はIPsecで暗号化する。VPNの両端にはプライベートIPだけを使用し、中継機器の運用は増やさない。どの構成を採るか。",
+      "options": [
+        "トランジット仮想インターフェイスを使い続け、Direct Connectが専用の接続なので追加のIPsecを構成しない。",
+        "既存のトランジット仮想インターフェイスを使い、Transit Gatewayで終端するプライベートIPのAWS Site-to-Site VPNを構成する。",
+        "Direct Connectの公開仮想インターフェイスを追加し、公開IPで終端するAWS Site-to-Site VPNで暗号化する。",
+        "Direct Connectのプライベート仮想インターフェイスに切り替え、VPCのEC2上に独自のVPN終端を増設する。"
+      ],
+      "rationales": [
+        "専用回線であってもIPsecが自動で提供されるわけではなく、暗号化要件を満たさない。",
+        "プライベートIPのSite-to-Site VPNを既存のトランジット仮想インターフェイス上で構成し、Transit Gatewayとオンプレミスの機器でIPsecを終端する。",
+        "IPsecは使えるが、公開IPをVPN終端に使わない制約に反する。",
+        "プライベートIPでの構成は考えられても、既存の仮想インターフェイスを維持せず、新たな自主管理のVPN機器を必要とする。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "A bank connects its on-premises routers through a Direct Connect transit virtual interface to a Transit Gateway serving multiple VPCs. Keep the dedicated path, and encrypt traffic between the routers and the AWS termination point with IPsec. Use only private IP addresses at both VPN endpoints and do not add self-managed network appliances. Which design meets these requirements?",
+        "options": [
+          "Keep the transit virtual interface without adding IPsec because Direct Connect is a dedicated connection.",
+          "Keep the transit virtual interface and configure an AWS Site-to-Site VPN with private IP endpoints terminating on Transit Gateway.",
+          "Add a Direct Connect public virtual interface and encrypt with an AWS Site-to-Site VPN that terminates on public IP addresses.",
+          "Migrate to a Direct Connect private virtual interface and add self-managed VPN endpoints on EC2 in the VPC."
+        ],
+        "rationales": [
+          "A dedicated link does not automatically provide IPsec and does not meet the encryption requirement.",
+          "Private IP Site-to-Site VPN operates over the existing transit virtual interface and terminates IPsec on Transit Gateway and the on-premises device.",
+          "This enables IPsec but violates the restriction on public endpoint addresses.",
+          "While private addresses are possible, this changes the virtual interface and adds appliances the team must operate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Direct Connect上のプライベートIP Site-to-Site VPN",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Direct ConnectとIPsecの方式の比較",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/hybrid-networking-lens/aws-direct-connect-and-ipsec-vpn.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
