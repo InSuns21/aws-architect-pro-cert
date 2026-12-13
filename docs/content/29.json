@@ -1,0 +1,569 @@
+{
+  "id": "29",
+  "status": "complete",
+  "summary": "模試Bを題材に、待ち時間、データの移動、持続性能、障害の範囲、配備の正常性、AIの誤遮断という六つの基準を復習します。",
+  "sections": [
+    {
+      "title": "1. 非同期処理：キューの負荷でコンテナを増減",
+      "body": "非同期処理では依頼をキューに置き、依頼側を待たせず処理側が後から取り出します。Amazon SQSはメッセージを保管し、Amazon ECSは処理プログラムの実行単位であるタスクを維持します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "用語",
+              "設計上の意味"
+            ],
+            [
+              "見えているメッセージ",
+              "ApproximateNumberOfMessagesVisibleは取得できるメッセージの概数。処理中の不可視メッセージを同じ値では数えない。"
+            ],
+            [
+              "タスク当たりの待ち",
+              "利用可能な処理の単位数で待ち件数を割ると、必要な増減を考えやすい。処理時間が均質なら、許容待ち時間÷1件の処理時間を目標の出発点にする。"
+            ],
+            [
+              "標準キューの再配信",
+              "複数回受け取る場合に備え、同じ依頼を再実行しても結果を重複させない。処理中の不可視時間や失敗の隔離先も設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "常時少なくとも1つの画像処理タスクを維持する",
+          "items": [
+            "同程度の処理能力を持つタスクの稼働数と、SQSの可視メッセージ数を計測する。タスク実行数の指標が出る設定とデータ欠損の扱いを確認する。",
+            "CloudWatchのメトリクス計算式で可視数÷稼働数を表し、Application Auto Scalingが評価してECS Service Auto Scalingの目標追跡に使う。最小数1で例示し、0件・タスク停止時の欠損、急増直後の起動も試す。",
+            "1件が平均2秒で待ちの目標が60秒なら、タスク当たり30件を出発点にする。長い要求の混在時は最古メッセージの経過時間と完了実績も観測する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "CPU使用率が低くても依頼は待っている",
+          "text": "外部サービスの応答待ちやスロットリングで待ち行列が伸びることがあります。タスク数を増やしても下流の上限が先に詰まる場合は、同時実行の上限やリトライを調整します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "タスク当たり滞留で目標追跡",
+          "均質なワーカーがキューを処理",
+          "分母、信号欠損、下流の上限",
+          "待ち時間の計測と調整",
+          "稼働台数に比例しないボトルネック"
+        ],
+        [
+          "時刻を指定して増やす",
+          "既知のピーク前に準備",
+          "突発需要の増減は追わない",
+          "時刻と必要数を保守",
+          "不規則な負荷のみ"
+        ]
+      ]
+    },
+    {
+      "title": "2. データ境界：主体と資源と経路を照合",
+      "body": "データ境界は、信頼する主体が信頼する資源を所定の経路から使うようにする考え方です。認証済みであること、対象バケットの所有者、通信経路を別々に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "観点",
+              "AWSでの表現"
+            ],
+            [
+              "主体が信頼できるか",
+              "aws:PrincipalOrgIDはリクエストするIAM主体の組織を対象にする。バケットの所有者はこの条件だけでは分からない。"
+            ],
+            [
+              "資源が信頼できるか",
+              "aws:ResourceOrgIDは対象資源を所有するアカウントの組織を対象にする。主体が所属する組織と混同しない。"
+            ],
+            [
+              "経路を制約する",
+              "S3ゲートウェイエンドポイントのポリシーは通過要求への追加制約。IAM・バケットの許可は別。ネットワークに別出口があれば、この設定ではその出口を制御できない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "組織内の研究データを、組織内のバケットだけへ",
+          "items": [
+            "対象のエンドポイントに、主体とバケット所有の両方が自組織である許可条件を設定し、必要なS3操作だけを認める。併せて実行ロール・バケット側を最小権限にする。",
+            "組織内→組織内と、未承認主体→内部、内部主体→外部を別々に試す。他のS3経路が本当に無いかも確認する。",
+            "AWSサービスが所有する資源やサービス主体の業務依存があれば、必要な操作と対象を別途確認する。無制限に例外を追加せず、範囲を絞って記録する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "バケットポリシーだけでは外部バケットへの送信を止めない",
+          "text": "管理するバケットへの入場を制限しても、その外にある別バケットへの書き込みには効きません。入口の保護と、組織データが出ていく経路の保護を分けます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "エンドポイントで主体組織＋資源組織",
+          "同じ経路を利用、組織で追随",
+          "サービス例外と代替経路を評価",
+          "条件と経路を回帰試験",
+          "他の経路まで単独で制約したい"
+        ],
+        [
+          "バケットポリシー",
+          "特定のバケットを保護",
+          "別バケットへの送信は制約しない",
+          "バケットごとに保守",
+          "外部資源へのアクセスも止めたい"
+        ]
+      ]
+    },
+    {
+      "title": "3. コストと性能：EBSとインスタンスの二つの上限",
+      "body": "Amazon EBSはEC2に接続する永続ブロックストレージです。IOPSは1秒当たりの読み書き回数、スループットは1秒当たりのデータ量です。両方を測って、どこで頭打ちになったかを調べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "比較点",
+              "見る制約"
+            ],
+            [
+              "gp2",
+              "性能が容量と関係し、一部ではバーストもある。容量を増やすだけで持続的な必要量を安価に確保できるとは限らない。"
+            ],
+            [
+              "gp3",
+              "容量とは別にIOPSとスループットを設定する。必要な持続性能を満たし、追加性能料金とインスタンス費用を合わせて見る。"
+            ],
+            [
+              "EC2側のEBS帯域",
+              "実効性能はボリュームとインスタンス側の制約の両方を受ける。複数ボリュームを使う場合は合計負荷と持続性能も点検する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "索引作成処理で連続読込みの時間を短縮する",
+          "items": [
+            "空き容量、読書きの粒度、IOPS、帯域、利用時間を測定する。満たせていないのがCPUかストレージかも確認する。",
+            "容量を増やさずgp3の性能を必要量だけ構成し、EC2側のEBS持続帯域に余裕があるタイプを選ぶ。片側だけを変更しても要件を満たせないことを確認する。",
+            "データが停止後も必要なら永続性を維持する。バーストを使う案は試験開始直後だけでなく、処理が連続する時間帯も計測する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "使い切る速度と短時間の上限は違う",
+          "text": "ボリューム側が十分でもホスト側が上限なら速度は出ません。逆に新しいEC2に載せるだけでも、古いボリュームの性能設定は変わりません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "gp3＋帯域を満たすEC2",
+          "容量は足りるが両方が性能不足",
+          "持続性能とI/Oサイズを要検証",
+          "容量・追加性能・EC2費用を合算",
+          "ストレージが原因ではない"
+        ],
+        [
+          "gp2の容量拡大",
+          "実データ容量も増加",
+          "EC2側ボトルネックは残る",
+          "容量分の費用も増加",
+          "容量は既に十分"
+        ]
+      ]
+    },
+    {
+      "title": "4. バックアップとフェイルオーバー：障害の範囲で分ける",
+      "body": "AZはリージョン内にある独立性を持たせた配置単位です。同一リージョンで自動切替する仕組みと、別リージョンへバックアップを置いて復元する仕組みは役割が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "手段",
+              "故障してからの動き"
+            ],
+            [
+              "RDS Multi-AZ DBインスタンス",
+              "別AZの待機系へ同期レプリケーションし、障害時にRDSが切り替える。ここで使う単一スタンバイ構成は読取拡張用ではない。"
+            ],
+            [
+              "RDS自動バックアップのリージョン間複製",
+              "対応するエンジン・リージョンでスナップショットとトランザクションログを別リージョンへ送る。通常時に復旧先のDBを稼働させず、必要時に新しいDBを復元する。"
+            ],
+            [
+              "別リージョンの稼働DB",
+              "短い復旧時間のため候補になるが、平常時の運用・費用が要る。リードレプリカは自動昇格や即時のデータ反映を当然とはしない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "予約システム：AZ障害は自動、地域障害は手動で復旧",
+          "items": [
+            "リージョン内はRDSのMulti-AZ DBインスタンスにして、接続プールとDNSの再解決を含めて復旧を試す。",
+            "別リージョンには自動バックアップを複製し、復元可能時刻、KMSのキー、サブネットと接続権限、アプリの接続切替を事前に確認する。",
+            "事業側が許容する復旧時間・損失より復元や複製の遅れが大きい場合は、待機DBを含む方式に見直す。手順を訓練して実測値を残す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "バックアップが見えるだけでは切替できたとは言えない",
+          "text": "DBの作成後、アプリが接続でき、業務上必要なデータが所定の時点まで使えたことを確かめます。AZ切替の成功をリージョン復旧の証拠に流用しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Multi-AZ＋別リージョンのバックアップ",
+          "地域内自動、地域間手動、常設DBなし",
+          "リージョン復元は即時でない",
+          "バックアップ費用と復元訓練",
+          "短時間で自動の地域障害対応"
+        ],
+        [
+          "別リージョンの稼働レプリカ",
+          "より短い復旧時間",
+          "複製の遅れ、昇格、整合確認",
+          "常設DBの費用・保守",
+          "平常時の別地域DBは不可"
+        ]
+      ]
+    },
+    {
+      "title": "5. CI/CDと障害対応：動くだけでなく正常に応答するか",
+      "body": "ローリング配備は既存タスクを一部ずつ新しい版に入れ替える方式です。起動確認や単純なヘルスチェックに合格しても、実際の業務要求が失敗する場合があります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "信号",
+              "検知できる異常"
+            ],
+            [
+              "デプロイのサーキットブレーカー",
+              "タスクの起動やヘルスチェックの失敗を検出する。業務エラーを返すがヘルスチェックは正常な場合は別の信号が必要。"
+            ],
+            [
+              "ECSサービスとCloudWatchアラーム",
+              "配備中のサービスに業務の異常を示すアラームを関連付ける。ロールバックを有効にし、戻れる成功済み配備を維持する。"
+            ],
+            [
+              "ALBの指標",
+              "対象タスク側が返す5xxと、ALB自身の5xxは別の指標。トラフィックが少ない場合や欠損時に割合が誤作動しないようにする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "基本チェックは通るが注文処理で5xxが増える",
+          "items": [
+            "対象ターゲットグループの応答側エラーや業務成功率を監視し、雑音となる別サービスの障害やアクセスのない時間を分ける。",
+            "ECSローリング配備の失敗検知にアラームを組み込み、待機中の監視期間とロールバックを設定する。対象に戻れる成功済み配備がある状態で故障挙動を試す。",
+            "より細かく新旧にトラフィックを振り分ける要件が加わったら、対応構成で段階的切替を検討する。配備方式を維持する問題では別方式を選ばない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "ロールバック成功を事業の復旧成功と混同しない",
+          "text": "戻した版で顧客要求が通り、データや外部依存に整合性があるかも確認します。配備の前後でデータ構造を変更する場合は、旧版との互換性を計画します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ECSローリング＋CloudWatchの失敗検知",
+          "実トラフィック異常と自動復旧",
+          "監視期間、指標の対象、戻し先が必要",
+          "異常条件と再配備試験",
+          "リクエストを新旧で段階振分け必須"
+        ],
+        [
+          "サーキットブレーカーだけ",
+          "起動やヘルスチェック異常を検知",
+          "健康に見える障害を取り逃がす",
+          "標準チェックを保守",
+          "業務応答の悪化も対象"
+        ]
+      ]
+    },
+    {
+      "title": "6. 責任あるAI：過剰遮断を測り、本文を保存せず監視",
+      "body": "Amazon Bedrock Guardrailsは構成した規則による入力・出力の検査です。安全性の評価は「禁止すべき入力を止める」だけでなく、「必要な入力を通す」ことも含みます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎と判断材料",
+          "rows": [
+            [
+              "観点",
+              "計測と解釈"
+            ],
+            [
+              "ApplyGuardrail",
+              "テキストなどを独立して検査できるAPI。入力と出力の検査を区別し、利用するガードレールと版を明示する。"
+            ],
+            [
+              "リリース前",
+              "禁止事例と許可事例を分け、禁止事例の未検出と許可事例の誤遮断を別に数える。同じ評価データで候補版と現行版を比較する。"
+            ],
+            [
+              "リリース後",
+              "AWS/Bedrock/GuardrailsのInvocationsとInvocationsIntervenedをガードレールと版のディメンションで比較。介入割合は兆候で、単独では誤遮断率を示さない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "社内相談の許可質問を減らさず禁止内容を防ぐ",
+          "items": [
+            "レビュー済みの評価例を作り、禁止と許可、入力と出力の期待値を記録する。曖昧な境界の例を入れ、版切替の受入基準を決める。",
+            "本番では会話本文を新たに収集せず版ごとに件数・介入割合を確認する。分母が少ない時間や利用者層・依頼内容が違う比較は別に扱う。",
+            "悪化の原因を調べるときは管理された例で再検証し、必要に応じて旧版に戻す。モデルへの権限、保存の範囲、運用担当者のアクセスも見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "介入が少ないことは自動的に安全を意味しない",
+          "text": "少ない介入は危険な要求を見逃した結果かもしれません。模試Bの復習でも、誤答は「安全の測り方」「障害範囲」「費用と制約」のどこを読み違えたかで分類します。正答率はAWSの換算スコアとは別です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "両方の事前例＋版別の介入指標",
+          "品質の事前確認、本文を保存せず監視",
+          "介入割合だけでは誤判定は分からない",
+          "事例と版の管理・再評価",
+          "人が内容を常時調査する要件"
+        ],
+        [
+          "本文を収集して事後確認",
+          "厳格な承認と保護下で調査可能",
+          "新規保存禁止とは両立しない",
+          "保管分類、権限監査、削除",
+          "本文を新規保存できない"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/29/ecs-queue-target.svg",
+      "alt": "SQSの処理依頼をECSのFargateタスクが受ける。可視メッセージ数と稼働タスク数をCloudWatchで割り算し、同じECSサービスのタスク数を目標追跡で変える。",
+      "caption": "メッセージが進む方向と、監視指標やタスク数を制御する方向は別です。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/29/rds-two-boundaries.svg",
+      "alt": "本番リージョンではRDS本番から別AZの待機DBへ同期複製してAZ障害時に自動切替する。復旧リージョンでは平常時は自動バックアップだけを保持し、障害時に手動で新規DBへ復元する。",
+      "caption": "AZ障害にはリージョン内の自動切替、リージョン障害には別リージョンのバックアップから手動復元を使う例です。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "試験ガイド：出題形式・採点",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "SAP-C03 Task 1.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Scale ECS based on an SQS queue",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-autoscaling-queue.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "Application Auto Scaling metric math",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/application-auto-scaling-target-tracking-metric-math.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "SAP-C03 Task 2.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "AWS IAM data perimeters",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "S3 gateway endpoints",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13",
+      "task": "2.3"
+    },
+    {
+      "title": "SAP-C03 Task 3.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "EBS General Purpose SSD volumes",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "EBS volume performance",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-performance.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "EC2 instance store lifetime",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "SAP-C03 Task 4.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "RDS Multi-AZ DB instances",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "Replicating automated backups across Regions",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "SAP-C03 Task 5.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "ECS deployment failure detection",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-failure-detection.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "CloudWatch alarms for ECS deployments",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "CloudWatch metrics for Application Load Balancers",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html",
+      "checked": "2026-12-13",
+      "task": "5.2"
+    },
+    {
+      "title": "SAP-C03 Task 2.5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "Use the ApplyGuardrail API",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "Monitor Guardrails using CloudWatch metrics",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-guardrails-cw-metrics.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "SQS標準キューの再配信",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html",
+      "checked": "2026-12-13",
+      "task": "1.1"
+    },
+    {
+      "title": "RDSの復元可能時点",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+      "checked": "2026-12-13",
+      "task": "4.2"
+    },
+    {
+      "title": "ApplyGuardrail APIの仕様",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html",
+      "checked": "2026-12-13",
+      "task": "2.5"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "全域"
+    }
+  ]
+}
