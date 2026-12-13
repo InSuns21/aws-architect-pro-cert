@@ -1,0 +1,351 @@
+{
+  "id": "35",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "35-F01",
+      "task": "1.5",
+      "serviceIds": [
+        "S81"
+      ],
+      "prompt": "Amazon DocumentDBの文書更新を別の分析処理へ渡すため、MongoDB互換の変更ストリームを使いたい。クラスターを新規作成しただけで、変更の記録は始まっているか。",
+      "answer": "始まっていない。DocumentDBでは変更ストリームは既定で無効で、対象データベースやコレクションで有効化する。",
+      "distinction": "ドライバーが変更ストリームを読み取れることと、サーバー側が変更を記録し始めていることは別。履歴が必要な期間も別に設定する。",
+      "sources": [
+        {
+          "title": "Amazon DocumentDBの変更ストリームの有効化",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/change_streams.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F02",
+      "task": "1.5",
+      "serviceIds": [
+        "S81"
+      ],
+      "prompt": "MongoDBで使っている索引とクエリをAmazon DocumentDBへ移した。`explain()` で確認する実行計画も、MongoDBと同じになると見なせるか。",
+      "answer": "見なせない。DocumentDBには別のクエリ処理エンジンがあり、実行計画や `explain()` の出力が異なることがある。",
+      "distinction": "同じクエリ構文が通ることと、索引の使い方や性能が同じになることは別。移行先に実データを入れて確認する。",
+      "sources": [
+        {
+          "title": "Amazon DocumentDBのクエリと実行計画",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/querying.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F03",
+      "task": "1.5",
+      "serviceIds": [
+        "S81"
+      ],
+      "prompt": "Amazon DocumentDBのトランザクション中に、大量の検索結果をカーソル（少しずつ読み進める仕組み）で続けて取得する既存のアプリを移行する。トランザクションが対応していれば、カーソルも同じ中で使えるか。",
+      "answer": "使えない。DocumentDBはトランザクション内のカーソルをサポートしない。",
+      "distinction": "複数文書をひとまとまりとして更新できることと、トランザクション内で任意の読み取り機能が使えることは別。",
+      "sources": [
+        {
+          "title": "Amazon DocumentDBトランザクションの制約",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/transactions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F04",
+      "task": "1.5",
+      "serviceIds": [
+        "S82"
+      ],
+      "prompt": "古いCassandraのアプリは、検索用の投影を保つため `CREATE MATERIALIZED VIEW` を実行する。Amazon KeyspacesがCQLを使うなら、この命令も移行後そのまま実行できるか。",
+      "answer": "実行できない。Amazon Keyspacesは `CREATE MATERIALIZED VIEW` をサポートしない。",
+      "distinction": "CQL対応は全構文の互換性を意味しない。必要な検索経路を洗い出し、対応するテーブル構造などで設計し直す。",
+      "sources": [
+        {
+          "title": "Amazon KeyspacesのCQL互換性一覧",
+          "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/cassandra-apis.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F05",
+      "task": "1.5",
+      "serviceIds": [
+        "S82"
+      ],
+      "prompt": "Amazon Keyspacesで、行の有効期限（TTL）を有効にして運用していた。新規データの既定TTLを0に戻せば、テーブルのTTL機能自体が無効になり、行の保存形式も以前に戻るか。",
+      "answer": "戻らない。既定の0は新規データの既定期限をなくすが、一度有効にしたTTL機能を無効にはできない。",
+      "distinction": "今後の行に既定期限を付けるかどうかと、テーブルでTTLを有効にしたことは別。",
+      "sources": [
+        {
+          "title": "Amazon Keyspacesの既定TTLと機能の無効化",
+          "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/TTL-how-to-update-default.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F06",
+      "task": "1.5",
+      "serviceIds": [
+        "S82"
+      ],
+      "prompt": "既存のCassandraアプリが、書き込み時刻をデータの側から指定する `USING TIMESTAMP` を使う。Amazon Keyspacesの移行先テーブルでは、その指定を受けるために何を有効にするか。",
+      "answer": "テーブルでクライアント側タイムスタンプを有効にする。",
+      "distinction": "端末の時刻を列の値に入れる操作と、書き込みの順序解決に使うタイムスタンプを指定する操作は別。",
+      "sources": [
+        {
+          "title": "Amazon Keyspacesのクライアント側タイムスタンプ",
+          "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/client-side-timestamps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F07",
+      "task": "1.5",
+      "serviceIds": [
+        "S84"
+      ],
+      "prompt": "Neptune DatabaseにRDF（主語・述語・目的語の組で関係を表す形式）のデータを入れた。アプリがすでにopenCypherを使うので、同じRDFデータをopenCypherで直接検索できるか。",
+      "answer": "できない。NeptuneのRDFはSPARQLで検索する。openCypherとGremlinはプロパティグラフ向け。",
+      "distinction": "同じNeptuneのクラスターで複数の言語を使えても、データの表し方の境界を越えて直接検索できるわけではない。",
+      "sources": [
+        {
+          "title": "Amazon Neptuneのグラフモデル別の言語",
+          "url": "https://docs.aws.amazon.com/neptune/latest/userguide/get-started-access-graph.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F08",
+      "task": "1.5",
+      "serviceIds": [
+        "S84"
+      ],
+      "prompt": "Neptune DatabaseでGremlinを使っている。大きなグラフの分析をNeptune Analyticsに移す場合、既存のGremlinクエリを直接実行できるか。",
+      "answer": "できない。Neptune Analyticsはグラフにアクセスする言語としてopenCypherを使う。",
+      "distinction": "Neptune DatabaseがGremlinを使えることと、別のサービスであるNeptune Analyticsが同じクエリを使えることは別。",
+      "sources": [
+        {
+          "title": "Neptune Analyticsの対応クエリ言語",
+          "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/query.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F09",
+      "task": "1.5",
+      "serviceIds": [
+        "S84"
+      ],
+      "prompt": "Neptune Databaseで、グラフの変更を順番に下流処理へ渡したい。アプリを配布する前に、クラスターのどの設定を有効にするか。",
+      "answer": "DBクラスターの `neptune_streams` を有効にして、Neptune Streamsで変更を記録する。",
+      "distinction": "グラフを検索する接続先と、変更を追うストリームは別。下流処理が追い付けるように保持期間も確認する。",
+      "sources": [
+        {
+          "title": "Neptune Streamsの有効化",
+          "url": "https://docs.aws.amazon.com/neptune/latest/userguide/streams-using-enabling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F10",
+      "task": "1.5",
+      "serviceIds": [
+        "S84"
+      ],
+      "prompt": "VPCの中からNeptune DatabaseのHTTP接続先には到達できる。クラスターでIAM DB認証を有効にした場合、ネットワーク内のクライアントから署名しないHTTPクエリを送って実行できるか。",
+      "answer": "実行できない。IAM DB認証を有効にした接続先へのHTTP要求はAWS署名バージョン4で署名する。",
+      "distinction": "到達先のポートが開いていることと、アプリの要求が認証されていることは別。",
+      "sources": [
+        {
+          "title": "Amazon NeptuneのIAM DB認証と署名",
+          "url": "https://docs.aws.amazon.com/neptune/latest/userguide/iam-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F11",
+      "task": "1.5",
+      "serviceIds": [
+        "S85"
+      ],
+      "prompt": "すでにTimestream for LiveAnalyticsを使っている既存の支払い元アカウントがある。新規顧客の受け入れが終了した現在、その支払い元に属する新しいリンク済みアカウントも追加できないか。",
+      "answer": "追加できる。サービスを現に使っている有効な支払い元アカウントの配下では、新しいユーザーやリンク済みアカウントを追加できる。",
+      "distinction": "新規顧客の利用受付を終えたことと、要件を満たす既存利用者からサービスを一律停止したことは別。",
+      "sources": [
+        {
+          "title": "Timestream for LiveAnalyticsの新規利用と既存顧客",
+          "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F12",
+      "task": "1.5",
+      "serviceIds": [
+        "S85"
+      ],
+      "prompt": "既存利用者のTimestream for LiveAnalyticsで、設備が回線復旧後に数日前のデータをまとめて送る。タイムスタンプはメモリ保存の期限より前だが長期保存の範囲内。データを取り込むためテーブルに何を有効にするか。",
+      "answer": "マグネティックストア（長期保存層）への書き込みを有効にする。",
+      "distinction": "長期層にデータを保持できる設定と、その層へ遅れて届いたデータを直接書き込む設定は別。",
+      "sources": [
+        {
+          "title": "Timestream for LiveAnalyticsの遅延データの書き込み",
+          "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/data-ingest.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F13",
+      "task": "1.5",
+      "serviceIds": [
+        "S85"
+      ],
+      "prompt": "Timestream for InfluxDBを2から3へ移す判断をしている。版3が版2の書き込みAPIを受け付けるなら、既存ダッシュボードのFlux検索もそのまま実行できるか。",
+      "answer": "できない。InfluxDB 3はFluxに対応せず、検索にはSQLやInfluxQLを使う。",
+      "distinction": "書き込み側の互換性は検索言語の互換性を意味しない。移行前に収集側と可視化側を別々に検証する。",
+      "sources": [
+        {
+          "title": "Timestream for InfluxDB 3の検索言語",
+          "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/faq-data-operations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "InfluxDB 3のFlux非対応と検索言語（開発元資料）",
+          "url": "https://docs.influxdata.com/influxdb3/core/get-started/query/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F14",
+      "task": "1.5",
+      "serviceIds": [
+        "S83"
+      ],
+      "prompt": "MemoryDBのデータ階層化で、めったに使わないデータをSSDへ移してRAM容量を減らしたい。冷たいデータのキーと値は両方ともSSDへ移るか。",
+      "answer": "両方は移らない。値はSSDへ移り得るが、キーは常にメモリに残る。",
+      "distinction": "値が小さくキー数が非常に多い場合は、SSDの容量だけでは足りない。全キーと必要な値を支えるメモリを見積もる。",
+      "sources": [
+        {
+          "title": "Amazon MemoryDBのデータ階層化",
+          "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/data-tiering.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F15",
+      "task": "1.5",
+      "serviceIds": [
+        "S83"
+      ],
+      "prompt": "MemoryDB Multi-Regionで別々の2リージョンが同じ文字列キーへ異なる値を同時期に書いた。最終的に1つの値へ収束するとき、どう競合を解決するか。",
+      "answer": "後の書き込みを勝たせる方式（Last Writer Wins）で決める。2つの文字列を結合するわけではない。",
+      "distinction": "複数リージョンで書けることと、リージョンをまたぐ並行更新で両方の変更を必ず残せることは別。",
+      "sources": [
+        {
+          "title": "MemoryDB Multi-Regionの競合解決",
+          "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/multi-region.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F16",
+      "task": "1.5",
+      "serviceIds": [
+        "S31"
+      ],
+      "prompt": "ElastiCacheのGlobal Datastore（リージョンをまたぐデータストア）で、複数リージョンにクラスターを持つ。通常運用で副リージョンへ直接書き込みを受け付けられるか。",
+      "answer": "受け付けられない。ElastiCache Global Datastoreのセカンダリークラスターは読み取り専用。",
+      "distinction": "リージョン間でデータを複製することと、両リージョンで同時に書き込みを受けることは別。ここではプライマリが書き込みを受ける。",
+      "sources": [
+        {
+          "title": "Amazon ElastiCache Global Datastoreのプライマリとセカンダリ",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Console.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F17",
+      "task": "1.5",
+      "serviceIds": [
+        "S70"
+      ],
+      "prompt": "OpenSearch Serverlessの時系列コレクションへ、アプリで採番した文書IDを指定し、同じIDなら上書きする方式で取り込みたい。コレクションへ任意の文書IDを指定できるか。",
+      "answer": "指定できない。OpenSearch Serverlessの時系列コレクションでは独自の文書IDを使った書き込みに対応しない。",
+      "distinction": "データの種類に合わせてコレクションを選ぶときは、検索だけでなく取り込み時の重複・更新の扱いも確認する。",
+      "sources": [
+        {
+          "title": "OpenSearch Serverlessの時系列コレクションの文書ID",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-clients.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F18",
+      "task": "1.5",
+      "serviceIds": [
+        "S70"
+      ],
+      "prompt": "OpenSearch Serverlessの同じコレクションのAPIエンドポイントに対し、一つのネットワークポリシーが公開アクセスを許す。別のポリシーを足し、特定VPCエンドポイントだけを許可したら、公開アクセスは閉じるか。",
+      "answer": "閉じない。同じ接続先に両方が適用される場合、公開アクセスの許可が優先する。",
+      "distinction": "非公開の到達経路だけにしたいなら、対象に適用される既存の公開ルールも確認する。ネットワーク到達性と文書への権限は別。",
+      "sources": [
+        {
+          "title": "OpenSearch Serverlessのネットワークポリシーの重複評価",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-network.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F19",
+      "task": "1.5",
+      "serviceIds": [
+        "S70"
+      ],
+      "prompt": "アプリのIAMロールにOpenSearch Serverlessのデータアクセスポリシーで文書の読み取りを許可した。ネットワーク到達性は確認済みだが、IAM側に対象コレクションの `aoss:APIAccessAll` はない。APIを使った読み取りにデータポリシーだけで足りるか。",
+      "answer": "足りない。APIからデータにアクセスするには、データアクセスポリシーに加え、IAMで対象コレクションの `aoss:APIAccessAll` が必要。",
+      "distinction": "IAMでデータAPIへの入口を認めることと、データアクセスポリシーで操作できる索引と権限を定めることは別。",
+      "sources": [
+        {
+          "title": "OpenSearch ServerlessデータAPIのIAM許可とデータポリシー",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-troubleshooting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-F20",
+      "task": "1.5",
+      "serviceIds": [
+        "S70"
+      ],
+      "prompt": "OpenSearchでベクトルが近い商品を10件取得してから、対象店舗のものでない候補を `post_filter` で除く。索引には対象店舗の商品が10件以上ある。それでも返るのは10件未満になり得るか。",
+      "answer": "なり得る。後置フィルターは先に選ばれた候補を除くため、別の対象商品があっても不足分を自動で埋めない。",
+      "distinction": "条件を満たす候補の中で検討させたいなら、対応する検索エンジンで検索中に適用できるフィルターを使う。検索後の絞り込みとは別。",
+      "sources": [
+        {
+          "title": "OpenSearchのベクトル検索と後置フィルター",
+          "url": "https://docs.opensearch.org/latest/vector-search/filter-search-knn/post-filtering/",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
