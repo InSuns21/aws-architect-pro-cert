@@ -3002,6 +3002,49 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-35",
+      "task": "2.4",
+      "stem": "医療機器の保守部署はCloudWatch LogsのStandardクラスへアプリログを送る。新しく取り込むログでは、通常の運用担当者に機微情報を見せず、特別な調査ロールだけが必要時に原文を参照できるようにする。既存ログに対する対策は別工程で扱う。現行の収集アプリを変更せず、検出した件数を監査できる構成を2つ選べ。",
+      "options": [
+        "CloudWatch Logsのデータ保護ポリシーで対象の識別子を監査し、検出結果の送信先とマスク処理を設定する。",
+        "取り込み時にソース側で値を削除し、元データはどこにも残さない。監査には欠落した値の件数を使用する。",
+        "通常の担当者にはログの参照だけを許可し、`logs:Unmask` は特別な調査ロールだけに付与する。",
+        "通常の担当者にはログの参照と `logs:Unmask` を許可し、クエリで明示したときだけ既定の表示を変える。",
+        "CloudWatch Logsの保存期間を短縮し、KMSで暗号化することで、同じログイベントを閲覧する担当者ごとの表示を変える。"
+      ],
+      "rationales": [
+        "データ保護ポリシーは新規取り込みの機微情報を検出・監査・マスクする。標準ストレージクラスで利用でき、保存済みの既存イベントにはさかのぼって適用しない。",
+        "削除すると調査ロールでも原文を参照できず、現行収集アプリを変えない要件も外す。",
+        "通常の検索はマスク済み表示になる。許可された調査ロールだけがマスクなしの表示を要求できる。",
+        "通常の担当者にもマスク解除を許すと、その担当者が原文を取得できてしまう。",
+        "保存期間と保存時暗号化は保存・保護の設定であり、閲覧できるログイベント内で対象文字列をマスクするものではない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A medical-device maintenance team sends application logs to the CloudWatch Logs Standard class. For newly ingested logs, ordinary operators must see masked sensitive values, while only a special investigations role can retrieve the original when needed. Historical logs are addressed separately. Keep the existing collection application and make detections auditable. Which two configurations meet the requirements?",
+        "options": [
+          "Use a CloudWatch Logs data protection policy to audit the relevant identifiers, configure a findings destination, and mask matches.",
+          "Remove values at the source during ingestion without keeping originals anywhere. Use the count of missing values for auditing.",
+          "Allow ordinary operators to read logs and grant `logs:Unmask` only to the investigations role.",
+          "Let ordinary operators read logs and grant them `logs:Unmask` so they can request a different display explicitly.",
+          "Shorten CloudWatch Logs retention and encrypt with KMS to show the same log event differently depending on the reader."
+        ],
+        "rationales": [
+          "The policy detects, audits, and masks sensitive values on new ingestion. It works with Standard log groups and does not apply retroactively to stored events."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch Logsのデータ保護、監査とマスク解除権限",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
