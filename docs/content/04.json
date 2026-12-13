@@ -200,17 +200,48 @@
             ],
             [
               "HTTP API",
-              "外部のOpenID ConnectまたはOAuth 2.0のJWT（署名付きトークン）をJWTオーソライザーで検証する。必要に応じてルートに許可範囲を指定。IAMやLambdaオーソライザーも使える。"
+              "JWTオーソライザー（署名付きトークンを検証してアクセスを判断する機能）を各ルートに設定。必要に応じて操作に必要な権限名（スコープ）を指定する。IAMやLambdaオーソライザーも使える。"
             ],
             [
               "REST API",
-              "Amazon Cognitoユーザープール、IAM（AWS署名）または独自ロジックのLambdaオーソライザーを選ぶ。APIキーは利用量識別用であり認証の代替ではない。"
+              "REST APIでもJWTオーソライザーを使える。リージョン内の公開型（Regional）、エッジ最適化型、非公開型に対応する。Cognitoユーザープール用、IAM、Lambdaオーソライザーも選べる。APIキーは利用量を識別するためのもので、認可の代わりにはならない。"
             ],
             [
               "WebSocket API",
               "接続時の `$connect` でのみGatewayの認証・認可を設定できる。LambdaオーソライザーやIAMを使えるが、その後の業務操作はバックエンドでも認可する。"
             ]
           ]
+        },
+        {
+          "type": "table",
+          "title": "HTTP APIとREST APIに共通するJWTの用語",
+          "rows": [
+            [
+              "用語",
+              "設計で確認すること"
+            ],
+            [
+              "JWT（JSON Web Token）",
+              "JSON形式の情報を格納したトークン。ここでは送信元が署名し、API Gatewayが署名と有効期間などを検証する。"
+            ],
+            [
+              "発行者（issuer / iss）",
+              "どの認証サービスがトークンを発行したか。信頼する発行者だけを設定する。"
+            ],
+            [
+              "対象（audience / aud）",
+              "どのアプリやAPI向けに発行したか。別の用途のトークンが通らないよう、許容する対象を設定する。"
+            ],
+            [
+              "スコープ（scope）",
+              "操作に必要な権限名。例えば注文の読取りと更新を別の権限にする。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "JWTの対応有無だけで選ばない",
+          "text": "HTTP APIとREST APIはどちらも署名付きトークンをAPI Gatewayで検証できる。利用者ごとの使用量制御、入力検証、AWS WAF（不正なWeb通信の遮断）、非公開APIの入口が必要ならREST APIを比較する。署名が正しくても、その利用者に特定テナントの注文を読ませてよいかは別に確認する。"
         },
         {
           "type": "note",
@@ -648,6 +679,16 @@
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-13",
       "task": "図版"
+    },
+    {
+      "title": "API Gateway：REST APIでJWTオーソライザーを使用する",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-jwt-authorizer.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "API Gateway：HTTP APIでJWTオーソライザーを使用する",
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+      "checked": "2026-12-13"
     }
   ]
 }
