@@ -354,51 +354,51 @@
     {
       "id": "B-24",
       "task": "2.2",
-      "stem": "業務アプリが、各部門の一時トークンを同じ対称 AWS KMS キーで暗号化する。保存した暗号文を他部門のデータとして取り出せないよう、暗号文を非機密な部門コードに結び付ける。監査ログに含まれてはいけないトークン値や顧客名を関連付け用に利用しない。要求を満たす二つの変更はどれか。",
+      "stem": "規制対象の基盤は KMS を呼ぶ既存アプリを維持するが、顧客側の鍵素材は AWS の外側だけで保管・使用しなければならない。暗号要求を処理する社外側経路の可用性も設計する。二つの対応はどれか。",
       "options": [
-        "トークン値と顧客名を暗号化コンテキストへ入れる。",
-        "暗号化コンテキストに非機密な部門コードを指定し、復号時も大文字・小文字を含め一致する値を指定する。",
-        "部門ロールの復号許可に、正しい部門の暗号化コンテキストだけを許す条件を付け、別経路から広い許可を与えない。",
-        "すべての部門グループに同じ無条件の `kms:Decrypt` を許可し、暗号文の保存場所だけで復号先を制限する。",
-        "オブジェクト名に部門コードを書くが、KMS API には渡さない。"
+        "外部で作成した素材をKMSへインポートし、AWSの外だけで素材が使われるとみなす。",
+        "KMS 外部キーストアを構成し、顧客管理の外部鍵管理システムへプロキシを接続する。",
+        "外部の鍵管理・プロキシ・通信の冗長化を検討し、切断時の失敗と回復を検証する。",
+        "AWS内の CloudHSM キーストアで専用ハードウェアを使う。",
+        "標準のAWS管理キーを選び、外部キー管理装置が停止してもAWSに同じ素材のコピーがあると見なす。"
       ],
       "correct": [
         1,
         2
       ],
       "rationales": [
-        "コンテキストは暗号化される入力ではなく、CloudTrail に平文で記録され得る。",
-        "コンテキストは認証付き暗号で暗号文に結び付けられ、値が異なると復号できない。",
-        "鍵が同じでも、復号の承認時にロールの許可範囲を対象部門へ絞れる。",
-        "部門の文脈を復号権限で強制できない。コンテキストが分かれば別部門の暗号文の復号を試せる。",
-        "オブジェクト名は暗号文と KMS が検証する暗号化コンテキストを結び付けない。"
+        "インポートされた素材はKMSの中で使われるので要件と異なる。",
+        "外部素材を AWS 側へインポートせず、外部で使う選択肢である。",
+        "外部経路に依存するため、接続不能時の暗号操作の失敗も運用で扱う。",
+        "専用の装置でも AWS 外に素材を置いて使う条件は満たさない。",
+        "顧客がAWS外で保有する鍵素材で暗号を行う設計ではない。"
       ],
       "en": {
-        "stem": "A business application encrypts departmental temporary tokens with one symmetric AWS KMS key. Bind each ciphertext to a non-secret department code so it cannot be restored as another department's data. Do not include token values or customer names that must stay out of audit logs. Which TWO changes meet the requirements?",
+        "stem": "A regulated platform must retain its application calls to KMS, but the customer's key material must be held and used only outside AWS. Design for availability of the external cryptographic path. Which TWO actions fit?",
         "options": [
-          "Add token values and customer names to the encryption context.",
-          "Set the non-secret department code in the encryption context. Require the same case-sensitive value during decryption.",
-          "Constrain each department role's decrypt permission to the matching department encryption context and avoid broader access through another policy.",
-          "Grant every department unconditional kms:Decrypt and limit decryption only by where ciphertext is stored.",
-          "Write the department code into object names but do not supply it to KMS."
+          "Import externally generated material into KMS and assume it is used only outside AWS.",
+          "Configure a KMS external key store with a proxy to the customer-managed external key manager.",
+          "Design redundancy for the key manager, proxy, and connectivity; test failure and recovery.",
+          "Use a CloudHSM key store with dedicated hardware inside AWS.",
+          "Use a standard AWS managed key and assume an identical external key copy is available in AWS."
         ],
         "rationales": [
-          "The context is not encrypted input and can appear as plaintext in CloudTrail.",
-          "Authenticated encryption cryptographically binds the context to the ciphertext; a mismatched value prevents decryption.",
-          "Even with a shared key, authorization can restrict decryption to the right department context.",
-          "This does not enforce departmental context in decryption authorization. A caller who knows the context can try to decrypt another department's ciphertext.",
-          "An object name does not bind KMS ciphertext to a context that KMS validates."
+          "KMS uses imported material inside AWS, conflicting with the requirement.",
+          "The external material is used externally rather than imported into AWS.",
+          "Operations depend on the external path, whose failure and recovery require planning.",
+          "Dedicated hardware inside AWS does not satisfy external-only custody and use.",
+          "This does not use the customer's externally held key material."
         ]
       },
       "sources": [
         {
-          "title": "KMS 暗号化コンテキスト",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "title": "KMS 外部キーストア",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "KMS Decrypt API",
-          "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html",
+          "title": "外部キーストアの鍵操作",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external-key-manage.html",
           "checked": "2026-12-13"
         }
       ]
@@ -552,46 +552,46 @@
     {
       "id": "B-33",
       "task": "2.4",
-      "stem": "証券会社は既に CloudTrail のログファイルを Amazon S3 に配信している。今後の調査では、保管されたログファイルが配信後に変更または欠落していないかを、AWSが発行する検証情報を基に確認する必要がある。保持するだけでなく検証を定期的に行う。適切な方法はどれか。",
+      "stem": "既存の CloudTrail Lake 利用企業が、監査用に保管していた組織証跡のイベントを、今年発生したイベントと一緒に SQL で調べたい。昔の原本S3ログを変えず、古い記録が保持期間から外れないようにする。どの方法か。",
       "options": [
-        "CloudTrail のコンソールのイベント履歴を見れば、S3 内のログが配信後に変更されていないことが分かる。",
-        "CloudWatch のログ保持期間だけを長くし、それを S3 ログの署名済みダイジェストの代わりにする。",
-        "CloudTrail のログファイル整合性検証を有効にし、配信された署名済みダイジェストを使って、定期的にログの検証を実行する。",
-        "S3 のサーバー側の暗号化だけを有効にすれば、既に配信した CloudTrail ログにも署名済みダイジェストが遡って作られる。"
+        "保持期間をコピーから数日だけに設定し、昔のイベントも新規イベントとして扱われると見なす。",
+        "証跡を新しく作り、既存S3ログがイベントデータストアに逆方向から自動収集されるとみなす。",
+        "管理アカウントで組織イベントデータストアへ証跡の履歴をコピーし、最古のイベント時刻と追加保管期間を含む保持期間を設定する。",
+        "CloudTrail のログ整合性検証だけを有効にし、S3 のダイジェストを SQL エンジンとして使う。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "履歴の閲覧は、配信されたログの存在や保存後の改変に関する署名検証ではない。",
-        "保持期間の設定で、対象S3ファイルの変更有無を検証する証拠にはならない。",
-        "有効化されると整合性を確認するためのダイジェストを配信する。ダイジェストの保管と検証コマンド等の実行を別途行う。",
-        "暗号化で CloudTrail のダイジェストは生成されず、整合性検証を有効にする前のファイルへ遡及して生成する仕組みでもない。"
+        "古いイベントはイベント時刻のため保持期間から外れる。",
+        "証跡作成だけでは古いイベントの Lake コピーを開始しない。",
+        "履歴をコピーでき、保持はコピー時刻でなくイベント時刻を基に評価される。",
+        "ダイジェストは改変検証の情報で、イベントを問い合わせるストアではない。"
       ],
       "en": {
-        "stem": "A securities company already delivers CloudTrail log files to Amazon S3. Future investigations must determine if delivered files were changed or are missing using AWS-provided verification information. Keeping the files alone is insufficient: verification must run on a schedule. Which approach meets the requirements?",
+        "stem": "An existing CloudTrail Lake customer wants to query historic organization trail events together with this year's events in SQL, without altering the original S3 logs. Keep the oldest required records within retention. Which method is appropriate?",
         "options": [
-          "Use CloudTrail event history in the console as proof that logs stored in S3 have not changed since delivery.",
-          "Extend CloudWatch Logs retention and treat that as a substitute for signed S3 log digests.",
-          "Enable CloudTrail log file integrity validation and run regular verification using delivered signed digest files.",
-          "Enable only S3 server-side encryption and assume it generates signed digests retroactively for logs already delivered."
+          "Set retention to a few days from import and assume old events are treated as new.",
+          "Create a new trail and assume the data store automatically ingests all historical objects from S3.",
+          "From the management account, copy historic trail events to the organization event data store. Set retention to include the age of the oldest events plus the additional holding period.",
+          "Enable log integrity validation and use S3 digest files as a SQL engine."
         ],
         "rationales": [
-          "Browsing event history does not verify the existence or post-delivery integrity of the stored files.",
-          "Retention settings cannot verify modifications to the target S3 files.",
-          "Enabling the feature delivers verification digests. Retaining them and actually running validation remain separate steps.",
-          "Encryption does not generate CloudTrail digests; enabling log validation does not create them retroactively."
+          "Old events may be outside retention based on their event times.",
+          "Creating a trail does not import historical events into Lake.",
+          "Historic events can be copied. Retention is based on event time, not the date of copying.",
+          "Digests verify integrity, not query historical events."
         ]
       },
       "sources": [
         {
-          "title": "CloudTrail の整合性検証の有効化",
-          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-enabling.html",
+          "title": "CloudTrail 履歴イベントのコピー",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-copy-trail-to-lake-eds.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "CloudTrail CLI 検証",
-          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-cli.html",
+          "title": "CloudTrail Lake の保持設定と利用条件",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/query-event-data-store-cloudtrail.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1084,51 +1084,51 @@
     {
       "id": "B-25",
       "task": "2.2",
-      "stem": "大学が内部の Application Load Balancer で部門専用サイトを公開する。外部の公開 CA に内部ホスト名を出さず、管理された端末に限定して証明書を信頼させたい。既に組織の AWS Private CA があり、ALB と同じリージョンで使用できる。証明書の手動更新は避けたい。二つの策はどれか。",
+      "stem": "既に全社クライアントが信頼するオフラインの社内ルート CA があり、その秘密鍵を搬出できない。AWS Private CA で新しい下位 CA を運用し、ルートに直接すべての業務証明書を発行させない。二つの作業はどれか。",
       "options": [
-        "該当するルート CA 証明書を管理した端末の信頼済みストアに配布する。",
-        "リージョンを問わず CloudFront 用の公開証明書だけを発行し、内部 ALB に結び付ける。",
-        "ALB に秘密鍵を設定すれば、公開 DNS を通じてブラウザーがプライベートルートを自動信頼すると仮定する。",
-        "社内の自己署名リーフ証明書を毎回 ACM にインポートし、ACM が次回の発行とインポートを自動実行すると仮定する。",
-        "ACM を通して AWS Private CA から証明書を発行し、対象 ALB に関連付け、ACM に更新に必要な権限を付与する。"
+        "AWS Private CA に下位 CA を作成し、その CSR を取り出して既存のルートまたは承認済み上位 CA に署名させる。",
+        "オフラインのルート秘密鍵をAWSへ書き出し、その鍵で現行業務の証明書を発行する。",
+        "下位CAを自己署名し、既存ルートを信頼する全端末が自動で信用するとみなす。",
+        "発行した業務用のリーフ証明書を下位CA証明書の代わりに取り込む。",
+        "署名済みの下位 CA 証明書と証明書チェーンを AWS Private CA へ取り込む。"
       ],
       "correct": [
         0,
         4
       ],
       "rationales": [
-        "プライベート CA は公開の信頼ルートではないので、端末が信頼の起点を保持する必要がある。",
-        "内部名を公開 CA に出さない条件に反し、ALB には当該リージョンの証明書を用意する。",
-        "秘密鍵の設定では端末の信頼ストアは変更されない。",
-        "単なるインポートに ACM のマネージド更新は適用されない。",
-        "ACM で管理対象の証明書を調達し、統合サービスに関連付ける。CA 側に ACM の権限も付けて自動更新可能な構成にする。"
+        "外部の上位CAが下位の公開鍵を証明する。上位の秘密鍵を移さない。",
+        "ルートの鍵を搬出しない条件に反する。",
+        "既存ルートにつながる署名の連鎖がない。",
+        "リーフ証明書は下位 CA の権限を証明するものではない。",
+        "既存の信頼起点と結び付けた下位 CA を利用可能にする。"
       ],
       "en": {
-        "stem": "A university exposes a departmental site through an internal Application Load Balancer. Keep internal hostnames out of public CAs and make the certificate trusted on managed devices only. An organizational AWS Private CA is available in the ALB's Region. Avoid manual certificate renewal. Which TWO steps meet these requirements?",
+        "stem": "A company already trusts an offline corporate root CA and cannot export its private key. Run a subordinate CA in AWS Private CA without issuing every workload certificate from the root. Which TWO steps are required?",
         "options": [
-          "Distribute the appropriate root CA certificate into managed devices' trust stores.",
-          "Obtain a public CloudFront certificate regardless of Region and attach it to the internal ALB.",
-          "Assume setting the private key on the ALB causes client browsers to trust the private root through public DNS.",
-          "Import a self-signed leaf into ACM and assume ACM will automatically issue and import its replacement.",
-          "Request through ACM using AWS Private CA, associate the certificate with the ALB, and grant ACM the permissions needed for renewal."
+          "Create a subordinate AWS Private CA, export its CSR, and sign it with the existing root or approved parent CA.",
+          "Export the offline root private key to AWS and use it to issue workload certificates.",
+          "Self-sign the subordinate and assume all existing clients trust it automatically.",
+          "Import a workload leaf certificate in place of the subordinate CA certificate.",
+          "Import the signed subordinate CA certificate and certificate chain into AWS Private CA."
         ],
         "rationales": [
-          "A private CA is not a publicly trusted root; clients need the trust anchor.",
-          "This violates the public-CA restriction, and an ALB requires a certificate in its own Region.",
-          "Installing a private key does not modify clients' trust stores.",
-          "Imported certificates are not eligible for ACM managed renewal.",
-          "Obtaining and using the certificate through ACM and granting CA permissions supports managed renewal."
+          "The external parent certifies the subordinate's public key without exporting its private key.",
+          "This violates the root-key custody requirement.",
+          "It does not chain to the existing trusted root.",
+          "A leaf certificate does not establish subordinate CA authority.",
+          "This activates the subordinate under the existing trust hierarchy."
         ]
       },
       "sources": [
         {
-          "title": "ACM プライベート証明書の更新",
-          "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+          "title": "外部署名の Private CA",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaExternalRoot.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "ACM プライベート証明書",
-          "url": "https://docs.aws.amazon.com/acm/latest/userguide/private-certificates.title.html",
+          "title": "AWS Private CA の階層設計",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-hierarchy.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1418,51 +1418,51 @@
     {
       "id": "B-26",
       "task": "2.2",
-      "stem": "取引書類をアプリ側で暗号化して二つの AWS リージョンにコピーする。各リージョンの復旧アプリは、同じ暗号文を相手のリージョンに通信せず復号できなければならない。AWS KMS を使い、リージョンごとに異なる復旧ロールへ個別に許可する。データをコピーする際の追加の再暗号化は行わない。二つの設計はどれか。",
+      "stem": "暗号化用の KMS キーに取り込んだ鍵素材が期限切れになり、保管中の暗号文が読めなくなった。元の鍵素材は別の承認済み保管先に残っている。再発防止と既存暗号文の復旧に必要な二つの策はどれか。",
       "options": [
-        "片方で KMS マルチリージョンの主キーを作成し、もう片方に関連するレプリカキーを作る。",
-        "各リージョンのロールでローカルキーを呼び、各キーのキーポリシーをリージョンごとに設定する。",
-        "主キーのキーポリシーを一度だけ設定し、自動でレプリカに同期するのを待つ。",
-        "復旧側のアプリが主リージョンの KMS API を直接呼ぶことを必須にする。",
-        "各リージョンで別々の AWS 生成素材の単一リージョンキーを作り、別名だけ同じにする。"
+        "同じ KMS キーへ、期限切れになった元の鍵素材を再度取り込む。",
+        "有効期限を監視し、期限前の対応手順と元素材の保管を維持する。",
+        "同じ別名の新しいKMSキーを作り、無関係な素材で既存の暗号文を復号する。",
+        "旧KMSキーを直ちに削除し、復旧時まで別名だけ保持する。",
+        "期限切れの素材はKMSが自動で元の値を生成して再投入するので、通知だけを無視する。"
       ],
       "correct": [
         0,
         1
       ],
       "rationales": [
-        "関連キーはキーIDと鍵素材を共有するため、暗号文を別リージョンで再暗号化せず復号できる。",
-        "キーのポリシーは独立しており、復旧時はローカルの KMS と十分な権限だけで復号できる。",
-        "鍵素材などは同期されるが、キーポリシーはリージョンごとに異なる。",
-        "障害時に相手リージョンへ通信しないという復旧条件に反する。",
-        "同じ別名は別の鍵素材を相互復号できる状態にしない。"
+        "既存の暗号文には、暗号化時の鍵と素材が必要。",
+        "有効期限の通知と元素材の保管を組み合わせて、失効前に再取り込みを準備できる。",
+        "別名が同じでも鍵や素材が一致しない。",
+        "復号に必要なキーの識別情報を失うため、復旧を不可能にし得る。",
+        "KMSは元の外部素材を再作成できない。"
       ],
       "en": {
-        "stem": "An application encrypts transaction documents client-side and copies them to two AWS Regions. The recovery application in either Region must decrypt the same ciphertext without contacting the other Region. Use AWS KMS and separately authorize different recovery roles in the Regions. Do not add re-encryption during copying. Which TWO actions are appropriate?",
+        "stem": "Imported key material for a KMS encryption key expired, leaving retained ciphertext unreadable. The original material remains in approved separate storage. Which TWO steps recover existing ciphertext and help prevent recurrence?",
         "options": [
-          "Create a KMS multi-Region primary key in one Region and a related replica in the other.",
-          "Have each Region's role call its local key and configure each key policy separately.",
-          "Set the policy on the primary key only and wait for it to synchronize to the replica.",
-          "Require the recovery application to call the primary Region's KMS API.",
-          "Create independent single-Region keys with different AWS-generated material and give them the same alias."
+          "Reimport the original expired material into the same KMS key.",
+          "Monitor material expiration and maintain a pre-expiry procedure and a protected copy of the material.",
+          "Create a new KMS key with the same alias and decrypt old ciphertext using unrelated material.",
+          "Delete the old KMS key and retain only its alias until recovery.",
+          "Ignore the expiry because KMS regenerates and reloads identical key material automatically."
         ],
         "rationales": [
-          "Related keys share key material and key ID, allowing decryption elsewhere without re-encrypting the ciphertext.",
-          "Policies are independent. Recovery uses only its local KMS and the necessary authorization.",
-          "Key material is synchronized, but key policies remain independent.",
-          "This violates the no-cross-Region dependency requirement.",
-          "Using the same alias does not make different keys interoperable for decryption."
+          "Existing ciphertext depends on the original KMS key and material.",
+          "Alarms and retained original material support timely reimport.",
+          "An alias cannot make a different key and material equivalent.",
+          "Deleting the key can remove the ability to recover the ciphertext.",
+          "KMS does not regenerate the original external material."
         ]
       },
       "sources": [
         {
-          "title": "KMS マルチリージョンキー",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+          "title": "KMS インポート素材の保護",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/import-keys-protect.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "マルチリージョンキーの権限管理",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-auth.html",
+          "title": "インポート素材の有効期限アラーム",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/imported-key-material-expiration-alarm.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1616,51 +1616,51 @@
     {
       "id": "B-20",
       "task": "2.1",
-      "stem": "保険会社のモバイルアプリは既存の Amazon Cognito ユーザープールで契約者を認証する。事故写真をアプリから指定の S3 バケットへ直接送りたい。長期アクセスキーは禁止し、契約者が自分の識別子に対応する接頭辞以外へ書き込めないようにする。アプリ自身が送る契約者IDは信用しない。二つの対策はどれか。",
+      "stem": "外部の GitHub Actions から通常環境と本番環境の AWS ロールを分ける。本番ロールは特定リポジトリの本番環境を宣言したワークフローだけが引き受ける。長期間のAWSキーを保存しない。二つの設定はどれか。",
       "options": [
-        "ユーザープールを認証元にする Cognito ID プールを構成し、認証済み利用者にアップロード用ロールの短期認証情報を発行する。",
-        "ユーザープールのアクセス JWT を S3 の認証ヘッダーに直接入れ、IAM ロールは作らない。",
-        "全契約者に共通の IAM ユーザーの長期キーをアプリへ埋め込む。",
-        "S3 の CORS でモバイルアプリの配布元だけを許す。",
-        "ロールで s3:PutObject の対象を ID プールが認識した利用者 ID に対応するキー接頭辞に絞る。"
+        "GitHub の OIDC プロバイダーを登録し、STS の Web Identity フェデレーションを使う。",
+        "リポジトリ単位のアクセスキーを恒久的なシークレットに保存する。",
+        "STS 向け aud だけを検査し、発行元の sub を不問にする。",
+        "GitHub の利用者名をアプリ側で読み取り、ロールの AWS 信頼ポリシーでは条件を付けない。",
+        "本番ロールの信頼ポリシーを、STS の aud と指定リポジトリ・環境の sub に絞る。"
       ],
       "correct": [
         0,
         4
       ],
       "rationales": [
-        "ID プールは認証済み ID に AWS API 向けの短期認証情報を渡せる。ユーザープールの JWT だけでは S3 リクエストの署名に使う認証情報にならない。",
-        "S3 はユーザープールの JWT を直接 IAM の許可として使用しない。",
-        "長期キーを配布しない条件に反し、利用者も区別できない。",
-        "CORS はブラウザーでのオリジン間通信の仕組みで、S3 のキー接頭辞ごとの IAM 認可ではない。",
-        "認証情報に結び付く ID から許可先を決めれば、別の利用者の ID を画面やリクエストに書いても権限は増えない。"
+        "検証済みトークンを短期認証情報に交換する。",
+        "長期間のAWSキーを持たない要件と矛盾する。",
+        "aud は対象 API であり、当該リポジトリと環境の識別には sub の制限も必要。",
+        "ロール引き受け時点で条件を強制できない。",
+        "対象のトークンを条件で識別し、ワイルドカードによる広い引き受けを避ける。"
       ],
       "en": {
-        "stem": "An insurer's mobile app authenticates policyholders with an existing Amazon Cognito user pool. It must upload claim photographs directly to a designated S3 bucket, without long-term keys, and limit each policyholder to the prefix associated with that identity. A policyholder ID supplied by the app is not trusted. Which TWO actions meet the requirements?",
+        "stem": "GitHub Actions uses separate AWS roles for ordinary and production environments. Only workflows from one repository referencing its production environment may assume the production role. Do not store long-lived AWS keys. Which TWO settings meet the requirements?",
         "options": [
-          "Configure a Cognito identity pool using the user pool as an identity provider. Issue temporary upload-role credentials to authenticated users.",
-          "Send the user-pool access JWT directly in the S3 authorization header and do not create an IAM role.",
-          "Embed the same IAM user's long-term keys in every app installation.",
-          "Configure S3 CORS to allow only the app's origin.",
-          "Scope the role's s3:PutObject permission to the prefix associated with the identity recognized by the identity pool."
+          "Register the GitHub OIDC provider and use STS web identity federation.",
+          "Store a repository-specific access key in a long-lived secret.",
+          "Check only the STS audience and accept any issuer subject.",
+          "Read a GitHub username only in the application and leave the AWS role trust unconstrained.",
+          "Restrict the production role trust to the STS audience and the specific repository/environment subject."
         ],
         "rationales": [
-          "An identity pool supplies temporary credentials for AWS APIs; a user-pool JWT alone cannot sign an S3 request.",
-          "S3 does not use the user-pool JWT directly as IAM authorization.",
-          "This violates the no-long-term-keys condition and cannot distinguish individuals.",
-          "CORS is a browser cross-origin mechanism, not IAM authorization for individual object prefixes.",
-          "Deriving the allowed prefix from the credential-linked identity prevents gains from supplying another person's ID."
+          "A verified OIDC token can be exchanged for temporary credentials.",
+          "This conflicts with the no-long-lived-key requirement.",
+          "Audience does not identify the precise repository and environment; constrain the subject too.",
+          "This fails to enforce the conditions when assuming the role.",
+          "Token conditions identify the authorized workload without a broad trust wildcard."
         ]
       },
       "sources": [
         {
-          "title": "Cognito 認証済み利用者の認証情報",
-          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html",
+          "title": "IAM OIDC フェデレーション",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Cognito の IAM ロール割当て",
-          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html",
+          "title": "IAM GitHub 信頼条件の検証",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1819,46 +1819,46 @@
     {
       "id": "B-55",
       "task": "4.2",
-      "stem": "正常な Aurora Global Database の主リージョンを計画保守のため別リージョンへ移す。移動先は互換性が確保されたセカンダリクラスターである。承認済みの短い接続中断は許容するが、確定済み書き込みを失わない方法を使いたい。アプリはグローバル書き込みエンドポイントを使用している。適切な手順はどれか。",
+      "stem": "動画サイトは Valkey を使う ElastiCache Global Datastore を二リージョンに持つ。主リージョンが長期停止した。待機側で書き込みを再開したいが、データのわずかな巻き戻りは許容し、リージョン内とリージョン間で自動切替が異なる点を復旧手順に反映する。適切な対応はどれか。",
       "options": [
-        "DNS を使うエンドポイントのため既存のDB接続は必ず維持されると見なし、再接続は試験しない。",
-        "データ損失を許容する unplanned failover を通常のリージョン移動に使う。",
-        "計画された switchover を使い、プライマリの移動後にアプリが書き込み接続を確立し直せることを検証する。",
-        "セカンダリの読み取りエンドポイントをアプリの書き込み先に設定し、役割の切替を行わない。"
+        "リージョン内の自動切替を有効にしていれば、別リージョンが必ず自動昇格するまで待つ。",
+        "昇格せずに待機側の読み取り接続先へ書き込む。",
+        "待機クラスターを手動で昇格し、昇格確認後にアプリの書き込みを新しい主系へ向ける。複製遅延の影響を確認する。",
+        "主リージョンが停止していても、新旧リージョンへすべての書き込みを同時に送る。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "名前が同じままでも、切替で切れた接続はアプリ側で確立し直す必要がある。",
-        "障害中の切替では非同期複製の遅れによって、データを失う可能性がある。",
-        "正常なクラスターの切替で事前同期するため確定済みデータ損失を避けられる。グローバルエンドポイントは接続そのものを維持しない。",
-        "読み取りエンドポイントへの接続変更だけではセカンダリは書き込みプライマリにならない。"
+        "リージョン内の自動切替設定は他リージョンの昇格を自動化しない。",
+        "セカンダリを読み書きできる主系に変更する手順が必要。",
+        "リージョン間の複製は非同期であり、リージョン内の自動切替とは別にロールの変更が要る。",
+        "単一の書き込み主系の復旧手順と異なり、両方での受理を当てにできない。"
       ],
       "en": {
-        "stem": "A healthy Aurora Global Database must move its primary to another Region for planned maintenance. The destination is a compatible secondary cluster. An approved brief connection interruption is acceptable, but committed writes must not be lost. The application uses the global writer endpoint. Which procedure is appropriate?",
+        "stem": "A video site runs ElastiCache Global Datastore for Valkey across two Regions. The primary Region has a prolonged outage. Resume writes in the standby Region, with some data loss acceptable. Distinguish local from cross-Region failover behavior. Which action is appropriate?",
         "options": [
-          "Because the endpoint uses DNS, assume existing DB connections survive and skip reconnect testing.",
-          "Use unplanned failover with allowed data loss for the routine regional move.",
-          "Use planned switchover and verify that the application reestablishes writer connections after the primary moves.",
-          "Point writers at the secondary reader endpoint without switching cluster roles."
+          "Wait for automatic cross-Region promotion because local automatic failover is enabled.",
+          "Write to the secondary reader endpoint without promotion.",
+          "Manually promote the secondary cluster, then redirect application writes after verifying promotion. Assess replication lag.",
+          "Send every write to both old and new Regions simultaneously despite the primary outage."
         ],
         "rationales": [
-          "A stable hostname does not preserve broken connections after switchover.",
-          "With asynchronous replication, lag can cause data loss during failover.",
-          "A healthy planned move synchronizes before promotion to avoid losing committed data. The global endpoint does not preserve active connections.",
-          "Using a reader endpoint does not promote the secondary to writer."
+          "Local automatic failover does not automate promotion in a different Region.",
+          "Changing the endpoint alone does not make the secondary a writable primary.",
+          "Inter-Region replication is asynchronous, and promotion is separate from automatic failover within a Region.",
+          "This does not recover a single current writer and cannot guarantee both accept writes."
         ]
       },
       "sources": [
         {
-          "title": "Aurora の switchover と failover",
-          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "title": "ElastiCache Global Datastore の制約",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Getting-Started.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Aurora Global writer endpoint",
-          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-connecting.html",
+          "title": "Global Datastore の昇格",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Console.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2977,46 +2977,46 @@
     {
       "id": "B-28",
       "task": "2.3",
-      "stem": "通信会社のネットワークチームが一つの Amazon VPC のルートを管理する。同じ AWS Organizations 組織のプロジェクトは、自分のアカウントからこの VPC の選定済みサブネットに EC2 や RDS を配置するが、共通経路を変更できないようにする。ネットワーク設定の複製を避け、プロジェクトに実行リソースの所有権を持たせる方法はどれか。",
+      "stem": "中央の Transit Gateway（TGW）を共有し、開発・本番 VPC を別アカウントのチームから接続する。両系統は共通分析 VPC だけへ接続し、相互接続しない。中央が経路制御、各チームが自身の VPC を管理する。どの設計か。",
       "options": [
-        "ネットワークアカウントがサブネットを AWS RAM で対象の参加アカウントに共有する。各参加者は共有サブネットにアプリのリソースを作る。",
-        "ネットワーク所有アカウントの管理者ロールを全プロジェクトに渡し、そこへ全 EC2 と RDS を作る。",
-        "VPC ピア接続を作成し、プロジェクトがピア接続先のサブネットへ自分の EC2 を直接置く。",
-        "公開インターネットを使えばルート構成共有を不要にでき、参加者リソースも共有 VPC 内にあるとみなす。"
+        "AWS RAM で TGW を共有し、中央が系統別の TGW ルート表の関連付けと伝播を設定する。",
+        "全接続を同じ標準ルート表へ自動伝播し、相互到達だけを明示的な設定なしで止める。",
+        "RAM で共有した後は各チームが中央 TGW のルート表を上書きする。",
+        "各チームに TGW アカウントの管理者権限を付与し、相互接続の経路を個別調整させる。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "各参加者は自分のリソースを所有できる。ルートテーブルなどの共有ネットワーク制御は所有者に残る。",
-        "プロジェクトは自分のアカウントの所有リソースとして作れず、共通経路を変更できないという条件も満たさない。",
-        "ピア接続は接続した VPC 間をルーティングする仕組みであり、相手サブネットへ参加者のリソースを作る権限は与えない。",
-        "通信経路を外部化することは、共通サブネットで参加アカウントがリソースを所有する仕組みにはならない。"
+        "所有者が TGW のルート表を制御できる。分析VPCからの戻り経路も設計する。",
+        "配置だけでは環境間の経路を互いに知らせない構成にならない。",
+        "参加アカウントは共有 TGW のルート表の管理権限を得ない。",
+        "中央だけが経路制御する要件に反する。"
       ],
       "en": {
-        "stem": "A telecommunications company has one Amazon VPC whose routes are managed by the networking team. Projects in the same AWS Organizations organization must deploy EC2 or RDS into selected subnets from their own accounts but cannot modify shared routes. Which method avoids duplicating network configuration and preserves project ownership of application resources?",
+        "stem": "Share a central Transit Gateway (TGW) so development and production teams in separate accounts can attach their VPCs. Both networks reach a shared analytics VPC but not each other. Central networking owns routing controls. Which design fits?",
         "options": [
-          "The networking account shares selected subnets with participant accounts through AWS RAM. Participants create application resources in the shared subnets.",
-          "Grant every project an administrator role in the network owner account and create all EC2 and RDS there.",
-          "Create VPC peering and have projects place their own EC2 instances directly in the peer's subnets.",
-          "Use the public internet instead of sharing routes and treat participant resources as being inside the shared VPC."
+          "Share the TGW through AWS RAM and centrally associate and propagate routes for separate traffic domains.",
+          "Automatically propagate every attachment into one default route table and assume isolation without explicit routing controls.",
+          "After RAM sharing, have each team overwrite the central TGW route tables.",
+          "Make teams administrators of the TGW account and let them coordinate interconnections."
         ],
         "rationales": [
-          "Participants own their application resources; the VPC owner retains common controls such as route tables.",
-          "This loses project-account ownership and conflicts with preventing changes to shared routes.",
-          "Peering routes between VPCs; it does not let one account provision into the other's subnets.",
-          "Using an external traffic path does not establish participant ownership in shared subnets."
+          "The owner controls routing tables. Return paths from the analytics VPC must also be designed.",
+          "Propagating all routes into a common table does not establish the required route isolation.",
+          "Participants do not gain control of the shared TGW routing tables.",
+          "This violates central ownership of routing controls."
         ]
       },
       "sources": [
         {
-          "title": "VPC サブネット共有",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+          "title": "共有 Transit Gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/working-with-transit-gateways.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "所有者と参加者の責務",
-          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+          "title": "Transit Gateway のルート表",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3024,51 +3024,51 @@
     {
       "id": "B-11",
       "task": "1.3",
-      "stem": "卸売業者の発注処理は、Java クライアントが ActiveMQ の OpenWire でキューに接続し、永続メッセージを送る。アプリのコードとプロトコルは変更できないが、接続 URI は変更できる。社内ブローカーを AWS へ移し、一方のアベイラビリティーゾーン（AZ）が停止してもクライアントが他方へ再接続できるようにする。ネットワーク接続は別途確立済みである。必要な二つの変更はどれか。",
+      "stem": "自治体のオンプレミスバックアップはテープ装置を制御する既存ソフトウェアの継続利用が必須。物理テープの搬出は廃止し、長期保管済みデータは要求が出たときに時間を掛けて戻せればよい。二つの方法を選べ。",
       "options": [
-        "ブローカーのアクティブ側だけを接続先に登録し、AWSがそのプロトコル用の両エンドポイントを同時にアクティブにすると見なす。",
-        "Amazon MQ for ActiveMQ の単一インスタンス配備で AZ を選び、サービスが同時に別の AZ でもブローカーを起動すると見なす。",
-        "Amazon MQ for ActiveMQ のアクティブ／スタンバイ構成を使う。",
-        "OpenWire の接続設定に Failover Transport を使用し、両方のブローカーエンドポイントを登録する。",
-        "Amazon SQS Standard を同じ OpenWire URI で指定し、既存クライアントをそのまま接続する。"
+        "S3 File Gateway のSMB共有を iSCSI のテープドライブとして登録する。",
+        "ボリュームゲートウェイのスナップショットを既存アプリにテープ棚として提示する。",
+        "Tape Gateway の仮想テープ装置を iSCSI で接続する。",
+        "ソフトウェアでテープを取り出してアーカイブし、復元時はライブラリへ取得する。",
+        "アーカイブ先のデータをテープ取得なしで即時に読める前提で運用する。"
       ],
       "correct": [
         2,
         3
       ],
       "rationales": [
-        "両方は同時にアクティブではない。切替後に到達できるようクライアントは両方を接続候補にする。",
-        "単一ブローカーの配備を選んだ設定だけでは、別 AZ のスタンバイを用意したことにならない。",
-        "アクティブ／スタンバイは異なる AZ のブローカーと、複数 AZ にまたがる永続ストレージを組み合わせる。",
-        "対のうち一方がアクティブであり、Failover Transport に両方を登録するとクライアントが切替時に再接続を試せる。",
-        "SQS は既存 ActiveMQ ブローカーの OpenWire エンドポイントではない。"
+        "SMB のファイル共有に iSCSI テープ装置の意味はない。",
+        "ボリュームのスナップショットは仮想テープライブラリの代わりにならない。",
+        "対応する既存アプリから仮想のドライブ・ライブラリを利用できる。",
+        "取り出しを契機にアーカイブへ移動し、復元するときは取得に時間を見込む。",
+        "アーカイブには取得が必要で、即時アクセスとは異なる。"
       ],
       "en": {
-        "stem": "A wholesaler's Java order clients connect to ActiveMQ queues over OpenWire and send persistent messages. Application code and the protocol cannot change, but connection URIs can. Move the on-premises broker to AWS and let clients reconnect to another Availability Zone (AZ) after one AZ fails. Network access is already in place. Which TWO changes are needed?",
+        "stem": "A municipality must keep its on-premises tape backup software but stop transporting physical tapes. Long-term archived data may take time to restore. Which TWO approaches apply?",
         "options": [
-          "Configure only the currently active endpoint and assume both protocol endpoints are active simultaneously.",
-          "Deploy a single Amazon MQ for ActiveMQ instance in one AZ and assume the service simultaneously launches another broker in another AZ.",
-          "Use an Amazon MQ for ActiveMQ active/standby deployment.",
-          "Use OpenWire Failover Transport and configure both broker endpoints in the connection URI.",
-          "Point the existing OpenWire client at Amazon SQS Standard using the same protocol URI."
+          "Register an S3 File Gateway SMB share as an iSCSI tape drive.",
+          "Present Volume Gateway snapshots as a tape shelf in the existing software.",
+          "Connect the Tape Gateway virtual tape devices through iSCSI.",
+          "Eject virtual tapes to archive them, and retrieve them to the library for restores.",
+          "Operate assuming archived tape data is instantly readable without retrieval."
         ],
         "rationales": [
-          "Both endpoints are not active at once. The client should know both so it can reach the endpoint that becomes active.",
-          "Single-instance deployment does not provision a standby broker in another AZ.",
-          "Active/standby pairs brokers in different AZs with persistent storage across AZs.",
-          "Only one endpoint in the pair is active. Supplying both with Failover Transport lets the client attempt reconnection after failover.",
-          "SQS is not an OpenWire endpoint for the existing ActiveMQ client."
+          "An SMB share does not implement an iSCSI tape device.",
+          "Volume snapshots are not a virtual tape library.",
+          "Supported backup applications continue to use a virtual drive and library.",
+          "Ejection moves the tape to the archive; retrieval takes time before restored access.",
+          "Archived tapes require retrieval and are not immediately accessible."
         ]
       },
       "sources": [
         {
-          "title": "Amazon MQ 配備方式",
-          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+          "title": "Tape Gateway の仕組み",
+          "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/StorageGatewayConcepts.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "ActiveMQ ベストプラクティス",
-          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/best-practices-activemq.html",
+          "title": "仮想テープの取得",
+          "url": "https://docs.aws.amazon.com/storagegateway/latest/tgw/retrieving-archived-tapes-vtl.html",
           "checked": "2026-12-13"
         }
       ]
