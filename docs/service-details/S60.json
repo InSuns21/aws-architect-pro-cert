@@ -1,0 +1,381 @@
+{
+  "id": "S60",
+  "status": "complete",
+  "overview": "AWS CodePipelineが配信工程をつなぎ、AWS CodeBuildが組み立てとテストを実行し、AWS CodeDeployは対応先で検証済みの版を配置・切替する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "工程・作成・配置の責任を分ける",
+      "body": "CIは変更ごとに組み立てと試験を繰り返すこと、CDは検証済みの変更を安全に環境へ届けること。AWSが実行基盤を運用し、利用者は何を試し、どの証跡で公開し、どう復旧するかを決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "変更を届ける3サービス",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "CodePipeline",
+              "変更を検知し、ソース→ビルド→試験→承認→配置をつなぐ。ステージは工程の区切り、アクションは工程の作業。"
+            ],
+            [
+              "CodeBuild",
+              "指定環境でコマンドを実行し、コンパイル・テストや成果物作成を行う。処理順はビルド定義に書く。"
+            ],
+            [
+              "CodeDeploy",
+              "対応する実行基盤へ検証済みの版を配置する。新旧環境の切替、障害時の停止・切戻し、検証処理を設定する。"
+            ],
+            [
+              "成果物（artifact）とイメージ",
+              "処理間で引き渡すファイルを成果物と呼ぶ。CodePipelineの成果物バケットと、コンテナイメージを保管するAmazon ECRは異なる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pipeline",
+      "title": "CodePipeline：順序・承認・受け渡し",
+      "body": "本番で複数版が同時に書き換わると困る場合は、ビルドの速さではなく本番工程の順序と排他を守る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "並行実行と運用の違い",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "SUPERSEDED",
+              "後続の新しい実行が待機中の古い実行を追い越せる。稼働中の処理が勝手に取り消される意味ではない。"
+            ],
+            [
+              "QUEUED",
+              "V2。待つ実行の順を守る。本番を前の版から順に反映する運用の候補。"
+            ],
+            [
+              "PARALLEL",
+              "V2。互いに独立した実行を並行。ステージの切戻しに非対応。共有環境へ同時反映してよいか確認。"
+            ],
+            [
+              "手動承認",
+              "承認者に専用のIAM権限を与える。拒否または7日無応答でそのアクションは失敗。コードを読むだけでは検査項目を満たさない。"
+            ],
+            [
+              "別アカウント・リージョン",
+              "クロスアカウントでは対象ロールの信頼と、S3成果物・顧客管理KMS鍵への許可を確認。対応するクロスリージョンアクションは各追加リージョンの成果物バケットが必要。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "本番環境だけが本番へ書けるようにする",
+          "text": "対象アカウントはアクションのロールを引き受ける主体を限定する。パイプライン所有と異なる2アカウントのアクション間では、成果物を直接渡せない。所有アカウント内で受け渡す経路を設計する。"
+        }
+      ]
+    },
+    {
+      "key": "build",
+      "title": "CodeBuild：定義・秘密・接続",
+      "body": "本番へ送る版は一度ビルドし、同じ識別子で選ぶ。工程ごとの作り直しにより、試した版と本番版がずれないようにする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ビルドの入出力と接続",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "buildspec.yml",
+              "通常はソース直下。インストール・単体試験・ビルド・最終処理などのコマンド、テスト結果、出力対象を定義する。"
+            ],
+            [
+              "テスト結果と成果物",
+              "レポートは検査証跡。成果物は次の工程が使う内容。テストが失敗したらコマンドの終了状態で失敗を伝える。"
+            ],
+            [
+              "秘密情報",
+              "Secrets ManagerやSystems Manager Parameter Storeから取得し、ビルドのサービスロールは必要な値だけ許可。ログや成果物へ混入させない。"
+            ],
+            [
+              "VPCに接続",
+              "閉じたDB等への到達性を用意する。CodeBuildのネットワークインターフェースにパブリックIPは付かない。外部依存へはNAT経由、対応AWSサービスだけならサービス別VPCエンドポイント等を検討。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "成功条件は結果で見る",
+          "text": "テスト失敗後も成果物アップロードを試みる場合がある。更新工程へは成功したビルドの成果物だけを渡す。秘密を後続工程へ値として渡さず、各工程が自分の権限で取得する。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "CodeDeploy：実行基盤で異なる切替",
+      "body": "ブルー/グリーンは旧環境と候補を分けること。カナリアはまず一部へ流し、一定時間に異常がないことを見て広げる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配置先ごとの機構",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "EC2／オンプレミス",
+              "CodeDeployエージェントを使用。EC2は既存機に上書きするか、対応するブルー/グリーンで置換。オンプレミスは上書き方式。"
+            ],
+            [
+              "Lambda",
+              "発行済みの関数版をエイリアス（利用者が呼ぶ別名）で切り替える。AppSpecで元と先の版・別名・検証処理を指定。"
+            ],
+            [
+              "ECS",
+              "CodeDeploy方式では置換タスクセットへ切り替える。AppSpecでタスク定義・コンテナ・ポートを指定。NLBとの組合せはCodeDeployのECSAllAtOnceだけ。"
+            ],
+            [
+              "検証と切戻し",
+              "対応する段階で検証処理を実行する。失敗やCloudWatchアラームから切り戻すには、停止条件と切戻しを明示設定。以前の版を配置し直すことと、データの復元は別。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "既存ツールとどこを置き換えるか",
+      "body": "コンテナを更新する要件だけではCodeDeployを必要とはしない。更新手順・運用中の対象・既存の制御を比較する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "周辺の構成と費用",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "ECS標準アクション",
+              "ECSサービスの通常更新を行える。既存のCodeDeploy連携のブルー/グリーンはCodeDeployToECSアクションで別。"
+            ],
+            [
+              "ECSネイティブのブルー/グリーン",
+              "ECSが直接ルーティングと切戻しを制御する。CodeDeploy版のAppSpecや検証処理をそのまま移せるとは限らない。"
+            ],
+            [
+              "EKSと外部CI",
+              "CodePipelineのEKS配置アクションはV2でKubernetesマニフェストを使う。既存の外部CIを残すなら、AWS側の対象権限と成果物の再利用を設計。"
+            ],
+            [
+              "コスト",
+              "CodePipelineのパイプライン種別・実行、CodeBuildの計算、成果物保管、NAT、ブルー/グリーン中に並行稼働する実行基盤を分けて見積もる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：承認と段階リリース",
+      "body": "試験済みの版が特定でき、失敗時にも公開中のアプリが戻るかを検証する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "別アカウントのECSへ毎回同じ版を出す",
+          "ordered": true,
+          "items": [
+            "ソースの変更をCodePipelineで検知し、CodeBuildで試験。コンテナをAmazon ECRへ送り、変更不能なイメージの識別子を記録。",
+            "本番順序を守るためQUEUEDを検討。ビルド・承認・本番配置のロールを分け、成果物バケットと鍵の許可、ECRからの取得権限を確認。",
+            "既存CodeDeploy方式なら試験経路と段階切替・アラームを検証。公開先、以前のアプリ版、データ互換性を記録。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "Lambda関数を少人数相当のトラフィックから出す",
+          "ordered": true,
+          "items": [
+            "新しい版を発行し、アプリが使うエイリアスを用意。AppSpecに元と先の版、必要な検証処理を書く。",
+            "小さな比率から移して、失敗率・待ち時間のアラームを見る。あえて検証に失敗させ、戻ることを確認。",
+            "安定後に比率を上げ、既に処理した外部書込みの二重実行は防ぐ。戻す対象は関数版で、データ変更ではない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "工程制御、ビルド、アプリ切替、データ復旧は別レイヤーとして考える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "論点",
+              "使い分け"
+            ],
+            [
+              "CodePipelineだけで試験が実行される",
+              "CodePipelineは工程制御。CodeBuild等が試験コマンドを実行する。"
+            ],
+            [
+              "公開サブネットに置けば外部依存を取れる",
+              "CodeBuildのネットワークインターフェースには公開IPが付かない。外部へは適切な経路が必要。"
+            ],
+            [
+              "NLBのCodeDeploy ECSでもカナリアを選べる",
+              "CodeDeploy ECSでNLBはECSAllAtOnceのみ。ECSネイティブ方式や他サービスの制約と混同しない。"
+            ],
+            [
+              "切戻しでDBも更新前へ戻る",
+              "再配置するのはアプリの版。互換性を保つDB変更や別の復旧手順が必要。"
+            ],
+            [
+              "手動承認なら事故を防げる",
+              "承認は判断の関門。試験、変更差分、監視の基準と担当権限を別途設計。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "CodePipelineは工程、CodeBuildはコマンド、CodeDeployは対応先への配置・切戻し。",
+    "利用者は検査内容、IAM、通信、データ復旧、料金を設計。"
+  ],
+  "memorization": [
+    "QUEUEDとPARALLELはV2。",
+    "PARALLELはステージ切戻し非対応。",
+    "手動承認は七日無応答で失敗。",
+    "CodeBuildはbuildspec.yml・レポート・成果物を区別。",
+    "CodeBuild VPCのインターフェースに公開IPは付かない。",
+    "CodeDeploy ECSのNLBはECSAllAtOnceだけ。",
+    "CodeDeployの切戻しは旧版の再配置で、DBは別。"
+  ],
+  "comparisons": [
+    "ECS標準アクションとCodeDeployToECSを区別。",
+    "ECSネイティブ青緑とCodeDeployは制御やフックが異なる。"
+  ],
+  "cases": [
+    "排他的に順を保つクロスアカウント配信。",
+    "Lambdaの少量トラフィックで先に新バージョンを検証。"
+  ],
+  "pitfalls": [
+    "パイプラインは試験を実行しない。",
+    "CodeBuildに公開サブネットだけでは不足。",
+    "切戻しとアプリ外データ復旧は別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S60/release-responsibilities.svg",
+      "alt": "CodePipelineが、ソースの受取り、CodeBuildの試験と成果物生成、承認、CodeDeployの配置を順に進める。",
+      "caption": "CodePipelineが工程をつなぐ。CodeBuildの成果物を検査・承認してから、CodeDeployが対応先へ配置する。",
+      "section": 1
+    }
+  ],
+  "sources": [
+    {
+      "title": "CodePipelineの用語",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "実行順とステージ切戻し",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/execution-modes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "成果物",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome-introducing-artifacts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "承認",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "別アカウント",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS標準アクション",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-ECS.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeDeployToECS",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-ECSbluegreen.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSアクション",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EKS.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "buildspec",
+      "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeBuildのVPC",
+      "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/vpc-support.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeDeploy配置構成",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeDeploy切戻し",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaデプロイ",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-lambda.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSデプロイ",
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-ecs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSネイティブ方式への移行",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/migrate-codedeploy-to-ecs-bluegreen.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodePipeline料金",
+      "url": "https://aws.amazon.com/codepipeline/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CodeBuild料金",
+      "url": "https://aws.amazon.com/codebuild/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
