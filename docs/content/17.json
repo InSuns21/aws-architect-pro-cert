@@ -1,0 +1,573 @@
+{
+  "id": "17",
+  "status": "complete",
+  "summary": "ネットワーク費を減らすには、まず誰からどこへ何GB通るかを描きます。次に固定費、処理料、リージョン・AZ間転送を分け、可用性やデータの境界を保てる改善だけを選びます。",
+  "sections": [
+    {
+      "title": "1. NAT GatewayとVPCエンドポイント：固定費と通過量を分ける",
+      "body": "NAT Gatewayはアドレスを変換し、非公開のアプリから外向きの通信を可能にします。VPCエンドポイントは対応するAWSサービスへの接続を別の経路に分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこで計量されるか",
+          "rows": [
+            [
+              "経路",
+              "主な計量・制約"
+            ],
+            [
+              "NAT Gateway",
+              "ゲートウェイの利用時間と通過したデータ量。AWS側の転送料等は別。リージョン型では稼働するAZごとの時間、ゾーン型では配置先とAZ間の経路も確認。"
+            ],
+            [
+              "Gateway endpoint",
+              "S3/DynamoDBのVPCルートに利用。エンドポイント自体の追加料金はないが、サービスのリクエスト・保管等の費用は残る。"
+            ],
+            [
+              "Interface endpoint",
+              "AWS PrivateLinkで対応するサービスへプライベート接続。エンドポイントを配置したAZの時間と処理量等を見積もる。何にでもNATより安いとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：同じリージョンのS3へ大量送信し、少量だけ外部APIへ",
+          "items": [
+            "宛先別にバイト数を測り、ワーカーのルートテーブルにS3 Gateway endpointを設定する。S3向けポリシー・名前解決・経路を確認する。",
+            "外部APIにはNATを残す。S3分にかかっていたNATの処理量は減るが、NATが残るため時間費用は消えない。",
+            "S3転送と外部API通信を別々に試し、NAT利用量・ログ・請求の利用タイプを前後で比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "機能だけでなく、固定費が残るかを確認",
+          "text": "S3だけを外した場合、NATに残る宛先があればゲートウェイを削除できません。対応サービスを分けた後の経路と費用を計算します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "S3 Gateway endpoint＋NATは外部用",
+          "S3への大量通信と外部API利用が混在",
+          "S3の経路・ポリシーが対象",
+          "NAT通過量だけ削減",
+          "S3のGateway型を対象経路で利用できない"
+        ],
+        [
+          "Interface endpoint",
+          "対応サービスの私設到達が必要",
+          "AZ数とリクエスト分布",
+          "AZ時間＋処理量を比較",
+          "同じVPCからS3のみでGateway型が十分"
+        ]
+      ]
+    },
+    {
+      "title": "2. AZ間・リージョン間転送：片道ではなく往復を数える",
+      "body": "AZはリージョン内の設備を分離した区画です。耐障害性のために複数AZへ置きつつ、日常の大きな通信は同じAZやリージョンで完結させられないか検討します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "架空の経路台帳の作り方",
+          "rows": [
+            [
+              "記録する項目",
+              "例"
+            ],
+            [
+              "経路と方向",
+              "処理ノードA→別AZキャッシュBへ問合せ、B→Aへ応答。応答が大きければそちらも数量を記録。"
+            ],
+            [
+              "平時と障害時",
+              "平時は各AZ内でキャッシュを読む。片側障害時のみ別AZへ切替し、許容する遅延・費用と処理能力を確認。"
+            ],
+            [
+              "サービス固有の料金",
+              "AZ間の料金はサービスと経路で異なる。EC2、LB、管理DBの複製等を一つの単価で計算しない。送信側と受信側の両方を確認。"
+            ],
+            [
+              "計量源",
+              "CloudWatch等の送受信量、フローログの集計、Cost and Usage Report（利用明細）をつなぐ。料金表で対象のリージョン・利用タイプを照合する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：各AZのデータは作り直せる。別AZのキャッシュを日常的に読んでいる",
+          "items": [
+            "ワーカーから同じAZのキャッシュを優先して読む。各AZへ元データから必要な項目を展開できる構成は維持する。",
+            "障害時には別AZへ回せるよう、ローカル優先を単一AZ依存にしない。費用のためだけに片側を削除しない。",
+            "日常の応答バイト数、キャッシュ複製・更新のバイト数、異常時のデータ量を測り、追加リソースと減った転送を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "同じリージョンだからすべて無料、ではない",
+          "text": "例外はサービスと経路の再確認が必要です。安く見える片側の変更が、戻り通信、別サービスの計量、障害時の仕事を増やしていないか調べます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AZ内を優先＋AZ間の予備",
+          "再構築可能なキャッシュで日常通信が多い",
+          "障害時の切替と余力が要る",
+          "複製と転送の両方を集計",
+          "別AZの接続が常に必要で、ローカル化できない"
+        ],
+        [
+          "中央サービス",
+          "集約で資源と運用を削減",
+          "別AZ・リージョンの頻繁な通信",
+          "共通固定費と経路費を合算",
+          "応答の大半が常時高額な経路に偏る"
+        ]
+      ]
+    },
+    {
+      "title": "3. CloudFront Origin Shield：オリジン負荷と追加要求費を比較",
+      "body": "CloudFrontのオリジンは応答を返す配信元です。Origin Shieldは配信元の手前に集約用のキャッシュ層を増やし、複数拠点から届くキャッシュミスをまとめます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "似ている三つの設定",
+          "rows": [
+            [
+              "設定",
+              "選び方"
+            ],
+            [
+              "キャッシュキー",
+              "同じ応答として扱うURLやヘッダー等を指定。内容が変わらない広告識別子などはキーに入れず、計測に必要なら別の転送設定を検討。"
+            ],
+            [
+              "Origin Shield",
+              "配信元に近い対応リージョンを選び、ミスを集約して配信元への取得を減らす。追加要求費、オリジンの処理量・遅延を実測。"
+            ],
+            [
+              "オリジングループの切替",
+              "設定した応答コード等で別の配信元へ切り替える。CloudFrontのオリジンフェイルオーバーはGET・HEAD・OPTIONSが対象で、一般の書込みAPIの切替とは違う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：同じ広告パラメーター違いの動画が各拠点でミスになる",
+          "items": [
+            "同じURLパスなら同じ動画であることを確認し、応答を変えない広告IDをキーから除外。コンテンツが変わる条件はキーに残す。",
+            "さらに配信元への同時取得を減らす要件でOrigin Shieldを試す。実際のオリジン要求、追加のShield費用、取得時の遅延を比較する。",
+            "一方、配信元自体の停止に備えるならオリジングループ等を別に設計し、切替条件・同じコンテンツの準備を検証する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "キャッシュヒットの改善と障害切替は別",
+          "text": "Origin Shieldだけで配信元のデータは複製されません。予備の配信元を用意してもキーが過剰に細分化されていれば、平時の取得回数は減りません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "キーの最適化＋Origin Shield",
+          "同じ内容が世界で読み込まれオリジンに負荷",
+          "追加要求費、取得経路の変化",
+          "削減したオリジン費を測定",
+          "個別応答ばかりで共有できない"
+        ],
+        [
+          "オリジングループ",
+          "読み取りの配信元障害に備える",
+          "切替条件とメソッド制約",
+          "予備の保管・試験",
+          "書込みAPIの完全な切替が要件"
+        ]
+      ]
+    },
+    {
+      "title": "4. Transit GatewayとPrivateLink：接続の形に合わせて課金点を選ぶ",
+      "body": "Transit Gateway（TGW）は複数ネットワーク間の経路を集約します。PrivateLinkは特定サービスに絞った接続を提供します。先に許す通信の範囲を決めてから料金を比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "経路を送る側とサービスを使う側",
+          "rows": [
+            [
+              "方式",
+              "主な計量と制約"
+            ],
+            [
+              "Transit Gateway",
+              "接続するアタッチメント（接続単位）の時間と、原則TGWへ送る処理量。標準のピアリング付着側からTGWへ入るデータの処理料金免除は、リージョン間転送無料を意味しない。追加機能の料金も別。"
+            ],
+            [
+              "PrivateLink Interface endpoint",
+              "利用VPC側でAZごとの時間と処理量を見積もる。提供側のNLB等、別リージョンの接続に必要な料金は別に確認。"
+            ],
+            [
+              "経路の範囲",
+              "TGWはネットワークの到達性と分離を設計する。PrivateLinkは公開したサービスへの接続に絞り、VPC相互のルート交換は不要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：既存NLB背後の一つの内部APIだけを別アカウントへ公開",
+          "items": [
+            "既存NLBを使うPrivateLinkエンドポイントサービスを検討し、利用するアカウントと接続AZを選ぶ。利用VPCにInterface endpointを用意する。",
+            "API以外へネットワーク全体の通信は許さない。DNS、エンドポイントのSG、提供側の許可と要求の認可を検証する。",
+            "利用側のエンドポイント固定費・データ量と提供側のNLBを合算し、TGWの全体接続が本当に要るかを踏まえて比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "サービス単位とネットワーク単位を取り違えない",
+          "text": "『接続数が多いからTGW』と決めず、呼びたい先が一つか、複数のネットワーク範囲を行き来するかで候補を分けます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "PrivateLink＋既存NLB",
+          "特定のサービスだけ公開",
+          "方向と対応形式が限定",
+          "AZ固定費・処理量・既存NLB",
+          "全ネットワークの経路交換が要件"
+        ],
+        [
+          "TGW",
+          "多数VPCなどの相互到達が必要",
+          "経路の分離・明示的な戻り",
+          "アタッチメントと転送料・処理料",
+          "一つのサービスだけに閉じたい"
+        ]
+      ]
+    },
+    {
+      "title": "5. 複製・バックアップ：変更分と復元目標に合わせる",
+      "body": "データを別リージョンへ置く費用には、移送、複製先の保管、リクエストや暗号操作が含まれます。大きさだけでなく、変更頻度と保存期間を見積もります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "複製方式ごとの費用と保護",
+          "rows": [
+            [
+              "対象",
+              "見る項目"
+            ],
+            [
+              "S3 Cross-Region Replication（CRR）",
+              "両側バージョニングで新しい対象版を複製。既存版はBatch Replicationを別に見積もる。複製の操作・転送、宛先の保管と保持期間、鍵の操作を確認。"
+            ],
+            [
+              "DynamoDBグローバルテーブル",
+              "レプリカを増やすと複製する書込み、各リージョンの保管、関連する転送などが増える。モード・利用リージョン・利用明細を確認。"
+            ],
+            [
+              "AWS Backupコピー",
+              "初期コピーと後続の増分扱いはサービス・宛先などで異なる。復元点・保管日数・複製先、取り出しと復元の費用を整理する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：確定画像を今まで毎晩すべて別リージョンへ再コピー",
+          "items": [
+            "索引や監査要件を確認し、必要な既存版だけ一度Batch Replication、以降はCRRで新しい対象版を移す。元と先の過去版の保持条件を定める。",
+            "例えば全件10TB、週に新しく1TBなら、毎晩10TBを送る手順と週に変更1TBの経路を比較する。ただし初回、件数、複製先の保管は別に足す。",
+            "遅延・失敗・復元範囲を試し、保管費を下げるためにRPO（許されるデータ損失の目標）や契約の保持期間を削らない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "複製と改変不能バックアップは別",
+          "text": "複製先に誤更新も届き得ます。復旧要件から版、時点復元、必要なら削除防止を決め、その保管費を加えます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Batch Replication＋継続CRR",
+          "既存分を一度移し、以降は新しい版",
+          "構成・暗号鍵・複製遅れ",
+          "初回＋差分、版数を計測",
+          "許可外リージョンへの複製禁止"
+        ],
+        [
+          "別リージョンバックアップ",
+          "時点復旧や構成分離",
+          "作成間隔・コピーと復元時間",
+          "保持期間・復元試験",
+          "常時の読み取り提供だけが必要"
+        ]
+      ]
+    },
+    {
+      "title": "6. Bedrockのクロスリージョン推論：料金と処理先の選択は別",
+      "body": "クロスリージョン推論は、呼出元のリージョンと異なるリージョンでも候補モデルを動かせる方式です。料金が変わらない点があっても、実際に処理される範囲は別に評価します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を境界と見積りに入れるか",
+          "rows": [
+            [
+              "観点",
+              "判断"
+            ],
+            [
+              "推論の基本料金",
+              "追加のルーティング費用はなく、呼出元リージョンを基準に対象モデル・推論方式の現行料金を確認する。グローバル等で適用料金が異なる場合は該当モデル表を比較する。"
+            ],
+            [
+              "地理プロファイルの候補",
+              "公式のモデル・プロファイル・呼出元リージョンで定まる処理先候補をすべて照合する。単一リージョンではない。SCPで一部候補を拒否したとき、残りだけで必ず動くと思わない。"
+            ],
+            [
+              "別サービスの転送と保存",
+              "検索データ、ログ、結果の保存・コピーは別サービスの課金や越境に該当し得る。推論料金と分けて経路・量を記録する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：契約で複数リージョンを許すが、社内リストの範囲だけ",
+          "items": [
+            "候補の処理先がすべて承認済みの地理プロファイルだけ比較する。モデルが変われば候補が一致するか再確認する。",
+            "選択したモデルの料金表、呼出元の利用量、入力と出力のトークン等を見積もる。追加ルーティング費用を重ねて足さず、データ・ログの別経路は独立に足す。",
+            "CloudTrail等で推論の呼出しと確認できる処理先を照合し、遅延、制限、監査の挙動を試す。条件に合うプロファイルがなければリージョン内の対応モデルを選ぶ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "安い可能性と契約に適合することは別",
+          "text": "範囲が合わない候補は価格比較の前に除外します。3.2.1の配信、3.2.2の転送、3.2.3の複製、3.2.4のネットワーク費、3.2.5のAIルーティングで、いずれも経路と量を先に特定します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "承認済みの地理プロファイル",
+          "複数の承認リージョンでピークを処理",
+          "すべての行き先候補・権限を確認",
+          "推論と周辺の転送・保存を別計上",
+          "指定リージョンだけで処理する契約"
+        ],
+        [
+          "リージョン内推論",
+          "処理先を単一リージョンへ限定",
+          "対応モデル・容量が前提",
+          "負荷と待ち時間を監視",
+          "必要なモデルがそのリージョンで利用不能"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/17/endpoint-nat-cost.svg",
+      "alt": "非公開VPCからS3への大きな通信はGateway endpointを通し、外部APIへの少量通信はNAT Gatewayを通す。S3分のNAT処理量は削減されるが、外部用のNATの固定費は残る。",
+      "caption": "経路を分けると削減するのはS3分のNAT処理量。外部API用にNATが残る間は時間費用は残ります。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/17/origin-shield-cost.svg",
+      "alt": "閲覧者の要求はCloudFrontのエッジ拠点に届く。キャッシュミスはOrigin Shieldで集約され、そこにもなければ配信元から取得される。",
+      "caption": "Shieldへ進む要求の追加費用と、減った配信元の取得回数・処理費用を見比べます。障害切替は別に設計します。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13",
+      "task": "3.2"
+    },
+    {
+      "title": "Amazon VPCとNATの料金",
+      "url": "https://aws.amazon.com/vpc/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "リージョン型NAT Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "VPC Gateway endpoint",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "AWS PrivateLink料金",
+      "url": "https://aws.amazon.com/privatelink/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.2 / 3.2.4"
+    },
+    {
+      "title": "EC2転送料金",
+      "url": "https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "AWS Well-Architected：転送費をモデル化",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost04-bp02.html",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "AWS公式アーキテクチャ：経路別のデータ転送費",
+      "url": "https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/",
+      "checked": "2026-12-13",
+      "task": "3.2.2"
+    },
+    {
+      "title": "CloudFrontキャッシュキー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html",
+      "checked": "2026-12-13",
+      "task": "3.2.1"
+    },
+    {
+      "title": "CloudFront Origin Shield",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+      "checked": "2026-12-13",
+      "task": "3.2.1"
+    },
+    {
+      "title": "CloudFrontオリジンフェイルオーバー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+      "checked": "2026-12-13",
+      "task": "3.2.1"
+    },
+    {
+      "title": "CloudFront料金",
+      "url": "https://aws.amazon.com/cloudfront/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.1"
+    },
+    {
+      "title": "Transit Gateway料金",
+      "url": "https://aws.amazon.com/transit-gateway/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.4"
+    },
+    {
+      "title": "AWS PrivateLinkの役割",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html",
+      "checked": "2026-12-13",
+      "task": "3.2.4"
+    },
+    {
+      "title": "S3レプリケーション",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "S3 Batch Replication",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "Amazon S3料金",
+      "url": "https://aws.amazon.com/s3/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "DynamoDBグローバルテーブル",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "DynamoDB料金",
+      "url": "https://aws.amazon.com/dynamodb/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "AWS Backup別リージョンコピー",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html",
+      "checked": "2026-12-13",
+      "task": "3.2.3"
+    },
+    {
+      "title": "Bedrockクロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "3.2.5"
+    },
+    {
+      "title": "Bedrock地理プロファイルの条件",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-13",
+      "task": "3.2.5"
+    },
+    {
+      "title": "Bedrock対応プロファイルのモデル・リージョン",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html",
+      "checked": "2026-12-13",
+      "task": "3.2.5"
+    },
+    {
+      "title": "Bedrock料金",
+      "url": "https://aws.amazon.com/bedrock/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.2.5"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
