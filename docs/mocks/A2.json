@@ -113,7 +113,7 @@
       "options": [
         "定期訓練でバックアップから実際に復元して所要時間を測る。設計評価は初回の結果を構成変更後も使用する。",
         "構成変更ごとにCloudTrailで管理操作を棚卸しし、訓練では監査ログが途切れた時間だけで復旧を判定する。",
-        "Resilience Hubで変更後も目標に照らして設計を評価する。定期訓練では実際の復旧時間と復元できたデータの時点を記録する。",
+        "変更後はResilience Hubで再評価し、訓練で実測の復旧時間と復旧時点を記録する。",
         "構成変更時にResilience Hubで評価し、定期演習では評価の推定値を集めて実際の復元と切替を省略する。"
       ],
       "correct": [
@@ -130,7 +130,7 @@
         "options": [
           "Restore from backup in regular drills and measure elapsed time. Keep using the first design assessment after later changes.",
           "Audit CloudTrail management activity after changes; judge recovery in drills solely by the gap in audit log delivery.",
-          "Reassess changes against the application's goals in Resilience Hub. In regular drills measure recovery duration and the usable recovery point.",
+          "Reassess in Resilience Hub after changes, and measure recovery time and recovery point in drills.",
           "Reassess each change in Resilience Hub. In regular exercises record its estimates without performing a restore or failover."
         ],
         "rationales": [
@@ -800,7 +800,7 @@
         "社内API仕様とLambdaの入力定義をモデルの指示に加え、モデルにその場で呼び出させる。",
         "各エージェントへAPIとLambdaの呼び出しコードを追加し、認証もエージェントごとに設定する。",
         "在庫の時点コピーをKnowledge Baseに取り込み、質問が来たときにそのコピーを検索する。",
-        "AgentCore GatewayにAPIとLambdaを登録し、両方向の認証を設定して共通MCP接続点を使う。"
+        "AgentCore GatewayでAPIとLambdaを公開し、接続元・接続先の認証を設定する。"
       ],
       "correct": [
         3
@@ -817,7 +817,7 @@
           "Add the internal API specification and Lambda input definition to the model instructions and have the model invoke them directly.",
           "Add API and Lambda invocation code to each agent and configure authentication separately in each one.",
           "Import a point-in-time inventory copy into a knowledge base and search that copy when a question arrives.",
-          "Register the API and Lambda with AgentCore Gateway, configure authorization in both directions, and use its shared MCP endpoint."
+          "Expose both tools through AgentCore Gateway and configure authorization for clients and targets."
         ],
         "rationales": [
           "An API description alone does not execute calls or authenticate them. The agent needs an invocable tool.",
@@ -965,7 +965,7 @@
       "options": [
         "パブリックNLBへAPIを置き、利用者側の固定の公開送信元IPからの接続に限定する。",
         "VPCピアリングを作成し、双方のルートテーブルへ相手のIPv4範囲を追加する。",
-        "APIをNLBの背後に置いてPrivateLinkに公開し、利用者側のインターフェイスエンドポイントから接続する。",
+        "PrivateLinkとNLBでAPIを公開し、利用者のVPCからインターフェイスエンドポイントで接続する。",
         "双方のVPCをTransit Gatewayに接続し、同一のIPv4範囲を両接続から伝播させる。"
       ],
       "correct": [
@@ -982,7 +982,7 @@
         "options": [
           "Put the API behind a public NLB and restrict connections to the consumer's fixed public source IP addresses.",
           "Create VPC peering and add routes to the other VPC's IPv4 range in both VPCs.",
-          "Put the API behind an NLB, expose it through PrivateLink, and connect through an interface endpoint in the consumer VPC.",
+          "Publish the NLB-backed API through PrivateLink for access via the consumer's interface endpoint.",
           "Attach both VPCs to a Transit Gateway and propagate the identical IPv4 range from both attachments."
         ],
         "rationales": [
@@ -1035,8 +1035,8 @@
       "en": {
         "stem": "A publisher operates image workers on EC2. Weekday daytime traffic needs a minimum low-latency processing capacity. Overnight backlogs can be retried. The team wants to avoid depending on one instance or instance type and lower incremental overnight cost without sacrificing daytime baseline capacity. Which TWO measures fit?",
         "options": [
-          "Use Spot across instance types and AZs for night-time bursts, select for price and capacity, and requeue interrupted jobs.",
-          "Keep the minimum daytime capacity On-Demand and evaluate steady-use discounts separately from interruption handling.",
+          "Use Spot across types and AZs, choose for price and capacity, and requeue interrupted jobs.",
+          "Keep the daytime floor on On-Demand and evaluate discounts for its steady use separately.",
           "Use Spot for night-time bursts but remove interrupted jobs from processing to avoid changing their order.",
           "Place even the required daytime capacity on one Spot instance type and AZ that was cheapest recently.",
           "Use Spot for the daytime baseline and keep only the flexible night-time bursts on On-Demand."
@@ -1172,7 +1172,7 @@
       "stem": "劇場の字幕アプリは API Gateway WebSocket API でブラウザーと常時接続する。字幕は接続を受け付けた処理とは別の Lambda 関数が後から受け取り、同じ公演を視聴中のブラウザーにだけ届ける。観客が突然タブを閉じても、古い接続先の記録が残り続けないようにしたい。接続を維持するサーバーを自前で運用しない前提で、どの構成が最も適切か。",
       "options": [
         "公演と接続IDをDynamoDBに記録し、Management APIで配信する。記録は切断通知でだけ削除する。",
-        "認証済みの公演購読をDynamoDBに記録し、Management APIで配信する。切断通知・切断応答で削除し、期限切れも除去する。",
+        "認証済み購読をDynamoDBに記録し、Management APIで配信。切断通知・切断応答・期限切れで除去。",
         "公演と接続IDを接続時のLambdaメモリに置き、配信用のLambdaは同じサブネットから読み出す。",
         "公演と接続IDをDynamoDBに記録し、配信時はIDを指定してWebSocketの接続ルートを再実行する。"
       ],
@@ -1189,7 +1189,7 @@
         "stem": "A theater captioning app maintains browser connections through an API Gateway WebSocket API. A Lambda function separate from the connection handler receives captions later and must deliver them only to browsers watching the relevant performance. Stale connection records must be removed even when viewers abruptly close a tab. Which design is most appropriate without operating servers that maintain the connections?",
         "options": [
           "Store performance and connection IDs in DynamoDB and deliver with the Management API. Remove records only on disconnect notifications.",
-          "Store authorized performance subscriptions in DynamoDB and use the Management API. Remove records on disconnect notifications or stale-connection responses, and expire leftovers.",
+          "Store authorized subscriptions in DynamoDB. Deliver via the Management API; clean up on disconnect, stale responses, or expiry.",
           "Keep performance and connection IDs in the connection Lambda's memory and read them from a broadcaster Lambda in the same subnet.",
           "Store performance and connection IDs in DynamoDB, and deliver captions by invoking the WebSocket connect route again with the ID."
         ],
@@ -1282,7 +1282,7 @@
       "options": [
         "両機能をDAXに通して強い整合性で読み、繰り返しの読み取りはDAXキャッシュから返す。",
         "両機能をDAXに通して結果整合性で読み、倉庫機能用にはキャッシュ保持時間を短くする。",
-        "商品ページはDAXから結果整合性で読み、倉庫機能はベーステーブルを強い整合性で読む。",
+        "商品はDAXを結果整合性で使い、倉庫はベーステーブルから強い整合性で読む。",
         "商品ページはベーステーブルを強い整合性で読み、倉庫機能だけDAXキャッシュを利用する。"
       ],
       "correct": [
@@ -1299,7 +1299,7 @@
         "options": [
           "Send both features' reads through DAX with strong consistency and serve repeated reads from its cache.",
           "Use eventually consistent DAX for both features and shorten the cache lifetime for warehouse reads.",
-          "Use eventually consistent DAX reads for product pages and strongly consistent reads against the base table for warehouse users.",
+          "Use eventual DAX reads for product pages and strong base-table reads for warehouse users.",
           "Use strongly consistent base-table reads for product pages and only use the DAX cache for warehouse reads."
         ],
         "rationales": [
@@ -1436,10 +1436,10 @@
       "task": "2.5",
       "stem": "設備購入エージェントは見積もりを確認して購買申請案を作るが、注文は承認者が許可した内容だけを発行する。承認されるまで最大2日待つことがあり、承認後に未確認の内容へ差し替えることも禁止する。承認がない場合に発注しない設計を二つ選べ。",
       "options": [
-        "発注権限を承認後の処理に絞り、発注直前に注文案と承認記録の版が一致することを確認する。",
+        "発注権限は承認後の処理に限り、発注前に注文案の版と承認記録を照合する。",
         "モデルに発注権限を設定し、承認の記録がある場合にだけ実行するよう指示文に書く。",
         "Expressで注文案を記録し、同じ実行が最大2日間、承認者の応答を待つようにする。",
-        "注文案の版を固定し、Standardで認証済みの承認を待ち、却下や期限切れでは発注しない。",
+        "案の版を固定し、認証済み承認をStandardで待つ。却下・期限切れは発注しない。",
         "承認は案件番号に対して保存し、発注時の金額と品目はモデルの最新提案で決める。"
       ],
       "correct": [
@@ -1456,10 +1456,10 @@
       "en": {
         "stem": "A procurement agent reviews quotes and prepares purchase requests, but orders may be placed only for exact content approved by a reviewer. Approval can take up to two days and the request must not be replaced with unreviewed content after approval. Which TWO design choices prevent unapproved orders?",
         "options": [
-          "Restrict order permissions to the post-approval step and check that the order version matches the approval record before purchase.",
+          "Restrict ordering to the approved step and match the proposal version to the approval record.",
           "Grant the model order permissions and tell it in its instructions to act only when an approval record exists.",
           "Record the proposal in an Express workflow and have that same execution wait up to two days for a decision.",
-          "Fix the proposal version, await authenticated approval in a Standard workflow, and do not order on rejection or timeout.",
+          "Fix the proposal version and await authenticated approval in Standard. Never order on rejection or timeout.",
           "Store approval against a request ID and let the model's latest proposal provide the price and line items at checkout."
         ],
         "rationales": [
@@ -1810,7 +1810,7 @@
       "task": "1.5",
       "stem": "会計システムは Aurora PostgreSQL を使う。帳簿の更新は一つのリージョンに集約したい。一方、遠隔拠点の報告書は数秒程度の反映遅れを許容するため、遠隔リージョンのデータベースから読みたい。アプリで自前のデータコピーや整合を実装せず、同じ SQL を使い続ける設計はどれか。",
       "options": [
-        "Aurora Global Databaseで主リージョンに書き込み、遠隔リージョンのクラスターから報告書を読む。",
+        "Aurora Global Databaseで主リージョンに書き込み、遠隔地はセカンダリから読む。",
         "主クラスターにAuroraレプリカを追加し、レプリカには遠隔リージョンのサブネットを割り当てる。",
         "DynamoDBグローバルテーブルを使い、同じPostgreSQLのSQLを新しいテーブルで実行する。",
         "両リージョンに独立したAuroraを設け、アプリから両方に同じ書き込みを送る。"
@@ -1827,7 +1827,7 @@
       "en": {
         "stem": "An accounting system uses Aurora PostgreSQL. Ledger writes must remain centralized in one Region. Reporting from a distant Region can tolerate several seconds of lag and should read from a local database. The team wants to keep its SQL without implementing application-managed copying or consistency. Which design fits?",
         "options": [
-          "Use Aurora Global Database, send writes to the primary Region, and read reports from the remote Region's cluster.",
+          "Write to the Aurora Global Database primary and run remote reports on its secondary cluster.",
           "Add an Aurora Replica to the primary cluster and assign it a subnet in the remote Region.",
           "Use DynamoDB global tables and run the same PostgreSQL statements against the new tables.",
           "Deploy independent Aurora clusters in both Regions and send each write to both of them from the application."
@@ -1858,7 +1858,7 @@
       "stem": "開発組織は Control Tower の管理下で新規プロジェクトごとに AWS アカウントを発行したい。新規アカウントは登録済みの組織単位（OU）に入り、標準構成に加えて共通のネットワーク設定を初回から持つ必要がある。毎回の手動構築を避ける仕組みはどれか。",
       "options": [
         "Configの集約先に共通ネットワークの定義を登録し、アカウント発行と構成の適用を任せる。",
-        "Account Factoryで登録済みOUに発行し、AFCのブループリントで共通構成を適用する。",
+        "Account Factoryで指定OUに発行し、AFCの設計図で共通構成を適用する。",
         "請求をまとめた組織アカウントを発行し、プロジェクト開始後に担当者がネットワークを構築する。",
         "OUのSCPに許可するネットワークAPIを指定し、アカウント発行時のサブネット作成を任せる。"
       ],
@@ -1875,7 +1875,7 @@
         "stem": "An engineering organization wants to issue a new AWS account for each project under Control Tower. The new account must join an already registered OU and have common network configuration in addition to the baseline from creation. Which solution avoids manual setup for each account?",
         "options": [
           "Register the common network design on a Config aggregator and use it to issue accounts and apply the configuration.",
-          "Use Account Factory to provision into the registered OU and use an AFC blueprint to apply the shared configuration.",
+          "Use Account Factory for the registered OU and deploy the common setup with an AFC blueprint.",
           "Issue accounts with consolidated billing and have operators configure networking after project launch.",
           "List allowed network APIs in the OU's SCP and rely on it to create subnets at account issuance."
         ],
@@ -1912,7 +1912,7 @@
         "本番エイリアスをすべて新版に向け、エラー率のアラームが上がったら旧版へ戻す。",
         "少量の重みを新版へ向けたエイリアスを手動更新し、エラー時の切り戻しも担当者が行う。",
         "開発者にテスト用のエイリアスを提供し、本番のエイリアスは全量一度に切り替える。",
-        "CodeDeployのカナリア方式で段階移行し、CloudWatchアラーム時の自動ロールバックを設定する。"
+        "CodeDeployでカナリア切替し、CloudWatchアラームで自動復帰する。"
       ],
       "correct": [
         3
@@ -1929,7 +1929,7 @@
           "Send all traffic on the production alias to the new version and revert if an error-rate alarm fires.",
           "Manually point a small alias weight to the new version and have an operator revert it on errors.",
           "Give developers a test alias, then switch the full production alias to the new version in one step.",
-          "Use a CodeDeploy canary deployment and configure automatic rollback on a CloudWatch alarm."
+          "Use a CodeDeploy canary deployment with automatic rollback on a CloudWatch alarm."
         ],
         "rationales": [
           "Even if rollback is available, the initial rollout exposes all production traffic.",
@@ -2081,7 +2081,7 @@
       "stem": "法律相談の要約サービスは、監査承認済みの一つの AWS リージョンでだけ、保存・モデル処理・監査ログ収集をする契約だ。数か国にまたがる地域別プロファイルは契約対象外で、リージョンが停止したときは別リージョンへ自動切替せず停止を許容する。扱う Bedrock モデルが承認済みリージョンの単一リージョン呼び出しに対応するとき、どの構成が最も適切か。",
       "options": [
         "承認リージョンから地理範囲を指定した推論プロファイルを呼び、保存とログだけは承認リージョンに置く。",
-        "モデルを承認リージョンで直接呼び、保存とログをそこに揃え、リージョンをまたぐ切替は設定しない。",
+        "承認リージョン内でモデルを直接呼び、保存・ログも同域に限定して別リージョンに切り替えない。",
         "グローバル推論プロファイルを使い、入力とログのS3保存先を承認リージョンに限定する。",
         "モデルは承認リージョンで直接呼ぶが、監査ログは障害対策のために別リージョンへ複製する。"
       ],
@@ -2098,7 +2098,7 @@
         "stem": "A legal summarization service must store data, run model inference, and collect audit logs only in one approved AWS Region. Geographic profiles covering several countries are out of contract, and service interruption is acceptable rather than Regional failover. The model supports single-Region inference in the approved Region. Which design fits?",
         "options": [
           "Invoke a geographic inference profile from the approved Region, but keep storage and logs there.",
-          "Invoke the model directly in the approved Region, keep storage and logs there, and configure no cross-Region failover.",
+          "Invoke directly in the approved Region and keep storage and logs there without cross-Region failover.",
           "Use a global inference profile, and restrict the S3 destinations for inputs and logs to the approved Region.",
           "Invoke the model in the approved Region, but replicate audit logs to a separate Region for resilience."
         ],
@@ -2190,7 +2190,7 @@
       "stem": "部品会社の独自アプリは EC2 上の PostgreSQL に接続する。変更期限までに OS パッチと DB バックアップの手間を減らしたいが、現行アプリの SQL と主要拡張機能は維持する必要がある。必要なバージョンと拡張が RDS for PostgreSQL でサポートされることは確認済み。最も適切な戦略はどれか。",
       "options": [
         "別のEC2へDBをリホストし、新しいホストでOSパッチとバックアップの手順を継続する。",
-        "互換性を確認したRDS for PostgreSQLに移し、マネージド保守とバックアップを構成して切替・復元を試す。",
+        "RDS for PostgreSQLに移し、サービスの保守・バックアップ機能を使う。",
         "現行EC2上のDBを維持し、バックアップだけを外部へ転送して運用を続ける。",
         "DynamoDBへ移し、既存のSQLと拡張を置き換えるアプリ側の処理を作り直す。"
       ],
@@ -2207,7 +2207,7 @@
         "stem": "A parts supplier's application uses PostgreSQL running on EC2. The team must reduce OS patching and database backup work by its migration deadline but retain its SQL and key extensions. Compatibility of its PostgreSQL version and extensions with RDS for PostgreSQL is confirmed. Which strategy best fits?",
         "options": [
           "Rehost the database on another EC2 instance and continue OS patching and backup procedures on the new host.",
-          "Move to the validated RDS for PostgreSQL configuration, set up managed maintenance and backups, and test cutover and restore.",
+          "Move to RDS for PostgreSQL and use managed maintenance and backups.",
           "Keep the database on EC2 and continue operating it while copying only backups to external storage.",
           "Move to DynamoDB and rewrite the application logic to replace the existing SQL and extensions."
         ],
@@ -2305,7 +2305,7 @@
       "options": [
         "システム指示で許可分野と伏せ字方針を指定し、モデルの温度を下げて根拠付き回答を促す。",
         "モデル呼び出しログで参照文書と応答を記録し、記録だけで利用者に返す前の制御も行う。",
-        "Guardrailsで拒否トピックと機密情報を制御し、参照文書・質問・回答を指定して根拠を検査する。",
+        "Guardrailsでトピックと機密情報を制限し、参照文書・質問・回答から根拠を検査する。",
         "知識ベースの検索件数を増やし、検索結果の順序から禁止トピックと個人情報を除外する。"
       ],
       "correct": [
@@ -2322,7 +2322,7 @@
         "options": [
           "Specify topic and redaction rules in system instructions and lower model temperature to encourage grounded answers.",
           "Log retrieved documents and responses with model invocation logging and rely on logging alone to enforce the checks before responses are returned.",
-          "Configure Guardrails for denied topics and sensitive information, and pass sources, the query, and the answer for a contextual grounding check.",
+          "Configure topic and sensitive-data rules in Guardrails and check groundedness against sources, query, and response.",
           "Retrieve more knowledge-base results and use result ordering to exclude prohibited topics and personal information."
         ],
         "rationales": [
@@ -2410,7 +2410,7 @@
         "APIのエラーをCloudWatchで通知し、担当者が異常タスクを特定して終了させる。",
         "ALBは固定200を返すパスを確認し、起動後にプロセスが応答すれば正常とする。",
         "ECSはプロセスの実行状態だけを監視し、タスクが停止してから置き換える。",
-        "APIの準備状態を返すALBチェックをECSサービスに設定し、起動猶予を設けて異常タスクを交換する。"
+        "起動猶予付きALB準備確認をECSに設定し、不健康タスクを自動で交換する。"
       ],
       "correct": [
         3
@@ -2427,7 +2427,7 @@
           "Alarm on API errors in CloudWatch and have an operator identify and stop the failing task.",
           "Have the ALB check a fixed HTTP 200 path and consider the task healthy if its process responds after startup.",
           "Have ECS track only process state and replace tasks once those processes stop.",
-          "Configure an ALB check that reflects API readiness for the ECS service, with a startup grace period and failed-task replacement."
+          "Use an ALB readiness check with an ECS startup grace period and automatic task replacement."
         ],
         "rationales": [
           "This does not automatically remove traffic and replace the task.",
@@ -2517,7 +2517,7 @@
       "stem": "配送計画 API は RDS for PostgreSQL の単一 DB インスタンスを使う。一つの AZ または DB インスタンス障害で自動的に待機側へ切り替わる必要がある。読み取りの負荷分散は不要で、アプリは一時的な接続切断から再接続できる。どの構成が適切か。",
       "options": [
         "同じPostgreSQLの読み取りレプリカを別AZに作り、インスタンス障害時は昇格を設定せずに自動切替する。",
-        "RDS Multi-AZ DBインスタンス配置を使い、別AZの同期スタンバイへの切替後の再接続を試す。",
+        "別AZに同期スタンバイを持つRDS Multi-AZ DBインスタンスにし、再接続を試す。",
         "単一AZでバックアップを取得し、障害時は当番が別のDBインスタンスへ復元する。",
         "同一AZに追加インスタンスを用意し、AZ障害時は同じAZ内で切り替える。"
       ],
@@ -2534,7 +2534,7 @@
         "stem": "A dispatch API uses one RDS for PostgreSQL DB instance. It needs automatic database failover when an AZ or DB instance fails. There is no requirement to spread reads, and the application can reconnect after a temporary interruption. Which configuration fits?",
         "options": [
           "Create a PostgreSQL read replica in another AZ and rely on automatic failover without configuring promotion.",
-          "Use an RDS Multi-AZ DB instance deployment and test reconnection after failover to its synchronous standby in another AZ.",
+          "Use an RDS Multi-AZ DB instance with a synchronous standby and test reconnection.",
           "Take backups of the Single-AZ instance and have an operator restore to another instance on failure.",
           "Prepare another instance in the same AZ and fail over within that AZ during an AZ outage."
         ],
@@ -2583,8 +2583,8 @@
       "en": {
         "stem": "Maintenance for many EC2 instances in one account and Region must run through Systems Manager. An operator approves the targets and procedure before changes, and only a small group should start at once. If failures exceed the allowed count, prevent dispatch to new targets and verify running executions separately. Which TWO measures are needed?",
         "options": [
-          "Place `aws:approve` before changes in the runbook and name the approver who reviews the targets and procedure.",
-          "Limit concurrency and set the allowed error count so dispatch to unstarted targets stops when that count is exceeded.",
+          "Before changes, use `aws:approve` and identify who reviews targets and procedures.",
+          "Set concurrency and an error allowance that stops new dispatch when exceeded.",
           "Start the maintenance work first and use `aws:approve` on the results from all instances.",
           "Set concurrency to one for sequential execution and process every target without an error threshold.",
           "Run all targets simultaneously and set the allowed error count to stop running executions if failures occur."
@@ -2620,7 +2620,7 @@
       "task": "4.1",
       "stem": "倉庫会社は閉鎖予定のデータセンターにある数十台の Windows と Linux の業務サーバーを移す。OS とアプリは大きく変えず、旧環境を稼働させたまま AWS 側で受入試験を行う。移行当日の停止を短くしたい。どの構成が適切か。",
       "options": [
-        "AWS Transform MGNで連続複製し、隔離先でテスト起動して本番切替の直前に複製状況を確認する。",
+        "AWS Transform MGNで連続複製し、隔離テスト起動と検証をしてから本番を切り替える。",
         "DMSの変更データキャプチャでサーバーのOSボリュームとアプリファイルを移す。",
         "元サーバーを停止してからEC2上でアプリを入れ直し、その環境で初めて受入試験を行う。",
         "すべてのアプリをLambdaに移し、WindowsとLinuxの環境が不要になってから一斉に切り替える。"
@@ -2637,7 +2637,7 @@
       "en": {
         "stem": "A warehouse operator must exit a data center containing dozens of Windows and Linux application servers. It will keep the operating systems and application architecture, run acceptance tests in AWS while the old site remains live, and minimize cutover downtime. Which design fits?",
         "options": [
-          "Continuously replicate with AWS Transform MGN, launch isolated test copies, and check replication immediately before production cutover.",
+          "Replicate continuously with AWS Transform MGN, test an isolated launch, and then cut over.",
           "Use DMS change data capture to move server OS volumes and application files.",
           "Stop the source servers, reinstall applications on EC2, and perform acceptance testing for the first time on that environment.",
           "Move every application to Lambda and cut over together after the Windows and Linux environments are no longer needed."
@@ -2893,7 +2893,7 @@
         "SageMakerのリアルタイム推論に画像を要求本体で送り、クライアントが同期で応答を待つ。",
         "SageMakerのサーバーレス推論に画像を要求本体で送り、処理完了時にクライアントへ応答を返す。",
         "S3に置いた画像を夜間のBatch Transformでまとめて処理し、処理が終わってから通知する。",
-        "S3の画像を非同期推論に渡し、受付ID・SNS通知・S3出力と、待ちがないときのゼロ台設定を使う。"
+        "S3から非同期推論を行い、受付IDと結果通知を返す。S3に結果を保存し、待機分がなければゼロ台に縮小する。"
       ],
       "correct": [
         3
@@ -2910,7 +2910,7 @@
           "Send the image in a SageMaker real-time inference request and make the client wait synchronously for the response.",
           "Send the image in a SageMaker Serverless Inference request and return the response only when inference completes.",
           "Use a nightly Batch Transform job for images staged in S3 and notify users when that job finishes.",
-          "Pass the S3 image to asynchronous inference and use its request ID, SNS completion notification, S3 output, and scale-to-zero configuration."
+          "Use S3-backed async inference with a request ID, SNS result notice, S3 output, and scale-to-zero."
         ],
         "rationales": [
           "Regular real-time responses do not suit this duration or input size, and the client would not receive an immediate tracking ID.",
@@ -3051,7 +3051,7 @@
       "task": "2.1",
       "stem": "複数の顧客を扱う費用監査ベンダーに、自社 AWS アカウントの利用状況を読み取らせたい。ベンダーの処理は AWS 上で動き、顧客は監査対象のロールの識別子を登録できる。別の顧客が自社のロール識別子を入力してもベンダーが誤って自社の権限を使わず、長期キーは配らない。どの設計が適切か。",
       "options": [
-        "監査ロールでベンダーを信頼し、ベンダーが顧客ごとに割り当てたExternalIdを信頼条件にする。",
+        "ベンダーを信頼する監査ロールで、そのベンダーが顧客ごとに発行した外部IDを要求する。",
         "監査ロールでベンダーを信頼し、ロールARNの非公開を顧客の分離に使う。",
         "読み取り専用のIAMユーザーを作り、ベンダーが利用するアクセスキーを自社で定期更新する。",
         "監査ロールでベンダーを信頼し、ベンダーが全顧客に共通で割り当てたExternalIdを条件にする。"
@@ -3068,7 +3068,7 @@
       "en": {
         "stem": "A cost-audit vendor serves many customers and needs to read usage in your AWS account. Its service runs in AWS and lets customers register target role identifiers. If another customer enters your role identifier, the vendor must not accidentally use your permissions. No long-term keys may be issued. Which design is appropriate?",
         "options": [
-          "Trust the vendor in the audit role and require the ExternalId the vendor assigns to this customer in the trust policy.",
+          "Trust the vendor in the audit role, conditional on its customer-specific ExternalId.",
           "Trust the vendor in the audit role and rely on keeping the role ARN private to separate customers.",
           "Create a read-only IAM user and regularly rotate its access keys for the vendor.",
           "Trust the vendor in the audit role and require one ExternalId that the vendor assigns to all customers."
@@ -3269,7 +3269,7 @@
       "task": "2.1",
       "stem": "AWS 外の研究装置が、同じチームの S3 バケットに検査結果を送る。各装置は社内認証局が発行した証明書と秘密鍵を持つ。人はログインせず、既存の証明書を使って一時的な AWS 認証情報を取得したい。検査用の書き込み以外は許可しない。どの方式が最も適切か。",
       "options": [
-        "Roles Anywhereで社内CAを信頼し、証明書で制限した信頼条件とS3書き込み用ロールで短期認証を得る。",
+        "Roles Anywhereで社内CAを信頼し、証明書条件付きの書き込み用ロールから短期認証を得る。",
         "研究装置にEC2インスタンスプロファイルを関連付け、装置からメタデータサービスの認証情報を取得する。",
         "IAM Identity Centerで装置ごとの従業員IDを登録し、対話ログインで短期セッションを更新する。",
         "S3バケットをKMSで暗号化し、外部装置は社内CAの証明書だけでS3の書き込みを呼び出す。"
@@ -3286,7 +3286,7 @@
       "en": {
         "stem": "Instruments outside AWS upload inspection results to the team's S3 bucket. Each instrument has a certificate and private key issued by the company's certificate authority. There is no human login. The company wants temporary AWS credentials using its existing certificates and no permissions beyond uploading inspection results. Which approach is most appropriate?",
         "options": [
-          "Trust the internal CA with Roles Anywhere and obtain short-lived credentials for a write-only S3 role with certificate-based trust restrictions.",
+          "Trust the internal CA in Roles Anywhere and issue short-lived credentials for a certificate-restricted S3 write role.",
           "Associate an EC2 instance profile with each external device and retrieve credentials from its instance metadata service.",
           "Register a workforce ID for each device in IAM Identity Center and renew short-lived sessions by interactive sign-in.",
           "Encrypt the S3 bucket with KMS and let external devices invoke S3 writes using only a certificate issued by the internal CA."
@@ -3321,7 +3321,7 @@
       "task": "3.2",
       "stem": "報告書処理のプライベートサブネットでは、同じリージョンの S3 と DynamoDB への処理が NAT ゲートウェイの転送量の大半を占める。一方、外部サービスへの既存 HTTPS 通信には NAT が必要で、利用する AZ は変えられない。S3 と DynamoDB への通信に新しい時間課金や処理量課金を増やさずに、NAT の処理費を減らす方法はどれか。",
       "options": [
-        "S3とDynamoDBのゲートウェイエンドポイントを対象ルートテーブルに関連付け、外部向けは既存NATに残す。",
+        "対象ルート表に両サービスのゲートウェイエンドポイントを関連付け、外部は既存NATを使う。",
         "NATを別AZの一台に集約し、S3とDynamoDBも既存の経路を通るようにする。",
         "S3をインターフェイスエンドポイントへ移し、DynamoDBと外部通信はNATを使い続ける。",
         "処理をパブリックサブネットへ移し、全通信をインターネットゲートウェイから送る。"
@@ -3338,7 +3338,7 @@
       "en": {
         "stem": "In private subnets, access to same-Region S3 and DynamoDB accounts for most bytes through NAT gateways. Existing external HTTPS traffic still requires NAT, and the workload must stay in its current AZs. Which change reduces NAT processing spend without introducing hourly or per-GB endpoint charges for S3 and DynamoDB?",
         "options": [
-          "Associate gateway endpoints for S3 and DynamoDB with the relevant route tables and retain the existing NAT for external access.",
+          "Use gateway endpoints for both services in the route tables and keep NAT for external access.",
           "Consolidate NAT into one gateway in a different AZ while keeping the existing paths for S3 and DynamoDB.",
           "Move S3 access to an interface endpoint and continue to use NAT for DynamoDB and external services.",
           "Move the workload into public subnets and send all traffic through an internet gateway."
@@ -3374,7 +3374,7 @@
       "stem": "証券取引の集計会社は、二つのリージョンの Network Load Balancer で独自 TCP プロトコルを受ける。顧客の許可リストには固定の公開 IPv4 アドレスを登録する必要がある。リージョンに障害が発生した後の新規接続を別リージョンへ切り替える際、顧客のアドレス更新や DNS キャッシュの失効を待ちたくない。どの構成が最適か。",
       "options": [
         "Route 53のDNS切替で二つのNLBを切り替え、TTLを短くしてキャッシュの影響を減らす。",
-        "標準のGlobal Acceleratorに両リージョンのNLBを登録し、固定公開IPを顧客と共有する。",
+        "標準のGlobal Acceleratorに両方のNLBを登録し、固定公開IPを顧客に渡す。",
         "同じElastic IPを両リージョンのNLBに割り当て、障害が起きたら有効な方だけに使う。",
         "CloudFrontに二つの配信元を設定し、既存クライアントが使う独自TCP通信を転送する。"
       ],
@@ -3391,7 +3391,7 @@
         "stem": "A securities analytics company receives a proprietary TCP protocol through Network Load Balancers in two Regions. Customers must allowlist fixed public IPv4 addresses. After a Regional failure, new connections should switch to the other Region without customer allowlist updates or waiting for DNS caches to expire. Which design is most appropriate?",
         "options": [
           "Configure Route 53 DNS failover between the NLBs and use a low TTL to reduce caching effects.",
-          "Register both Regions' NLBs with a standard Global Accelerator and give customers its static public IP addresses.",
+          "Register both NLBs with a standard accelerator and give customers its static public IPs.",
           "Attach the same Elastic IP to both Regions' NLBs and use it on only the active load balancer after a failure.",
           "Configure two CloudFront origins and forward the custom TCP traffic from existing clients."
         ],
@@ -3445,9 +3445,9 @@
       "en": {
         "stem": "An insurer runs a regulated generative AI application. Authorized investigators need to retrieve prompts and generated responses for supported Bedrock Runtime calls. Content must not be exposed to ordinary developers and must be retained only for the specified period. Which TWO actions are needed?",
         "options": [
-          "Configure encryption and retention at the log destination, and grant only investigator roles the required read and decrypt permissions.",
+          "Encrypt and retain the logs as required, granting investigators only the necessary read and decrypt access.",
           "Store Bedrock management events in CloudTrail and read the full prompts and responses from those events.",
-          "Enable model invocation logging in the relevant account and Region and deliver inputs and outputs to a protected destination.",
+          "Enable model invocation logging in the source account and Region, delivering I/O to a protected destination.",
           "Send full content to the development log group and let all developers retain their existing read access.",
           "Record invocation counts and duration in CloudWatch and use those values to reconstruct individual prompts and responses."
         ],
@@ -3536,7 +3536,7 @@
       "options": [
         "構内Outpostsでアプリを動かし、処理が必要とするデータベースはリージョンに配置する。",
         "リージョンのEC2でアプリを動かし、工場とのVPNを二本に増やして通信を維持する。",
-        "Outpostsで既存アプリと必要データを構内に置き、機械への経路はローカルゲートウェイを使う。",
+        "Outpostsにアプリと必須データを置き、機械にはローカルゲートウェイで接続する。",
         "近隣Local Zoneにアプリを置き、外部の専用線を経由して工場機械に接続する。"
       ],
       "correct": [
@@ -3553,7 +3553,7 @@
         "options": [
           "Run the application on on-premises Outposts but place the database required for processing in the Region.",
           "Run the application on Region-based EC2 and maintain connectivity using two VPNs from the factory.",
-          "Keep the application and required data on Outposts at the site and route access to equipment through the local gateway.",
+          "Run the app and required data on site with Outposts and reach equipment via its local gateway.",
           "Run the application in a nearby Local Zone and connect equipment over an external dedicated link."
         ],
         "rationales": [
@@ -3591,7 +3591,7 @@
       "task": "5.2",
       "stem": "会計の生成 AI アプリはモデル変更を自動リリースする前に、業務質問への正確さと書式の退行を検出したい。承認済みの質問と参照回答を利用でき、各リリース候補を同じ基準で比較する。どの工程が最も適切か。",
       "options": [
-        "共通の承認済みデータでBedrock評価と形式検査を実施し、事前に定めた基準を下回れば展開を止める。",
+        "承認済みデータでBedrock評価と形式検査を行い、基準に満たなければ展開しない。",
         "候補ごとに生成した回答をその候補の参照回答とし、一致率でリリース間を比較する。",
         "本番へ全量を展開し、利用者から届いた問い合わせ件数で正確さと書式を判定する。",
         "モデル候補の処理時間と計算使用率を測り、低遅延なら回答形式と正確さも合格にする。"
@@ -3608,7 +3608,7 @@
       "en": {
         "stem": "An accounting generative AI application must detect regressions in factual accuracy and formatting before automatically releasing model changes. The team has approved prompts and reference answers and must compare each candidate against the same criteria. Which stage should it add?",
         "options": [
-          "Run Bedrock evaluations and format checks on a shared approved dataset and block deployments that miss predefined criteria.",
+          "Gate deployment on Bedrock evaluations and format checks using the approved dataset.",
           "Treat each candidate's generated answers as its own reference answers and compare match rates across releases.",
           "Deploy a candidate to all production traffic and judge accuracy and format from the number of support requests.",
           "Measure candidates' latency and resource usage and pass their format and accuracy if latency is low."
@@ -3702,7 +3702,7 @@
       "options": [
         "Cost Categoriesでチームを分類し、カテゴリのルールだけで共有ノードのCPU・メモリーを測る。",
         "各EC2ノードに単一のチームタグを付け、そのノードの費用をタグのチームだけに配賦する。",
-        "EKSの分割費用配賦に既存のContainer Insightsを使い、CUR 2.0でPodの分割明細を出す。",
+        "Container InsightsでEKSの分割費用配賦を行い、CUR 2.0にPodの明細を出す。",
         "チームごとにAWS Budgets通知を設定し、ノードの利用が分割された明細として使う。"
       ],
       "correct": [
@@ -3719,7 +3719,7 @@
         "options": [
           "Classify teams with Cost Categories and use its rules alone to measure CPU and memory on shared nodes.",
           "Put one team tag on each EC2 node and allocate all its costs to the one tagged team.",
-          "Use the existing Container Insights feed for EKS split cost allocation and export Pod-level split line items in CUR 2.0.",
+          "Use Container Insights for EKS split cost allocation and export Pod line items in CUR 2.0.",
           "Set up team-specific AWS Budgets alerts and use them as line items allocating shared node usage."
         ],
         "rationales": [
@@ -3810,7 +3810,7 @@
       "stem": "ネットワークチームは二つのリージョンで、組織単位（OU）配下のすべてのアカウントに同じ CloudFormation の監査リソースを配布する。新規アカウントにも自動導入し、部門再編で OU から外れたときは既存リソースを残したい。どの構成が適切か。",
       "options": [
         "自己管理型StackSetsにアカウントを登録し、OUの加入・除外に合わせて宛先が自動更新されるとみなす。",
-        "サービス管理型StackSetsでOUと両リージョンを指定し、自動デプロイと除外時のスタック保持を有効にする。",
+        "サービス管理型StackSetsをOUと両リージョンに適用し、自動配備と除外時の保持を有効にする。",
         "各アカウントにスタックを手作業で配備し、追加されたアカウントは登録作業の後で対応する。",
         "管理側にネストしたスタックを作り、そのスタックに対象OUとリージョンを暗黙に引き継がせる。"
       ],
@@ -3827,7 +3827,7 @@
         "stem": "A network team distributes identical CloudFormation audit resources to every account in an OU in two Regions. New accounts must receive them automatically, and existing resources must be retained if an account leaves the OU during restructuring. Which approach fits?",
         "options": [
           "Register accounts in self-managed StackSets and assume the target list adapts automatically to OU additions and removals.",
-          "Target the OU and both Regions with service-managed StackSets, enabling automatic deployment and stack retention on removal.",
+          "Use service-managed StackSets for the OU and both Regions, with auto-deployment and retention.",
           "Deploy stacks manually in each account and handle new accounts after a registration step.",
           "Create nested stacks in a central account and rely on the stacks to inherit the target OU and Regions implicitly."
         ],
@@ -3911,7 +3911,7 @@
         "外部案件を一つの索引へ取り込み、社員が検索した結果の権限制御は外部サービスに任せない。",
         "従業員別のOAuthアクセストークンを取得し、モデルの指示文に渡して外部APIの認証に使う。",
         "外部サービスの共通管理キーをツールに渡し、モデルの指示で閲覧範囲だけを制限する。",
-        "AgentCore Identityで本人のOAuth委任を使い、認証情報はモデルに渡さずツールに限って使う。"
+        "AgentCore Identityで本人のOAuth委任を使い、認証情報はツールだけに渡す。"
       ],
       "correct": [
         3
@@ -3928,7 +3928,7 @@
           "Ingest all external tickets into one index and do not enforce per-user permissions from the external service on search results.",
           "Obtain an employee-specific OAuth access token and put it in model instructions for external API authentication.",
           "Give the tool a shared external administrator key and restrict ticket visibility only through model instructions.",
-          "Use employee-delegated OAuth with AgentCore Identity and keep credentials in the tool layer, outside model input."
+          "Use employee-delegated OAuth in AgentCore Identity and keep credentials in the tool layer."
         ],
         "rationales": [
           "The index would not enforce the signed-in user's entitlement to individual tickets.",
@@ -3960,7 +3960,7 @@
       "task": "2.1",
       "stem": "同じ EKS クラスターの Linux EC2 ノード上に、請求処理と公開サイトの二つのアプリがある。請求の Pod（コンテナを置く単位）だけが S3 の請求書を読み取る。Identity 管理部門の方針でクラスターごとに IAM の OIDC プロバイダーを作れず、アプリにアクセスキーも置けない。ノードの認証情報へのアクセスは制限できる。どうすべきか。",
       "options": [
-        "Pod Identity Agentを用意して請求用サービスアカウントにだけロールを関連付け、ノード認証情報は制限する。",
+        "Pod Identity Agentを入れ、請求用サービスアカウントにだけロールを結び、ノード認証情報を制限する。",
         "ノードロールに請求書のS3読み取りを追加し、同じノードのアプリは共通の認証情報でアクセスする。",
         "請求用IAMユーザーのアクセスキーをKubernetes Secretに保存し、請求用Podだけに渡す。",
         "IRSAで請求用サービスアカウントにロールを与え、クラスター用OIDCプロバイダーをIAMへ登録する。"
@@ -3977,7 +3977,7 @@
       "en": {
         "stem": "Billing and a public website run as applications on Linux EC2 nodes in the same EKS cluster. Only billing pods may read invoices in S3. Identity policy prohibits an IAM OIDC provider per cluster and prohibits access keys in applications. Access to node credentials can be restricted. What should the team do?",
         "options": [
-          "Deploy the Pod Identity Agent, associate a role only with the billing service account, and restrict access to node credentials.",
+          "Use the Pod Identity Agent, associate the role with the billing service account only, and restrict node credentials.",
           "Add invoice reads to the node role and let applications on that node access S3 using the shared node credentials.",
           "Store a billing IAM user's access keys in a Kubernetes Secret and inject them only into billing Pods.",
           "Use IRSA for the billing service account and register an IAM OIDC provider for the cluster."
