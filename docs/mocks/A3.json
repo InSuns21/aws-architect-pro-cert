@@ -3136,6 +3136,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-31",
+      "task": "2.3",
+      "stem": "複数事業部のAWS Organizationsでは、メンバーアカウントのルートユーザーに長期認証情報を持たせない。ある事業部のS3バケットでは、誤ったバケットポリシーでアカウント内の通常管理者がポリシーを修正できなくなることがある。今後は中央セキュリティチームの委任管理アカウントから、ルート認証情報を復活させず、必要なバケットポリシーの解除に限って復旧させたい。どう構成するか。",
+      "options": [
+        "各メンバーにルートパスワードとMFAを作り、中央の保管庫から障害ごとに貸し出す。",
+        "メンバーアカウントの通常管理ロールにS3の全操作を追加し、各バケットの明示的な拒否を上書きさせる。",
+        "IAMのルートアクセス一元管理でメンバーの認証情報を管理し、中央の委任管理者にバケットポリシー解除だけの短期ルートセッションを許す。",
+        "中央管理者にルート認証情報の復旧を許す。対象アカウントのルート認証情報を毎回作り直し、作業後に削除する。"
+      ],
+      "rationales": [
+        "各メンバーに長期ルート認証情報を持たせない方針に反し、ルートとして実行可能な操作も今回の復旧に限定されない。",
+        "IAMロールの許可を増やしても、適用される明示的な拒否には優先できない。",
+        "IAMの委任管理者が制限付きの `AssumeRoot` セッションを作り、専用のタスクポリシー `S3UnlockBucketPolicy` で復旧する。メンバーの長期ルート認証情報を再発行しない。",
+        "障害のたびにメンバーのルート認証情報を復活させるため、復旧の制約に反する。"
+      ],
+      "correct": [
+        2
+      ],
+      "en": {
+        "stem": "An AWS Organizations deployment prohibits long-term root credentials in member accounts. A faulty S3 bucket policy can sometimes block regular administrators in a business unit from repairing the policy. The security team's delegated administration account must be able to recover access by only removing the problematic policy, without restoring member root credentials. Which setup meets the requirement?",
+        "options": [
+          "Create a root password and MFA for each member account, and check them out from a central vault during incidents.",
+          "Add full S3 permissions to the ordinary member admin role so it can override explicit bucket policy denies.",
+          "Use IAM centralized root access to manage member credentials. Permit the central delegated administrator to start a short-lived root session scoped to unlocking the bucket policy.",
+          "Allow the central administrator to recover root credentials. Recreate the affected member's credentials per incident and delete them afterward."
+        ],
+        "rationales": [
+          "This preserves long-term root credentials and exposes root actions beyond the recovery task.",
+          "Additional grants to an IAM role do not override an applicable explicit deny.",
+          "An IAM delegated administrator creates a scoped AssumeRoot session using the S3UnlockBucketPolicy task policy without reissuing long-term member root credentials.",
+          "It still restores member root credentials during every recovery, contrary to the requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAMのメンバーアカウントのルートアクセス一元管理",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "短時間かつ限定したルートセッションで実行可能な復旧操作",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-privileged-task.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
