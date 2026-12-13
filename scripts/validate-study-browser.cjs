@@ -7,12 +7,29 @@ const base=process.env.MOCK_BROWSER_URL||'http://127.0.0.1:8781/';
 const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();assert(await page.locator('.lesson-toc a').count()>=7);
 assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasText:'注文ファンアウト'})}).locator('figure').count()>=1);
-await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services .service-entry > h3').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
+await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services > h2#service-title').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
 await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.locator('.service-category-grid li').count()>=10);assert.equal(await page.locator('.service-entry').count(),0);
 await page.locator('.service-category-grid a[href="#services-category-integration"]').click();await page.locator('.service-name-list').waitFor();assert(await page.locator('.service-name-list a[href="#service-S20"]').count()===1);assert.equal(await page.locator('.service-name-list a[href="#service-S01"]').count(),0);
 await page.getByRole('searchbox',{name:'サービス検索'}).fill('DynamoDB');await page.locator('.service-name-list a[href="#service-S30"]').waitFor();assert(await page.locator('.service-category-content h3').count()>=1);
-await page.locator('.service-name-list a[href="#service-S30"]').click();await page.locator('#services .service-entry > h3').filter({hasText:'DynamoDB'}).waitFor();assert.equal(await page.locator('.service-breadcrumb a[href="#services-category-database"]').count(),1);
-await page.goto(base+'#service-S22');await page.locator('.service-topic').first().waitFor();assert(await page.locator('.service-topic').count()>=5);assert(await page.locator('.service-topic table').count()>=5);assert.equal(await page.locator('.service-detail-toc button').count(),6);assert.equal(await page.locator('.service-topic').first().locator('figure img[src$="classic-v2.svg"]').count(),1);assert.equal(await page.locator('.service-topic').last().locator('figure img[src$="event-lifecycle.svg"]').count(),1);await page.locator('.service-detail-toc button').last().click();assert.equal(await page.evaluate(()=>document.activeElement.id),'service-S22-section-6');await page.goto(base+'#day-03');await page.locator('.lesson-section').first().waitFor();assert(await page.locator('.lesson-section').first().locator('.lesson-block-table').count()>=2);assert(await page.locator('.lesson-section').first().locator('.lesson-points li').count()>=4);assert(await page.locator('.lesson-section').first().locator('figure').count()>=1);assert(await page.locator('.lesson-section').first().getByText('オーケストレーション（Orchestration）',{exact:true}).count()===1);assert(await page.locator('.lesson-section').first().locator('a[href="#service-S19"]').count()>=1);
+await page.locator('.service-name-list a[href="#service-S30"]').click();await page.locator('#services > h2#service-title').filter({hasText:'DynamoDB'}).waitFor();assert.equal(await page.locator('.service-breadcrumb a[href="#services-category-database"]').count(),1);
+await page.goto(base+'#service-S22');await page.locator('.service-topic').first().waitFor();assert(await page.locator('.service-topic').count()>=5);assert(await page.locator('.service-topic table').count()>=5);assert.equal(await page.locator('.service-detail-toc button').count(),6);assert.equal(await page.locator('.service-topic').first().locator('figure img[src$="classic-v2.svg"]').count(),1);assert.equal(await page.locator('.service-topic').last().locator('figure img[src$="event-lifecycle.svg"]').count(),1);await page.locator('.service-detail-toc button').last().click();assert.equal(await page.evaluate(()=>document.activeElement.id),'service-S22-section-6');for (const [target,width] of [[page,1280],[await browser.newPage({viewport:{width:360,height:850}}),360]]) {
+ for (const id of ['S20','S21','S22','S30','S116']) {
+  await target.goto(base+'#service-'+id);
+  const detail=target.locator('#services .service-detail');
+  await detail.locator('.service-topic, p').first().waitFor();
+  await target.locator('#service-title').waitFor();
+  const title=await target.locator('#service-title').textContent();
+  assert.equal(await target.getByRole('heading',{name:title,exact:true}).count(),1);
+  assert.equal(await detail.locator('a[href="#service-'+id+'"]').count(),0);
+  assert(await target.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await target.goto(base+'#service-S22');
+ const related=target.locator('.service-detail a[href="#service-S20"]').first();
+ await related.click();assert.match(target.url(),/#service-S20$/);
+ await target.goBack();await target.locator('#service-title').filter({hasText:'EventBridge'}).waitFor();
+ if(width===360) await target.close();
+}
+await page.goto(base+'#day-03');await page.locator('.lesson-section').first().waitFor();assert(await page.locator('.lesson-section').first().locator('.lesson-block-table').count()>=2);assert(await page.locator('.lesson-section').first().locator('.lesson-points li').count()>=4);assert(await page.locator('.lesson-section').first().locator('figure').count()>=1);assert(await page.locator('.lesson-section').first().getByText('オーケストレーション（Orchestration）',{exact:true}).count()===1);assert(await page.locator('.lesson-section').first().locator('a[href="#service-S19"]').count()>=1);
 await page.goto(base+'#day-02/section-4');await page.locator('#lesson-section-4').waitFor();assert(await page.locator('#lesson-section-4').isVisible());
 await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();
 assert(!/採点に反映される設問/.test(await page.locator('.flash-list').textContent()));
