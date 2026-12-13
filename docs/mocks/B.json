@@ -3077,6 +3077,246 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-64",
+      "task": "5.1",
+      "stem": "多数の EC2 のログ収集設定が手作業で変わる。Systems Manager 管理下の承認済み EC2 に対し、タグで選択し、今後起動する対象にも標準設定を継続して適用したい。どの方法が適切か。",
+      "options": [
+        "Run Command を今日一度だけ実行する。",
+        "現在のノードの一台だけを手で修正する。",
+        "CloudTrail にホスト側のログ収集設定を配布させる。",
+        "設定を反復適用できる SSM ドキュメントにし、State Manager の関連付けで対象タグと適用スケジュールを指定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "単発の処理は将来のノードへの定期的な再適用を提供しない。",
+        "他ノードや将来のノードはその作業の対象にならない。",
+        "CloudTrail は操作の記録で、設定の配布はしない。",
+        "望ましい構成を対象への継続的な適用と関連付けられる。"
+      ],
+      "en": {
+        "stem": "Manual configuration changes can undo log collection on multiple EC2 instances. Apply the standard continually to approved Systems Manager managed nodes, including future instances, selected by tag. Which method is appropriate?",
+        "options": [
+          "Run Command once today.",
+          "Manually correct only one current node.",
+          "Have CloudTrail distribute the in-host log collection configuration.",
+          "Define repeatable configuration in an SSM document and use a State Manager association with tag targets and a schedule."
+        ],
+        "rationales": [
+          "A one-time invocation does not reapply configuration to future targets.",
+          "That change does not apply to other or future nodes.",
+          "CloudTrail records activity; it does not distribute host configuration.",
+          "The association reapplies the desired configuration to the managed targets."
+        ]
+      },
+      "sources": [
+        {
+          "title": "State Manager の動作",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-about.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "State Manager 関連付け",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-associations-creating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-65",
+      "task": "5.2",
+      "stem": "動画サービスはコードをビルドし直さずに再生設定だけを段階配布したい。展開中か、全対象に展開した後の定められた期間にエラーが増えたら、自動で前の設定に戻す。どの二つの策を採るか。",
+      "options": [
+        "環境変数を設定し直せば、起動済みプロセスが監視機能なしに段階的に値を変えると見なす。",
+        "AppConfig へ設定を保存するが、アプリは旧ファイルを読み続ける。",
+        "AWS AppConfig の設定プロファイルと段階展開戦略を使い、アプリは AppConfig Agent で設定を取得する。",
+        "CloudWatch アラームを AppConfig 環境の監視対象として登録し、展開後に観測する時間を設定する。",
+        "全リクエストを新コードへ同時に移す。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "起動時設定の変更を既存プロセスに配布したり自動で取り消したりしない。",
+        "アプリに更新が届かない。",
+        "コードと設定を独立に配布でき、アプリが設定の更新を受け取る。",
+        "展開と観測期間のアラームを根拠に、自動で前の設定へ戻せる。",
+        "段階的な設定変更の要件に反する。"
+      ],
+      "en": {
+        "stem": "A video service needs to roll out playback configuration gradually without rebuilding the application. Automatically revert the setting on errors during rollout or within a defined period after full deployment. Which TWO steps meet the requirements?",
+        "options": [
+          "Assume changing startup environment variables gradually updates running processes without monitoring.",
+          "Store the configuration in AppConfig but keep the application reading the old file.",
+          "Use an AWS AppConfig configuration profile and gradual deployment strategy, with application retrieval through the AppConfig Agent.",
+          "Configure CloudWatch alarm monitoring in the AppConfig environment and set post-deployment bake time.",
+          "Switch all requests to rebuilt code simultaneously."
+        ],
+        "rationales": [
+          "This does not deliver changes to existing processes or automatically revert them.",
+          "The application does not retrieve the update.",
+          "Code and configuration can be deployed independently, and the application can retrieve updates.",
+          "An alarm during deployment or bake time can trigger automatic configuration rollback.",
+          "This contradicts the configuration-only and gradual rollout requirements."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AppConfig 段階展開",
+          "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/deploying-feature-flags.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AppConfig 自動ロールバック",
+          "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/monitoring-deployments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-66",
+      "task": "5.2",
+      "stem": "CodeBuild の統合試験はプライベート RDS と公衆インターネット上の依存リポジトリに接続する。RDS を公開できない。CodeBuild に VPC アクセスを設定するとき、どの方法を選ぶか。",
+      "options": [
+        "CodeBuild が作るインターフェイスには公開 IP が自動で付くとみなし、パブリックサブネットとインターネットゲートウェイだけを設定する。",
+        "プライベートサブネットと専用セキュリティグループを指定する。そのグループから RDS への接続を許し、公開リポジトリには外向きの NAT 経路を使う。",
+        "S3 ゲートウェイエンドポイントを全宛先の代わりにする。",
+        "RDS を試験時間だけ公開する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "CodeBuild はその方式でネットワークインターフェイスへ公開IPを割り当てない。",
+        "プライベートなDB接続と、公衆向けの外向き経路を分けられる。",
+        "特定サービス用のため公開リポジトリや RDS への汎用経路にはならない。",
+        "非公開にする条件に反する。"
+      ],
+      "en": {
+        "stem": "CodeBuild integration tests need private RDS and a public internet dependency repository. RDS must not be exposed publicly. How should CodeBuild VPC access be configured?",
+        "options": [
+          "Use only public subnets and an internet gateway, assuming CodeBuild interfaces receive public IPs automatically.",
+          "Select private subnets and a dedicated security group. Authorize that group to reach RDS, and use outbound NAT for the public repository.",
+          "Use an S3 gateway endpoint for all destinations.",
+          "Expose RDS publicly only during testing."
+        ],
+        "rationales": [
+          "The CodeBuild-created interfaces do not receive public IPs this way.",
+          "This separates private database access from outbound internet connectivity.",
+          "It is not a generic route to public repositories or RDS.",
+          "This violates the no-public-RDS requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CodeBuild の VPC",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/vpc-support.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeBuild VPC アクセス設定",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/enabling-vpc-access-in-projects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-67",
+      "task": "5.2",
+      "stem": "環境変数が不足して ECS のローリング更新で新版タスクが何度も起動に失敗した。現在のローリング方式を維持し、更新を失敗と判定して直近の正常版に自動で戻したい。どの設定か。",
+      "options": [
+        "エラーを一定時間無視し、デプロイ失敗検出を設定しない。",
+        "希望タスク数だけを増やす。",
+        "ECS ローリングのデプロイメントサーキットブレーカーとロールバックを有効にし、戻し先となる完了済みデプロイがあることを確認する。",
+        "前回のタスク定義を全て廃止してから新しいタスクを起動する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "猶予時間は旧版への自動復帰の設定ではない。",
+        "タスク数を増やす設定では旧版に戻らない。",
+        "定常状態へ移れない更新を失敗にでき、以前に成功したデプロイへ戻せる。",
+        "正常なロールバック先を持つという要件に反する。"
+      ],
+      "en": {
+        "stem": "During an ECS rolling update, tasks repeatedly fail to start because a required environment variable is missing. Keep rolling updates, fail the deployment, and automatically return to the most recent working version. Which configuration is appropriate?",
+        "options": [
+          "Ignore errors for a grace period without configuring deployment failure detection.",
+          "Only increase the desired task count.",
+          "Enable the ECS rolling deployment circuit breaker and rollback, with a completed deployment available as the rollback target.",
+          "Discard all previous task definitions before launching new tasks."
+        ],
+        "rationales": [
+          "Grace time alone does not configure automatic rollback.",
+          "Desired count does not configure rollback.",
+          "An update that cannot reach steady state can fail and return to an earlier completed deployment.",
+          "This does not preserve a viable rollback target."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ECS circuit breaker",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECS デプロイ失敗検出",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-failure-detection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-68",
+      "task": "5.2",
+      "stem": "配布パイプラインが検証用と本番用を別々にビルドした結果、公開依存ライブラリが途中で更新され、承認済み ZIP と異なる ZIP を配布した。設定だけをデプロイ時に変更し、承認済みの実行物と本番の実行物を同じにしたい。どの設計が適切か。",
+      "options": [
+        "一度だけ作成した CodePipeline のビルド出力を保持し、同じ実行の同一アーティファクトを検証と本番の入力にする。",
+        "検証後の ZIP は削除し、承認ログに基づいて本番用を再構成する。",
+        "検証と本番で同じ ZIP のファイル名を使う。",
+        "本番で同じブランチから最新版の依存関係を取得して再ビルドする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ビルドし直さないため外部の時間差に依存しない。",
+        "承認の記録は実行物の保存ではない。",
+        "名前は内容の同一性を保証しない。",
+        "同じブランチ名でも同じ依存や内容になるとは限らない。"
+      ],
+      "en": {
+        "stem": "Separate staging and production builds deployed a ZIP different from the approved ZIP after a public library changed. Inject environment settings at deployment, and ensure the tested artifact and production artifact are identical. Which design is appropriate?",
+        "options": [
+          "Retain one CodePipeline build output and use the same artifact from the same pipeline execution for staging and production.",
+          "Delete the tested ZIP and reconstruct production output from approval logs.",
+          "Use the same ZIP filename for staging and production.",
+          "Rebuild from the same branch in production with the newest dependencies."
+        ],
+        "rationales": [
+          "Not rebuilding avoids differences introduced over time by external dependencies.",
+          "An approval record is not artifact storage.",
+          "A filename does not establish content identity.",
+          "The same branch does not guarantee the same dependencies or resulting content."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CodePipeline 成果物",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome-introducing-artifacts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "アクションの入出力",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/reference-action-artifacts.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
