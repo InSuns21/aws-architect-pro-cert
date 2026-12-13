@@ -2807,6 +2807,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-68",
+      "task": "5.2",
+      "stem": "本番のCloudFormation管理リソースでは、障害復旧中にコンソールから変更した設定の一部を恒久化し、一時対応だけ元に戻したい。対象は現在値を取得でき、置換不要で更新できるプロパティだけだ。テンプレートに含めていない外部システム管理のタグは変更しない。差し戻しと恒久化を実行前にまとめて確認し、テンプレートを今後の基準にするにはどうするか。",
+      "options": [
+        "変更してある全プロパティをコンソールから元に戻す。テンプレートを後日編集し、通常の変更セットで確認する。",
+        "恒久化する設定だけテンプレートに反映し、ドリフト対応の変更セットを作る。実際の状態との差を査読して実行する。",
+        "恒久化する設定だけテンプレートに反映し、通常の変更セットを作る。一時対応の値もテンプレート更新で自動的に戻ると判断する。",
+        "元のテンプレートでドリフト対応の変更セットを作って実行する。恒久化対象はあとからコンソールで再設定する。"
+      ],
+      "rationales": [
+        "コンソールで差し戻す時点で設定が変わり、最終的な差し戻しと恒久化を変更前に一括審査できない。",
+        "ドリフト対応の変更セットで、前回のテンプレート・実状態・新しい望ましい値を比べる。一時対応を戻しながら恒久化をテンプレートに残せる。未定義の外部管理タグは書き換えない。",
+        "通常の変更セットはテンプレート間の差を基準にするため、テンプレート上は不変のプロパティに残った一時対応を必ずしも戻さない。",
+        "先に元のテンプレートへ戻すと恒久化対象も差し戻し、コンソールでの再設定は再びテンプレートとの差を生む。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "Some console edits to production resources managed by CloudFormation should become permanent after incident recovery, while temporary edits must be undone. Only readable properties that support updates without replacement are involved. Keep tags managed externally and not declared in the template. The team needs to preview the reversions and retained changes together before applying them, then use the template as the baseline. What should it do?",
+        "options": [
+          "Revert all edits in the console. Edit the template later and review a standard change set.",
+          "Incorporate only permanent edits in the template and create a drift-aware change set. Review the changes against actual state before execution.",
+          "Incorporate only permanent edits in the template and create a standard change set. Rely on it to undo temporary edits during the update.",
+          "Run a drift-aware change set from the original template first. Reapply the permanent edits later in the console."
+        ],
+        "rationales": [
+          "The console reversions are already applied before the team can review reversions and retained changes together.",
+          "The drift-aware set compares the previous template, actual state, and new desired values, reverting temporary edits while retaining approved ones in the template. It does not modify undeclared external tags.",
+          "A standard set compares template versions and may not revert out-of-band changes to properties whose template values did not change.",
+          "Reverting to the original template also removes the permanent edits, and reapplying them in the console recreates drift."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudFormationのドリフト対応変更セットと外部タグ",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "通常の変更セットの適用前確認",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
