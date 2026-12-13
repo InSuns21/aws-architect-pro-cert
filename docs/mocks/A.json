@@ -1949,40 +1949,40 @@
     {
       "id": "A-18",
       "task": "1.5",
-      "stem": "不動産調査会社は Glue Data Catalog に登録済みの S3 テーブルを、同一組織の別 AWS アカウントから Athena で分析させたい。分析担当に許可する列はオーナー側で管理し、元の S3 ファイルの直接読み取りやコピーを許可しない。Lake Formation の管理下にあるデータについて、必要な対応を二つ選べ。",
+      "stem": "設計事務所は Windows クライアントが使う共有フォルダーを AWS の管理サービスへ移す。各フォルダーへの既存の Windows アクセス権を引き継ぎ、利用者は通信可能な自社 Microsoft Active Directory で引き続き認証する。単一のアベイラビリティーゾーンが停止した場合は、手作業の復元なしで別 AZ のファイルサーバーに切り替える必要がある。必要な対応を二つ選べ。",
       "options": [
-        "分析側で Athena から参照する共有テーブルのリソースリンクを作る。リンクと共有元の必要な Lake Formation 権限を確認し、クエリ結果の保存先を元データと分ける。",
-        "Lake Formation を使わず、Athena のワークグループだけで S3 ファイル内の列を制限する。",
-        "分析担当の IAM ロールに、元バケット全体への `s3:GetObject` を付ける。",
-        "生データを分析側アカウントにそのまま複製し、コピー後の列制御を分析側に任せる。",
-        "オーナーは Lake Formation で必要なテーブルと列だけを分析側の主体に共有・許可する。"
+        "Amazon FSx for Windows File Server の Multi-AZ 配置を使う。",
+        "Amazon FSx for Windows File Server の Single-AZ 配置を使い、日次バックアップが別 AZ への自動切替を提供するとみなす。",
+        "Amazon EFS の NFS のアクセス権だけで、Windows の SMB 共有とドメインのフォルダー権限を変更なしに置き換える。",
+        "共有の許可は IAM ポリシーだけで設定し、既存 Active Directory は FSx に接続しない。",
+        "ファイルシステムを既存の Active Directory ドメインに参加させる。ファイル移行時に Windows のアクセス制御リストを保持して検証する。"
       ],
       "correct": [
         0,
         4
       ],
       "rationales": [
-        "リソースリンクで別アカウントの共有テーブルを Athena から名前で参照する。結果保存先を分け、生ファイルへの直接権限を足さずに分析できる。",
-        "ワークグループは結果の保存先などを設定できるが、列単位のデータ許可の代替ではない。",
-        "生ファイルに直接アクセスできると、テーブルの列制御を経由しない読み取りができる。",
-        "オーナーが制御を維持し、元ファイルのコピーを許可しないという要件に合わない。",
-        "カタログの共有と列単位の参照制御を、データの所有側で設定できる。"
+        "サーバーとデータを別 AZ に用意し、優先側に障害が起きたとき待機側へ自動で切り替える。",
+        "単一 AZ の配置には別 AZ の待機サーバーがなく、バックアップを取るだけでは AZ 間の自動切替にならない。",
+        "NFS の権限管理を、そのまま Windows の SMB と ACL の互換構成にはできない。",
+        "IAM は FSx の API 操作を制御できるが、Windows クライアントのドメイン認証とフォルダー単位の権限とは別。",
+        "既存ドメインで本人・グループの認証と識別を継続し、フォルダー単位の権限を保持できる。"
       ],
       "en": {
-        "stem": "A real-estate research firm wants analysts in another AWS account in the same organization to query S3-backed Glue Data Catalog tables using Athena. The owner must control which columns analysts may read. Analysts must not directly read or copy the source S3 files. For data managed by Lake Formation, which TWO actions are needed?",
+        "stem": "An engineering firm is moving shared folders used by Windows clients to an AWS managed service. Existing Windows folder permissions must be preserved and users must continue authenticating through a reachable self-managed Microsoft Active Directory. If one Availability Zone fails, storage must switch to a file server in another AZ without a manual restore. Which TWO actions fit?",
         "options": [
-          "Create a resource link to the shared table for Athena. Verify the required Lake Formation permissions for the link and target, and use a query-result destination separate from source data.",
-          "Use only Athena workgroups, without Lake Formation, to restrict columns inside source S3 files.",
-          "Grant the analyst's IAM role `s3:GetObject` on the entire source bucket.",
-          "Copy the raw dataset to the consuming account and have that account apply its own column controls.",
-          "Use Lake Formation to share the required tables and grant access only to the permitted columns for the consuming principal."
+          "Use a Multi-AZ deployment of Amazon FSx for Windows File Server.",
+          "Use a Single-AZ deployment of Amazon FSx for Windows File Server and expect daily backups to provide automatic failover to a second AZ.",
+          "Use Amazon EFS NFS permissions alone as a drop-in replacement for Windows SMB shares and domain folder permissions.",
+          "Set share permissions using only IAM policies, without connecting FSx to the existing Active Directory.",
+          "Join the file system to the existing Active Directory domain, preserve Windows access control lists during migration, and verify them."
         ],
         "rationales": [
-          "The resource link gives Athena a name for the cross-account shared table. A separate result location avoids granting direct access to the source files.",
-          "Workgroups can configure settings such as the query-result location; they do not replace column-level data grants.",
-          "Direct access to source files would bypass the catalog table's column restrictions.",
-          "This violates centralized owner control and the restriction on source copies.",
-          "Lake Formation supports owner-managed catalog sharing and column-level restrictions."
+          "It synchronously replicates data across AZs and automatically fails over to the standby file server.",
+          "Single-AZ does not provision the standby file server in another AZ. Backups do not provide automatic cross-AZ failover.",
+          "An NFS permissions model is not a drop-in replacement for Windows SMB and ACLs.",
+          "IAM can control FSx API operations, but it does not replace SMB domain authentication or folder access control.",
+          "This retains the existing domain identity context and folder-level permissions."
         ]
       },
       "sources": [
@@ -1992,13 +1992,18 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Lake Formation — Cross-account data sharing",
-          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+          "title": "FSx Windows — Overview",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Lake Formation — Resource links",
-          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+          "title": "FSx Windows — Multi-AZ",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx Windows — Self-managed Active Directory",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/self-managed-AD.html",
           "checked": "2026-12-13"
         }
       ]
