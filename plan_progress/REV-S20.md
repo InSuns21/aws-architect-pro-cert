@@ -9,3 +9,8 @@
 
 - [ ] 不足本文・出典の追補
 - [ ] 該当検証・CI・レビュー・plan_doneへの移動
+
+## Claim
+- 担当: Dot / REV-S20
+- 実装ブランチ予定: `dot/rev-s20-sqs-foundations`
+- 着手: 2026-12-13 13:09 JST
