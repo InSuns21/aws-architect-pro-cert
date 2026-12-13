@@ -1,0 +1,660 @@
+{
+  "id": "31",
+  "status": "complete",
+  "summary": "仮想サーバーと障害境界の基礎を思い出し、注文システムが1台・1AZの停止や突発需要を乗り切れるか判断できるようにします。台数、配信の健全性、業務データの状態は別々に設計します。",
+  "sections": [
+    {
+      "title": "1. AWSの配置と責任：どこまでの障害に備えるか",
+      "body": "同じ障害で止まる範囲を障害境界と呼びます。機器1台、AZ全体、リージョン全体のどこが止まっても続けたいかで、選ぶ構成は変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "リージョン（Region）",
+              "AWSがサービスを提供する地理的な単位。データの所在や使用できるサービスも確認する。"
+            ],
+            [
+              "AZ（Availability Zone）",
+              "リージョン内の独立した配置単位。電源やネットワーク障害を分離する。サブネットは1つのAZに属する。"
+            ],
+            [
+              "可用性・耐障害性・自動復旧",
+              "可用性は使える度合い。耐障害性は一部が壊れても機能を継続できる性質。自動復旧は異常を検知し、健全な構成を自動で取り戻す仕組み。"
+            ],
+            [
+              "責任共有モデル",
+              "AWSはデータセンターや物理基盤を守る。Amazon EC2では、利用者がゲストOSの更新、アプリ、権限、データを管理する。"
+            ],
+            [
+              "AWS Well-Architected",
+              "クラウド設計を評価する枠組み。信頼性の柱では障害からの回復、変更、基盤の設計を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：一つのAZが停止しても注文受付を続ける",
+          "ordered": true,
+          "items": [
+            "EC2を複数AZへ配置し、別AZの健全なEC2へ要求を送れるようにする。セッションや注文データを故障したEC2に残さない。",
+            "障害後の起動だけに頼らず、残るAZで必須の処理を続けられる余力を確保する。平常時に片側停止の負荷を試し、後からの補充は別に確認する。",
+            "リージョン全体の停止も要求されるなら、別リージョンのデータ復旧と切替を別途設計する。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "台数と境界は別",
+          "text": "同一AZに10台あってもAZ全体の障害には備えられません。別アカウントによる権限分離も、別AZへの配置の代替にはなりません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "単一リージョン・複数AZ",
+          "要求がAZ障害まで",
+          "リージョン共通障害は残る",
+          "残存AZの余力と切替の試験",
+          "リージョン停止への継続が必須"
+        ],
+        [
+          "複数リージョン",
+          "リージョン停止に備える",
+          "データ同期と切替の設計が必要",
+          "追加費用と復旧訓練",
+          "優先要件がAZ障害対策のみ"
+        ]
+      ]
+    },
+    {
+      "title": "2. EC2を再現可能にする：AMI・起動テンプレート・配置",
+      "body": "Amazon EC2は仮想サーバーです。現在動く1台を手で直すより、代わりの1台を同じ構成で起動できるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ひな型と設定を分ける",
+          "rows": [
+            [
+              "要素",
+              "役割と制約"
+            ],
+            [
+              "AMI（Amazon Machine Image）",
+              "EC2を起動する際のOSやアプリのひな型。リージョン単位で利用する。別リージョンで使う場合はコピーなどを準備する。"
+            ],
+            [
+              "起動テンプレート（Launch Template）",
+              "AMI、インスタンスタイプ、権限、起動時設定などをまとめる。版を管理できる。"
+            ],
+            [
+              "インスタンス更新（Instance Refresh）",
+              "Auto Scalingグループの既存EC2を条件付きで順次入れ替える機能。テンプレートの参照を変えるだけでは、既存EC2の設定は更新されない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "配置グループは目的から選ぶ",
+          "rows": [
+            [
+              "方式",
+              "向く条件",
+              "注意"
+            ],
+            [
+              "クラスター（Cluster）",
+              "単一AZ内でEC2間の低遅延・高帯域が重要。",
+              "AZ障害の分離が優先なら単独で採らない。"
+            ],
+            [
+              "スプレッド（Spread）",
+              "少数の重要EC2を異なる障害単位のハードウェアへ分散。",
+              "AZにも分けるかは別の判断。配置の上限を確認する。"
+            ],
+            [
+              "パーティション（Partition）",
+              "分散処理ノードを複数の区画へ分けて、区画間でラックを共有しないようにする。",
+              "シャードや複製を異なる区画へ置く設計も必要。"
+            ],
+            [
+              "高精度時刻（Precision time）",
+              "高精度な時刻源に直接アクセスできる対応ハードウェアへ配置する。",
+              "時刻同期が目的であり、耐障害性の代替ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：毎週のOS更新で配置を壊さない",
+          "ordered": true,
+          "items": [
+            "OSとアプリを検証済みAMIにまとめ、起動テンプレートの新しい版を作る。版を固定して、変化した設定をレビューする。",
+            "先に小さく更新し、起動・負荷・ログを確認してから残りへ広げる。待機と健全性の条件を設定し、異常時に旧版へ戻せるようにする。",
+            "分散DBがラック障害に備えるならパーティションを比較。EC2間の遅延が最優先の同一AZ計算処理とは違う。"
+          ]
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "AMI＋起動テンプレート＋段階更新",
+          "置換を再現可能にする",
+          "AMIの版と起動権限を管理",
+          "ビルドと更新を自動化",
+          "設計要件として管理をPaaS等に移せる"
+        ],
+        [
+          "個々のEC2を手作業で更新",
+          "一時調査や使い捨て検証",
+          "構成差が積み上がる",
+          "更新・監査負担が台数分増える",
+          "恒常的な本番更新"
+        ]
+      ]
+    },
+    {
+      "title": "3. ELBとEC2 Auto Scaling：配信をよける動作と交換を分ける",
+      "body": "Elastic Load Balancing（ELB）は要求を配る仕組みです。EC2 Auto Scalingグループ（ASG）はEC2をまとめ、台数の維持や故障したEC2の交換を行います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの健全性確認",
+          "rows": [
+            [
+              "どこが見るか",
+              "何が変わるか"
+            ],
+            [
+              "Amazon EC2のヘルスチェック",
+              "EC2の状態などを確認し、ASGの既定の交換判定に使う。OSが動いていてもアプリの故障まで検知するとは限らない。"
+            ],
+            [
+              "ALBのターゲットヘルスチェック",
+              "Application Load Balancer（ALB）が登録先のHTTP応答などを確認する。一部の異常な登録先を通常の配信から外す。全ターゲットが不健全の場合はフェイルオープン（不健全先にも配信）し得る。"
+            ],
+            [
+              "ASGでELBヘルスチェックを有効化",
+              "アプリ側の異常を交換判定にも利用できる。起動に時間がかかるときは交換を保留する猶予期間を調整する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：2つのAZの注文APIで片側が故障",
+          "ordered": true,
+          "items": [
+            "ALBに両AZのアプリを登録し、単にプロセスがいるかではなく新しい注文を受けられるかを確認する。",
+            "片側が異常なら健全な側で受付を継続する。ASGが補充し、健全性確認を通った置換先を受入先に戻す。",
+            "置換が連鎖しないかも試す。深い依存先が一時停止しただけで全台が不健全にならないよう、受付可否と全依存先の監視を分ける。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "希望台数と実際に使える台数は違う",
+          "text": "希望台数はASGが目指す値です。起動中や不健全なEC2は、希望台数に沿って補充が進んでいても注文を処理できません。片側障害時の処理能力は実負荷で確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ALB＋複数AZのASG",
+          "配信回避と交換の両方が必要",
+          "チェック判定・起動待ちを設計",
+          "異常件数と交換回数を確認",
+          "HTTP層の振分が不要ならNLB等も検討"
+        ],
+        [
+          "固定EC2＋ALB",
+          "台数固定でも個別故障先をよけたい",
+          "自動補充は別途必要",
+          "手動復旧や待機台数を負担",
+          "自動復旧が必須"
+        ]
+      ]
+    },
+    {
+      "title": "4. Elastic Beanstalk：環境を用意し、安全に版を切り替える",
+      "body": "AWS Elastic Beanstalkは、アプリを動かす環境の準備・更新を簡略化します。環境（Environment）とは、特定の版を実行するEC2、ロードバランサー、ASGなどのまとまりです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "デプロイ方法を比較する",
+          "rows": [
+            [
+              "方式",
+              "変更のしかた",
+              "停止・費用の注意"
+            ],
+            [
+              "一括（All at once）",
+              "既存EC2の全台を一度に新しい版へ変更。",
+              "簡単だが一時停止し得る。"
+            ],
+            [
+              "ローリング（Rolling）",
+              "小分けに順次更新。追加バッチを選べば先に台数を増やす。",
+              "追加なしでは更新中に処理容量が減る。新旧版が混在し得る。"
+            ],
+            [
+              "イミュータブル（Immutable）",
+              "別ASGの新EC2に新しい版を出し、健全なら交換する。",
+              "検査中の追加台数、クォータ、DBとの版互換性を確認する。"
+            ],
+            [
+              "トラフィック分割（Traffic splitting）",
+              "新EC2へ一部の本番要求を送り、評価時間を経て切り替える。",
+              "対応する環境・ALBが必要。新旧版が並行する。"
+            ],
+            [
+              "ブルー／グリーン（Blue/Green）",
+              "別環境を立ち上げて検証し、URLの切替で移行する。",
+              "並行期間の費用とDNS、セッション、DBを扱う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：店舗の予約サイトを止めずに更新",
+          "ordered": true,
+          "items": [
+            "利用者影響を小さくするため、新旧版の双方が使えるDB変更を先に出す。恒久DBは置換されるアプリ環境と分離する。",
+            "変更の失敗を症状で見つけるならトラフィック分割を候補にする。エラー率・遅延・予約完了率を比較して異常なら元の版へ戻す。",
+            "URL単位で別環境を検証する必要があるならブルー／グリーンを選ぶ。予約の重複やDBの巻き戻しは別に試験する。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "配備の簡略化は無責任化ではない",
+          "text": "環境の用意をサービスに任せても、プラットフォーム版、アプリと依存関係、データの互換性、復旧手順は利用者が管理します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "トラフィック分割",
+          "実ユーザーの一部で新しい版を評価",
+          "ALB等の前提、旧版・新版が並行",
+          "追加容量、監視と判定時間",
+          "新旧版が同時に動作できない"
+        ],
+        [
+          "ブルー／グリーン",
+          "別環境で検証して切り替える",
+          "DNSや持続中の接続、DB状態の扱い",
+          "2環境の一時費用",
+          "同じ環境内で小規模更新が十分"
+        ]
+      ]
+    },
+    {
+      "title": "5. スケーリング：何を増やすか、いつ増やすか",
+      "body": "スケールアウトは台数や実行枠を増やし、スケールインは減らすことです。インフラの台数、アプリの処理数、Lambdaの同時実行を同じ設定と思わないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "対象を先に選ぶ",
+          "rows": [
+            [
+              "対象",
+              "主な仕組み",
+              "具体例"
+            ],
+            [
+              "EC2グループのEC2台数",
+              "Amazon EC2 Auto Scaling",
+              "ASGの最小・最大・希望台数と、台数を調整する方針。"
+            ],
+            [
+              "AWSサービス内の容量項目",
+              "Application Auto Scaling",
+              "ECSサービスのタスク数、DynamoDBのプロビジョンド容量、Lambdaのプロビジョンド同時実行など。対象サービスが対応する項目だけが調整可能。"
+            ],
+            [
+              "Lambda関数の同時実行",
+              "Lambdaの通常の自動拡張、予約済み同時実行、必要に応じて初期化済みの枠",
+              "予約済みは専用枠兼上限。Application Auto Scalingで調整するLambdaの枠は初期化済みのプロビジョンド同時実行であり、予約済み枠ではない。"
+            ],
+            [
+              "KubernetesのPod／ノード",
+              "HPAとノードの自動拡張",
+              "HPA（Horizontal Pod Autoscaler）は処理単位Podを増減。Podを置くEC2等のノード容量は別の仕組みで増やす。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "方針を需要に合わせる",
+          "rows": [
+            [
+              "方式",
+              "判断材料",
+              "使い分け"
+            ],
+            [
+              "ターゲット追跡（Target tracking）",
+              "1台当たりの要求数や平均CPU使用率などを目標付近に保つ。",
+              "不規則な増減。全体の要求数だけではなく、容量と連動する指標を使う。"
+            ],
+            [
+              "スケジュール（Scheduled）",
+              "決めた時刻に最小・最大・希望容量などを変更。",
+              "曜日や開店時刻が既知。起動時間を逆算して前もって増やす。"
+            ],
+            [
+              "予測（Predictive）",
+              "過去の負荷から将来の必要容量を予測して先に増強する。",
+              "EC2 ASGで繰り返す需要に向く。予測の確認を先に行い、突発増と需要低下に備えて動的方針を併用する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：物流APIは朝9時に増え、昼は突発増もある",
+          "ordered": true,
+          "items": [
+            "9時のピークに間に合うよう予定増強を行い、目標追跡で想定外の負荷に追随する。確からしい周期を過去データで見つけたら予測も比較する。",
+            "ECSをEC2上に置くなら処理タスクとEC2台数を別に監視する。タスク増だけではホストが不足し配置待ちが続く場合がある。",
+            "指標と目標、起動待ち、上限、失敗時の保護を合わせて決める。DB限界が小さければキューで吸収し、ワーカーの増加を制限する。"
+          ]
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "目標追跡＋予定",
+          "時刻が分かる需要と突発増が混在",
+          "起動待ちと上限を設定",
+          "指標・予定・容量を記録",
+          "需要が固定で増減不要"
+        ],
+        [
+          "予測＋動的スケーリング",
+          "過去に繰り返す負荷があり事前増強が有効",
+          "学習に履歴が必要、初めての急増を予言しない",
+          "予測値と実績を比較",
+          "負荷周期がほとんどない"
+        ]
+      ]
+    },
+    {
+      "title": "6. 状態・障害隔離・上限：増やしても壊れないか確認する",
+      "body": "状態は、前の処理から次の処理に引き継ぐ情報です。ステートレスなEC2や関数は、その1台にだけ状態を抱えず、別の実行先が処理を引き継げます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "状態の性質で保存先を変える",
+          "rows": [
+            [
+              "情報",
+              "選択肢と条件"
+            ],
+            [
+              "注文や共有セッションの参照情報",
+              "Amazon DynamoDBなどへ置く。注文の重複防止には業務IDと条件付き書き込みを検討し、有効期限が必要な情報は期限の扱いも決める。"
+            ],
+            [
+              "アップロードした写真・帳票",
+              "Amazon S3へ置く。アプリのディスクではなくオブジェクトで共有する。"
+            ],
+            [
+              "再構築可能な読み取り結果",
+              "Amazon ElastiCacheで高速化する。キャッシュの失効や一時停止でも、注文の確定記録まで失われないようにする。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：1つのAZが停止中にキャンペーンで注文が増える",
+          "ordered": true,
+          "items": [
+            "EC2やタスクの置換後に別AZでもログイン継続・アップロード・注文確定ができると確認する。アプリローカルのセッションやALBの接続固定だけに頼らない。",
+            "片側が落ちたままでも受付を続けるよう、残る側の予約・実稼働容量と、EC2やLambda等の上限を確認する。障害時の増設と平常時の枠は別に測る。",
+            "Service Quotas（リソース利用上限）で実クォータを確認し、引き上げ可能な項目は事前申請する。クォータが大きくても特定AZの実在庫がある保証ではない。必要ならEC2のキャパシティ予約を比較する。",
+            "再試行は指数的に間隔を広げ、ばらつきを付けて同時集中を防ぐ。注文を重複確定しないこと、負荷が高いときに優先しない処理を止められることを試す。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "公式スキルとの対応",
+          "text": "1.1.2は状態の外部化、1.1.9はサーバーレスとコンテナの容量調整、4.3.3は冗長化・耐障害性・自動復旧、5.4.3は指標・予定・予測による伸縮です。『台数を増やす』だけではどれも満たせません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "外部状態＋余力を持った複数AZ",
+          "故障後も同じ注文を引き継ぐ",
+          "保存先と障害境界を検証",
+          "事前容量と負荷試験の費用",
+          "保存先が同じ障害で失われる"
+        ],
+        [
+          "使い捨てのローカルキャッシュ",
+          "消失しても再計算できる",
+          "唯一の記録にしない",
+          "再計算やキャッシュミスを測る",
+          "注文・認証・添付の唯一の記録"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/31/alb-asg-az.svg",
+      "alt": "2つのAZにまたがるALBとEC2 Auto Scalingグループ。AZ AのEC2が不健全ならALBが健全なAZ Bへ送る。ASGは失われた容量の補充を試みる。",
+      "caption": "正常配信への切替はALB、必要な台数の補充はEC2 Auto Scaling。補充が終わるまで片側だけで必要な受付を継続できる余力を持たせる。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/31/beanstalk-traffic.svg",
+      "alt": "Elastic Beanstalkのトラフィック分割。ALBから旧版EC2が多数の要求を受け、新版の一時的なAuto Scalingグループは一部を受ける。比較指標で異常なら旧版に戻す。",
+      "caption": "トラフィック分割の概念図。割合は設計で設定する。新旧が同時稼働するため、共有DBは両方の版から使えることを確認する。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 試験ガイド：分野1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.1.2 / 1.1.9"
+    },
+    {
+      "title": "SAP-C03 試験ガイド：分野4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "SAP-C03 試験ガイド：分野5",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "checked": "2026-12-13",
+      "task": "5.4.3"
+    },
+    {
+      "title": "AWSリージョン・AZ",
+      "url": "https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "責任共有モデル",
+      "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "AWS Well-Architectedの信頼性の柱",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "AWS Well-Architected：静的安定性",
+      "url": "https://docs.aws.amazon.com/wellarchitected/2022-03-31/framework/rel_withstand_component_failures_static_stability.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "EC2のAMI",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "起動テンプレート",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/launch-templates.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "インスタンス更新",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "EC2配置グループ戦略",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "ASGのヘルスチェック",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "ALBターゲットヘルスチェック",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "Beanstalkのデプロイ方針",
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "Beanstalkのブルー／グリーン",
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "Application Auto Scalingの対象",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html",
+      "checked": "2026-12-13",
+      "task": "1.1.9"
+    },
+    {
+      "title": "Lambda同時実行の設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+      "checked": "2026-12-13",
+      "task": "1.1.9"
+    },
+    {
+      "title": "Amazon EKS：Horizontal Pod Autoscaler",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html",
+      "checked": "2026-12-13",
+      "task": "1.1.9"
+    },
+    {
+      "title": "EC2 Auto Scaling：ターゲット追跡",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+      "checked": "2026-12-13",
+      "task": "5.4.3"
+    },
+    {
+      "title": "EC2 Auto Scaling：スケジュール",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+      "checked": "2026-12-13",
+      "task": "5.4.3"
+    },
+    {
+      "title": "EC2 Auto Scaling：予測",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+      "checked": "2026-12-13",
+      "task": "5.4.3"
+    },
+    {
+      "title": "AWS Well-Architected：ステートレス化",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp06.html",
+      "checked": "2026-12-13",
+      "task": "1.1.2"
+    },
+    {
+      "title": "DynamoDB：条件式",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-13",
+      "task": "1.1.2"
+    },
+    {
+      "title": "Service Quotasの仕組み",
+      "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/intro.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "EC2のオンデマンドキャパシティ予約",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "AWS SDK：再試行・バックオフ・ジッター",
+      "url": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html",
+      "checked": "2026-12-13",
+      "task": "4.3.3"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
