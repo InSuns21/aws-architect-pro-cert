@@ -1,6 +1,6 @@
 {
   "id": "41",
-  "status": "sample",
+  "status": "complete",
   "questions": [
     {
       "id": "41-01",
@@ -8,7 +8,7 @@
       "options": [
         "コードを取得した直後に InspectorScan の SourceCodeScan を実行する。検査済みのコミットからビルドし、得られた署名済みイメージを配備する。",
         "ECR の拡張スキャンで重大な検出結果をセキュリティ担当へ通知する。配備では署名だけを確認し、通知の処理を待たずに進める。",
-        "ビルドごとに上書きできないタグを付けて登録し、そのイメージを InspectorScan の ECRImageScan で検査する。重大件数の許容をゼロとし、成功時だけ同じダイジェストを配備する。",
+        "ビルドごとに上書きできないタグを付けて登録し、そのイメージを InspectorScan の ECRImageScan で検査する。重大件数の許容をゼロとし、成功時だけビルド時に記録・照合した同じダイジェストを配備する。",
         "登録した署名済みイメージに InspectorScan をかける。配備時には運用担当が更新できる release タグを使い、タグの現在値から配備する。"
       ],
       "correct": [
@@ -25,7 +25,7 @@
         "options": [
           "Run InspectorScan in SourceCodeScan mode immediately after source retrieval. Build from the scanned commit and deploy the resulting signed image.",
           "Send critical findings from ECR enhanced scanning to the security team. Verify only the signature at deployment and proceed without waiting for findings.",
-          "Push each build with a unique immutable tag and scan that image with InspectorScan in ECRImageScan mode. Allow zero critical findings and deploy the same digest only on success.",
+          "Push each build with a unique immutable tag and scan that image with InspectorScan in ECRImageScan mode. Allow zero critical findings and deploy only on success using the matching digest recorded at build time.",
           "Use InspectorScan on the pushed signed image. At deployment, resolve a mutable release tag that operators can update and deploy its current target."
         ],
         "rationales": [
@@ -247,7 +247,7 @@
         "対象アカウントとリージョンの該当する vCPU 上限を事前に引き上げ申請する。公開前に承認結果と実際の適用上限を確認し、利用率を監視する。",
         "Service Quotas 自動管理を Auto-Adjust にし、現在の利用率を維持したまま公開日まで自動引き上げを待つ。",
         "Auto Scaling の最大サイズと希望サイズを公開日の台数に設定し、起動失敗はヘルスチェックによる交換で吸収する。",
-        "すでに足りている別リージョンの vCPU 上限を確認し、同じアカウント内の空き枠として公開日に利用する。"
+        "必要分の EC2 オンデマンド容量予約を公開先の AZ に作成し、適用済みの vCPU 上限は変更せず、発行した予約を起動時に指定する。"
       ],
       "correct": [
         0
@@ -256,7 +256,7 @@
         "予測した需要は平常時の実績ではなく上限を超える。申請だけでは上限は変わらないので、適用済みの値と余力を確認する。",
         "現在の使用量は低く、使用率に応じて申請する仕組みは、将来の増員予定だけでは動かない。申請や承認にも時間を要し得る。",
         "グループ台数の設定は EC2 のアカウント別・リージョン別の上限を変えない。交換を繰り返しても上限は同じ。",
-        "上限はリージョン単位で適用される。別リージョンの余力を、公開先の起動に使うことはできない。"
+        "容量予約は特定 AZ の供給を確保するが、オンデマンドの vCPU 上限にも数えられる。上限を超える分を予約で追加できない。"
       ],
       "en": {
         "stem": "A company will add Standard-family On-Demand EC2 capacity on launch day next month in the same account and Region. Recent usage is 120 virtual CPUs (vCPUs), but total planned launch-day demand including other teams is 960 vCPUs. The currently applied adjustable quota is 768 vCPUs, and the configuration and Region cannot change. Which plan best prevents launch failures due to the quota?",
@@ -264,13 +264,13 @@
           "Request an increase for the applicable vCPU quota in the target account and Region before launch. Verify approval and the applied quota before launch and monitor utilization.",
           "Enable Service Quotas Automatic Management in Auto-Adjust mode and wait for an increase before launch while current utilization remains unchanged.",
           "Set Auto Scaling maximum and desired capacity to the launch-day instance count and rely on health-check replacement to absorb launch failures.",
-          "Check unused vCPU quota in another Region and rely on that headroom within the same account on launch day."
+          "Create enough EC2 On-Demand Capacity Reservations in the target AZs, leave the applied vCPU quota unchanged, and select the reservations at launch."
         ],
         "rationales": [
           "Projected demand exceeds the quota despite low current usage. A request is not an applied increase, so verify the effective value and headroom.",
           "Current utilization is low. A usage-based request mechanism does not trigger solely from planned future demand, and approval can take time.",
           "Auto Scaling group limits do not change EC2 account and Region quotas. Repeated replacements still face the same quota.",
-          "Quotas apply by Region. Headroom in another Region cannot be used for launches in the target Region."
+          "A Capacity Reservation secures supply in a specific AZ but counts against the On-Demand vCPU quota. It does not add capacity above that quota."
         ]
       },
       "task": "5.4",
@@ -293,6 +293,11 @@
         {
           "title": "Service Quotas Automatic Management",
           "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/automatic-management.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Capacity Reservation quotas",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
           "checked": "2026-12-13"
         }
       ]
