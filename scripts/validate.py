@@ -66,6 +66,9 @@ for t in tasks:
         continue
     x=load(path);complete=x['status']=='complete'
     assert x['status'] in ('sample','complete') and complete==loc[2].exists(),id
+    public_review='publicReview' in x
+    if public_review:
+        assert id=='MOCK-A2' and kind=='mock' and x['publicReview'] is True and not complete and loc[1].is_file(),id
     expected=id.removeprefix('SERVICE-') if kind=='service' else id.removeprefix('MOCK-') if kind=='mock' else t['day']
     assert x['id']==expected,id
     if kind=='lesson':
@@ -90,7 +93,7 @@ for t in tasks:
             if 'section' in fig: assert type(fig['section']) is int and 1<=fig['section']<=len(x['sections']), (id,'invalid figure section')
     elif kind in ('quiz','mock'):
         qs=x['questions']
-        if complete: assert len(qs)==t['count'],id
+        if complete or public_review: assert len(qs)==t['count'],id
         multi=0; domain=collections.Counter()
         for q in qs:
             assert q['id'].startswith(expected+'-') and q['id'] not in qid
@@ -104,7 +107,8 @@ for t in tasks:
             strings(en['options'],n);strings(en['rationales'],n)
             assert q['task'] in task_ids, (q['id'],'invalid official task');domain[q['task'][0]]+=1;sources(q['sources'])
         if complete and kind=='quiz': assert multi==2,id
-        if complete and kind=='mock': assert domain=={'1':19,'2':19,'3':11,'4':11,'5':15},id
+        if (complete or public_review) and kind=='mock': assert domain=={'1':19,'2':19,'3':11,'4':11,'5':15},id
+        if public_review: assert multi==25 and all(len(q['correct'])<=2 for q in qs),id
     elif kind=='flash':
         if complete: assert len(x['flashcards'])>=t['count'],id
         for c in x['flashcards']:

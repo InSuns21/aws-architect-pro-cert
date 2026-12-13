@@ -74,3 +74,12 @@ test('production cannot start a sample, truncated, or malformed paper',()=>{
   assert.equal(m.usablePaper({...full,questions:[full.questions[0],...full.questions.slice(0,74)]},'A'),false);
   assert.equal(m.usablePaper(full,'B'),false);
 });
+
+test('only a full, explicit A2 review sample can be attempted',()=>{
+  const a2={id:'A2',status:'sample',publicReview:true,questions:Array.from({length:75},(_,i)=>({...q(String(i+1),[1],'1.1'),id:'A2-'+(i+1)}))};
+  assert.equal(m.usablePaper(a2,'A2'),true);
+  assert.equal(m.usablePaper({...a2,publicReview:false},'A2'),false);
+  assert.equal(m.usablePaper({...a2,questions:a2.questions.slice(0,74)},'A2'),false);
+  const other={...a2,id:'B',questions:a2.questions.map(q=>({...q,id:q.id.replace('A2-','B-')}))};
+  assert.equal(m.usablePaper(other,'B'),false);
+});

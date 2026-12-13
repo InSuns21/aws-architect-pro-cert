@@ -139,8 +139,16 @@ async function verify(browser, width) {
       }
     }
     await move('#mock', 'mock', '#mock h2');
-    for (const { id, data } of mocks.filter(m => m.data.status === 'complete')) {
+    const availableMocks = mocks.filter(({id,data}) => data.status === 'complete' ||
+      (id === 'A2' && data.status === 'sample' && data.publicReview === true));
+    for (const {id,data} of availableMocks) {
+      const link = p.locator('#mock a[href="#mock-' + id + '"]');
+      await link.waitFor();
+      if (id === 'A2' && data.publicReview === true) assert.equal(await link.textContent(), '模試 A（改訂レビュー版）');
+    }
+    for (const {id,data} of availableMocks) {
       await move('#mock-' + id, 'mock', '#mock button:text-is("開始")');
+      if (id === 'A2' && data.publicReview === true) await p.locator('#mock h2:text-is("模試 A（改訂レビュー版）")').waitFor();
     }
 
     assert.deepEqual(failures, [], width + ' JS errors');
