@@ -1636,6 +1636,177 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-21",
+      "task": "2.1",
+      "stem": "地質調査会社の分析ツールは、ログインした従業員の所属によって、S3の別々の接頭辞を参照する。利用者とグループはIAM Identity Centerへ同期済みで、ツールの認証と信頼できるIDの伝達を設定できる。今は共有ロールで全接頭辞を読み、画面で見せる範囲を絞っているが、監査は下流の読み取り権限そのものを利用者に応じて絞るよう求めた。従業員ごとのIAM利用者を作らず、直接の全接頭辞読み取りをツールの共通ロールに残さない。どの二つの手順が適切か。",
+      "options": [
+        "S3 Access Grantsで部門のグループに必要な接頭辞の読み取りだけを付与する。",
+        "全接頭辞を読む権限を共通ロールへ残し、アプリに利用者名を表示した場合だけ許可されたとみなす。",
+        "利用者のIDを伝達したセッションでAccess Grantsへ一時的なデータアクセス資格を要求する。",
+        "Access Grantsに単一の共通ロールだけを登録し、全接頭辞に使える同じ資格を利用者間で再利用する。",
+        "クラウド権限から利用者の区別を外し、検索結果を返す直前のブラウザーで部門判定する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "グループと許可するS3の範囲を設定し、利用者の所属に基づいて読み取りを限定できる。",
+        "画面で身元を表示しても、共通ロールの全件アクセスは残る。要求されたデータ境界での制御ではない。",
+        "本人のIDをセッションに引き継ぎ、`GetDataAccess`の有効な許可から絞り込まれた短期資格を取得する。",
+        "共通資格を再利用すると、本人のグループに基づく読み取りの境界が消える。",
+        "画面で弾くまで実データへの照会が可能になり、監査の要件を満たさない。"
+      ],
+      "en": {
+        "stem": "A geoscience tool reads different S3 prefixes depending on the signed-in employee's team. Workforce identities and groups are synced to IAM Identity Center, and trusted identity propagation can be configured. Today one application role reads every prefix and the UI hides data. Auditors require permissions at the data boundary to reflect the current employee. Do not create one IAM user per employee or retain broad direct S3 reads on the application role. Which TWO changes meet the requirements?",
+        "options": [
+          "Use S3 Access Grants to give each workforce group read access only to the required prefixes.",
+          "Keep all-prefix reads on the application role and treat displaying the current user's name as proof of authorization.",
+          "Request temporary S3 access credentials from Access Grants using a session that propagates the current workforce identity.",
+          "Grant every prefix to one application role in Access Grants and reuse the same credentials across employees.",
+          "Remove user distinctions from cloud permissions and filter by department in the browser just before displaying results."
+        ],
+        "rationales": [
+          "The grant associates a workforce group with the required scope of S3 data.",
+          "Displaying identity does not remove the role's universal access. This is not enforcement at the data boundary.",
+          "Propagate the user context and scope the required `GetDataAccess` call so valid grants result in limited short-lived data credentials.",
+          "Reusing broad credentials defeats the actual user's group-based data boundary.",
+          "Filtering the UI leaves actual data reads unrestricted."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Access Grantsの企業IDと伝達",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants-directory-ids.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Access Grantsの資格情報",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-grants-credentials.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-25",
+      "task": "2.2",
+      "stem": "出版社は同じAWSアカウントのEC2 Auto Scalingで、本番と検証を別のサービスリンクロールに割り当てた。本番の起動テンプレートを暗号化EBSのカスタマー管理KMSキーに変えたところ、管理者の手動起動は成功したが、本番グループの置き換えだけが失敗した。鍵の使用は本番の自動置き換えに必要な主体に限り、サービスが資源を作る場合だけ許可（グラント）の作成を認める。検証グループやインスタンス上のアプリへは新たに許可しない。必要な二つの設定はどれか。",
+      "options": [
+        "本番のサービスリンクロールへ、対象鍵の使用に必要なKMS操作を鍵ポリシーで許可する。",
+        "本番タスクのインスタンスプロファイルへ復号を許可し、グループ自身はアプリの権限を引き継いで起動するとみなす。",
+        "本番サービスリンクロールの `CreateGrant` に `kms:GrantIsForAWSResource` が真という条件を付けて許可する。",
+        "本番と検証のサービスリンクロールの両方に、条件なしで対象鍵の `CreateGrant` を許可する。",
+        "管理者の手動起動が成功するため、起動テンプレート内に管理者の識別子を記録して自動処理の権限とする。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "暗号化ボリュームの作成に必要なキー使用権限はAuto Scalingの設定したサービスリンクロールに許可する。インスタンスに付くアプリロールとは別である。",
+        "インスタンスプロファイルは起動後のアプリなどの権限で、サービス自身が起動時に使う主体の許可にはならない。",
+        "対象サービスがAWS側の資源を作るためのグラントに絞れる。使用するロールを本番のものに限定する。",
+        "検証側を許可してしまい、またサービス連携に限定する条件が無い。",
+        "手動操作の権限が別のサービスリンクロールへ伝播するわけではない。"
+      ],
+      "en": {
+        "stem": "A publisher runs production and test EC2 Auto Scaling groups in one account, assigning each its own service-linked role. After changing the production launch template to encrypt EBS using a customer managed KMS key, manual launches by administrators still work but production replacement launches fail. Key use must be limited to the production automation identity, and grant creation must be allowed only for AWS resource use. Do not grant new access to the test group or application instance roles. Which TWO policy changes meet these requirements?",
+        "options": [
+          "Authorize the production service-linked role for the key-use operations it needs on the named key.",
+          "Allow decrypt on the production instance profile and rely on the Auto Scaling group to use application credentials at launch.",
+          "Authorize `CreateGrant` for the production service-linked role on condition that `kms:GrantIsForAWSResource` is true.",
+          "Authorize unrestricted `CreateGrant` on this key for both production and test service-linked roles.",
+          "Record the administrator's identity in the launch template and rely on it for automatic launches because manual launches succeed."
+        ],
+        "rationales": [
+          "Authorize the role Auto Scaling actually uses for encrypted volume creation, distinct from the post-launch application identity.",
+          "An instance profile authorizes workloads after launch. It does not grant access to the service principal used to launch the instance.",
+          "This limits grant creation to an AWS integrated service's resource use and to the production automation role.",
+          "This permits test and omits the condition limiting grants to resource use.",
+          "An administrator's authority for manual launch does not carry over to the designated service-linked role."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "暗号化EBSとAuto Scaling用鍵ポリシー",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/key-policy-requirements-EBS-encryption.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS KMSのGrantIsForAWSResource条件",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-30",
+      "task": "2.3",
+      "stem": "企業は開発用組織単位の新規EC2インスタンスに原価部門タグを必須にする。直接のRunInstancesはコンソールとCLIから許可したままにし、承認値以外のタグも作成時に拒否する。対象EC2型はOrganizationsタグポリシーの値の適用をサポートする。既存のタグ無しインスタンスは別の是正工程で扱い、新しい起動だけを止める。管理アカウント・サービスリンクロールは対象外で、組織単位配下の通常のメンバーアカウントのロールだけが対象である。どの二つを組み合わせるか。",
+      "options": [
+        "タグポリシーで原価部門タグの許可値を定義し、対象EC2リソース型で値の違反を強制する。",
+        "基本のタグポリシーを許可値付きで設定し、その設定のみで完全にタグ無しの起動も拒否する。",
+        "対象EC2インスタンスのRunInstancesで原価部門の要求タグが無い場合に拒否するSCPを開発OUへ付ける。",
+        "AWS Configのタグルールだけを使い、作成済みの違反を検出した時点でその起動を取り消すとみなす。",
+        "原価部門をCloudWatchログに書き、ログを出すロールにだけタグ付き起動を許したとみなす。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "対応リソース型に強制設定し、付けようとする値が規則に違反した操作を拒否する。",
+        "基本の強制はタグが無いリソースの作成そのものを止めない。直接の起動に対して欠落を拒否する別の仕組みが必要。",
+        "`aws:RequestTag`の有無を使った拒否を、起動するインスタンス資源の条件にすることで、送信時点でタグ無しを拒否する。",
+        "構成評価は作成後の検出であり、作成APIを前もって拒否しない。",
+        "監視ログはリソースの要求タグや作成時の権限評価を置き換えない。"
+      ],
+      "en": {
+        "stem": "A company requires a cost-center tag on newly launched EC2 instances in a development OU. Direct RunInstances through the console or CLI remains permitted, but launch requests with unapproved tag values must fail. The EC2 resource type supports Organizations tag policy value enforcement. Existing untagged instances will be remediated separately. Apply this only to ordinary roles in member accounts, not the management account or service-linked roles. Which TWO measures enforce the policy on new direct launches?",
+        "options": [
+          "Define the allowed cost-center values in a tag policy and enforce those values on the supported EC2 resource type.",
+          "Configure only basic tag policy enforcement with allowed values and assume it also rejects launches that supply no tags.",
+          "Attach an SCP to the OU to deny RunInstances on instance resources when the cost-center request tag is absent.",
+          "Use only an AWS Config tag rule and assume its finding prevents the resource from having been launched.",
+          "Write the cost-center value into CloudWatch Logs and treat creation as tagged whenever the caller has log publishing permission."
+        ],
+        "rationales": [
+          "Enforce policy on the supported resource type to reject noncompliant supplied values.",
+          "Basic enforcement alone does not block creation of untagged resources. A separate policy must deny missing tags on these direct launches.",
+          "Use an `aws:RequestTag` presence check with a deny scoped to instance resources in the launch API, rejecting requests before creation.",
+          "Configuration assessment detects a violation after creation, not before the API request is approved.",
+          "Audit logs do not set resource tags or replace permission evaluation at creation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizationsタグの値強制と欠落タグの違い",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2の作成時タグによる認可",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/supported-iam-actions-tagging.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
