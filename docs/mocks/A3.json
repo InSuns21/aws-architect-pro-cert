@@ -1807,6 +1807,162 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-43",
+      "task": "3.2",
+      "stem": "自治体の公開用画像は、外部研究グループが一日に何度もS3から取得する。今後は認可したAWSアカウントのみを対象にし、大容量の取得要求とダウンロードの費用を研究側が負担する契約とした。自治体が引き続き画像を所有して保存料を払い、仲介の転送サーバーや利用額の独自計算は導入しない。研究グループのクライアントは署名付きリクエストを送り、課金の承諾もリクエスト上で示せる。既存のバケットには自治体負担の利用者もいるため、対象画像は専用の汎用バケットに分離できる。どの設定が適切か。",
+      "options": [
+        "元バケットを維持し、費用配賦タグで研究グループ宛てのダウンロード料金を直接そのAWSアカウントに振り替える。",
+        "専用バケットでRequester Paysを有効にし、匿名でも課金を承諾するHTTPヘッダーを送ればダウンロードできるようにする。",
+        "元バケット全体でRequester Paysを有効にし、研究用の接頭辞だけに課金承諾ヘッダーを必須にする。",
+        "専用バケットでRequester Paysを有効にし、許可した研究アカウントが署名と課金承諾を含む要求を送る。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "費用分類と異なるアカウントへの請求元変更は別で、タグだけでは研究側に請求されない。",
+        "Requester Paysのバケットでは匿名アクセスができない。請求に同意する情報は認証・認可に代わらない。",
+        "設定はバケット全体に適用される。自治体が負担する他の取得要求を同じ扱いにはしない。",
+        "Requester Paysにより、対象の成功した取得では、要求と転送の料金は研究側、保管料金は自治体側となる。許可と課金の承諾の両方を指定する。"
+      ],
+      "en": {
+        "stem": "An authority stores large image files that external research groups download repeatedly from S3. Under a new agreement, only authorized AWS accounts may access these files, and researchers pay download and request charges. The authority retains object ownership and pays for storage; it will not operate a relay or calculate charges in custom code. Research clients can authenticate and explicitly accept charges in their requests. The existing bucket also serves other users whose downloads remain at the authority's expense, so the research files can move to a dedicated general purpose bucket. Which arrangement meets the requirements?",
+        "options": [
+          "Keep one bucket and use allocation tags to move researchers' download charges directly to their AWS accounts.",
+          "Enable Requester Pays on a dedicated bucket and allow anonymous requests whenever they include the payer header.",
+          "Enable Requester Pays on the existing bucket and require the payer header only for the research prefix.",
+          "Enable Requester Pays on a dedicated bucket and have authorized research accounts send authenticated requests including payer acknowledgement."
+        ],
+        "rationales": [
+          "Billing categorization does not change which AWS account receives the charge for the download.",
+          "Requester Pays buckets do not allow anonymous access. Acknowledging charges is not authentication or authorization.",
+          "Requester Pays is a bucket-wide setting. That would also change behavior for downloads still paid by the authority.",
+          "For successful qualifying downloads, the requester pays request and download charges while the owner pays storage. Require both authorization and payer acknowledgement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Requester Paysの課金",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Requester Paysバケットからの取得",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ObjectsinRequesterPaysBuckets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-46",
+      "task": "3.3",
+      "stem": "経理は過去9か月の利用明細をプロジェクト別に調べたい。対象の利用は明細にあるが、承認したプロジェクトタグは3か月目からリソースに付与しており、そのタグを費用配賦用に有効化したのは今月である。一部のリソースは途中で別プロジェクトに付け替えられた。現在の所属を過去の利用へ当て直してはならず、当時タグが無かった部分も推定値で埋めない。請求の管理アカウントと検索用の明細出力を利用できる。何を実施し、どう扱うか。",
+      "options": [
+        "現在の費用配賦タグを全リソースに付け直し、その値を過去9か月の集計にも使う。",
+        "管理アカウントから費用配賦タグのバックフィルを要求し、当時タグが付いていた明細を集計し、当初の無タグ期間を不明として扱う。",
+        "利用明細を過去9か月分再発行し、AWS Configで今見えるタグを明細のタグ列にそのまま補う。",
+        "費用配賦タグを現在の月だけに有効にし、過去分はサービス名別の割合でプロジェクトへ自動配賦する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "今のタグを過去の用途に当てると、付け替え以降の所属を過去に誤って割り当てる。",
+        "バックフィルは過去のアクティブ状態を補正できるが、当時リソースに存在しなかったタグ値は生成しない。タグ無しを区別して集計する。",
+        "現在の構成値は過去時点の実際の所属を保証しない。明細の再出力だけでは適切な歴史値を補えない。",
+        "実績を別の比率で推定してしまう。現行タグの有効化だけで過去に戻ってデータは補完されない。"
+      ],
+      "en": {
+        "stem": "Finance wants nine months of usage by project. The usage is in billing data, but the approved Project tag was not attached to resources until month three and was activated for billing only this month. Some resources changed project tags midway. Finance may not substitute today's tag assignment for historical ownership or invent tag values for untagged months. The billing management account and queryable billing export are available. Which approach yields the appropriate retrospective view?",
+        "options": [
+          "Reapply current billing tags everywhere and attribute all nine months to those current values.",
+          "Request billing tag backfill from the management account, group line items using the tags present at the time, and report the earlier untagged period as unknown.",
+          "Regenerate nine months of billing exports and fill the tag column with the current tags shown in AWS Config.",
+          "Activate the billing tag only for this month and assign historic costs to projects automatically based on service-name proportions."
+        ],
+        "rationales": [
+          "This attributes historic usage according to current assignments, incorrectly moving charges for projects that changed.",
+          "Backfill can apply the tag activation status retrospectively. It does not invent values where tags did not exist on resources at the time.",
+          "The current configuration does not establish historical ownership, and export regeneration alone does not add historical tag evidence.",
+          "Allocating by a ratio invents missing ownership. Current-month activation alone does not backfill the earlier cost data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS費用配賦タグのバックフィル",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "費用配賦タグの有効化",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-48",
+      "task": "3.4",
+      "stem": "積算資料のS3バケットはバージョニング済みで、同じキーを一日に何度も更新する。現在公開している版は今の運用のまま残したい。一方、作業中の接頭辞では、最新版ではない版になってから60日以上経ち、さらにそのキーの旧版として新しい方から二つに入らない版だけを永久削除する。保持が必要な監査用接頭辞には手を触れない。オブジェクトロックも削除を止める他の仕組みも作業接頭辞にない。独自の削除ジョブなしにどの設定を使うか。",
+      "options": [
+        "作業接頭辞に現在の版のExpirationだけを60日で設定し、生成される削除マーカーから最新の旧版二つを判定する。",
+        "全バケットに旧版のNoncurrentVersionExpirationを60日で設定し、監査接頭辞はバージョニングに任せて保護する。",
+        "作業接頭辞をフィルターに、旧版のNoncurrentVersionExpirationで日数60と保持する旧版数2を組み合わせる。",
+        "作業接頭辞に旧版の移行を60日で設定し、古い版が別クラスへ移れば永久削除されたと扱う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "現行版のExpirationは旧版の永久削除ではない。バージョニングしたバケットでは、削除マーカーを加えるなど現行版を変更してしまう。",
+        "対象をバケット全体にすると、他に保護策がない場合は監査側の旧版も削除対象になる。保持数の条件もない。",
+        "非現行になってからの経過日数と残す非現行版数を設定する。両条件を超過した旧版だけをフィルター内で削除する。",
+        "移行はストレージクラスを変える操作であって、その旧版を永久削除しない。"
+      ],
+      "en": {
+        "stem": "A versioned S3 bucket stores cost estimates whose keys can be overwritten several times a day. Current versions must stay available under the existing practice. Within a working prefix, permanently remove only versions that became noncurrent at least 60 days ago and are no longer among the two newest noncurrent versions for their key. An audit prefix must remain untouched. Object Lock and other deletion restrictions do not apply to the working prefix. Which configuration satisfies these requirements without a custom cleanup job?",
+        "options": [
+          "Set 60-day expiration only for current versions in the working prefix and use delete markers to preserve the two latest noncurrent versions.",
+          "Apply 60-day NoncurrentVersionExpiration across the bucket and rely on versioning itself to protect the audit prefix.",
+          "Filter the rule to the working prefix and combine a 60-day NoncurrentVersionExpiration with retaining the two newest noncurrent versions.",
+          "Transition noncurrent versions in the working prefix at 60 days and treat movement to another storage class as permanent deletion."
+        ],
+        "rationales": [
+          "Current version expiration is not permanent removal of noncurrent versions. In a versioned bucket it changes the current version, for example by adding a delete marker.",
+          "A bucket-wide policy can delete audit versions as well and does not include a noncurrent-version count constraint.",
+          "Use both the age since becoming noncurrent and the number of newer noncurrent versions. Expire only qualifying noncurrent versions under the prefix.",
+          "Transition changes storage class; it does not permanently delete the version."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Lifecycle の旧版の日数と保持数",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "旧版の期限切れ設定",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_NoncurrentVersionExpiration.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
