@@ -707,6 +707,157 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-09",
+      "task": "1.3",
+      "stem": "二つの部門はデータセンター側で一つのDNSの親ゾーンを管理する。クラウドチームはその下の子ゾーンだけについて、VPCに関連付けたRoute 53の非公開ホストゾーンに記録を持つ。親ゾーン側の運用基準では、子ゾーンをNSレコードで委任する方式だけを認め、条件付き転送ルールを追加できない。データセンターとVPC間の私設経路・DNS到達性は確保済みであり、親や兄弟のゾーンの管理は現地に残す。どの構成が要件を満たすか。",
+      "options": [
+        "VPCに受信の転送用エンドポイントを作り、現地DNSから子ゾーンの問い合わせを条件付きで転送する。",
+        "VPCに送信用エンドポイントを作り、現地DNSから子ゾーンのNSによる委任先にする。",
+        "VPCに受信の委任用エンドポイントを作り、現地の親ゾーンで子ゾーンのNSと必要なアドレスを設定する。",
+        "VPCに受信の委任用エンドポイントを作り、現地の親ゾーン全体の問い合わせをそこへ転送する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "現地側からの問い合わせは転送できるが、承認されていない条件付き転送が必要である。",
+        "送信用のエンドポイントはVPC側から外部DNSへ問い合わせを出す経路で、現地側から子ゾーンを委任する受け口ではない。",
+        "親ゾーンのNSと委任先の名前を解決するためのアドレス（グルーレコード）を受信委任用エンドポイントに対応付け、子への問い合わせだけをVPCに渡す。",
+        "子だけを委任する要件に相反し、現地で管理する親や兄弟の問い合わせまで変更する。"
+      ],
+      "en": {
+        "stem": "Two departments share a parent DNS zone hosted in a data center. The cloud team manages only one child zone in a Route 53 private hosted zone associated with an AWS VPC. The on-premises DNS standard permits delegation through NS records only; operators cannot add conditional forwarding rules. Private network reachability and DNS connectivity between the data center and VPC already exist. The data center must remain authoritative for the parent and sibling zones. Which design meets the requirements?",
+        "options": [
+          "Create an inbound forwarding endpoint and configure an on-premises conditional forwarder for the child zone.",
+          "Create an outbound endpoint and make it the target of the on-premises NS delegation for the child.",
+          "Create an inbound delegation endpoint and configure the child's NS delegation and necessary addresses in the on-premises parent zone.",
+          "Create an inbound delegation endpoint and forward all queries for the parent zone to it from the data center."
+        ],
+        "rationales": [
+          "The traffic direction fits but requires conditional forwarding, which is prohibited.",
+          "Outbound endpoints send queries from a VPC to another DNS service; they are not the delegated ingress from the data center.",
+          "Use child NS delegation with the endpoint addresses provided as glue. Only the child is delegated to the VPC.",
+          "Forwarding the entire parent changes handling for the zones still owned in the data center."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 Resolverの受信・委任",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "受信エンドポイントの設定値",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries-values.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-15",
+      "task": "1.4",
+      "stem": "設計受託会社が複数の顧客へ独自のTCPサービスを公開する。経路にはすでに PrivateLink と Network Load Balancer（NLB）を使い、顧客のVPCには重複するアドレス帯がある。障害調査では接続ごとに顧客が使ったVPCエンドポイントと送信元IPの両方を記録する。接続元の申告値を信頼できず、既存のTCPプロトコルをHTTPへ変更しない。対象システムはNLBだけを受け付けるように隔離し、TCP受信側は必要なら接続の先頭に付くメタデータを読める。どの構成が要件を満たすか。",
+      "options": [
+        "NLBで送信元IPの保持を有効にし、TCP受信側で到着したIPだけからVPCエンドポイントを推定する。",
+        "NLBターゲットグループでProxy Protocol v2を有効にし、TCP受信側で接続元の情報とエンドポイントIDを読み取る。",
+        "NLBでProxy Protocol v2を有効にし、TCP受信側では送信元IPだけを記録して、エンドポイントIDはIPの対応表から特定する。",
+        "NLBの設定は維持し、PrivateLinkの利用者にTCPのペイロードでIPとエンドポイントIDを申告してもらう。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "PrivateLink接続ではバックエンドに見えるアドレスはNLBノードのもの。アドレス範囲も重複するため、IPだけでは接続元エンドポイントを特定できない。",
+        "NLBが付けるv2ヘッダーには接続元情報に加えて、PrivateLinkのエンドポイントIDが拡張情報として含まれる。受信側でNLB経路のヘッダーを解釈する。",
+        "異なる顧客が同じ送信元IPを使えるため、対応表ではエンドポイントを識別できない。ヘッダーにあるエンドポイントIDも使う。",
+        "利用者が書いた情報は信頼できるネットワーク経路の情報ではなく、既存ペイロードの仕様変更にもつながる。"
+      ],
+      "en": {
+        "stem": "An engineering provider exposes a proprietary TCP service to customer VPCs through PrivateLink and a Network Load Balancer (NLB). Some customers use overlapping addresses. Troubleshooting requires recording both the consumer VPC endpoint and the originating IP for each connection. Do not trust client-supplied identifiers or replace the existing protocol with HTTP. Backends accept connections only from the NLB path and can parse additional metadata at the beginning of each TCP connection if needed. Which design meets these requirements?",
+        "options": [
+          "Enable client IP preservation and infer the VPC endpoint from only the IP observed by the TCP backend.",
+          "Enable Proxy Protocol v2 on the NLB target group and parse both the source information and endpoint ID at the TCP backend.",
+          "Enable Proxy Protocol v2 but log only its source IP, deriving the endpoint ID from an IP lookup table.",
+          "Keep the NLB settings and have PrivateLink clients declare their IP address and endpoint ID in their TCP payloads."
+        ],
+        "rationales": [
+          "Targets see the NLB node's address on PrivateLink connections, and overlapping networks also prevent identifying the endpoint from an IP alone.",
+          "The NLB's v2 header contains source information and carries the PrivateLink endpoint ID as additional metadata. Parse it on the trusted NLB path.",
+          "Customers can reuse the same source address. An IP lookup cannot replace the endpoint ID included in the header.",
+          "Client declarations are not trusted connection metadata and would also change the existing protocol payload."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "NLBのターゲットグループ属性とProxy Protocol",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/edit-target-group-attributes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-17",
+      "task": "1.5",
+      "stem": "地形解析会社の Linux ワーカーは、毎晩選んだデータセットを FSx for Lustre で並列に読む。原本の画像はS3に保存しており、関連付け済みでワーカーからファイル名が見える。バケットはファイルシステムの空き容量より大きい。翌朝の締切に間に合わせるため、対象のディレクトリが夜間ジョブの前に確定した時点で、そのファイルの最初の読み込みがS3を待たなくてよいようにしたい。対象分だけなら空き容量に収まり、無関係な画像も含めて基盤を増やす必要はない。どの運用を追加するか。",
+      "options": [
+        "対象ディレクトリのメタデータだけを再度インポートし、名前が一覧できたら解析ジョブを開始する。",
+        "バケット全体の実データの事前ロードを開始し、対象に関係なくすべてのロード完了まで解析を止める。",
+        "対象ファイルをジョブ開始後の初回読み込みに任せ、ファイル名を確認してから分析処理を並列起動する。",
+        "対象ディレクトリだけの実データを事前に読み込み、対象ファイルの読み込み完了を確認してから解析を始める。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "メタデータが見えても実ファイルの最初のアクセスでS3から取り込む待ち時間は残る。",
+        "バケット全体の実体は空き容量に収まらない。必要な集合に絞る条件にも反する。",
+        "自動の初回読み込みでは解析開始後に待つので、開始前にロード済みにする条件を満たさない。",
+        "必要な範囲で実データを事前に読み込み、`hsm_action`等で完了を確かめれば、ジョブの最初の読み込みを待ち時間から切り離せる。"
+      ],
+      "en": {
+        "stem": "Linux workers at a terrain analytics company read selected datasets in parallel from FSx for Lustre every night. Original images live in S3, and an existing repository association already exposes their filenames. The bucket is larger than free space in the file system. The run has a fixed morning deadline. Once the selected directories are known before the run, ensure their first reads do not wait for retrieval from S3. The selected data fits in the remaining capacity; capacity must not increase just for unrelated imagery. Which operational change is appropriate?",
+        "options": [
+          "Reimport metadata for the selected directories and start analysis when their filenames appear.",
+          "Start preloading the contents of the entire bucket and delay analysis until every object finishes loading.",
+          "Leave selected files to the job's first access, then launch analysis workers in parallel after checking filenames.",
+          "Preload file contents only for the selected directories and verify that loading has completed before analysis."
+        ],
+        "rationales": [
+          "Visible metadata does not remove the delay of loading data from S3 at first access.",
+          "The full bucket's contents do not fit. Preloading them would also ignore the scope of the job.",
+          "Lazy loading happens after the run starts, so this does not guarantee that the first reads are served locally.",
+          "Load the needed content before the run and check completion, for example with `hsm_action`, to avoid retrieval delays during analysis."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSx for Lustreのファイル事前読み込み",
+          "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/preload-file-contents-hsm-dra.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "FSxのデータリポジトリ関連付け",
+          "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/overview-dra-data-repo.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
