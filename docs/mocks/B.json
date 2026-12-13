@@ -3317,6 +3317,345 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-69",
+      "task": "5.3",
+      "stem": "保険会社の内部 API は、ログイン、申請一覧の取得、詳細の確認の順で使う。実利用がない夜間も異常を検知したい。API は VPC 内からのみ到達できる。二つの対応はどれか。",
+      "options": [
+        "カナリアを内部 API に到達する VPC へ配置し、CloudWatch へのメトリクス送信と S3 への成果物保存の経路も用意する。",
+        "CloudWatch Synthetics のカナリアをスケジュールし、テスト用の主体で3手順を実行して各結果を確認させる。",
+        "ALB では静的な1エンドポイントだけを確認し、ログインと申請取得を検証済みとみなす。",
+        "実ユーザーのブラウザーからのみデータを集め、利用者がいない時間も試験が走ると見なす。",
+        "カナリアを一度起動してスケジュールを無効にする。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "内部の到達性に加え、検査結果を監視サービスへ返す通信も必要。",
+        "実際の利用者がいなくても、複数手順の疑似操作を定期的に確認する。",
+        "静的チェックで複数の業務手順の挙動は判定できない。",
+        "利用者の観測だけでは夜間の定期操作にならない。",
+        "以降の継続的な夜間監視ができない。"
+      ],
+      "en": {
+        "stem": "An insurer's internal API is used in sequence: sign in, list claims, and view details. Detect failures overnight without real users. The API is reachable only inside a VPC. Which TWO actions fit?",
+        "options": [
+          "Run the canary in a VPC that can reach the API, with routes for CloudWatch metrics and S3 artifacts.",
+          "Schedule a CloudWatch Synthetics canary with a test identity to execute and verify all three steps.",
+          "Check only one static ALB health endpoint and treat it as proof that signs-in and claim fetches work.",
+          "Collect only real-user browser telemetry and assume it runs synthetic tests when no users visit.",
+          "Run the canary once and disable its schedule."
+        ],
+        "rationales": [
+          "Private reachability and a telemetry path are both needed.",
+          "Scheduled synthetic requests exercise multiple steps without real users.",
+          "A static health check does not exercise the business workflow.",
+          "Real-user monitoring alone does not execute periodic transactions at night.",
+          "This does not provide ongoing overnight monitoring."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch Synthetics",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC 探査の構成",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries_VPC.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-70",
+      "task": "5.3",
+      "stem": "同一 AWS リージョンで20個の業務アカウントにまたがるサービスを監視する。運用チームが中央アカウントで、選定済みロググループ、メトリクス、トレースをアカウント切替なしに調査したい。元ログをすべて独自の再配信基盤へ複製することは望まない。どの方式か。",
+      "options": [
+        "全業務アカウントへ管理者として手動で切り替えて画面を確認する。",
+        "中央監視アカウントに CloudWatch クロスアカウント観測のシンクを作り、同じリージョンの業務アカウントに必要なデータ種別を共有するリンクを作成する。",
+        "各アカウントのログだけを S3 へ送って、CloudWatch のメトリクスとトレースも自動で共同調査できると見なす。",
+        "CloudTrail の証跡を作り、サービスのログ・メトリクス・トレースのすべてを置き換える。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "切替不要の中央調査にならず、不要に広い権限も与える。",
+        "シンクは共有先、リンクは観測データの共有設定。選択したログ、メトリクス、トレースへ中央からアクセスできる。",
+        "ログの保管だけでは別の観測データは共有できない。",
+        "操作監査とアプリの観測データは同じではない。"
+      ],
+      "en": {
+        "stem": "Operations monitors a service across 20 workload accounts in one AWS Region. From the central account, the team needs to investigate selected log groups, metrics, and traces without switching accounts. It does not want to copy all source logs through a custom forwarding system. Which design fits?",
+        "options": [
+          "Manually switch into every source account as an administrator to view its console.",
+          "Create a CloudWatch cross-account observability sink in the monitoring account and links sharing the necessary telemetry from source accounts in the same Region.",
+          "Send only logs to S3 and assume metrics and traces will automatically be available for joint CloudWatch investigation.",
+          "Create a CloudTrail trail to replace application logs, metrics, and traces."
+        ],
+        "rationales": [
+          "This requires switching and grants unnecessary broad privileges.",
+          "The sink is the sharing destination; the links define shared telemetry. The central account can access selected logs, metrics, and traces.",
+          "Log storage alone does not share the other telemetry types.",
+          "API auditing is not the same as application telemetry."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch クロスアカウント観測",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch ソースアカウントのリンク",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account-Setup.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-71",
+      "task": "5.3",
+      "stem": "アプリの遅延とエラー率の個別アラームは調査のため残したいが、当番への通知は両方が同時に異常のときだけにしたい。さらに保守中を表すアラームが有効なら、当番への通知アクションだけを抑止し、個々の状態は評価し続ける。適切なのはどれか。",
+      "options": [
+        "各個別アラームから独立して当番へ通知し、保守状態では何もしない。",
+        "保守開始時に各メトリクスの収集を停止する。",
+        "遅延とエラー率のどちらかで通知する OR の複合アラームを作る。",
+        "両方のアラームが ALARM である条件の複合アラームを作り、通知は複合側だけに設定する。保守を示すアラームをアクション抑止の指定に使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "同時発報と保守抑止がどちらも適用されない。",
+        "状態を評価し続ける要件に反する。",
+        "条件は両方同時であり、片方では通知しない。",
+        "個別監視を維持しつつ、通知時の組み合わせと抑止条件を分けられる。"
+      ],
+      "en": {
+        "stem": "An application must keep individual latency and error-rate alarms for investigation but page the on-call engineer only when both are in alarm. An active maintenance alarm must suppress paging actions without stopping state evaluation. Which design is appropriate?",
+        "options": [
+          "Page independently from each underlying alarm and leave maintenance unconfigured.",
+          "Stop collecting all underlying metrics when maintenance begins.",
+          "Page through a composite alarm using OR between latency and error alarms.",
+          "Create a composite alarm requiring both child alarms to be in ALARM, with paging only on the composite. Configure the maintenance alarm as the action suppressor."
+        ],
+        "rationales": [
+          "Neither the combined condition nor maintenance suppression is enforced.",
+          "This violates the requirement to continue evaluation.",
+          "The condition requires both, not either one.",
+          "This separates individual evaluation from the combined notification and suppression behavior."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch 複合アラーム",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch 通知抑止",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-suppression.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-72",
+      "task": "5.3",
+      "stem": "CloudWatch Logs のエラー行を条件にメトリクスフィルターを作る。対象ログが到着しエラー行がない分はゼロ、収集エージェントが停止してログが一行も届かない分は測定値がないこととして扱いたい。テナント別のディメンションは不要。どの設定・理解が適切か。",
+      "options": [
+        "ディメンションを指定せず、マッチ時の値を1、既定値を0にする。ログ受信ゼロなら値が出ないため、欠損の扱いをアラームで区別する。",
+        "エラーメトリクスのデータ欠損を全て正常にして収集障害を無視する。",
+        "テナントをディメンションに使いながら既定値も0にする。",
+        "既定値0なら、ログが一行もない時間にもフィルターが毎分0を発行する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "既定値はログが来たが一致しなかった場合に働く。ログ欠損自体の判定は別に行う。",
+        "収集停止をゼロエラーと区別する要件に反する。",
+        "メトリクスフィルターでディメンションを使うと既定値を付けられない。",
+        "ログイベントの取り込み自体がなければ、その期間の値は発行されない。"
+      ],
+      "en": {
+        "stem": "A CloudWatch Logs metric filter counts error records. Treat a minute with arriving non-error logs as zero, but a minute when the agent stops and no logs arrive as missing telemetry. Tenant dimensions are unnecessary. Which configuration and interpretation is appropriate?",
+        "options": [
+          "Publish 1 per match and set a default value of 0 without dimensions. A minute with no ingested events has no value, so configure the alarm to distinguish missing data.",
+          "Treat all missing error metrics as healthy and ignore collection failures.",
+          "Set a tenant dimension and a default value of 0.",
+          "A default value of zero makes the filter emit zero every minute even when no logs arrive."
+        ],
+        "rationales": [
+          "The default applies when events arrive but nothing matches. Missing telemetry is a separate state.",
+          "This conflates missing telemetry with zero errors.",
+          "Metric-filter dimensions cannot be combined with a default value.",
+          "A period without ingested log events receives no metric value."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch Logs フィルターの既定値",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs メトリクス作成",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CreateMetricFilterProcedure.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-73",
+      "task": "5.4",
+      "stem": "EC2 Auto Scaling グループのワーカーが Amazon SQS のキューを処理する。ワーカーは外部サービスを待つ時間が多く、CPU は一貫して低い。しかし受付の急増で待ち時間が伸びるので、処理可能な台数に対する滞留量で動的に台数を変えたい。最低1台あり、処理時間は測定済み。どの指標が適切か。",
+      "options": [
+        "平均 CPU のみを目標にし、外部待ちで CPU が低くても滞留を追跡できると見なす。",
+        "キュー全体の滞留を各ワーカー数と無関係の固定目標として使う。",
+        "取得可能なメッセージ数を InService の台数で割ったメトリクスを使い、許容待ち時間と処理時間から目安を決めてターゲット追跡する。",
+        "年間を通じた最大台数へ固定し、増減処理を廃止する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "今回のボトルネックを CPU 指標だけでは把握できない。",
+        "同じ滞留量でも処理能力の違いを表さない。",
+        "ワーカー一台当たりの仕事の量であり、台数の増減と関係する制御指標になる。",
+        "動的に台数を変える目的に反する。"
+      ],
+      "en": {
+        "stem": "EC2 Auto Scaling workers consume messages from Amazon SQS. CPU stays low because workers often wait on dependencies, but intake surges increase queue delay. Dynamically scale based on backlog relative to available worker capacity. At least one worker stays in service, and processing time has been measured. Which metric is appropriate?",
+        "options": [
+          "Target only average CPU and assume it tracks backlog despite low CPU during external waits.",
+          "Use total queue backlog as a fixed target unrelated to worker count.",
+          "Use retrievable messages divided by the InService instance count, then target-track against a value derived from acceptable latency and processing time.",
+          "Fix the group at annual peak size and remove scaling."
+        ],
+        "rationales": [
+          "CPU does not track the bottleneck in this scenario.",
+          "The same queue total can correspond to very different available capacities.",
+          "Backlog per worker relates the work to the capacity available to process it.",
+          "This does not provide dynamic scaling."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SQS に基づく Auto Scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "メトリクス数式のターゲット追跡",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-target-tracking-metric-math.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-74",
+      "task": "5.4",
+      "stem": "Auto Scaling グループの起動時に、登録前の EC2 でソフトウェア準備と自己検査を行う。準備中のインスタンスに通常トラフィックを渡さず、準備に時間が掛かるときは所定の上限内で待機を延長したい。二つの対策はどれか。",
+      "options": [
+        "ALB の接続解除遅延だけを変えて、新規インスタンスの準備を待たせる。",
+        "終了ライフサイクルフックだけを設定し、起動前の待機を実施させる。",
+        "起動ライフサイクルフックで Pending:Wait を使い、成功時に CompleteLifecycleAction を通知する。",
+        "ワーカー起動時の権限を全て削除し、フックへの成功通知が自動的に送られることを期待する。",
+        "時間が必要な際は RecordLifecycleActionHeartbeat で待機時間を延ばし、タイムアウト時の挙動も設定する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "接続解除時の処理であり、起動前の制御は行わない。",
+        "終了用の遷移は起動を対象にしない。",
+        "準備と検査を通した起動だけを通常状態へ進める制御を作れる。",
+        "成功通知を送る処理とその権限は設計が必要。",
+        "生存通知で待機を延長できるが、全体の上限と期限切れ時の処理も必要。"
+      ],
+      "en": {
+        "stem": "An Auto Scaling group must prepare software and run self-tests on new EC2 instances before registration. Do not route normal traffic to instances while preparing. Extend the wait within allowed limits if startup takes longer. Which TWO actions meet the requirements?",
+        "options": [
+          "Change only the ALB deregistration delay to hold a newly launched instance during preparation.",
+          "Configure only a termination lifecycle hook to wait before launch.",
+          "Use an EC2 launch lifecycle hook with Pending:Wait and signal CompleteLifecycleAction when preparation succeeds.",
+          "Remove all worker startup permissions and assume completion will be signaled to the hook without configuration.",
+          "Extend the wait with RecordLifecycleActionHeartbeat if needed, and configure what happens on timeout."
+        ],
+        "rationales": [
+          "Deregistration delay applies when removing a target, not the launch preparation gate.",
+          "A termination hook does not apply to launch.",
+          "A launch hook gates the move toward normal service on the preparation and validation workflow.",
+          "A successful completion callback must be implemented and authorized.",
+          "Heartbeats can extend the wait, subject to global limits and the configured default result."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Auto Scaling ライフサイクル",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-lifecycle.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "フックの完了とハートビート",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/completing-lifecycle-hooks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-75",
+      "task": "5.4",
+      "stem": "Systems Manager Automation の定型設定を800資源へ展開する。初期の設定不良が全体へ広がらないよう、同時に処理する資源数と、失敗後に新規投入を止める条件の両方を設定する。すでに実行中の処理が停止されるとは見なさない。どの設定か。",
+      "options": [
+        "作業開始の承認だけを得れば、初期失敗の件数に応じて自動で停止する。",
+        "Automation のレート制御で同時実行数とエラーしきい値を別々に設定する。",
+        "最大並列度だけを設定し、失敗しても設定なしで残り資源への適用が必ず止まると見なす。",
+        "イベントログの保持を短くし、実行中の対象数を減らす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "承認は開始条件であり、実行中の配布量や失敗数の制御ではない。",
+        "並列数を制限し、しきい値を超えたら他の対象への新しいディスパッチを止める。処理中の分の結果も追跡する。",
+        "並列数と失敗の停止条件は異なる。",
+        "ログ保持の変更は実行レートに影響しない。"
+      ],
+      "en": {
+        "stem": "An approved Systems Manager Automation runbook will change 800 resources. To limit the impact of an early issue, constrain the concurrently managed resources and stop dispatching new operations after a failure threshold. Do not assume already-running operations are canceled. Which configuration meets these requirements?",
+        "options": [
+          "Use only pre-execution approval and assume it automatically stops the rollout according to early failure counts.",
+          "Configure concurrency and an error threshold separately in Automation rate controls.",
+          "Set only a concurrency limit and assume new operations always stop on failures without a threshold.",
+          "Shorten audit log retention to reduce the number of concurrent targets."
+        ],
+        "rationales": [
+          "Approval gates starting the work, not in-flight rate or failure limits.",
+          "Concurrency limits parallel operations; the threshold stops new dispatches. Track results of operations already in flight.",
+          "Concurrency does not define the error threshold.",
+          "Retention settings do not affect execution rate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Systems Manager Automation のレート制御",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Systems Manager Automation",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
