@@ -1321,6 +1321,271 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-52",
+      "task": "4.1",
+      "stem": "会員向けサイトは一つの既存アプリで請求、検索、登録を処理する。今期は検索機能だけ先に独立させ、自分で負荷に応じて増やせるようにしたい。利用者の URL は変更せず、請求と登録は既存どおり動かす。検索で問題があれば旧処理へ戻せるようにする。どの移行方式が適切か。",
+      "options": [
+        "検索を別のドメインに移し、利用者に新しいURLを案内する。請求と登録は完了後に切り替える。",
+        "全機能を置き換えて一斉切替し、障害があれば全機能をまとめて旧システムへ戻す。",
+        "同じ入口から検索パスだけを新サービスへ送り、データの扱いと検索の切り戻しを設計する。",
+        "既存アプリをApplication Migration Serviceで移し、検索を同じ実行プロセスに残す。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "他機能に影響を与えず切り替えられるが、検索の利用者に新しいURLを要求するため既存の入口を維持できない。",
+        "検索だけを先に切り出す要件に反し、障害の影響範囲も大きい。",
+        "ストラングラーフィグ方式は、既存機能を残しながら対象機能だけを段階的に置き換える。戻すためには経路だけでなくデータの互換も確認する。",
+        "サーバーの配置は変わるが、検索だけ独立して増やせる構成にならない。"
+      ],
+      "en": {
+        "stem": "A member portal handles billing, search, and registration with one existing application. This quarter only search must move out and scale independently. User URLs cannot change; billing and registration must continue as before. The search route must be reversible if issues arise. Which migration approach fits?",
+        "options": [
+          "Move search to a separate domain and give users the new URL. Migrate billing and registration when ready.",
+          "Replace every feature in one cutover and roll all features back together if a fault occurs.",
+          "Route only search paths to the new service through the existing entry point, and design data handling and rollback for search.",
+          "Use Application Migration Service to relocate the existing application and leave search in the same runtime process."
+        ],
+        "rationales": [
+          "This can isolate changes from the other features, but the separate domain requires users to adopt a new search URL.",
+          "A big-bang change does not isolate search and increases the blast radius.",
+          "The strangler fig pattern gradually replaces selected functions while keeping others in place. Rollback requires attention to data compatibility as well as routing.",
+          "Server location changes, but search does not become independently scalable."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Strangler fig",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-67",
+      "task": "5.2",
+      "stem": "製薬会社の社内アプリでは、ECR のコンテナを検証済みのものだけ本番へ昇格する。言語パッケージの重大な脆弱性をリリースの判定材料に含め、承認済みのビルド処理が署名したことと、受領したイメージが署名対象と一致することも本番側で検証したい。必要な二つの工程はどれか。",
+      "options": [
+        "ECR基本スキャンでOSと言語の依存パッケージを検査し、重大な検出があれば昇格を止める。",
+        "承認済みイメージにapprovedタグを付け、デプロイ時はタグ名だけで昇格を判定する。",
+        "Inspector連携のECR拡張スキャンを使い、ダイジェストごとの重大な検出結果で昇格を判定する。",
+        "ECRで保存時暗号化を設定し、暗号化対象のリポジトリにあるイメージだけを昇格する。",
+        "AWS Signerで署名し、信頼する署名元とイメージのダイジェストを昇格前に照合する。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "基本スキャンの対象は OS パッケージで、要件には言語の依存パッケージも含まれる。",
+        "タグの名前は由来や脆弱性の有無を証明しない。",
+        "拡張スキャンは言語パッケージの検査を含む。ダイジェストで検査した内容と昇格対象を結び付けられる。",
+        "保存時の暗号化は受け取ったイメージの署名や発行元を検証しない。",
+        "署名は承認された署名元と内容の検証に使う。脆弱性の評価とは別の工程である。"
+      ],
+      "en": {
+        "stem": "A pharmaceutical company's internal applications promote only reviewed ECR images to production. The release gate must consider critical vulnerabilities in language packages. Production must also verify that an approved build process signed the image and that the received image matches what was signed. Which TWO steps meet these requirements?",
+        "options": [
+          "Use ECR basic scanning to check OS and language packages and block promotion on critical findings.",
+          "Apply an approved tag to reviewed images and rely on the tag name alone to authorize deployment.",
+          "Use ECR enhanced scanning with Inspector and gate promotion on critical findings for the specific digest.",
+          "Configure ECR encryption at rest and promote only images stored in encrypted repositories.",
+          "Sign with AWS Signer and verify the trusted signer and image digest before promotion."
+        ],
+        "rationales": [
+          "Basic scanning targets OS packages, not the required language dependency coverage.",
+          "A tag name is not proof of origin or vulnerability status.",
+          "Enhanced scanning covers language dependencies, and the digest ties scan results to the exact candidate.",
+          "Encryption at rest does not validate the publisher's signature on the image.",
+          "Signing verifies trusted provenance and content integrity; it is distinct from vulnerability assessment."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Enhanced scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Basic scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Signer — Verify an image",
+          "url": "https://docs.aws.amazon.com/signer/latest/developerguide/image-verification.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-38",
+      "task": "2.5",
+      "stem": "設備購入エージェントは見積もりを確認して購買申請案を作るが、注文は承認者が許可した内容だけを発行する。承認されるまで最大2日待つことがあり、承認後に未確認の内容へ差し替えることも禁止する。承認がない場合に発注しない設計を二つ選べ。",
+      "options": [
+        "発注権限を承認後の処理に絞り、発注直前に注文案と承認記録の版が一致することを確認する。",
+        "モデルに発注権限を設定し、承認の記録がある場合にだけ実行するよう指示文に書く。",
+        "Expressで注文案を記録し、同じ実行が最大2日間、承認者の応答を待つようにする。",
+        "注文案の版を固定し、Standardで認証済みの承認を待ち、却下や期限切れでは発注しない。",
+        "承認は案件番号に対して保存し、発注時の金額と品目はモデルの最新提案で決める。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "発注の権限と照合をモデルの判断から分離し、未承認版への差し替えを防ぐ。",
+        "指示は実際の権限や実行順序を強制できない。直接呼び出しを許したままになる。",
+        "Express の実行時間と連携方式は、この長時間の承認待ちには適さない。",
+        "人の判定で処理を再開し、承認の対象と発注対象を同じ版に固定できる。",
+        "承認は提示された版に対して行うため、変更した案には再承認が必要。"
+      ],
+      "en": {
+        "stem": "A procurement agent reviews quotes and prepares purchase requests, but orders may be placed only for exact content approved by a reviewer. Approval can take up to two days and the request must not be replaced with unreviewed content after approval. Which TWO design choices prevent unapproved orders?",
+        "options": [
+          "Restrict order permissions to the post-approval step and check that the order version matches the approval record before purchase.",
+          "Grant the model order permissions and tell it in its instructions to act only when an approval record exists.",
+          "Record the proposal in an Express workflow and have that same execution wait up to two days for a decision.",
+          "Fix the proposal version, await authenticated approval in a Standard workflow, and do not order on rejection or timeout.",
+          "Store approval against a request ID and let the model's latest proposal provide the price and line items at checkout."
+        ],
+        "rationales": [
+          "Separating authorization and version verification from model reasoning prevents submission of an unreviewed version.",
+          "A prompt does not enforce authorization or execution order. Direct tool calls remain possible.",
+          "Express runtime and integration pattern limits do not support this long approval wait.",
+          "The workflow resumes upon the human decision and binds approval and purchasing to the same version.",
+          "Approval applies to the reviewed version. A changed request requires new approval."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Workflow types",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Integration patterns",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-06",
+      "task": "1.2",
+      "stem": "配送会社の案内窓口が、毎週書き換わる配送条件を元に回答する生成 AI を開発している。配送条件は S3 にあり、担当者が回答の根拠の文書を開けるようにしたい。モデルの再学習も検索用基盤の管理も行わない方針だ。対象リージョンで必要な Bedrock 機能が使えるとき、どの構成が最も適切か。",
+      "options": [
+        "自社運用のベクトルストアとBedrock Knowledge Basesを接続し、文書の検索結果に出典を付ける。",
+        "配送条件で毎週モデルを追加学習し、回答生成時は文書データを参照せず出典名を出す。",
+        "S3の更新文書をBedrock Managed Knowledge Baseに取り込み、関連箇所に基づく回答と参照元を返す。",
+        "S3のファイル一覧をモデルへの入力に追加し、本文を検索せず回答にURLを添える。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "検索と文書参照は設計できるが、検索基盤を自社で管理しないという制約に合わない。",
+        "毎週モデルを学習する点で方針に反し、出力された出典名だけでは実際に参照した文書を確かめられない。",
+        "検索拡張生成（RAG）は質問時に関連文書を探し、その内容をモデルに渡す。Managed Knowledge Base は取り込み・索引・検索の基盤を管理し、文書への参照を回答に添えられる。",
+        "ファイル名の一覧だけではモデルに本文が渡らない。URL が出力されても、回答が現在の配送条件に基づく保証にはならない。"
+      ],
+      "en": {
+        "stem": "A delivery company is building a generative AI help desk that answers from delivery rules revised weekly and stored in S3. Staff must be able to open the documents supporting an answer. The team will neither retrain the model nor operate retrieval infrastructure. The required Bedrock features are available in the Region. Which design is most appropriate?",
+        "options": [
+          "Connect Bedrock Knowledge Bases to a self-managed vector store and attach sources to retrieved results.",
+          "Fine-tune the model each week on delivery terms and have it produce source names without retrieving documents at answer time.",
+          "Ingest updated S3 documents into a Bedrock Managed Knowledge Base and return answers grounded in matching passages with citations.",
+          "Add a list of S3 files to model input and include URLs in answers without retrieving the document text."
+        ],
+        "rationales": [
+          "This enables retrieval and references, but it violates the prohibition on operating retrieval infrastructure.",
+          "Weekly training violates policy, and generated document names do not establish which sources support the answer.",
+          "Retrieval-augmented generation (RAG) finds relevant documents at query time and gives their content to the model. The managed knowledge base operates ingestion, indexing, and retrieval infrastructure and supports references to documentation.",
+          "Filenames alone do not provide document content. Emitting a URL does not make an answer grounded in the current rules."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Knowledge Bases",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Managed Knowledge Base の作成",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-24",
+      "task": "2.2",
+      "stem": "資料保管システムは、AWS KMS が鍵材料を生成した対称のカスタマー管理キーを使う。監査基準は鍵材料を追加の自動化を組まずに周期的に更新しつつ、参照するキー ARN と既存の暗号化ファイルを変えずに復号できることを求める。アプリを変更せず対応できる方式はどれか。",
+      "options": [
+        "オンデマンドローテーションを一度実行し、以後の周期更新もその設定から行う。",
+        "自動ローテーションを有効にし、旧暗号文は新しい鍵材料だけで復号するように設定する。",
+        "同じカスタマー管理キーで自動ローテーションを有効にし、定期的に鍵材料を更新する。",
+        "周期ごとに新しいキーを作り、同じエイリアスへ付け替え、元のキーの削除を予約する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "オンデマンド実行だけで自動更新の設定が有効になるわけではない。",
+        "KMS は過去の鍵材料を保持して適切な世代を使う。既存データを復号不能にするのは要件にも反する。",
+        "鍵材料が更新されても論理キーと ARN は同じ。復号時は KMS が暗号化時の鍵材料を選ぶ。既存オブジェクトは自動再暗号化されない。",
+        "エイリアスを維持してもキー ARN は異なる。旧キーを削除すると、その鍵を必要とする既存データを復号できない。"
+      ],
+      "en": {
+        "stem": "An archive uses a symmetric customer managed key whose key material was generated by AWS KMS. An audit rule requires periodic key material rotation, with no additional automation, while retaining the key ARN and the ability to decrypt existing files. Which approach requires no application changes?",
+        "options": [
+          "Perform one on-demand rotation and rely on that setting to rotate key material on a recurring schedule.",
+          "Enable automatic rotation and configure old ciphertext to be decrypted only with new key material.",
+          "Enable automatic rotation on the same customer managed key to rotate its key material regularly.",
+          "Create a new key each cycle, remap the same alias, and schedule deletion of the old key."
+        ],
+        "rationales": [
+          "One on-demand rotation does not enable recurring automatic rotation.",
+          "KMS retains older key material and uses the relevant version. Making existing data unreadable would also violate the requirement.",
+          "The logical key and ARN stay the same while key material rotates. KMS selects the original material for decryption; existing objects are not re-encrypted automatically.",
+          "An alias does not preserve the key ARN. Deleting the original key removes the ability to decrypt ciphertext requiring it."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Rotate keys",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
