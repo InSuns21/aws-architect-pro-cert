@@ -2,27 +2,17 @@ name: Study browser
 on:
   pull_request:
     paths:
-      - 'docs/app.js'
-      - 'docs/mock.js'
-      - 'docs/mocks/**'
-      - 'scripts/validate-mock-browser.cjs'
-      - 'docs/service-details/**'
-      - 'docs/diagrams/services/**'
-      - 'docs/service-categories.json'
-      - 'docs/services.json'
-      - 'docs/style.css'
-      - 'docs/index.html'
-      - 'docs/content/02.json'
-      - 'docs/content/03.json'
-      - 'docs/diagrams/03/**'
-      - 'docs/flashcards/01.json'
+      - 'docs/**'
       - 'scripts/validate-study-browser.cjs'
+      - 'scripts/validate-mock-browser.cjs'
+      - 'scripts/validate-route-inventory-browser.cjs'
       - '.github/workflows/study-browser.yml'
 permissions:
   contents: read
 jobs:
   study-browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,5 +22,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8781 --directory docs > /tmp/study-http.log 2>&1 &
+          for attempt in 1 2 3 4 5; do
+            if curl --silent --fail http://127.0.0.1:8781/manifest.json >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --show-error --fail http://127.0.0.1:8781/manifest.json >/dev/null
           node scripts/validate-study-browser.cjs
           node scripts/validate-mock-browser.cjs
+          node scripts/validate-route-inventory-browser.cjs
