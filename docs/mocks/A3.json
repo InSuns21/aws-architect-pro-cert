@@ -2854,6 +2854,63 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-26",
+      "task": "2.2",
+      "stem": "資料変換会社には、対称暗号用の一つのAWS KMSキーを使用する短時間のジョブがある。実行ロールには対象キーの復号権限を常設しない。ジョブ制御サービスはジョブごとに復号を委任でき、一時ジョブのロールに全ジョブを対象とする操作を与えてはいけない。暗号化済みのデータはジョブIDを暗号化コンテキスト（暗号文に結び付く追加情報）に含む。ジョブは権限付与の直後に動かし、終了処理はジョブ制御サービスが行う。どの3手順を組み合わせるか。",
+      "options": [
+        "実行ロールに対して `Decrypt` のグラントを作成し、対象ジョブIDが暗号化コンテキストに含まれることを条件にする。",
+        "実行ロールにKMSキー全体の `Decrypt` を常時与え、ジョブ制御サービスには開始したIDだけを記録する。",
+        "グラント作成時に返るグラントトークンを、直後の復号要求に含める。",
+        "初回の復号要求にはグラントIDだけを含め、権限が全体に反映されるのを待たずに実行する。",
+        "ジョブ制御サービスが終了時にグラントIDを使用し、取り消し権限を持つ主体としてグラントを無効化する。",
+        "ジョブ制御サービスが終了時にグラントトークンを使用し、RevokeGrantでグラントを無効化する。"
+      ],
+      "rationales": [
+        "操作と暗号化コンテキストを制限する。対象ジョブIDを含む条件を使えば、他のコンテキスト項目の共存も許せる。",
+        "キー全体に対する常設許可は制約に反し、制御サービスの記録はKMSの権限制限にならない。",
+        "作成直後は許可がKMS内に反映されていない場合がある。復号要求にグラントトークンを添えて、その許可を直ちに使う。",
+        "グラントIDとグラントトークンは別物。作成直後の復号に必要なのはトークン。",
+        "RevokeGrantにはキーとグラントIDを指定し、許可がある主体が実行する。取り消しの反映は即時とは限らない。",
+        "RevokeGrantにグラントトークンは使えない。グラントIDを使う。"
+      ],
+      "correct": [
+        0,
+        2,
+        4
+      ],
+      "en": {
+        "stem": "A document conversion company runs short jobs against one symmetric AWS KMS encryption key. The worker role must not have standing decrypt permissions on the key. A controller can delegate decryption per job, and a worker must not receive access for all jobs. Existing ciphertext binds the job ID in its encryption context, the additional authenticated data associated with the ciphertext. A job starts immediately after permission is delegated. The controller handles cleanup. Which three steps should be combined?",
+        "options": [
+          "Create a Decrypt grant for the worker role that requires the job ID in the encryption context.",
+          "Give the worker role standing Decrypt for the whole key. Record only the job ID in the controller.",
+          "Include the grant token returned during creation in the immediate decrypt request.",
+          "Include only the grant ID in the initial decrypt request without waiting for the grant to propagate.",
+          "At completion, have the controller use the grant ID to revoke the grant as a principal allowed to revoke it.",
+          "At completion, have the controller pass the grant token to RevokeGrant to invalidate the grant."
+        ],
+        "rationales": [
+          "Restrict both the operation and the encryption context. A condition requiring the job ID can still allow other context entries.",
+          "Standing key-wide access is prohibited, and a controller record does not restrict KMS access.",
+          "The grant may not have propagated. Including its token in the decrypt call lets the worker use the permission immediately.",
+          "A grant ID is not a grant token. Immediate decryption requires the token.",
+          "Use the key and grant ID in RevokeGrant from an authorized principal. The revocation itself can take time to propagate.",
+          "RevokeGrant does not accept grant tokens. It needs the grant ID."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS KMSのグラント、コンテキスト、グラントトークン",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "グラントの廃止と取り消し",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grant-delete.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
