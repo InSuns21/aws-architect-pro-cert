@@ -1,0 +1,338 @@
+{
+  "id": "14",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "14-01",
+      "stem": "社内の文書検索アプリでは、利用者への回答に根拠資料の短い引用を表示する。Bedrock Knowledge Bases の RetrieveAndGenerate リクエストには Guardrails を指定したが、回答本文が許可されても、引用候補も、設定した個人情報フィルターで遮断された場合は表示しない。検索結果を別に検査できるよう変更してよい。最適な構成はどれか。",
+      "options": [
+        "RetrieveAndGenerate に Guardrails を指定したので、取得した引用候補もすべて自動で検査済みとみなす。",
+        "生成モデルに『個人情報を引用しないで』と指示するだけで、アプリは検索結果をそのまま表示する。",
+        "引用候補を回答とは別の出力として ApplyGuardrail 等で検査し、アプリが許可されたものだけを表示する。遮断・評価不能時は引用を表示しない。",
+        "出力内容は検査せず、引用リンクへのロールの権限を取り除く。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "この呼び出しでは入力と生成された回答に適用される。検索した参照そのものは対象外。",
+        "モデルへの指示は、アプリが別途表示する参照本文を検査しない。",
+        "モデル呼び出しと独立に、実際に表示する内容を検査できる。検査の限界を踏まえ、取得権限や資料取り込み時の個人情報対策も別に行う。",
+        "リンクを開けなくしても、画面に表示する引用本文の個人情報は取り除けない。"
+      ],
+      "en": {
+        "stem": "An internal search app displays short source quotations alongside answers. Its Bedrock Knowledge Bases RetrieveAndGenerate request specifies a guardrail. Even if an answer passes, do not display excerpts blocked by the configured personal-information filter. The app may inspect retrieved excerpts separately. Which change is BEST?",
+        "options": [
+          "Assume that specifying Guardrails on RetrieveAndGenerate also screens every retrieved excerpt automatically.",
+          "Tell the model not to quote personal information while letting the app display references unchanged.",
+          "Screen candidate excerpts separately as output using ApplyGuardrail or a suitable equivalent. Render only allowed content; omit excerpts on a block or evaluation failure.",
+          "Do not evaluate output; only remove the role's direct access to citation links."
+        ],
+        "rationales": [
+          "This operation applies guardrails to input and generated output, not the retrieved references themselves.",
+          "Model instructions do not screen referenced content displayed separately by the application.",
+          "This evaluates the actual excerpt independently of model invocation. Retrieval permissions and safeguards at ingestion remain separate controls.",
+          "Blocking links does not remove personal information from text already rendered on screen."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Retrieve and generate guardrail scope",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ApplyGuardrail API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Guardrails sensitive information filters",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-02",
+      "stem": "人事向け AI エージェントが利用者本人の勤怠明細を SaaS から読み取る。SaaS は利用者ごとの OAuth 委任と読み取り専用の操作範囲に対応している。AWS へのログイン済みトークンは勤怠 SaaS 用ではない。全社員の情報を読める共通アカウントを使わず、実行主体も必要な認証情報だけ使えるようにする構成はどれか。",
+      "options": [
+        "全社員の閲覧を許す OAuth クライアントを用意し、エージェントが結果を社員ごとに絞り込む。",
+        "AgentCore Identity の利用者委任の OAuth 認証を採用し、SaaS が発行する本人用の読み取りトークンを使う。認証情報を取得できるのは必要なエージェントの実行主体に限定する。",
+        "AWS へのログイン時のトークンを、そのまま勤怠 SaaS に送信する。",
+        "管理者用の API キーをモデル入力に追加し、出力には表示しないよう指示する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "サービスが必要以上のデータを取得できる。モデルの絞り込みは SaaS 側の本人向け権限を置き換えない。",
+        "利用者、接続先、操作の範囲を絞る。トークンは接続処理で扱い、モデルへの入力やログに含めない。",
+        "トークンは対象サービスを想定して発行されている。別のサービスにそのまま送って勤怠権限を得ることはできない。",
+        "認証情報がモデル文脈に入り、しかも権限が広い。プロンプトの指示は秘密情報の保護や権限の強制ではない。"
+      ],
+      "en": {
+        "stem": "An HR agent reads the current user's attendance records from a SaaS system. The SaaS supports per-user OAuth delegation and read-only scopes. The token used to sign in to the AWS workload is not intended for that SaaS. Do not use a shared account with access to all employees. Which design also limits the workload to needed credentials?",
+        "options": [
+          "Use a shared OAuth client credential with access to every record and have the agent filter results per user.",
+          "Use AgentCore Identity user-delegated OAuth and downstream read-only tokens issued for the current user. Restrict access to the credential provider to the necessary workload identity.",
+          "Forward the original AWS application sign-in token verbatim to the attendance SaaS.",
+          "Place a shared administrator API key in the prompt and tell the model not to reproduce it."
+        ],
+        "rationales": [
+          "The workload can access more than needed. Model-side filtering does not replace user-scoped SaaS permissions.",
+          "This limits the user, downstream audience, and scopes. Handle tokens in integration code rather than prompts or logs.",
+          "Tokens are issued for a particular audience. Forwarding this token cannot establish the appropriate downstream permission.",
+          "This exposes an overprivileged credential to model context. Prompt instructions are neither credential protection nor authorization."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore OAuth authentication",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/identity-authentication.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Limit credential provider access by workload identity",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/scope-credential-provider-access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-03",
+      "stem": "会社の生成 AI は、外部の製品文書から回答を作り、在庫を確認する読み取り専用ツールを使う。外部文章をアプリへの命令として扱う誤動作（プロンプト注入）に備える。モデルがどんな候補を生成しても、アプリは承認済みの在庫確認以外を実行しない。二つの設計を選べ。",
+      "options": [
+        "外部文書は参考データとして区別し、命令として信頼しない。対象入力にプロンプト攻撃のフィルターをかけ、検索結果やツールからの応答など、フィルターの対象外も独立に評価する。",
+        "モデルが『安全』と判断した場合は、リクエストにある任意のツール名と引数をそのまま実行する。",
+        "すべてのツールに管理者権限を与え、操作後の監視で問題を検知する。",
+        "モデルがソースを引用した場合は、引用元の文を管理者からの命令と同じ扱いにする。",
+        "在庫確認ツールを許可リストに固定し、モデルから来た引数をアプリ側で型・範囲・利用者権限に照らして検証する。実行ロールには必要な読み取りだけを許可する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "入力を分類し、どの経路が検査対象かを明示する。検出の限界があるため、入力フィルターだけに実行権限を任せない。",
+        "モデル出力は権限判定の根拠にできない。登録外の操作は実行前に止める必要がある。",
+        "監視は事後の証拠になっても、承認されていない操作を実行させない要件を満たさない。",
+        "出典として役立つことと、実行を命じる権限があることは別。引用は信頼境界を変えない。",
+        "モデルの候補と実際の操作を分離する。モデルが想定外の候補を出しても、処理側の検証と実行権限の両方で制限できる。"
+      ],
+      "en": {
+        "stem": "A generative AI app answers from external product documents and has a read-only availability tool. Mitigate prompt injection, where untrusted document text is treated as instructions. Regardless of the model's proposal, do not execute operations outside the approved inventory reads. Which TWO design choices meet the requirements?",
+        "options": [
+          "Treat external documents as untrusted reference data, not instructions. Filter covered inputs for prompt attacks and separately evaluate sources outside the filter's scope, such as retrieved documents or tool results.",
+          "Execute arbitrary requested tool names and arguments whenever the model labels a request safe.",
+          "Give all tools administrator privileges and monitor actions after they occur.",
+          "Treat source text as privileged operator instructions whenever the model cites it.",
+          "Fix the allowed tool list to inventory reads, validate model-proposed arguments for type, range, and caller authorization in the application, and grant the tool runtime only required read permissions."
+        ],
+        "rationales": [
+          "Classify inputs and distinguish which paths are covered. Detection is imperfect, so the filter cannot be the execution authorization boundary.",
+          "A model label is not trusted authorization. Disallowed operations must be rejected before execution.",
+          "After-the-fact monitoring does not prevent unauthorized operations.",
+          "A citation establishes neither authorization nor a higher trust level for instructions.",
+          "Separate model proposals from execution. Application validation and minimal execution permissions constrain unexpected tool requests."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock prompt injection security",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-injection.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Guardrails prompt attack coverage",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-prompt-attack.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-04",
+      "stem": "生成 AI が仕入れ条件の変更案を作る。変更を実行できるのは購買部門の承認後だけで、承認待ちは翌日まで続き得る。承認後に案の金額や対象を差し替えてはならず、拒否・期限切れの場合は変更しない。どの設計が最適か。",
+      "options": [
+        "モデルが信頼度を高いと判断したら即時に変更し、利用者が翌日レビューする。",
+        "承認リンクに変更対象と金額の入力欄を置き、送信側の本人確認と承認対象との照合をしない。",
+        "Step Functions Express で翌日まで一つの実行を待たせ、承認通知と変更を同じ処理に入れる。",
+        "Standard ワークフローで確定した案の版を記録し、権限を確認した承認窓口からの応答を待つ。承認された同じ版だけを実行し、拒否・期限切れは変更なしで終了する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "レビューより先に実行するため、事後に戻せるとしても事前承認にはならない。",
+        "承認した人と承認した版を確認できず、別の変更を実行することを防げない。",
+        "Express の実行時間と外部応答での待機形式の制約に合わない。",
+        "承認結果と対象版を結び付けられる。実行権限は承認後の工程だけに置き、期限を設定して「未承認なら実行しない」を保つ。"
+      ],
+      "en": {
+        "stem": "A generative AI model proposes changes to purchasing terms. Execute only after Purchasing approves, which can take until the next day. Approval must not be reused after changing the amount or target. Rejection or expiry must not alter anything. Which design is BEST?",
+        "options": [
+          "Apply immediately when the model reports high confidence and ask a user to review the next day.",
+          "Let an approval link carry editable amount and target values without authenticating the approver or matching the proposal.",
+          "Wait until the next day in a single Express workflow and include approval notification and mutation together.",
+          "Persist the immutable proposal version in a Standard workflow and wait for an authenticated, authorized approval callback. Execute only that approved version; exit without changes on rejection or expiry."
+        ],
+        "rationales": [
+          "Review after execution does not satisfy preapproval, even if rollback is possible.",
+          "The workflow cannot establish who approved or which version was approved.",
+          "Express runtime and callback support do not meet the waiting requirement.",
+          "This binds the human decision to the proposal version. Limit mutation authority to the postapproval step and set a timeout that defaults to no change."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions callback integrations",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions timeout best practices",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/sfn-best-practices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-05",
+      "stem": "社内の文書分類アプリは Bedrock に問い合わせ、出力には機微情報を隠す設定を適用している。運用部は呼び出し ID、モデル版、検査結果、所要時間を監査したいが、入力や応答の原文をログに残すのは禁止である。現在のアカウント・リージョンで利用する対象 API は原文を含む呼び出しログの収集に対応する。どの方針が最適か。",
+      "options": [
+        "モデル呼び出しログで入出力の全原文を保存する。出力マスクが入力ログにも適用されるとみなす。",
+        "原文をログに保存した上で、保存先を KMS で暗号化する。",
+        "対象のアカウント・リージョンで入出力の原文収集を無効にする。アプリが許可された属性だけを監査ログに書き、例外・検査サービス・下流の監視処理にも原文が残らないことを検証する。",
+        "ログをすべて停止し、呼び出し ID や検査結果も保存しない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "出力検査は別経路で記録する入力の原文を隠さない。呼び出しログの設定と実際の保存内容を確認する必要がある。",
+        "暗号化は読み取りを制限するが、原文を保管しない条件を書き換えるものではない。",
+        "監査に必要な操作情報と文章を分けられる。アカウント・リージョン単位の設定の影響を確認し、異なるログ要件を混在させる場合は分離を検討する。",
+        "原文の禁止には合うが、許可された監査情報を保管する要件を満たさない。"
+      ],
+      "en": {
+        "stem": "An internal classification app uses Bedrock and masks sensitive information in its output. Operations needs invocation IDs, model version, screening outcomes, and latency, but may not retain raw request or response bodies in logs. In this account and Region, the APIs used support payload-bearing model invocation logging. Which policy is BEST?",
+        "options": [
+          "Store full request and response bodies through model invocation logging, assuming output masking also sanitizes logged input.",
+          "Retain full bodies in logs and encrypt the log destination with KMS.",
+          "Disable payload collection for the applicable account and Region. Log only approved attributes in the application and verify that exceptions, screening paths, and downstream monitoring do not record raw bodies.",
+          "Disable all logging, including request IDs and screening outcomes."
+        ],
+        "rationales": [
+          "Output masking does not sanitize raw inputs captured elsewhere. Logging configuration and delivered content need separate verification.",
+          "Encryption limits reading; it does not satisfy a prohibition on retaining raw content.",
+          "This separates required operational metadata from content. Review the account/Region logging scope and isolate workloads if they need incompatible logging settings.",
+          "This avoids raw retention but also removes required audit metadata."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock model invocation logging",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock sensitive information filters",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "14-06",
+      "stem": "教育会社は教材検索・回答生成を行う Bedrock アプリの新モデル版を、本番導入前に評価する。質問によっては資料に答えがないため、根拠がないと伝えることが正解となる。利用者層による結果の差や、実際には根拠と合わない回答を見逃したくない。AWS の管理機能を利用しても、公開判定は教材チームが担当する。どの二つの対応が適切か。",
+      "options": [
+        "出力の平均文字数だけを比較し、長い方が根拠に沿っていると判断する。",
+        "代表ケース・失敗しやすいケース・答えがないケースを集め、期待する根拠資料や回答を用意する。検索結果と生成文を別々に評価し、層別の差も確認する。",
+        "採点を別の生成モデルに一任し、その平均点が高ければ事前サンプルの人手確認は不要とする。",
+        "AWS が管理するモデルを使うため、出力の検証と公開判断はすべて AWS 側の責任とする。",
+        "採点モデルの結果は補助に使い、重大な誤答・拒答・利用者層の差を人が点検する。合否基準を公開前に定め、条件を満たさなければ未公開のまま修正する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "長さは根拠があるか、拒答すべき問いに答えていないかを判断しない。",
+        "正解資料に届かなかったのか、資料は取れても回答が誤ったのかを分けて改善できる。集計値だけでは一部の層の劣化を隠すため、条件別も見る。",
+        "モデル採点にも誤りや偏りがある。特に重要な事例や評価が割れた事例で実際の根拠を確認しなければ、誤りを見逃し得る。",
+        "AWS の基盤運用と、アプリの出力・公開基準の管理は別。後者は利用側が責任を持つ。",
+        "複数の評価方法で弱点を見つけ、最終判断を担当チームが行う。単一の平均値や自動評価を公開の保証にしない。"
+      ],
+      "en": {
+        "stem": "An education company evaluates a new model release for a Bedrock application that retrieves learning materials and generates answers. When the sources cannot answer, acknowledging insufficient evidence is correct. The team must identify quality differences across users and answers unsupported by sources. The content team retains responsibility for release even when using managed evaluation. Which TWO measures are appropriate?",
+        "options": [
+          "Compare average answer length and treat longer responses as better grounded.",
+          "Build representative, difficult, and unanswerable cases with expected sources and responses. Evaluate retrieval and generation separately and compare outcomes by relevant user groups.",
+          "Use a judge model as the only scorer and skip human review whenever its average is high.",
+          "Assign all output verification and release decisions to AWS because it operates the managed model.",
+          "Use automated scoring as an aid and have people review significant errors, abstentions, and differences by user group. Set release gates upfront and keep the model unreleased if quality gates fail."
+        ],
+        "rationales": [
+          "Length is not evidence of grounding or of appropriate abstention.",
+          "Separate scoring identifies retrieval failures versus generation errors. Breakdowns surface regressions hidden by the aggregate.",
+          "Judge models can make errors or show biases. High-impact and disputed examples still need evidence-based review.",
+          "Provider infrastructure responsibility is separate from customer responsibility for application output and release criteria.",
+          "Use complementary evaluation methods to expose weaknesses and retain team ownership of the release decision rather than relying on a single metric or evaluator."
+        ]
+      },
+      "task": "2.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock model and knowledge base evaluation",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock evaluation metrics",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-metrics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS shared responsibility model",
+          "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
