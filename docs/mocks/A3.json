@@ -551,6 +551,157 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-05",
+      "task": "1.2",
+      "stem": "図面を参照する社内チャットは同じ Bedrock モデルを各部門で使用している。システム指示と共通の技術用語集は数分間に多数の要求で一致するが、図面の抜粋と利用者の質問は毎回変わる。応答には毎回その質問に対応した図面を使う必要があり、以前生成した回答は共有できない。モデルは利用するAPIのプロンプトキャッシュに対応し、共通部分はモデルの最小サイズを満たしている。共通の前処理を再利用しつつ、変動する入力を毎回処理する配置はどれか。",
+      "options": [
+        "共通部分を先頭に置き、その直後をキャッシュ境界にする。その後に今回の図面抜粋と質問を続ける。",
+        "共通部分の後ろに図面と質問を続け、その後ろにキャッシュ境界を置く。図面が変わっても共通部分の再利用を期待する。",
+        "今回の図面と質問を先頭にし、その後ろの共通部分を含めてキャッシュする。図面が違っても共通部分の再利用を期待する。",
+        "共通部分と個別質問をモデルに送るが、結果のキャッシュは用語集の版番号だけをキーにして問い合わせ間で共有する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "キャッシュ対象を同じ先頭部分に限定する。境界の後ろは各リクエストで変えても、同じ先頭部分を再利用できる。",
+        "境界より前に変動部分が入るため、異なる抜粋や質問間で共通のキャッシュ境界まで一致しない。",
+        "先頭に変わる情報があるため、その後ろに同じ語句を置いても共通の先頭部分にはならない。",
+        "プロンプト前半の処理の再利用とは異なる。出力共有は異なる入力への再回答や利用者別の安全な文脈に反する。"
+      ],
+      "en": {
+        "stem": "An internal drawing assistant uses the same Bedrock model across departments. Its system instructions and glossary are identical across many requests over several minutes, but the drawing excerpts and the user question vary every time. Each answer must use the drawings for the current request; the application cannot reuse previously generated responses. The chosen model supports prompt caching on the API in use, and the common content meets the model's minimum size. Which layout reuses processing of the common inputs but still processes the changing inputs for each request?",
+        "options": [
+          "Place the common content first and put a cache checkpoint immediately after it, followed by the current excerpts and question.",
+          "Put the excerpts and question after the common content, then place a cache checkpoint and expect reuse across different drawings.",
+          "Put the current excerpts and question first, followed by the common content and a cache checkpoint. Expect reuse across different drawings.",
+          "Send common content and individual questions to the model, but cache generated responses across users using only the glossary revision as the cache key."
+        ],
+        "rationales": [
+          "Only the shared prefix is cached. Each request can still supply its distinct suffix after the checkpoint.",
+          "Variable excerpts or questions before the checkpoint change the full cached prefix.",
+          "Stable text appearing after a changing beginning is not a shared prefix between requests.",
+          "This reuses generated answers rather than processing the shared prompt prefix. It violates the need to answer from each current request."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrockのプロンプトキャッシュ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-24",
+      "task": "2.2",
+      "stem": "市の届け出基盤は、一つの汎用S3バケットで部門別に接頭辞を分け、SSE-KMSで暗号化している。鍵のポリシーでは、部署ごとのKMS呼び出しを、その接頭辞に属するオブジェクトの暗号化コンテキストで制限する。新制度ではKMS呼び出しを減らすためにS3 Bucket Keyの使用を求めるが、IAMとS3の読み取り制限だけでなく、KMS側でも他部署の暗号文を復号できない境界を維持しなければならない。新しいデータは部門ごとのバケットに分けてもよく、既存データはこの変更で移動しない。どの新構成が要件を満たすか。",
+      "options": [
+        "同じバケットでBucket Keyを有効にし、KMSでオブジェクトARNの接頭辞条件を維持する。",
+        "同じバケットでBucket Keyを有効にし、KMSでは共通バケットARNだけを条件にして部門の接頭辞はS3側だけで制御する。",
+        "部門ごとにバケットを分けてBucket Keyを有効にし、部署の鍵ポリシーを該当バケットARNに限定する。",
+        "部門ごとにバケットを分けてBucket Keyを無効にし、部署の鍵ポリシーを該当バケットのオブジェクトARNに限定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Bucket Keyを使うとKMSの暗号化コンテキストがオブジェクトARNではなくバケットARNになる。既存のオブジェクトARN条件をそのまま満たさない。",
+        "S3の境界は残せるが、全員が同じバケットARNでKMSを利用し、KMS側の部署境界がなくなる。",
+        "バケットARNに変わる暗号化コンテキストを部門ごとに分離したバケットと整合させる。各部門の呼び出しは対応する鍵・コンテキストに限定できる。",
+        "鍵の境界は設計できるが、必須のBucket Keyを有効にしていない。"
+      ],
+      "en": {
+        "stem": "A municipal filing platform stores department documents under separate prefixes in one S3 general purpose bucket using SSE-KMS. Its key policy restricts department KMS calls using an object encryption context for each prefix. A new policy requires S3 Bucket Keys to reduce KMS request volume, while preserving a KMS-side boundary between departments in addition to existing S3 and IAM controls. New data can be separated into departmental buckets, and old data will not be moved by this change. Which configuration satisfies the requirements for new objects?",
+        "options": [
+          "Enable Bucket Keys in the shared bucket and retain the object ARN prefix conditions in KMS.",
+          "Enable Bucket Keys in the shared bucket, condition KMS access on the one bucket ARN, and enforce department prefixes only in S3.",
+          "Create departmental buckets with Bucket Keys and restrict each department key policy to its corresponding bucket ARN.",
+          "Create departmental buckets without Bucket Keys and restrict each department key policy to object ARNs in its bucket."
+        ],
+        "rationales": [
+          "With Bucket Keys, the encryption context uses the bucket ARN rather than the object ARN. The unchanged object conditions do not match.",
+          "This can preserve separation at S3, but the shared bucket context no longer distinguishes departments at KMS.",
+          "Departmental buckets now correspond to distinct bucket ARN contexts. Restrict each department to its key and the matching context.",
+          "The key boundary is possible in this design, but it does not enable the required Bucket Keys."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Bucket Keysの使用と暗号化コンテキスト",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Bucket Keysの設定",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/configuring-bucket-key.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-45",
+      "task": "3.3",
+      "stem": "中堅企業の経理は、研究部門の二つのメンバーアカウントと製品部門の三つのアカウントに異なる社内料金を適用する。経理自身はAWSからの請求を従来の金額のまま決済する。各部門担当者には既存の請求画面で自部門の社内料金を見せ、監査時には同じ社内料金の利用明細を出力したい。部門とアカウントの対応は固定されており、独自の料金計算プログラムを運用しない。表示・出力のためにAWSの実請求やタグ構成を変更する必要もない。どの組み合わせが適切か。",
+      "options": [
+        "Cost Categoriesで二部門を分類し、各部門に異なる表示名を設定する。標準明細の料金を社内料金として使用する。",
+        "Billing Conductorで二つの請求グループと料金プランを構成し、部門の表示と明細出力はその社内料金のビューに揃える。",
+        "Billing Conductorで二つの請求グループと料金プランを構成し、社内料金をAWSの実際の請求に適用して標準明細を出す。",
+        "二部門で同じ料金プランを使用し、経理担当だけが見る請求タグに割増率を記録する。部門はその標準明細を参照する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "Cost Categoriesはすでに発生した費用を分類できるが、部門ごとの料金を設定して表示・出力する仕組みではない。",
+        "料金プランを請求グループに関連付け、社内表示用の料金を請求コンソールと対応した利用明細出力で使える。実際にAWSへ支払う額は変わらない。",
+        "Billing Conductor の社内表示用の料金はAWSからの実請求を変更しない。標準明細を使っても社内料率と一致しない。",
+        "タグは分類に使えても部門ごとの料金を計算しない。共通プランでは異なる部門料金を表せない。"
+      ],
+      "en": {
+        "stem": "Finance applies one internal schedule of rates to two research member accounts and a different one to three product accounts. It still pays AWS the unchanged actual invoice. Each department needs its internal rates visible in the billing console and exportable as matching usage line items for audits. Account-to-department mappings are stable. The company will not run custom price calculation jobs or alter its actual AWS charges or resource tags. Which design meets these requirements?",
+        "options": [
+          "Classify the departments with Cost Categories and give each a separate display label. Treat the rates from standard line items as internal rates.",
+          "Create two Billing Conductor billing groups and pricing plans, and align the department console and line-item exports to the pro forma rates.",
+          "Create two Billing Conductor billing groups and pricing plans, apply the internal rates to the actual AWS invoice, and export standard line items.",
+          "Use the same pricing plan for both departments and add markup rates as billing tags visible only to finance. Let departments read those standard line items."
+        ],
+        "rationales": [
+          "Cost Categories groups incurred costs; it does not set independent internal prices across console and export.",
+          "Associate pricing plans with the appropriate billing groups, then use pro forma billing views and exports for internal reporting. The amount paid to AWS is unchanged.",
+          "Billing Conductor pro forma rates do not alter the actual AWS bill. Standard exports do not acquire those internal rates.",
+          "Tags can classify costs but do not calculate internal rates. A single common plan does not represent separate department rates."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第3領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Billing Conductorの社内表示用請求データ",
+          "url": "https://docs.aws.amazon.com/billingconductor/latest/userguide/understanding-proforma.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Billing Conductorの明細出力",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-view.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
