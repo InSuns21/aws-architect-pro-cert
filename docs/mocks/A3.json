@@ -2100,7 +2100,11 @@
           "Dispatch the runbook to the entire fleet, collect final statuses, and untag unprocessed targets when a failure is detected."
         ],
         "rationales": [
-          "Running one target at a time prevents another operation from starting before the prior result arrives."
+          "Running one target at a time prevents another operation from starting before the prior result arrives.",
+          "Multiple targets can already be running when a failure is reported. Crossing the threshold does not automatically stop them.",
+          "An absolute threshold of zero stops new dispatches after the first reported failure. It does not undo successful changes.",
+          "An absolute threshold of one tolerates the first failure, violating the requirement to stop then.",
+          "Untagging after the fact does not prevent already dispatched work."
         ]
       },
       "sources": [
@@ -2827,7 +2831,10 @@
           "Send the manifest to a separate temporary pipeline to sign it. Link the two executions in the incident record."
         ],
         "rationales": [
-          "Retrying failed actions does not regenerate the manifest from the action marked successful."
+          "Retrying failed actions does not regenerate the manifest from the action marked successful.",
+          "Retrying all actions from the beginning of the stage regenerates artifacts from successful actions in the existing execution. Previous execution history is retained.",
+          "Even with the same commit, this starts a new execution instead of preserving the original execution and source artifact.",
+          "This uses a separate execution and leaves the incorrect manifest in the failed stage unchanged."
         ]
       },
       "sources": [
@@ -2970,7 +2977,10 @@
           "Send the video to StartLabelDetection and write the SNS completion message directly to the index. Deduplicate by delivery ID."
         ],
         "rationales": [
-          "Stored-video analysis is asynchronous. A successful notification triggers paginated GetLabelDetection by JobId, and an intake key prevents duplicate index records. Use the same ClientRequestToken to retry job creation."
+          "Stored-video analysis is asynchronous. A successful notification triggers paginated GetLabelDetection by JobId, and an intake key prevents duplicate index records. Use the same ClientRequestToken to retry job creation.",
+          "GetLabelDetection needs the JobId returned when starting analysis. It does not start analysis from an S3 object key.",
+          "Holding the intake open violates the asynchronous requirement. Results can also span multiple pages.",
+          "SNS reports job status and identifiers. Fetch complete timestamped labels with GetLabelDetection."
         ]
       },
       "sources": [
@@ -3018,7 +3028,11 @@
           "Shorten CloudWatch Logs retention and encrypt with KMS to show the same log event differently depending on the reader."
         ],
         "rationales": [
-          "The policy detects, audits, and masks sensitive values on new ingestion. It works with Standard log groups and does not apply retroactively to stored events."
+          "The policy detects, audits, and masks sensitive values on new ingestion. It works with Standard log groups and does not apply retroactively to stored events.",
+          "Removing values prevents investigators from retrieving originals and changes the existing collection application.",
+          "Normal queries show masked values. Only the authorized investigations role can request the unmasked view.",
+          "Granting ordinary operators unmask permission enables them to retrieve the original.",
+          "Retention and encryption at rest manage storage and protection, not substring masking inside an accessible log event."
         ]
       },
       "sources": [
@@ -3057,7 +3071,10 @@
           "Freeze writes and retransmit all objects in DataSync Basic mode. Verify the entire scope and cut over once reconciliation completes."
         ],
         "rationales": [
-          "Enhanced mode verifies data transferred in the run. This omits previously copied objects which are unchanged this time."
+          "Enhanced mode verifies data transferred in the run. This omits previously copied objects that are unchanged this time.",
+          "Basic mode alone is insufficient. Verification limited to transferred objects excludes pre-copied objects.",
+          "Separate transfer scope from verification scope in Basic mode. Transfer differences and verify the entire scope at one point using POINT_IN_TIME_CONSISTENT.",
+          "This verifies the entire scope but also retransmits unchanged objects, violating the traffic requirement."
         ]
       },
       "sources": [
@@ -3195,7 +3212,10 @@
           "Issue a private certificate from AWS Private CA and automatically deploy renewals to the proxy."
         ],
         "rationales": [
-          "This maintains public trust and lets the team install the certificate and private key on premises. ACM renewal does not reinstall the certificate on the proxy; a certificate availability event can initiate the deployment."
+          "This maintains public trust and permits installation of the certificate and private key on premises. ACM renewal does not reinstall the certificate on the proxy; an availability event can initiate deployment.",
+          "A certificate issued as non-exportable does not expose its private key, even when a renewal event occurs.",
+          "An imported certificate is not eligible for ACM managed renewal, and the on-premises copy is not automatically replaced.",
+          "A private CA certificate is not automatically trusted by typical external clients."
         ]
       },
       "sources": [
@@ -3244,7 +3264,10 @@
           "Register both VPC Flow Logs and appliance logs as custom sources, converting both to OCSF and Parquet on the producer side."
         ],
         "rationales": [
-          "Security Lake converts native AWS sources to Parquet and OCSF, the Open Cybersecurity Schema Framework. Custom producers must meet the schema, format, and storage requirements."
+          "Security Lake converts native AWS sources to Parquet and OCSF, the Open Cybersecurity Schema Framework. Custom producers must meet its schema, format, and storage requirements.",
+          "The native source path is correct, but Security Lake does not transform raw logs for custom sources.",
+          "The appliance source fails the format requirements, and the VPC Flow Logs transformation duplicates functionality already provided for native sources.",
+          "Both streams could meet the format requirements, but this imposes a custom VPC Flow Logs transformation that the team must avoid."
         ]
       },
       "sources": [
@@ -3292,7 +3315,11 @@
           "Give each department a dedicated compute environment, reserving fixed capacity even while idle."
         ],
         "rationales": [
-          "With separate identifiers, fair-share can account for each department's historical usage. shareDecaySeconds controls the accounting period."
+          "With separate identifiers, fair-share can account for each department's historical usage. shareDecaySeconds controls that accounting period.",
+          "A common identifier prevents the scheduler from differentiating department-level usage.",
+          "computeReservation reserves resources for inactive shares, avoiding consumption of all available compute by the first share.",
+          "Submission-order FIFO does not favor a later department based on prior usage.",
+          "Dedicated fixed capacity contradicts the shared environment and no-permanent-reservation requirements."
         ]
       },
       "sources": [
@@ -3336,7 +3363,10 @@
           "Use no reserved fleet and run both baseline and peak builds on demand."
         ],
         "rationales": [
-          "Use the reserved fleet for the baseline and pay on demand for occasional excess builds, without permanently reserving excess slots."
+          "Use the reserved fleet for the baseline and pay on demand for occasional excess builds, without permanently reserving excess slots.",
+          "Queueing limits extra charges but makes overflow wait longer than the accepted start delay.",
+          "The peak fits, but the company pays for slots that are rarely used.",
+          "On-demand can absorb peaks, but it gives up the reserved fleet's lower cost and startup wait for the baseline."
         ]
       },
       "sources": [
@@ -3478,7 +3508,11 @@
           "Reduce the shared permission set's session duration and rely on it retroactively shortening credentials issued earlier."
         ],
         "rationales": [
-          "This stops sign-in and creation of new sessions. Existing role sessions require a separate denial."
+          "This stops sign-in and creation of new sessions. Existing role sessions require a separate denial.",
+          "This disrupts colleagues. Already issued credentials also do not instantly expire when portal settings change.",
+          "An explicit deny conditioned on this user's ID blocks actions from their existing role sessions in the affected accounts.",
+          "A portal session and an issued AWS role session are distinct; the latter can continue until expiration.",
+          "Changing session duration does not change existing credential expiry and does not stop active sessions."
         ]
       },
       "sources": [
