@@ -939,6 +939,256 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-20",
+      "task": "2.1",
+      "stem": "保険会社のモバイルアプリは既存の Amazon Cognito ユーザープールで契約者を認証する。事故写真をアプリから指定の S3 バケットへ直接送りたい。長期アクセスキーは禁止し、契約者が自分の識別子に対応する接頭辞以外へ書き込めないようにする。アプリ自身が送る契約者IDは信用しない。二つの対策はどれか。",
+      "options": [
+        "ユーザープールのアクセス JWT を S3 の認証ヘッダーに直接入れ、IAM ロールは作らない。",
+        "ユーザープールを認証元にする Cognito ID プールを構成し、認証済み利用者にアップロード用ロールの短期認証情報を発行する。",
+        "全契約者に共通の IAM ユーザーの長期キーをアプリへ埋め込む。",
+        "S3 の CORS でモバイルアプリの配布元だけを許す。",
+        "ロールで s3:PutObject の対象を ID プールが認識した利用者 ID に対応するキー接頭辞に絞る。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "S3 はユーザープールの JWT を直接 IAM の許可として使用しない。",
+        "ID プールは認証済み ID に AWS API 向けの短期認証情報を渡せる。ユーザープールの JWT だけでは S3 リクエストの署名に使う認証情報にならない。",
+        "長期キーを配布しない条件に反し、利用者も区別できない。",
+        "CORS はブラウザーでのオリジン間通信の仕組みで、S3 のキー接頭辞ごとの IAM 認可ではない。",
+        "認証情報に結び付く ID から許可先を決めれば、別の利用者の ID を画面やリクエストに書いても権限は増えない。"
+      ],
+      "en": {
+        "stem": "An insurer's mobile app authenticates policyholders with an existing Amazon Cognito user pool. It must upload claim photographs directly to a designated S3 bucket, without long-term keys, and limit each policyholder to the prefix associated with that identity. A policyholder ID supplied by the app is not trusted. Which TWO actions meet the requirements?",
+        "options": [
+          "Send the user-pool access JWT directly in the S3 authorization header and do not create an IAM role.",
+          "Configure a Cognito identity pool using the user pool as an identity provider. Issue temporary upload-role credentials to authenticated users.",
+          "Embed the same IAM user's long-term keys in every app installation.",
+          "Configure S3 CORS to allow only the app's origin.",
+          "Scope the role's s3:PutObject permission to the prefix associated with the identity recognized by the identity pool."
+        ],
+        "rationales": [
+          "S3 does not use the user-pool JWT directly as IAM authorization.",
+          "An identity pool supplies temporary credentials for AWS APIs; a user-pool JWT alone cannot sign an S3 request.",
+          "This violates the no-long-term-keys condition and cannot distinguish individuals.",
+          "CORS is a browser cross-origin mechanism, not IAM authorization for individual object prefixes.",
+          "Deriving the allowed prefix from the credential-linked identity prevents gains from supplying another person's ID."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Cognito 認証済み利用者の認証情報",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito の IAM ロール割当て",
+          "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-21",
+      "task": "2.1",
+      "stem": "開発チームが自らプロジェクトの IAM ロールを作成する。作成時に組織指定の上限ポリシーを必須にし、通常の ID ベースの許可ポリシーから運用用 API の権限を得られないようにする。ロールに直接許可するリソースポリシーはこの演習の範囲外。開発側にその上限の編集・削除もさせない。二つの策はどれか。",
+      "options": [
+        "役割の信頼ポリシーだけで、信頼された開発者による AWS API 利用の範囲まで制限する。",
+        "開発者が境界の変更・削除や、境界ポリシー自身の編集を行える権限を与えない。",
+        "指定の境界ポリシーを普通の ID ベースポリシーとして付け、ロール作成は無条件に許す。",
+        "開発者の iam:CreateRole を、指定の permissions boundary を付けた要求に限定する。",
+        "境界を外せる権限を与え、削除を監査イベントとして通知する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "ロールの信頼は誰が引き受けるかを決めるもので、引き受け後に実行できる API の上限ではない。",
+        "境界の後付け変更とポリシー内容の差替えに対して、管理者側が制御を保持する。",
+        "別のポリシーを追加した場合の上限にはならず、指定ポリシーがない作成も防げない。",
+        "権限境界は ID ベースで付与できる権限の上限。ロール作成の条件で境界なしのロールを防げる。",
+        "通知だけでは禁止した変更を事前に拒否できない。"
+      ],
+      "en": {
+        "stem": "Developers create their own project IAM roles. Require a centrally specified ceiling policy at creation and prevent normal identity-based policy grants for operational APIs. Resource policies granting access directly to roles are out of scope. Developers must not be able to remove or edit the ceiling. Which TWO steps meet these requirements?",
+        "options": [
+          "Use only the role trust policy to limit what AWS APIs the trusted developer can call as that role.",
+          "Do not grant developers permissions to change or remove the boundary or to edit the boundary policy itself.",
+          "Attach the ceiling policy only as an ordinary identity policy and allow unconditional role creation.",
+          "Allow developers to call iam:CreateRole only when the specified permissions boundary is supplied.",
+          "Allow boundary removal and notify on deletion through an audit event."
+        ],
+        "rationales": [
+          "The trust policy controls who may assume the role, not the API ceiling for an assumed session.",
+          "This preserves administrative control against later boundary removal or policy replacement.",
+          "It does not cap additional policy grants, and role creation without the policy remains possible.",
+          "The boundary caps identity-based grants. A creation condition prevents roles without it.",
+          "Notification does not prevent a forbidden change."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM の権限境界",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM permissions boundary の条件キー",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-22",
+      "task": "2.1",
+      "stem": "中央監査チームはすべての利用リージョンで、AWS Organizations の組織外へ今も利用できる権限を公開している S3 バケット、IAM ロール、KMS キーを調べたい。過去に実際のアクセスがなかった場合も検出が必要で、組織内の別アカウントへの共有は対象外である。適切な設計はどれか。",
+      "options": [
+        "CloudTrail の直近30日間のログで、組織外のアクセス成功だけを検索する。",
+        "アカウントを信頼境界とした外部アクセス分析で、組織内の他アカウントをすべて組織外とみなす。",
+        "IAM Access Analyzer の外部アクセス分析を組織を信頼境界として、対象リージョンごとに設定する。",
+        "未使用アクセス分析を1リージョンで設定し、リソースポリシーで組織外に共有された項目だけを集計する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "成功した利用は分かるが、まだ利用されていない許可を検出できない。",
+        "アカウント境界と組織境界は異なり、求められた外部判定と一致しない。",
+        "設定上可能な組織境界外からのアクセスを分析する。実際に API が使われていることを前提にしない。",
+        "未使用アクセス分析は主体に付与した未使用権限などを扱い、指定の外部共有検出とは目的が異なる。"
+      ],
+      "en": {
+        "stem": "A central audit team must find S3 buckets, IAM roles, and KMS keys that currently allow access from outside its AWS Organizations organization in every Region in use. Detect permissions even if no external caller has exercised them. Sharing with other member accounts is out of scope. Which design is appropriate?",
+        "options": [
+          "Search the previous 30 days of CloudTrail logs only for successful external access.",
+          "Use account-scoped external access analysis and count every other member account as external to the organization.",
+          "Configure IAM Access Analyzer external access in each applicable Region, with the organization as the zone of trust.",
+          "Configure an unused access analyzer in one Region and use it to collect only resources shared outside the organization."
+        ],
+        "rationales": [
+          "This finds observed activity, not permissions that have never been used.",
+          "Account and organization boundaries differ, so the resulting classification does not match the requirement.",
+          "This detects possible access from outside the defined organization, without requiring actual API use.",
+          "Unused access analysis concerns unused permissions and similar findings about identities rather than this external sharing requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Access Analyzer の分析範囲",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "リージョン別の Access Analyzer",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-23",
+      "task": "2.1",
+      "stem": "士業会社が、内部 Application Load Balancer に載った Web 管理画面を委託先に使わせる。委託先にネットワーク全体への VPN 接続は提供しない。対応する OIDC の利用者基盤と対応済みの端末の信頼情報があり、許可した利用者と準拠端末がそろう場合だけ各 Web リクエストを許可したい。最も適切なのはどれか。",
+      "options": [
+        "公開 ALB を作り、委託会社名を HTTP ヘッダーで送れば信頼情報として認可する。",
+        "Client VPN に利用者認証だけを設定し、接続後の端末状態は確認しない。",
+        "ALB のセキュリティグループに委託先の送信元 IP を登録する。",
+        "AWS Verified Access を内部 ALB に接続し、利用者と端末の信頼プロバイダーを関連付け、両条件を強制するアクセスポリシーを適用する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "任意に送れるヘッダーは、対応プロバイダーが提供する認証済み利用者や端末状態の代わりにならない。",
+        "ネットワーク接続を提供する構成であり、端末の準拠をリクエスト単位で評価する要件も満たさない。",
+        "IP アドレスの判定だけでは個人の身元や端末状態が分からない。",
+        "ネットワーク全体ではなくアプリの入口で信頼情報を照合できる。ALB の直接到達を許さないようネットワーク側も設定する。"
+      ],
+      "en": {
+        "stem": "A professional-services company must let contractors use a web administration app behind an internal Application Load Balancer. Contractors must not receive network-wide VPN access. Supported OIDC user identity and supported device trust signals are available. Allow each web request only when both the user and the device satisfy the conditions. Which design is MOST appropriate?",
+        "options": [
+          "Create a public ALB and authorize requests using a caller-supplied contractor-name header as its trust signal.",
+          "Configure Client VPN with user authentication only and do not verify device posture after connection.",
+          "Allow contractor source IP addresses in the ALB security group.",
+          "Connect AWS Verified Access to the internal ALB, associate user and device trust providers, and apply a policy requiring both conditions."
+        ],
+        "rationales": [
+          "An arbitrary header does not replace verified identity and device status from supported providers.",
+          "This grants network access and does not evaluate device compliance per request.",
+          "An IP address alone does not establish individual identity or device posture.",
+          "Access is evaluated at the application boundary instead of the whole network. Configure network controls so callers cannot reach the ALB directly."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Verified Access の開始手順",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/getting-started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Verified Access 信頼プロバイダー",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/trust-providers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-24",
+      "task": "2.2",
+      "stem": "業務アプリが、各部門の一時トークンを同じ対称 AWS KMS キーで暗号化する。保存した暗号文を他部門のデータとして取り出せないよう、暗号文を非機密な部門コードに結び付ける。監査ログに含まれてはいけないトークン値や顧客名を関連付け用に利用しない。要求を満たす二つの変更はどれか。",
+      "options": [
+        "暗号化コンテキストに非機密な部門コードを指定し、復号時も大文字・小文字を含め一致する値を指定する。",
+        "トークン値と顧客名を暗号化コンテキストへ入れる。",
+        "オブジェクト名に部門コードを書くが、KMS API には渡さない。",
+        "部門ロールの復号許可に、正しい部門の暗号化コンテキストだけを許す条件を付け、別経路から広い許可を与えない。",
+        "すべての部門グループに同じ無条件の `kms:Decrypt` を許可し、暗号文の保存場所だけで復号先を制限する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "コンテキストは認証付き暗号で暗号文に結び付けられ、値が異なると復号できない。",
+        "コンテキストは暗号化される入力ではなく、CloudTrail に平文で記録され得る。",
+        "オブジェクト名は暗号文と KMS が検証する暗号化コンテキストを結び付けない。",
+        "鍵が同じでも、復号の承認時にロールの許可範囲を対象部門へ絞れる。",
+        "部門の文脈を復号権限で強制できない。コンテキストが分かれば別部門の暗号文の復号を試せる。"
+      ],
+      "en": {
+        "stem": "A business application encrypts departmental temporary tokens with one symmetric AWS KMS key. Bind each ciphertext to a non-secret department code so it cannot be restored as another department's data. Do not include token values or customer names that must stay out of audit logs. Which TWO changes meet the requirements?",
+        "options": [
+          "Set the non-secret department code in the encryption context. Require the same case-sensitive value during decryption.",
+          "Add token values and customer names to the encryption context.",
+          "Write the department code into object names but do not supply it to KMS.",
+          "Constrain each department role's decrypt permission to the matching department encryption context and avoid broader access through another policy.",
+          "Grant every department unconditional kms:Decrypt and limit decryption only by where ciphertext is stored."
+        ],
+        "rationales": [
+          "Authenticated encryption cryptographically binds the context to the ciphertext; a mismatched value prevents decryption.",
+          "The context is not encrypted input and can appear as plaintext in CloudTrail.",
+          "An object name does not bind KMS ciphertext to a context that KMS validates.",
+          "Even with a shared key, authorization can restrict decryption to the right department context.",
+          "This does not enforce departmental context in decryption authorization. A caller who knows the context can try to decrypt another department's ciphertext."
+        ]
+      },
+      "sources": [
+        {
+          "title": "KMS 暗号化コンテキスト",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS Decrypt API",
+          "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
