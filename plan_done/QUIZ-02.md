@@ -22,7 +22,7 @@
 
 ## 完了記録（2026-12-13）
 
-- クレーム: [#17](https://github.com/InSuns21/aws-architect-pro-cert/pull/17)（`824e16d2`）。実装: [content/quiz-02](https://github.com/InSuns21/aws-architect-pro-cert/compare/main...content/quiz-02)。
+- クレーム: [#17](https://github.com/InSuns21/aws-architect-pro-cert/pull/17)（`824e16d2`）。実装: [#21](https://github.com/InSuns21/aws-architect-pro-cert/pull/21)。
 - タスク 1.1 の独立した日英6ケース（択一4、2肢選択2）。SNS のファンアウト、FIFO の順序範囲と重複排除、SQS/Lambda の障害隔離、EventBridge のクロスアカウント認可、Kinesis の再読込、アウトボックスと副作用の冪等性を扱う。
 - 各問の AWS 一次資料と確認日を収録。すべて独自作問。日英の必須条件、順序、数値、選択数、正誤と全肢理由を対照。正答位置は A/B/C/D/E に 2/2/1/2/1 回。公式の択一・複数選択形式を参照し、問題文の引用・実試験の復元はなし。
 - 構造と各言語の選択肢・全肢解説を静的検査。Chromium（390 px）で Day 02 の6問表示、キーボード入力、日英切替による選択・採点維持、択一正答、複数選択の不完全選択が不正解・完全一致が正解、日英とも横はみ出し・ページエラーなしを確認。
