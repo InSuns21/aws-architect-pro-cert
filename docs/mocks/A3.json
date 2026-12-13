@@ -3398,6 +3398,101 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-08",
+      "task": "1.2",
+      "stem": "制作会社はAmazon Bedrock AgentCore RuntimeのV2をマイクロVMで運用する。一つのバックエンドロールが全利用者のリクエストを署名し、利用者はブラウザから個別に認証する。セッションIDを誤送信した場合でも、別利用者の実行環境へ入れないようRuntime側でも利用者との結び付きを強制する。ユーザーから渡されたIDを本人の証明として信用しない。どの設定を2つ選ぶか。",
+      "options": [
+        "バックエンドで認証済み本人と固有のセッションIDの対応を保持し、所属を確認してから呼び出す。",
+        "利用者が送る任意のセッションIDをそのまま利用し、署名を付けて呼び出す。",
+        "署名付き呼び出しに、バックエンドが確認した利用者IDをRuntimeの利用者IDヘッダーとして含める。",
+        "別セッションに対しても常に一つの利用者IDを固定で送り、バックエンドロールが共通であることを表す。",
+        "署名だけを送る。Runtimeは同じロールの署名から自動で各ブラウザ利用者を識別する。"
+      ],
+      "rationales": [
+        "クライアントと実行セッションの対応をアプリが管理する。実行側の強制機能だけにアプリ上の対応付けを任せない。",
+        "利用者が送ったIDは所有の証明ではない。バックエンドのロールで署名してもその入力への信頼は増えない。",
+        "署名付きの呼び出しでも、V2マイクロVMは信頼できる利用者IDを指定して作ったセッションをその利用者に固定する。",
+        "全員を同じ利用者と認識させると、Runtimeが実際の利用者間で分離できない。",
+        "利用者IDヘッダーのない署名付き呼び出しでは、セッション固定は行われない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "A media company runs Amazon Bedrock AgentCore Runtime V2 on microVMs. One backend role signs the invocations for all users, who authenticate individually in their browsers. Require runtime enforcement of the user-to-session binding so an incorrectly submitted session ID cannot enter another user's environment. Do not trust user-provided IDs as proof of identity. Which two configurations should be used?",
+        "options": [
+          "Maintain the binding between each authenticated user and a unique session ID in the backend, and check it before invoking.",
+          "Forward any session ID supplied by the user as-is in the signed call.",
+          "Include the user ID verified by the backend as the Runtime user ID header in the signed invocation.",
+          "Send one constant user ID for every session, representing the common backend role.",
+          "Send only the signature and rely on Runtime to infer each browser user from the shared signing role."
+        ],
+        "rationales": [
+          "The application maintains the mapping between clients and runtime sessions, not just the runtime enforcement.",
+          "A user-supplied ID does not establish ownership. Signing as the backend does not make the submitted ID trustworthy.",
+          "For signed calls on V2 microVMs, a session created with trusted user identity is pinned to that user.",
+          "Representing everyone as one runtime user prevents runtime separation between actual users.",
+          "A signed invocation without the user ID header does not enable session pinning."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AgentCore Runtimeの分離セッションと利用者への固定",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-23",
+      "task": "2.1",
+      "stem": "従業員が退職した。AWS IAM Identity Centerの同じ許可セットを同僚と共用しており、本人は複数のメンバーアカウントですでにAWSのロールセッションを得ている。新規サインインを止めるだけでなく、発行済みのロールセッションからの操作も拒否したい。同僚の利用は止めない。必要な対象にSCPを適用できる前提で、どの2手順が適切か。",
+      "options": [
+        "本人のアクセスとサインインを無効にし、AWSアクセスポータルのセッションを終了させる。",
+        "共有する許可セットを全利用者から削除し、退職者の認証情報が期限切れになるのを待つ。",
+        "本人のIAM Identity CenterユーザーIDを条件とする明示的拒否を含むSCPを、該当するメンバーアカウントへ適用する。",
+        "本人のポータルセッションだけを終了し、発行済みのAWSロール認証情報も同時に消えると判断する。",
+        "共有許可セットのセッション時間を短縮し、すでに発行した認証情報にも新しい期間をさかのぼって適用する。"
+      ],
+      "rationales": [
+        "新規サインインやセッションの生成を止める。発行済みロールセッションを拒否するには別の措置も必要。",
+        "同僚も使えなくなり、本人の既存認証情報はポータルの設定変更だけで直ちに利用不能とはならない。",
+        "本人のIDに条件を絞った明示的拒否で、対象アカウント内の既存ロールセッションからの操作も抑止する。",
+        "ポータルのセッションとすでに発行されたAWSロールセッションは別で、後者は失効まで継続し得る。",
+        "セッション時間の設定は発行済み認証情報の期限を変更する措置ではなく、現在のロールセッションを止める要求に応えない。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "An employee has left. They and their colleagues share an AWS IAM Identity Center permission set, and the employee already obtained AWS role sessions in several member accounts. Stop new sign-ins and deny actions using issued role sessions without affecting colleagues. An SCP can be applied to the affected accounts. Which two steps are appropriate?",
+        "options": [
+          "Disable the person's access and sign-in, and end their AWS access portal session.",
+          "Remove the shared permission set from everyone and wait for the departed employee's credentials to expire.",
+          "Apply an SCP with an explicit deny conditioned on that person's IAM Identity Center user ID to the relevant member accounts.",
+          "End only the user's portal session and assume already issued AWS role credentials disappear at the same time.",
+          "Reduce the shared permission set's session duration and rely on it retroactively shortening credentials issued earlier."
+        ],
+        "rationales": [
+          "This stops sign-in and creation of new sessions. Existing role sessions require a separate denial."
+        ]
+      },
+      "sources": [
+        {
+          "title": "IAM Identity Centerの認証セッションとロールセッション",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Centerの利用者アクセス取り消し",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
