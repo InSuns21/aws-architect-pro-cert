@@ -353,6 +353,78 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "04-07",
+      "stem": "出版社は一つのCloudFront配信で、公開マニュアルと見積依頼を扱う。公開マニュアルの旧URLと新URLには同じ動作設定が適用され、パス以外のキャッシュキーと返す内容は同じ。旧URLをキャッシュ検索より前に新URLへ書き換え、公開マニュアルでは小さな処理だけを行う。別の経路では、キャッシュしない短いJSONのPOSTを見積もりの配信元へ転送する。転送前に本文を読み、公開HTTPSで到達できるが、その配信には登録していない二つの外部サービスに問い合わせてから配信元に送る。CloudFrontのエッジ処理でこの要件を満たす二つの設定はどれか。",
+      "options": [
+        "公開マニュアルでCloudFront Functionsを閲覧者リクエストに関連付け、キャッシュ検索に使う前に旧URLを正規化する。",
+        "見積依頼でCloudFront Functionsを閲覧者リクエストに関連付け、POST本文を読み、両方の外部サービスに問い合わせる。",
+        "見積依頼でLambda@Edgeをオリジンリクエストに関連付け、本文を含める設定を有効にして、転送する前に本文と外部照会の結果を評価する。",
+        "公開マニュアルでLambda@Edgeをオリジンリクエストに関連付け、配信元を呼ぶときにだけ旧URLを書き換えれば、旧URLと新URLのキャッシュ検索も最初から共通になるとみなす。",
+        "見積依頼でLambda@Edgeをオリジンレスポンスに関連付け、配信元が処理した後に外部サービスの結果を確認すれば、配信元に処理させる前の検査にもなるとみなす。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "閲覧者リクエストはCloudFrontがキャッシュを探す前に処理できる。軽いURL変換だけであればCloudFront Functionsで足り、見積依頼とはキャッシュ動作を別にできる。",
+        "CloudFront Functionsは要求本文を読めない。対応するJavaScriptランタイム2.0でのネットワーク通信も、同じ配信に設定済みのオリジンへの呼び出し1回に限る。指定された二つの外部照会はできない。",
+        "オリジンリクエストの段階は、配信元へ要求を転送する前。本文を含める設定の範囲内で短いJSONを読み、外部サービスへ問い合わせできる。本文のサイズ上限、時間、失敗時に転送するかも確認する。",
+        "オリジンリクエストはキャッシュの検索後、配信元へ要求する場合に実行される。そこで変換しても、その要求のキャッシュ検索に使われた旧URLをさかのぼって共通にできない。",
+        "オリジンレスポンスは配信元の応答を受けた後。配信元による未検査の依頼の処理を防げない。"
+      ],
+      "en": {
+        "stem": "A publisher serves public manuals and accepts quote requests through one CloudFront distribution. Old and new manual URLs use the same cache behavior and return the same content; the path is the only differing cache-key component. Rewrite old URLs to the new URLs before cache lookup, using only lightweight processing for manuals. On a separate path, forward short JSON POST requests that are not cached to the quote origin. Before forwarding, read the request body and consult two publicly reachable HTTPS services that are not configured as origins in the distribution. Which TWO edge configurations meet the requirements?",
+        "options": [
+          "Associate CloudFront Functions with viewer requests for public manuals and normalize legacy URLs before cache lookup.",
+          "Associate CloudFront Functions with viewer requests for quotes. Read the POST body and call both external services.",
+          "Associate Lambda@Edge with origin requests for quotes and enable inclusion of the request body. Evaluate the body and results from both external calls before forwarding the request.",
+          "Associate Lambda@Edge with origin requests for manuals. Rewrite the legacy URL only when forwarding to the origin and assume old and new URLs will have shared the initial cache lookup.",
+          "Associate Lambda@Edge with origin responses for quotes. Consult the external services after the origin processes the request and treat it as pre-origin validation."
+        ],
+        "rationales": [
+          "A viewer request is processed before CloudFront looks up the cache. CloudFront Functions can perform this lightweight URL rewrite, with a cache behavior separate from the quote path.",
+          "CloudFront Functions cannot read the request body. With the supported JavaScript runtime 2.0, its network access still permits only one call to an origin configured in the same distribution, not the two external calls required.",
+          "An origin request runs before the request is forwarded to the origin. Lambda@Edge can read the short JSON when body inclusion is enabled and can call external services. Check body size, timing, and whether a failed check must stop forwarding.",
+          "An origin request runs after the cache lookup, when CloudFront is about to send a request to the origin. The rewrite cannot retroactively change the cache lookup that used the old URL.",
+          "An origin response runs after the origin responds. It cannot prevent the origin from processing an unchecked request."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Skill 1.1.11",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront公式のエッジ関数比較",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda@Edgeの起動イベント",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-cloudfront-trigger-events.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda@Edgeの本文読み取りと制約",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "キャッシュ検索前にキャッシュキーを変更する仕組み",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront Functionsのネットワーク呼び出し条件",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
