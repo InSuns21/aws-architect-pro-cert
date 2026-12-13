@@ -1,0 +1,408 @@
+{
+  "id": "S27",
+  "status": "complete",
+  "overview": "Amazon FSxは用途別のファイルサーバーをAWSが運用するサービス群。既存クライアントが使う通信方式と権限を先に確認し、次に障害対策・性能・費用を決める。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "4つのFSxをどう選ぶか",
+      "body": "Amazon FSxは用途別のファイルサーバーをAWSが運用するサービス群。既存クライアントが使う通信方式と権限を先に確認し、次に障害対策・性能・費用を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "対応製品の早見表",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "Windows File Server",
+              "SMB（Windowsでファイルを共有する通信方式）、Active Directory（AD、利用者・端末の認証基盤）、Windowsの細かなアクセス権が必要。"
+            ],
+            [
+              "NetApp ONTAP",
+              "既存NetAppとの連携、NFSとSMB、ブロック接続、既存環境からの複製などが必要。"
+            ],
+            [
+              "OpenZFS",
+              "LinuxなどからNFS（ネットワーク越しにファイルを使う通信方式）でアクセスし、ZFSのスナップショットやクローンが必要。"
+            ],
+            [
+              "Lustre",
+              "多くの計算ノードから巨大データを並列で読み書きする。S3にデータを蓄積し、処理時に高速なファイル共有が必要。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "windows",
+      "title": "Windows File Server：ADとSMB",
+      "body": "ドライブ文字で利用する共有やWindowsの既存権限を保つときの第一候補。サーバー基盤をAWSが、AD接続や権限を利用者が管理する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Windows共有の構成要素",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "IDと名前解決",
+              "AWS Managed Microsoft ADまたは対応する自己管理ADを使う。FSxからAD/DNSの到達性を確かめ、Kerberos認証はFSxのDNS名か正しく登録した別名で利用。"
+            ],
+            [
+              "通信と権限",
+              "クライアントからSMBのTCP 445を通す。AD向けDNS等の別経路、共有権限、WindowsのNTFSファイル権限も設定する。"
+            ],
+            [
+              "単一AZとMulti-AZ",
+              "Multi-AZは別AZの待機側へ自動フェイルオーバー。通信瞬断を試し、対応するアプリでは継続利用共有（CA share）も検討。"
+            ],
+            [
+              "既存環境から移行",
+              "既存のアクセス権・名前・再接続を監査。LinuxクライアントでもSMBで使えるが、NFS互換を意味しない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "NetApp ONTAP：混在環境と遠隔コピー",
+      "body": "同じ製品でNFS/SMBとブロックを選べる。ファイル共有とブロック機器の接続は別の利用法で、複数の接続方式を使うなら権限の対応も設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ONTAPの接続と保護",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "SVM",
+              "Storage Virtual Machine。クライアントに提供する名前・ネットワーク・権限の論理的な境界。中のボリュームにデータを置く。"
+            ],
+            [
+              "接続",
+              "NFS/SMBに加えiSCSI（ネットワーク経由のブロック接続）がある。NVMe/TCPは第2/第3世代で高可用性ペアが6組以下など条件付き。"
+            ],
+            [
+              "可用性とネットワーク",
+              "Multi-AZのNFS・SMB・管理用は切替で移るIPを使う。VPC外からはルートとアドレス範囲を確認。"
+            ],
+            [
+              "SnapMirrorと階層化",
+              "SnapMirrorで別ファイルシステムへ複製。データ階層化では低頻度データのSSD利用を減らせるが、アクセス時の費用・要件を評価する。"
+            ],
+            [
+              "第3世代",
+              "Single-AZとMulti-AZがある。提供リージョン・型・世代ごとの上限を実装時に確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "openzfs",
+      "title": "OpenZFS：NFSと時点コピー",
+      "body": "NFS中心で既存ZFSの時点コピーや検証用クローンを使いたい場合に選ぶ。SMB製品の代替ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "NFSと時点コピー",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "接続方式",
+              "NFS v3、4.0、4.1、4.2をサポートする。TCP 2049を含む選んだNFS構成とルート、エクスポート、ファイル権限を確認。"
+            ],
+            [
+              "スナップショットとクローン",
+              "スナップショットは時点を記録する。そこから独立に変更できるクローンを作り、検証に使う。退避先のバックアップとは別。"
+            ],
+            [
+              "Multi-AZ",
+              "対応配置でAZ障害に備える。VPC外のクライアントは、切替で移るIP・対応するルートテーブルと到達性を確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "lustre",
+      "title": "Lustre：S3データを並列処理",
+      "body": "Lustreクライアントが複数のストレージに並列でアクセスする。大量ファイルの計算処理や機械学習の読込で候補になる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配置、S3連携、データ保護",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "Scratch",
+              "一時処理・再計算可能向け。ファイルサーバー障害からのデータ保護やバックアップを期待しない。"
+            ],
+            [
+              "Persistent",
+              "長く使うデータ・処理向け。ストレージの冗長化はMulti-AZの意味ではない。FSxのバックアップはS3リポジトリ未連携のPersistentのみ対応。"
+            ],
+            [
+              "S3のデータリポジトリ関連付け（DRA）",
+              "S3のパスとファイルシステムのパスを結び付ける。名前などの情報の取込と、実データの読み出しは別。初回アクセス前に先読みする方法もある。 Scratch 1とLustre 2.10ではDRAを使えない。"
+            ],
+            [
+              "書き戻しと容量開放",
+              "自動またはタスクで対象の変更を書き出せる。S3とLustreの両側で同じデータを更新すると競合するため、書く側を分ける。S3へ書き出したファイルは内容だけを解放可能。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：共有移行・計算の持続性",
+      "body": "切替例ではクライアントから使えること、処理例では成果物が残ることを受入条件にする。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "Windows共有を段階移行",
+          "ordered": true,
+          "items": [
+            "既存SMB共有を棚卸しし、ADドメイン・共有権限・NTFS権限・利用者のDNS名を確認。",
+            "Multi-AZのファイルシステムを作り、対応する転送手段と権限設定で移行。変更の停止と最終差分を計画する。",
+            "許可済み・未許可ユーザーの試験、AZ切替時の再接続、バックアップから別環境への復元を確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "画像のバッチ処理",
+          "ordered": true,
+          "items": [
+            "入力用S3パスと成果物用パスを分離。大量の同時読込が必要で、入出力が再作成可能なら対応するLustre Scratch 2を候補にする。",
+            "対応するデータリポジトリ関連付けを張り、計算ノードから試読。初回読込が遅いときは先読みを比較する。",
+            "S3へ書き出された成果物を検証し、未処理キューがないことを確認してから計算環境を破棄する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "EFS・S3と運用を比較",
+      "body": "S3 APIで読めることと、データがS3一般用途バケットにあることは同じではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じ要件に見える場合の切り分け",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "Amazon EFS",
+              "汎用のLinux NFS共有で柔軟な容量が優先。Windows SMBや既存ZFS/NetApp機能が必要なら対応するFSxを比較。"
+            ],
+            [
+              "Amazon S3",
+              "保存・配布・長期保持に適する。NFSやSMBの同じファイルシステム動作を置き換えない。"
+            ],
+            [
+              "FSxとS3 Access Point",
+              "対応リージョンのONTAP/OpenZFSのボリュームに取り付け、S3の読み書きAPIを使う。Object LockやS3 Versioningなどを備えた一般用途バケットになるわけではない。"
+            ],
+            [
+              "対応範囲でのサーバー側コピー",
+              "対応する一般用途S3とFSx用アクセスポイント間、および対応FSx間で同じリージョン内のコピーに対応。LustreのDRAや別リージョン複製とは別。"
+            ],
+            [
+              "費用",
+              "プロビジョニングする容量・転送性能・IOPS、バックアップ、階層からの読取、AZ間やリージョン間の転送を候補に応じ比較する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "ファイルサーバーの障害対策、独立したバックアップ、遠隔リージョンの複製を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "確認点",
+              "判断"
+            ],
+            [
+              "Windows共有はSMBだけ通せば動く",
+              "AD/DNS、Kerberosの名前、共有・ファイル権限も必要。"
+            ],
+            [
+              "OpenZFSもWindows SMBが使える",
+              "クライアントOSと通信方式は別。OpenZFSはNFS。"
+            ],
+            [
+              "LustreのS3連携は同期双方向の共有",
+              "方針とタスクによって更新を取り込み・出力する。両側の競合を避ける。"
+            ],
+            [
+              "Multi-AZは誤削除やリージョン全体の障害にも十分",
+              "同じリージョンの稼働継続対策。時点復旧・遠隔退避は別。"
+            ],
+            [
+              "S3 Access Pointを付ければ全S3 APIが使える",
+              "FSxの実データにS3方式でアクセスする機能で、対応APIと制限を確認する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "既存クライアントの通信方式と権限からWindows File Server、ONTAP、OpenZFS、Lustreを選ぶ。",
+    "AWSは基盤を運用し、利用者は認証・経路・保護・費用を決める。"
+  ],
+  "memorization": [
+    "Windows File ServerはSMB/AD、共有とNTFS権限。",
+    "ONTAPはNFS/SMB・ブロック、SVM・SnapMirror。",
+    "OpenZFSはNFS v3/4.0/4.1/4.2とスナップショット/クローン。",
+    "LustreはScratch/PersistentとS3データリポジトリ関連付け。",
+    "LustreのFSxバックアップはS3未連携のPersistentだけ。",
+    "対応ONTAP/OpenZFSのS3 Access Pointは同じリージョンのサーバー側コピーに対応、S3バケット全機能はない。"
+  ],
+  "comparisons": [
+    "汎用NFSはAmazon EFS、Windows SMB・既存ZFS・ONTAP機能や高速並列処理が個別要件ならFSx。",
+    "Amazon S3と同様のAPIを一部使う場合でも、FSxはファイルストレージである。"
+  ],
+  "cases": [
+    "ADとWindows権限を保持してSMBを移行し、AZ切替時の再接続を試す。",
+    "再計算可能な大規模処理をLustreで実行し、結果のS3への書き戻しを確認。"
+  ],
+  "pitfalls": [
+    "Multi-AZと遠隔バックアップは別。",
+    "NFSとSMB、OSと通信方式は別。",
+    "LustreのDRAとONTAP/OpenZFSのS3 Access Pointは別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S27/lustre-data-path.svg",
+      "alt": "計算ノードはLustreに並列アクセスし、入力用S3からデータを取り込み、成果物を別のS3パスへ書き出す。",
+      "caption": "Lustreは計算用の共有ファイルシステム。S3の入力と成果物のパスを分け、取り込みと書き出しを確認する。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "Windows可用性",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Windowsのクライアント・接続",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/supported-fsx-clients.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "WindowsとAD",
+      "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/aws-ad-integration-fsxW.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ONTAPの対応クライアント",
+      "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/supported-fsx-clients.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ONTAPの世代と可用性",
+      "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/high-availability-AZ.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ONTAPのSnapMirror",
+      "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/migrating-fsx-ontap-snapmirror.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OpenZFSのNFSとクローン",
+      "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/what-is-fsx.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OpenZFSのVPC外接続",
+      "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/access-within-aws.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lustreの配置",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-fsx-lustre.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lustreのバックアップ",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-backups-fsx.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lustreのデータリポジトリ",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/fsx-data-repositories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lustreの自動書き出し",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/autoexport-data-repo-dra.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lustreのファイル内容解放",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/file-release.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ONTAPのS3アクセス互換",
+      "url": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/access-points-for-fsxn-object-api-support.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OpenZFSのS3アクセス互換",
+      "url": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/access-points-object-api-support.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FSxとS3のサーバー側コピー告知",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/s3-access-points-server-side-copy-fsx/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ONTAP第3世代告知",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-fsx-for-netapp-ontap-third-generation/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DRAと旧配置の非対応",
+      "url": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/overview-dra-data-repo.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}

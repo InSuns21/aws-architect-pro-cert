@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 完了記録（2026-12-13 JST）
+- 4ファイルシステム、EFS/S3比較、Windows移行・Lustre計算の8節。利用プロトコル、権限、障害境界、Scratch 1/2とDRA、対応するバックアップ、最新のONTAP第3世代、FSx向けS3 Access Pointの同一リージョン内コピーを一次資料で照合。
+- 公式 AWS Architecture Icons 2026-07-31 Amazon FSx for Lustre、Amazon EC2、Amazon S3を未改変の埋込みで利用（https://aws.amazon.com/architecture/icons/ の利用条件）。経路、境界、ラベルは教材用。
+- Python全検証、app.js構文・差分検査、Chromium 1280px/360pxで8節、7表、2手順、図・TOC・関連リンクとカテゴリ往復を確認。ValidateとStudy browser両CIの成功をマージ条件にする。
+- DAY08・DAY34・QZ08/34・FLASH08のFSx記述に矛盾なし。FSx for Windows File ServerとLustreの対応を維持し、ONTAP/OpenZFSの要点を独立教材で補った。AWSリソースの実作成はなし。
+
