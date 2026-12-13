@@ -745,12 +745,12 @@
     {
       "id": "B-51",
       "task": "4.1",
-      "stem": "工場の新システムは Amazon EFS を使う。オンプレミス NFS のファイルを AWS DataSync で移し、元の数値ユーザーID・グループID・アクセス権を保持しなければならない。新システムへの切替は短くし、初回転送後の差分だけを最終停止時に転送する。二つの対策はどれか。",
+      "stem": "工場はオンプレミス NFS のファイルを AWS DataSync の基本モードで Amazon EFS に移行する。元の数値ユーザーID・グループID・アクセス権は保持する。転送範囲は全共有で、マニフェストは使わない。最終同期後は今回転送しなかったファイルも含め、移行元と移行先の全範囲を検証したい。二つの対策はどれか。",
       "options": [
         "EFS アクセスポイントで移行専用の UID/GID を強制し、全ファイルをその所有者にそろえる。",
-        "元のファイルを停止してから全量転送し、その後に移行先を公開する。",
-        "先行コピー後、元の更新を止めて変更分だけ転送し、権限を検証する。",
-        "テスト用にアクセス権を一律へ直してから移行先に移す。",
+        "検証モードを ONLY_FILES_TRANSFERRED にして最終転送分を照合する。",
+        "基本モードの VerifyMode を POINT_IN_TIME_CONSISTENT にする。",
+        "転送時だけチェックサムを見て、最終検証は NONE にする。",
         "POSIX 所有権と権限を保持し、ID を強制しない EFS 接続で転送する。"
       ],
       "correct": [
@@ -759,25 +759,25 @@
       ],
       "rationales": [
         "アクセスポイントが固有IDを強制すると、異なる元の所有者を忠実に保持できない。",
-        "停止中に全量転送するため、停止時間を短くする設計ではない。",
-        "大部分を先に転送し、最後に変化を止めて残りを反映すると停止区間を短くできる。",
-        "元のアクセス権を保持する要件に反し、安全な検証手順でもない。",
+        "転送されたファイルだけが対象で、変更がなく今回は転送しないものを検証できない。",
+        "転送後に転送元と転送先の全範囲を確認する。最終時点の比較が必要なので、書き込みの影響も管理する。",
+        "転送時の整合性だけを確認するため、転送しなかった項目も含む比較の代わりにはならない。",
         "ID 強制のアクセスポイントは所有者を置換し得るので、保持するなら適切な権限を持つ接続を用意する。"
       ],
       "en": {
-        "stem": "A factory's new system uses Amazon EFS. Migrate files from on-premises NFS using AWS DataSync and preserve numeric user IDs, group IDs, and permissions. Keep the cutover brief by transferring only changes during the final write freeze after the initial transfer. Which TWO actions meet these requirements?",
+        "stem": "A factory uses AWS DataSync Basic mode to migrate an on-premises NFS share to Amazon EFS. Preserve its numeric user IDs, group IDs, and permissions. Scope the transfer to the whole share without a manifest. After final synchronization, verify the complete source and destination, including files not transferred in the final run. Which TWO actions are needed?",
         "options": [
           "Enforce a migration UID and GID through the EFS access point so all files share one owner.",
-          "Freeze source writes before the initial full copy and open the destination afterward.",
-          "Copy first, then transfer and verify changes and permissions after freezing source writes.",
-          "Normalize permissions for testing before copying them to the destination.",
+          "Use ONLY_FILES_TRANSFERRED verification for items copied in the final transfer.",
+          "Set the Basic-mode VerifyMode to POINT_IN_TIME_CONSISTENT.",
+          "Use only in-transfer checksums and set end-of-transfer verification to NONE.",
           "Preserve POSIX ownership and permissions over an EFS connection that does not enforce a fixed ID."
         ],
         "rationales": [
           "Forcing one identity cannot faithfully retain multiple original owners.",
-          "Copying everything during the outage lengthens the cutover.",
-          "Most data moves before downtime; freezing writes lets the final task catch up.",
-          "This violates preservation of source permissions and is not a safe test plan.",
+          "This verifies copied items, not unchanged files that were not transferred in the final run.",
+          "DataSync verifies the whole source and destination after transfer. Manage concurrent writes so the final comparison is meaningful.",
+          "Transfer integrity alone does not compare the whole dataset, including untouched items.",
           "An identity-enforcing access point can replace ownership. Use an appropriately authorized path that permits preserving original IDs."
         ]
       },
@@ -790,6 +790,11 @@
         {
           "title": "DataSync のメタデータ設定",
           "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-metadata.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSync の転送後検証",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1373,33 +1378,33 @@
       "task": "5.2",
       "stem": "環境変数が不足して ECS のローリング更新で新版タスクが何度も起動に失敗した。現在のローリング方式を維持し、更新を失敗と判定して直近の正常版に自動で戻したい。どの設定か。",
       "options": [
-        "前回のタスク定義を全て廃止してから新しいタスクを起動する。",
-        "希望タスク数だけを増やす。",
+        "CodeDeploy のブルー／グリーンに切り替え、旧環境への復帰を構成する。",
+        "ローリング更新の前に最大稼働率を引き上げ、旧タスクの台数を維持する。",
         "ECS のサーキットブレーカーと完了済み版へのロールバックを有効にする。",
-        "エラーを一定時間無視し、デプロイ失敗検出を設定しない。"
+        "ローリングを維持し、CPU過負荷の CloudWatch アラームだけをロールバック条件にする。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "正常なロールバック先を持つという要件に反する。",
-        "タスク数を増やす設定では旧版に戻らない。",
+        "切替手段ではあるが、現行の ECS ローリング方式を変えない要件に反する。",
+        "追加で起動する枠は作れるが、更新失敗の確定と自動ロールバックの設定は別。",
         "定常状態へ移れない更新を失敗にでき、以前に成功したデプロイへ戻せる。",
-        "猶予時間は旧版への自動復帰の設定ではない。"
+        "CPU過負荷検出は有用だが、タスクが起動しない本件では条件を満たさず戻らない可能性がある。"
       ],
       "en": {
         "stem": "During an ECS rolling update, tasks repeatedly fail to start because a required environment variable is missing. Keep rolling updates, fail the deployment, and automatically return to the most recent working version. Which configuration is appropriate?",
         "options": [
-          "Discard all previous task definitions before launching new tasks.",
-          "Only increase the desired task count.",
+          "Switch to CodeDeploy blue/green and configure rollback to the old environment.",
+          "Increase the rolling maximum percentage and retain capacity from previous tasks.",
           "Enable the ECS deployment circuit breaker and rollback to a completed deployment.",
-          "Ignore errors for a grace period without configuring deployment failure detection."
+          "Keep rolling deployments, with only a high-CPU CloudWatch alarm triggering rollback."
         ],
         "rationales": [
-          "This does not preserve a viable rollback target.",
-          "Desired count does not configure rollback.",
+          "This is a deployment approach, but it changes the required ECS rolling mechanism.",
+          "This makes room to start more tasks but does not fail and automatically roll back the deployment.",
           "An update that cannot reach steady state can fail and return to an earlier completed deployment.",
-          "Grace time alone does not configure automatic rollback."
+          "High CPU can be useful, but these tasks never start, so that alarm may not detect the deployment failure."
         ]
       },
       "sources": [
@@ -1967,32 +1972,32 @@
       "task": "5.3",
       "stem": "アプリの遅延とエラー率の個別アラームは調査のため残したいが、当番への通知は両方が同時に異常のときだけにしたい。さらに保守中を表すアラームが有効なら、当番への通知アクションだけを抑止し、個々の状態は評価し続ける。適切なのはどれか。",
       "options": [
-        "保守開始時に各メトリクスの収集を停止する。",
-        "遅延とエラー率のどちらかで通知する OR の複合アラームを作る。",
-        "各個別アラームから独立して当番へ通知し、保守状態では何もしない。",
+        "AND の複合アラームで通知する。保守はダッシュボード上で状態だけ示す。",
+        "OR の複合アラームで通知し、保守を示すアラームでアクションを抑止する。",
+        "個別アラームの通知を保守時だけ抑止し、両方の状態は組み合わせない。",
         "AND の複合アラームに通知を付け、保守アラームでアクションを抑止する。"
       ],
       "correct": [
         3
       ],
       "rationales": [
-        "状態を評価し続ける要件に反する。",
-        "条件は両方同時であり、片方では通知しない。",
-        "同時発報と保守抑止がどちらも適用されない。",
+        "AND は適切だが、表示だけでは保守時の通知アクションを抑止しない。",
+        "保守抑止は適切だが、OR では一方の異常だけでも通知する。",
+        "保守以外では片方の異常でも通知されるため、両方が異常のときだけの条件を満たさない。",
         "個別監視を維持しつつ、通知時の組み合わせと抑止条件を分けられる。"
       ],
       "en": {
         "stem": "An application must keep individual latency and error-rate alarms for investigation but page the on-call engineer only when both are in alarm. An active maintenance alarm must suppress paging actions without stopping state evaluation. Which design is appropriate?",
         "options": [
-          "Stop collecting all underlying metrics when maintenance begins.",
-          "Page through a composite alarm using OR between latency and error alarms.",
-          "Page independently from each underlying alarm and leave maintenance unconfigured.",
+          "Page on an AND composite alarm and display maintenance status only on the dashboard.",
+          "Page from an OR composite alarm and suppress actions using the maintenance alarm.",
+          "Suppress paging on individual alarms during maintenance without combining alarm states.",
           "Page on an AND composite alarm and suppress actions during maintenance."
         ],
         "rationales": [
-          "This violates the requirement to continue evaluation.",
-          "The condition requires both, not either one.",
-          "Neither the combined condition nor maintenance suppression is enforced.",
+          "AND is appropriate, but a status display does not suppress paging actions.",
+          "Suppression is appropriate, but OR pages on just one underlying alarm.",
+          "Outside maintenance, either alarm could still page, violating the AND condition.",
           "This separates individual evaluation from the combined notification and suppression behavior."
         ]
       },
@@ -2495,32 +2500,32 @@
       "stem": "多数の EC2 のログ収集設定が手作業で変わる。Systems Manager 管理下の承認済み EC2 に対し、タグで選択し、今後起動する対象にも標準設定を継続して適用したい。どの方法が適切か。",
       "options": [
         "タグ対象の State Manager 関連付けで SSM ドキュメントを定期実行する。",
-        "現在のノードの一台だけを手で修正する。",
-        "CloudTrail にホスト側のログ収集設定を配布させる。",
-        "Run Command を今日一度だけ実行する。"
+        "準拠状態を AWS Config で記録し、エージェントの設定を定期的に棚卸しする。",
+        "起動テンプレートのユーザーデータで初回起動時に標準設定を投入する。",
+        "タグを対象に Run Command を一回実行し、対象の設定を標準値に戻す。"
       ],
       "correct": [
         0
       ],
       "rationales": [
         "望ましい構成を対象への継続的な適用と関連付けられる。",
-        "他ノードや将来のノードはその作業の対象にならない。",
-        "CloudTrail は操作の記録で、設定の配布はしない。",
-        "単発の処理は将来のノードへの定期的な再適用を提供しない。"
+        "記録や検査だけでは対象ノードに望ましい設定を再適用しない。",
+        "新規起動直後には適用できるが、稼働中に上書きされた設定を定期的に戻さない。",
+        "一度の修正に使えるが、将来の対象への再適用にはスケジュール等が必要。"
       ],
       "en": {
         "stem": "Manual configuration changes can undo log collection on multiple EC2 instances. Apply the standard continually to approved Systems Manager managed nodes, including future instances, selected by tag. Which method is appropriate?",
         "options": [
           "Schedule a tag-targeted State Manager association using an SSM document.",
-          "Manually correct only one current node.",
-          "Have CloudTrail distribute the in-host log collection configuration.",
-          "Run Command once today."
+          "Use AWS Config to record compliance and periodically inventory agent settings.",
+          "Apply the agent configuration on first boot through launch-template user data.",
+          "Run a tag-targeted Run Command once to reset configuration to the baseline."
         ],
         "rationales": [
           "The association reapplies the desired configuration to the managed targets.",
-          "That change does not apply to other or future nodes.",
-          "CloudTrail records activity; it does not distribute host configuration.",
-          "A one-time invocation does not reapply configuration to future targets."
+          "Recording and checking settings alone does not reapply the desired host configuration.",
+          "This prepares new instances, but does not regularly correct changes on running instances.",
+          "It fixes current targets once, without scheduled enforcement for future targets."
         ]
       },
       "sources": [
@@ -2787,8 +2792,8 @@
       "stem": "CodeBuild の統合試験はプライベート RDS と公衆インターネット上の依存リポジトリに接続する。RDS を公開できない。CodeBuild に VPC アクセスを設定するとき、どの方法を選ぶか。",
       "options": [
         "プライベートサブネットを使い、RDS はグループで許可、外部通信は NAT に向ける。",
-        "RDS を試験時間だけ公開する。",
-        "S3 ゲートウェイエンドポイントを全宛先の代わりにする。",
+        "プライベート RDS を許可し、ビルド用 VPC の AWS サービス用エンドポイントだけを構成する。",
+        "CodeBuild の VPC 接続を無効にし、通常のネットワーク上で外部依存を取得する。",
         "CodeBuild が作るインターフェイスには公開 IP が自動で付くとみなし、パブリックサブネットとインターネットゲートウェイだけを設定する。"
       ],
       "correct": [
@@ -2796,22 +2801,22 @@
       ],
       "rationales": [
         "プライベートなDB接続と、公衆向けの外向き経路を分けられる。",
-        "非公開にする条件に反する。",
-        "特定サービス用のため公開リポジトリや RDS への汎用経路にはならない。",
+        "AWS サービスへの非公開接続は可能だが、指定の公開リポジトリへの外向き経路がない。",
+        "外部依存には届いても、VPC の非公開 RDS への経路を用意できない。",
         "CodeBuild はその方式でネットワークインターフェイスへ公開IPを割り当てない。"
       ],
       "en": {
         "stem": "CodeBuild integration tests need private RDS and a public internet dependency repository. RDS must not be exposed publicly. How should CodeBuild VPC access be configured?",
         "options": [
           "Use private subnets with security-group access to RDS and NAT for public egress.",
-          "Expose RDS publicly only during testing.",
-          "Use an S3 gateway endpoint for all destinations.",
+          "Allow private RDS access and configure only AWS service endpoints for the build VPC.",
+          "Disable CodeBuild VPC access and retrieve public dependencies using its default networking.",
           "Use only public subnets and an internet gateway, assuming CodeBuild interfaces receive public IPs automatically."
         ],
         "rationales": [
           "This separates private database access from outbound internet connectivity.",
-          "This violates the no-public-RDS requirement.",
-          "It is not a generic route to public repositories or RDS.",
+          "Private AWS service connectivity does not provide the path to the required public repository.",
+          "Public dependencies remain reachable, but the private database has no path.",
           "The CodeBuild-created interfaces do not receive public IPs this way."
         ]
       },
@@ -3281,8 +3286,8 @@
       "task": "2.5",
       "stem": "サポートセンターが、方言を含む少数の質問で回答の妥当性を検証したい。現行と候補のモデル応答は既に生成して業務上安全なデータセットに保存済みで、元モデルを再度呼び出しても当時の回答は保証されない。担当者が保存済みの回答を比較して採点し、その結果を確認する。適切な設定はどれか。",
       "options": [
-        "モデル呼び出しログの件数と待ち時間を比較して、回答品質を判定する。",
-        "単一リージョンでモデルに再回答させ、その出力を保存済み回答の代わりに使う。",
+        "保存済み回答を自動評価ジョブに渡し、評価用モデルの採点結果を比較する。",
+        "評価に元モデルの識別子を指定し、Bedrock が元の質問から回答を再生成する。",
         "新しい質問を抽出してモデルを呼び直し、チームが生成後の応答を採点する。",
         "保存済み応答をカスタムデータセットに入れ、人手評価ジョブで採点する。"
       ],
@@ -3290,22 +3295,22 @@
         3
       ],
       "rationales": [
-        "件数は回答内容や方言への理解を評価しない。",
-        "リージョン制限はデータ所在地の設定で、人手採点や評価用のデータ選択とは別である。",
+        "保存済み回答の比較には使えても、人が保存済み回答を採点する条件に合わない。",
+        "既存の実回答を評価対象とするため、同じモデルでも再取得では代替にならない。",
         "対象が保存済みの応答である要件に反し、質問の差も比較に混入する。",
         "持ち込んだ推論応答を指定すれば、モデルを再呼び出しせずに実際の回答を人が評価できる。"
       ],
       "en": {
         "stem": "A contact center wants humans to judge answer quality on a small set of questions that include regional dialects. The current and candidate model responses were already generated and saved in an approved dataset; invoking the original models again would not necessarily reproduce those answers. Reviewers must compare and score the stored answers. Which configuration is appropriate?",
         "options": [
-          "Compare invocation count and latency to assess response quality.",
-          "Regenerate responses in one Region and substitute them for the stored responses.",
+          "Submit saved answers to automated evaluation and compare the judge model's scores.",
+          "Specify the original models so Bedrock regenerates answers from the original prompts.",
           "Sample new prompts, invoke the models again, and ask the team to grade their outputs.",
           "Supply saved responses in a custom dataset to a human evaluation job."
         ],
         "rationales": [
-          "Request counts do not assess the content of answers or understanding of dialects.",
-          "Region restrictions govern where processing occurs, not which answers humans evaluate.",
+          "It can compare stored answers, but does not meet the requirement for human scoring.",
+          "Even the same models may not reproduce the stored answers under evaluation.",
           "This violates the requirement to score stored responses and introduces differences in the question sets.",
           "Supplying inference responses lets human reviewers evaluate the actual answers without invoking the models again."
         ]
