@@ -1,53 +1,348 @@
 {
   "id": "02",
-  "status": "sample",
+  "status": "complete",
   "questions": [
     {
       "id": "02-01",
-      "stem": "注文イベントを請求と配送の独立した処理に配信する。配送処理の停止中も請求を継続し、配送のメッセージは保持したい。最適な構成はどれか。",
+      "stem": "通販会社の既存の受注サービスは Amazon SNS 標準トピックに一度だけ注文イベントを発行する。出荷、請求、集計の三つのサービスは別々の速度で処理し、請求が停止しても他サービスの処理とバックログに影響させない。集計は一部の注文種別だけを受け取る。発行元を変更せず、中継コードを保守しない構成はどれか。",
       "options": [
-        "SNSから両処理を同期呼出し",
-        "SNSから処理ごとのSQSキューへ配信",
-        "1つのSQSキューを両処理で競合消費",
-        "共有EBSボリュームにイベントを保存"
+        "SNS に一つの SQS 標準キューを購読し、三サービスが同じキューをポーリングする。",
+        "サービスごとの SQS 標準キューを SNS に購読し、集計用購読にフィルターポリシーを設定する。各キューは当該トピックからの配信を許可する。",
+        "既存の SNS トピックから三サービスに直接 HTTPS 配信し、配信リトライだけで各サービスが必要な速度への調整とバックログの保管を行う。",
+        "SNS から単一の Lambda を呼び、Lambda が三サービスへの同期呼び出しとフィルタを行う。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "同期結合では障害隔離や保持の要件を満たさない。",
-        "各購読者が専用キューで独立して処理できる。",
-        "競合消費では両処理が同じイベントを受け取る保証がない。",
-        "EBSはイベント配信サービスではない。"
+        "同一キューのコンシューマーはメッセージを取り合う。すべてのサービスへコピーを渡せず、個別バックログも分離できない。",
+        "SNS が独立したキューへ配信し、SQS が各サービスの処理待ちを分離する。購読側で絞り込むため発行元に変更が要らない。",
+        "SNS の配信リトライは失敗時の再試行であり、各サービスがポーリング速度を制御する専用の SQS バックログの代わりにはならない。",
+        "追加の中継コードを持つうえ、請求の失敗を同じ呼出処理に持ち込む。専用バックログもない。"
       ],
+      "en": {
+        "stem": "An online retailer's order service publishes each order event once to an existing Amazon SNS standard topic. Shipping, billing, and analytics must process independently at their own rates. A billing outage must not affect the other services or their backlogs. Analytics needs only certain order types. Which approach leaves the publisher unchanged and does not require maintaining relay code?",
+        "options": [
+          "Subscribe one SQS standard queue to the topic and have all three services poll the same queue.",
+          "Subscribe a separate SQS standard queue per service, configure a filter policy on the analytics subscription, and authorize the topic to deliver to each queue.",
+          "Deliver directly from the SNS topic to each service over HTTPS. Use delivery retries alone for each service to set its own processing rate and retain its backlog.",
+          "Use the SNS topic to invoke one Lambda function that performs synchronous calls to all three services and filters events."
+        ],
+        "rationales": [
+          "Consumers compete for messages in one queue. This does not deliver a copy to every service or isolate their backlogs.",
+          "SNS fans out to independent queues, and SQS isolates each service's backlog. Subscription-side filtering preserves the existing publisher.",
+          "SNS delivery retries handle failures; they do not replace a dedicated SQS backlog polled at each service's own rate.",
+          "This adds relay code, brings billing failures into the same invocation path, and does not provide separate backlogs."
+        ]
+      },
       "task": "1.1",
       "sources": [
         {
-          "title": "SAP-C03 分野1",
-          "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "SNS fanout",
-          "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
+          "title": "SNS トピックへの SQS キューの購読",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SNS の購読フィルターポリシー",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/message-filtering-apply.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SNS の配信リトライ",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html",
           "checked": "2026-12-13"
         }
+      ]
+    },
+    {
+      "id": "02-02",
+      "stem": "物流会社は SNS FIFO トピックから二つの SQS FIFO キューへ荷物イベントを配信する。既存の発行元は荷物ごとに順に発行し、同じ荷物の順序保持と、別の荷物の並行処理が必要である。独立したイベントが同じ本文になることがあり、優先度の差はメッセージ属性にだけ入る。発行がタイムアウトしたときは重複排除期間内に再送する。別イベントを誤って捨てず、再送の重複を抑える設定はどれか。",
+      "options": [
+        "本文ベースの重複排除を使い、荷物 ID をメッセージグループにする。属性が違えば本文が同じでも別のイベントとして扱われる。",
+        "荷物 ID をメッセージグループと重複排除 ID の両方に使う。",
+        "イベント ID をメッセージグループにし、再送時にもそのグループを使う。",
+        "荷物 ID をメッセージグループにし、各イベントに明示的な一意の重複排除 ID を付け、同じイベントの再送ではその ID を再使用する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "重複排除の本文ハッシュにメッセージ属性は含まれない。同じ荷物の別イベントが同一と判定され得る。",
+        "荷物単位の順序は表せるが、同期間中のその荷物への別イベントも同じ重複排除 ID になってしまう。",
+        "同じ荷物の別イベントが異なるグループに散り、荷物内で順序を保てない。グループ ID は重複排除 ID の代わりでもない。",
+        "グループ内順序とグループ間並列性を保ちつつ、本文や属性が似ていてもイベントを区別する。同じイベントの再送だけが、該当の重複排除範囲と期間内で抑えられる。"
       ],
       "en": {
-        "stem": "An application publishes order events to independent billing and shipping workflows. Billing must continue if shipping is unavailable, and shipping messages must be retained. Which architecture meets these requirements?",
+        "stem": "A logistics company publishes parcel events through an SNS FIFO topic to two SQS FIFO queues. Its producer already serializes publication per parcel. Different parcels must be processed concurrently, but order must be preserved for each parcel. Distinct events can have identical bodies, with urgency differences recorded only as message attributes. The publisher retries timeouts within the deduplication interval. Which configuration avoids dropping distinct events while suppressing duplicate delivery from a retry?",
         "options": [
-          "Invoke both workflows synchronously from SNS.",
-          "Publish from SNS to a separate SQS queue for each workflow.",
-          "Use a single SQS queue with both workflows as competing consumers.",
-          "Store events on a shared EBS volume."
+          "Enable content-based deduplication and group by parcel ID. Rely on differing attributes to make equal bodies distinct.",
+          "Use the parcel ID as both the message group ID and the deduplication ID.",
+          "Use the event ID as the message group ID and reuse that group on retry.",
+          "Use the parcel ID as the message group ID, assign each event a unique explicit deduplication ID, and reuse that ID only on a retry of the same event."
         ],
         "rationales": [
-          "Synchronous coupling does not provide the required independent buffering and fault isolation.",
-          "Each subscriber has a dedicated queue and can process events independently.",
-          "Competing consumers do not guarantee delivery of each event to both workflows.",
-          "EBS is block storage, not an event distribution service."
+          "Message attributes are not included in the body hash for deduplication. Distinct events for the same parcel can be treated as duplicates.",
+          "This scopes ordering correctly, but different events for that parcel within the interval still receive the same deduplication ID.",
+          "Distinct events for the same parcel are split across groups, losing per-parcel ordering. A group ID also does not replace a deduplication ID.",
+          "This preserves order in a group and parallel delivery across groups while distinguishing separate events with similar content. The same ID suppresses only retries of the same event within the applicable deduplication scope and interval."
         ]
-      }
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SNS FIFO の重複排除",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-dedup.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SNS FIFO のメッセージグループ",
+          "url": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-grouping.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-03",
+      "stem": "新聞社の画像処理は SQS 標準キューから Lambda を起動する。関数が AWS 側の再試行や一時的スロットルを含めて処理中のレコードを早すぎるタイミングで再取得する頻度が高い。変換不可能な一部レコードを隔離したい。バッチ内の正常レコードを余計に再処理せず、修復が済んだレコードは稼働中システムを圧迫しない速度で戻す。SQS DLQ は設定済みで、入力を直さず戻すと再失敗するレコードは別途修復する。二つ選べ。",
+      "options": [
+        "関数のタイムアウトと最大バッチウィンドウを考慮して、AWS 推奨に従い可視性タイムアウトを設定し、部分バッチ応答で失敗 ID だけを返す。",
+        "可視性タイムアウトを関数タイムアウトより短くし、異常と判断するまでバッチ全体を即時再取得させる。",
+        "障害レコードをログに書いて関数を成功扱いとし、SQS にそのレコードを DLQ へ移すよう任せる。",
+        "障害が起きている間に、再処理の優先度を上げるため DLQ の内容を最大速度で戻す。",
+        "原因を解消してから、再投入可能な DLQ レコードを容量に見合う低いカスタム速度で戻し、エラーとキュー滞留を監視して速度を調整する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "処理・再試行の時間を確保し、混在バッチの正常レコードの再処理を減らせる。SQS による再配信はあり得るため、処理側も冪等にする。",
+        "関数がまだ処理中の段階で再取得が起き得る。Lambda のイベントソースマッピングのタイムアウト条件にも合わない。",
+        "成功扱いにしたレコードは処理済みとして削除され、受信回数超過による SQS DLQ の対象にならない。",
+        "未修復の原因を再発させ、通常の処理枠も圧迫する。要件は修復後の流量制御である。",
+        "カスタム速度で一気に負荷を増やさず確認できる。再処理速度を変える必要があれば実行中のタスクを止め、残りを適切な速度で再開する。ネイティブ redrive はメッセージの修正・フィルタをしないため、同じタスクで選別が必要な場合は事前に隔離・修復し、必要なら別経路で再投入する。"
+      ],
+      "en": {
+        "stem": "A publisher's image pipeline invokes Lambda from an SQS standard queue. In-flight records are too often received again prematurely while Lambda is handling work, including AWS retries or transient throttling. A small set of unprocessable records must be isolated. Minimize unnecessary retries of healthy records in mixed batches, and return recoverable records without overwhelming the running system. An SQS DLQ is already configured; records requiring input repair are corrected separately before being resubmitted. Which TWO actions meet the requirements?",
+        "options": [
+          "Set the visibility timeout according to AWS recommendations for the function timeout and maximum batch window. Return only failed record IDs in a partial batch response.",
+          "Use a visibility timeout shorter than the function timeout to make the full batch immediately available again until failures are identified.",
+          "Log the failed records and return success from the function, relying on SQS to move those records to the DLQ.",
+          "Redrive the entire DLQ at the highest rate during the incident to prioritize replay.",
+          "After remediation, redrive eligible DLQ records at a conservative custom rate that fits available capacity. Monitor errors and queue backlog and adjust the rate."
+        ],
+        "rationales": [
+          "This allows time for processing and retries and reduces healthy-record reprocessing in mixed batches. SQS redelivery remains possible, so keep processing idempotent.",
+          "It allows another receive while the function is still processing, and does not meet the timeout constraints for the Lambda event source mapping.",
+          "A record acknowledged as successful is deleted as processed, so it does not reach the SQS DLQ by exhausting receive attempts.",
+          "This can reproduce the unresolved failures and crowd out normal processing. The requirement is controlled replay after remediation.",
+          "A custom rate controls replay load. To change an active rate, cancel the running task and restart at an appropriate rate for the remaining messages. Native redrive does not edit or filter messages; if the queue requires selective repair, isolate and fix affected records first and resubmit them separately if necessary."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda と SQS のイベントソースマッピング設定",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda と SQS の失敗処理",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SQS DLQ の再処理",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-configure-dead-letter-queue-redrive.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-04",
+      "stem": "医療機器会社には同じリージョンに製品 A、製品 B、監査の三つの AWS アカウントがある。各製品は既存の EventBridge カスタムバスに処理完了イベントを発行する。監査では製品 A の完了イベントだけを監査アカウントのカスタムバスで受け取る。製品 B には送信を許可せず、監査アカウントの既存ルールはバスを使い続ける。中継コンピューティングを追加しない構成はどれか。",
+      "options": [
+        "監査バスから製品 A バスをポーリングする受信ルールを作り、監査バスのポリシーは変更しない。",
+        "監査バスを組織全体に開放し、製品 A と製品 B の両方が送れるようにする。監査ルールで製品 B を無視する。",
+        "製品 A の送信規則は完了イベントを選び、監査バス ARN をターゲットにする。製品 A の送信ロールにその ARN への events:PutEvents を与え、監査バスのリソースポリシーも製品 A の送信元に限定して許可する。",
+        "製品 A の EC2 上にポーリングプロセスを置き、管理者権限で監査アカウントへ転送する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "受信側ルールは自身のバス上のイベントをマッチする。別バスをポーリングして取り込む仕組みではない。",
+        "受信後のフィルターは権限境界ではない。製品 B に監査バスへの送信を許可する時点で条件に反する。",
+        "送信元の認可と受信バスの認可を両方そろえ、バス間転送をマネージド構成で実現する。監査側ルールで account を照合するのは追加の防御で、認可の代用ではない。",
+        "中継コンピューティングと過剰な権限が増える。専用バス間ターゲットで満たせる要件に不要である。"
+      ],
+      "en": {
+        "stem": "A medical device company has Product A, Product B, and Audit AWS accounts in the same Region. Each product publishes completion events to its existing EventBridge custom bus. Audit must receive only Product A completion events on its own custom bus. Product B must not be authorized to send, and existing Audit rules must continue to use the bus. Which configuration does not add relay compute?",
+        "options": [
+          "Configure an inbound rule on the Audit bus to poll Product A's bus, without changing the Audit bus policy.",
+          "Authorize the entire organization on the Audit bus so both Product A and Product B can send, and ignore Product B in the Audit rule.",
+          "Match completion events in a Product A rule and target the Audit bus ARN. Give Product A's sender role events:PutEvents on that ARN, and also limit the Audit bus resource policy to the authorized Product A sender.",
+          "Run a polling process on EC2 in Product A and have it forward events with administrative privileges in the Audit account."
+        ],
+        "rationales": [
+          "Inbound rules match events on their own bus; they do not poll another bus to import events.",
+          "Filtering after receipt is not an authorization boundary. Authorizing Product B on the Audit bus violates the requirement.",
+          "Both sender and receiver authorization are present, and managed bus-to-bus forwarding needs no relay. Checking the account again in the Audit rule adds defense in depth but is not a substitute for authorization.",
+          "It adds relay compute and excessive permissions for a requirement supported by native bus-to-bus targets."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EventBridge のクロスアカウント送受信",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EventBridge クロスアカウントのバスポリシー例",
+          "url": "https://docs.aws.amazon.com/us_en/eventbridge/latest/userguide/eb-event-bus-example-policy-cross-account-custom-bus-source.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-05",
+      "stem": "20 万台のセンサーのイベントを Amazon Kinesis Data Streams に格納する。現在は施設 ID をパーティションキーにしており、一部施設の全機器が集中して書き込みに失敗しやすい。順序の要件は機器内だけで、各機器の発行処理を直列化できる。新しい分析処理で保存期間内の指定時刻付近から再読込したいが、本番コンシューマーのチェックポイントは変更しない。最適な改修はどれか。",
+      "options": [
+        "機器 ID をパーティションキーにし、機器ごとの PutRecord を一つの送信系列で直列化し、直前の成功シーケンス番号を SequenceNumberForOrdering に指定する。独立した分析コンシューマーで保持データを各シャードの AT_TIMESTAMP から読む。",
+        "施設 ID を維持してストリームの容量を増やす。新規コンシューマーは LATEST から開始する。",
+        "レコードごとにランダムなキーを与え、全シャードが共通に使えるシーケンス番号で並べ直してから読み直す。",
+        "Kinesis のキーを変えず、本番コンシューマーのチェックポイントを過去に戻して分析と運用を共用する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "施設単位の偏りを機器キーに分散し、同一クライアント・同一キーの連続 PUT の順序を管理できる。シャード内で指定時刻以降の到着を起点に読み、本番の読み取り位置は変更しない。厳密なイベント時刻で絞る場合は、開始点に余裕を持たせてペイロードの時刻を確認する。",
+        "同一キーの集中は容量増加だけでは分散しない。LATEST は保持中の過去データを指定時刻から読み直す起点ではない。",
+        "ランダム化で負荷は分散するが、同じ機器のレコードが別シャードになる。シーケンス番号はシャード内の位置で、ストリーム全体の順序を表さない。",
+        "機器集中を解消せず、本番の読み取り位置を変えない要件にも反する。"
+      ],
+      "en": {
+        "stem": "An application stores events from 200,000 sensors in Amazon Kinesis Data Streams. It currently uses the facility ID as its partition key, causing concentrated writes and frequent write failures at some facilities. Ordering is required only within each device, and the producer can serialize writes per device. A new analytics process needs to replay retained data from approximately a specified time without modifying production consumer checkpoints. Which change is BEST?",
+        "options": [
+          "Use device ID as the partition key. Serialize PutRecord calls through one producer sequence per device, setting SequenceNumberForOrdering to the sequence number of the previous successful write. Replay retained data with an independent analytics consumer starting at AT_TIMESTAMP for each shard.",
+          "Keep the facility ID, increase stream capacity, and start the new consumer at LATEST.",
+          "Use a random key per record and replay after sorting on a sequence number shared globally across all shards.",
+          "Keep the current key and rewind the production consumer checkpoint to share consumption between analytics and operations."
+        ],
+        "rationales": [
+          "Device keys distribute a formerly concentrated facility key. Serial PUTs can be explicitly ordered for the same client and key. Read each shard from its requested arrival-time position without changing production checkpoints. For exact event-time filtering, allow a buffer at the replay start and check timestamps in the payload.",
+          "Adding capacity alone does not distribute one hot key. LATEST does not replay retained records from an earlier timestamp.",
+          "Randomization can spread load, but it splits a device across shards. Sequence numbers describe positions within a shard, not a stream-wide order.",
+          "It neither solves key concentration nor satisfies the requirement to leave production read positions unchanged."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesis Data Streams の用語と概念",
+          "url": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesis PutRecord API",
+          "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_PutRecord.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesis GetShardIterator API",
+          "url": "https://docs.aws.amazon.com/kinesis/latest/APIReference/API_GetShardIterator.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "02-06",
+      "stem": "宿泊予約サービスは DynamoDB の予約状況を更新し、下流の特典サービスにイベントを送る。二つの処理を順に行うと、更新成功直後の障害でイベントが漏れ、逆順では未確定の予約が下流に届く。管理負荷が小さい仕組みで、コミットした状態に対応するイベントを復旧可能にし、発行の再試行で特典が二重に付かないようにしたい。特典サービスは DynamoDB 内で特典残高を更新する。二つ選べ。",
+      "options": [
+        "予約を更新した後に SNS へ直接発行し、どちらかが失敗したら二操作を初めからやり直す。",
+        "予約更新と一意のイベント ID を持つアウトボックス項目を同じ DynamoDB トランザクションで書く。コミットされたアウトボックスの変更だけを Streams と Lambda で配信し、失敗を再試行・監視する。",
+        "予約更新の前にイベントを発行し、更新に失敗した場合は補償イベントが必ず以後に届くと仮定する。",
+        "特典サービスで、同じイベント ID が存在しないことを条件に処理済み項目を作り、特典残高の更新と同じ DynamoDB トランザクションで確定する。",
+        "アウトボックス項目を複数の送信プロセスが同時に配信し、特典サービスはメッセージが届くたび残高を無条件に更新する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "状態更新と発行が別処理のままなので、障害で発行抜けや重複が生じる。再試行だけでは処理済みか判定できない。",
+        "状態とイベント発行の意図を一緒に確定できる。発行成功とチェックポイント更新の間の障害などでは重複し得るため、これだけで配信を一度に限定しない。 アウトボックスは配信確認まで保持し、ストリームの保持期間を超えた障害に備えて未配信項目を照合・再送できるようにする。",
+        "予約のコミット前に下流が処理を始め得る。補償の確実な発行・順序も、この構成では保証されない。",
+        "一方だけ成功する隙間がない。並行の重複配信でも同じ ID の条件付き作成は一度だけ成功し、残高の二重更新を防ぐ。",
+        "冗長な送信でも受信側の副作用を冪等にしない。重複による残高加算を防げない。"
+      ],
+      "en": {
+        "stem": "A hotel booking service updates booking status in DynamoDB and sends an event to a downstream rewards service. If the update occurs first, a crash immediately after it can lose the event; reversing the calls can expose an uncommitted booking downstream. The design must make the event for a committed update recoverable without operating a substantial new platform, and a publisher retry must not award rewards twice. The rewards service updates balances in DynamoDB. Which TWO actions meet the requirements?",
+        "options": [
+          "Update the booking, then publish directly to SNS. If either step fails, restart both operations.",
+          "Write the booking update and an outbox item with a stable event ID in the same DynamoDB transaction. Publish only committed outbox changes with Streams and Lambda; retry and monitor failures.",
+          "Publish before updating the booking and assume a compensating event always arrives later if the update fails.",
+          "In the rewards service, conditionally create a processed record only if the same event ID is absent, and commit it in the same DynamoDB transaction as the balance change.",
+          "Have several publishing processes send each outbox item, and unconditionally update the balance on every delivery."
+        ],
+        "rationales": [
+          "The update and publish remain separate and can lose or duplicate an event. Retrying alone does not indicate whether the event was already processed.",
+          "The state and intent to publish commit together. A failure between publishing and checkpointing can still duplicate delivery; this alone does not limit delivery to once. Retain outbox items until delivery is confirmed, and provide reconciliation and replay of unpublished items in case an outage exceeds stream retention.",
+          "Downstream can act before the booking commits, and reliable delivery and ordering of compensation are not guaranteed by this design.",
+          "There is no gap where only one write succeeds. Even with concurrent duplicate deliveries, conditional creation for one event ID succeeds once, preventing a second balance update.",
+          "Redundant publishers do not make the consumer's side effect idempotent and cannot prevent repeated balance increments."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 分野1: クラウド向けアーキテクチャ設計",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance: トランザクショナルアウトボックス",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Lambda と DynamoDB Streams",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-ddb.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB でのトランザクション",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transactions.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
