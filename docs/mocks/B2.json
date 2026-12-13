@@ -222,7 +222,7 @@
         "リアルタイム推論は同期応答を提供でき、GPU対応インスタンスを選択できる。データキャプチャで収集する割合とS3出力先を設定する。",
         "事前に実行枠を用意しても、Serverless Inference では GPU とデータキャプチャをサポートしない。",
         "非同期推論の受付IDはその取引の判定結果ではない。別の結果取得が必要となる。",
-        "夜間バッチでは現在の取引に対する同期判定を返せない。"
+        "バッチ変換の出力は後から参照する処理結果であり、各取引に対して同期で推論を返す要件を満たさない。"
       ],
       "en": {
         "stem": "A card issuer's custom model requires a GPU and must synchronously return a fraud decision for each transaction. Traffic is continuous. The company already uses SageMaker Model Monitor. Auditors require SageMaker AI to sample a portion of the inference inputs and outputs and save them to S3. Requests are small, and inference is fast. Which design meets these requirements without adding a separate inference intake system?",
@@ -236,7 +236,7 @@
           "Real-time inference can return synchronous results and run on GPU-backed instances. Configure the capture percentage and S3 output location.",
           "Preprovisioning concurrency does not add GPU or data-capture support to Serverless Inference.",
           "An asynchronous request receipt is not its inference result; separate result retrieval is needed.",
-          "An overnight job cannot synchronously determine the outcome for the current transaction."
+          "Batch Transform writes results for later use and does not return a synchronous prediction for each transaction."
         ]
       },
       "sources": [
@@ -477,47 +477,62 @@
     },
     {
       "id": "B2-04",
-      "task": "1.1",
-      "stem": "複数の AWS アカウントにあるコンテナが、共通の調達API群を Amazon VPC Lattice サービスネットワーク経由で呼び出している。各仮想ネットワークからの到達性は設定済みだが、請求APIを呼べるのは請求処理用の IAM ロールだけにしたい。同じ仮想ネットワーク内でも複数のロールを使う。呼び出し元アプリは AWS 方式でリクエストに署名できる。最も適切な構成はどれか。",
+      "stem": "設計事務所は夜間に大量の短い CPU コンテナで入力を検査し、成功した検査結果ごとに GPU コンテナで計算する。CPU の検査は中断時にやり直せて、見積もり上 Fargate Spot が安い。GPU ジョブには契約上 Spot を使えず、GPU ホストを常時手動で管理しない。既存イメージを保ち、検査が失敗した入力に GPU の費用をかけない構成はどれか。",
       "options": [
-        "請求サービスを AWS_IAM にし、SigV4 で署名した請求ロールを許可する。",
-        "サービスの認証を NONE にし、セキュリティグループで請求チームの VPC に絞る。",
-        "請求 API の認証を `AWS_IAM` とし、請求ワークロードと同じアカウントの全ロールを許可する。",
-        "各 API を `AWS_IAM` とし、ネットワーク共通ポリシーで全サービス利用者を許可する。"
+        "AWS Batch の単一キューに Fargate Spot と GPU 向け EC2 を混ぜ、異なる実行環境をジョブ定義で切り替える。",
+        "検査は Fargate Spot の Batch キュー、計算は EC2 オンデマンドの GPU キューにし、計算を対応する検査の成功に依存させる。",
+        "検査と GPU 計算を別キューに置くが、両方のジョブを独立に実行可能として、完了順の記録で失敗分の費用を事後把握する。",
+        "両方とも Fargate のキューに置き、CPU 検査は Spot、GPU 計算は通常 Fargate のジョブ定義で GPU を要求する。"
       ],
       "correct": [
-        0
+        1
       ],
       "rationales": [
-        "Lattice の AWS_IAM 認証は署名から呼び出し主体を確認できる。サービス単位の認証ポリシーで請求APIを呼べるロールを絞り、接続の許可とAPIの許可を分ける。",
-        "ネットワークやセキュリティグループの絞り込みは接続を制御するが、同一ネットワークにいる IAM ロールを署名で判別しない。",
-        "署名で認証できても、アカウント単位の許可は一つのロールだけの許可より広い。",
-        "共有ロールも請求 API を利用できるため、特定ロールに限定していない。"
+        "Batch の一つのキューに Fargate と EC2 のコンピューティング環境を混在させない。ジョブの種類ごとに互換性のあるキューが必要。",
+        "実行環境を分け、`dependsOn` で失敗した検査の後続を実行しない。Batch が対応するコンピューティング環境の容量を管理する。",
+        "環境は分けられるが、検査が失敗した入力でも GPU が開始し得る。事後記録で処理順は強制されない。",
+        "Fargate の Batch ジョブ定義は GPU 要求に対応しない。通常の Fargate に変えても GPU の要件は満たさない。"
       ],
       "en": {
-        "stem": "Containers in several AWS accounts access shared procurement APIs through an Amazon VPC Lattice service network. Connectivity from each virtual network is already configured. Only the billing workload's IAM role may call the billing API. Multiple roles are used within the same virtual network, and callers can sign requests using the AWS signing method. Which configuration is MOST appropriate?",
+        "stem": "A design firm runs many short CPU containers to validate overnight inputs, then runs a GPU container for each successfully validated input. CPU checks tolerate interruption and are cheaper on Fargate Spot in the company's estimate. GPU jobs cannot use Spot under the contract, and the team does not want to operate GPU hosts continuously. Which design preserves the images and avoids spending GPU time on failed validations?",
         "options": [
-          "Enable AWS_IAM on the billing service and allow the billing role using SigV4.",
-          "Use NONE for service auth and restrict the security group to the billing team's VPC.",
-          "Enable `AWS_IAM` for billing and allow all IAM roles in the billing workload's account.",
-          "Use `AWS_IAM` across APIs and authorize all common service consumers in a shared network policy."
+          "Put Fargate Spot and GPU EC2 compute environments in one AWS Batch queue and select the runtime by job definition.",
+          "Run validation in a Fargate Spot Batch queue and GPU jobs in an EC2 On-Demand queue, with job dependencies on successful validation.",
+          "Separate the validation and GPU queues but submit both jobs without dependencies, recording completion order to identify wasted work afterward.",
+          "Use Fargate queues for both stages, with Spot validation and regular Fargate job definitions requesting GPUs for the calculation."
         ],
         "rationales": [
-          "AWS_IAM auth identifies the caller from the request signature. The service auth policy limits which roles can call the billing API, independently of network reachability.",
-          "Network controls and security groups govern connectivity, not signed IAM identity for callers in the same network.",
-          "Requests are authenticated but account-wide access is broader than the one allowed role.",
-          "Common consumers would still reach billing; this does not isolate the designated role."
+          "Batch does not mix Fargate and EC2 compute environments in one queue. Use queues with compatible environments.",
+          "Separate compatible compute environments and use `dependsOn` to prevent GPU runs after failed validation. Batch manages the compute capacity.",
+          "Compute types are isolated, but a GPU job can still start for invalid input. Recording order afterward does not enforce it.",
+          "Batch job definitions on Fargate do not support GPU requests. Regular Fargate does not satisfy the GPU requirement."
         ]
       },
+      "task": "1.1",
       "sources": [
         {
-          "title": "VPC Lattice 認証ポリシー",
-          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "VPC Lattice 署名付きリクエスト",
-          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html",
+          "title": "AWS Batch job queues on Fargate",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/fargate-job-queues.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Batch job definitions on Fargate",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/fargate-job-definitions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Batch job dependencies",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/job_dependencies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Managed compute environments",
+          "url": "https://docs.aws.amazon.com/batch/latest/userguide/managed_compute_environments.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2821,7 +2836,7 @@
         4
       ],
       "rationales": [
-        "ルーティング制御の状態を専用のヘルスチェックに反映させれば、DNS側の宛先判断を運用上の承認と連携できる。",
+        "ARC のルーティングコントロールを Route 53 のヘルスチェックに結び付けると、運用者による切替判断を DNS の行き先に反映できる。",
         "平常時は主系だけへ送る要件に反する。",
         "自動判定だけでは、当番担当者が計画時点を指定して切り替える目的に合わない。",
         "災害時には事前構成したデータ処理用 API を使用する。DNS キャッシュの有効期間を無効化する仕組みでもない。",
@@ -2837,7 +2852,7 @@
           "Switch via the ARC data plane and use a safety rule to deny both routes being off."
         ],
         "rationales": [
-          "Routing control states drive the dedicated health checks so DNS routing can follow the operator approval workflow.",
+          "Link routing controls to Route 53 health checks to reflect an operator's failover decision in DNS.",
           "Equal weighting violates the requirement to send normal traffic only to the primary.",
           "Health-based switching alone does not let operators schedule the planned route change.",
           "Use a preconfigured data plane during incidents. It does not bypass existing DNS cache TTLs.",
