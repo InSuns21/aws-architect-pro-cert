@@ -2666,6 +2666,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-15",
+      "task": "1.4",
+      "stem": "研究所の複数 VPC は Transit Gateway で接続し、専用の検査 VPC にある AWS Network Firewall で通信を検査する。行きと帰りが異なるアベイラビリティーゾーン（AZ）の検査先に進むことがあり、接続の状態を記憶するルールが片側の通信を落とす。両方向を同じ検査先に通すための変更はどれか。",
+      "options": [
+        "検査VPCでパケットと拒否のログを記録し、行き帰りのTransit Gateway経路は維持する。",
+        "検査VPCのTransit Gateway接続でアプライアンスモードを有効にし、両方向を検査へ経路制御する。",
+        "検査VPCと送信側をピアリングし、帰りのトラフィックをピアリングで直接転送する。",
+        "送信側VPCのTransit Gateway接続だけでアプライアンスモードを有効にし、検査側は変更しない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "ログは原因を確認する助けになるが、経路の非対称は直らない。",
+        "このモードは一つの通信の往復に同じ検査 VPC 接続の AZ を使う。行きと帰りの経路をそろえると、同じ検査先で状態を追跡できる。",
+        "片方向を検査から外しても、両方向が同一の検査点を通る要件を満たせない。",
+        "接続ごとに同じ AZ を利用させる対象は、検査先を載せている VPC の接続。送信側だけでは検査先は固定されない。"
+      ],
+      "en": {
+        "stem": "Research VPCs connect through Transit Gateway and use AWS Network Firewall in a dedicated inspection VPC. Requests and responses sometimes reach inspection endpoints in different Availability Zones (AZs). Rules that track connection state then drop one direction. What change keeps both directions at the same inspection endpoint?",
+        "options": [
+          "Log packets and drops in the inspection VPC while keeping the Transit Gateway routes in both directions unchanged.",
+          "Enable appliance mode on the inspection VPC's Transit Gateway attachment and route both directions through inspection.",
+          "Peer the inspection and source VPCs and use the peering route to forward return traffic directly.",
+          "Enable appliance mode only on the source-side Transit Gateway VPC attachments and leave the inspection attachment unchanged."
+        ],
+        "rationales": [
+          "Logs can help identify the problem but do not correct asymmetric traffic paths.",
+          "Appliance mode keeps the inspection VPC attachment's AZ consistent for the life of a flow. Symmetric route tables let the same endpoint track connection state.",
+          "Bypassing inspection in one direction violates the requirement for bidirectional inspection at the same point.",
+          "The attachment whose AZ must remain consistent is in the inspection VPC. Enabling it only on sources does not pin the inspection endpoint."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall — Transit gateway attachment",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-tgw-multi-az.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Network Firewall — Asymmetric routing",
+          "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-49",
+      "task": "3.4",
+      "stem": "小規模 DB 用 EC2 は gp2 の EBS ボリュームを使用する。データは少ないが継続的な入出力が必要なため、性能だけを目的に大きなボリュームを購入している。性能の目標は gp3 の範囲に収まり、インスタンス側の EBS 帯域も足りる。余分に確保した容量を減らし、必要な性能を維持する方法はどれか。",
+      "options": [
+        "必要容量のgp3へデータを移し、IOPSとスループットを実測に合わせて設定して負荷を試す。",
+        "既存gp2を同容量のままgp3へ変更し、ファイルシステムだけを縮めて不要容量費をなくす。",
+        "同じgp2ボリュームを小型EC2へ付け替え、EC2の変更によって容量料金も減らす。",
+        "大きいgp2を維持して入出力性能を確保し、使わない容量が計測から除かれるようにする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "gp3 は容量と性能を独立に選びやすく、性能だけのための過剰な容量を削減できる。",
+        "ファイルシステムを縮めてもEBSの確保容量は減らない。既存ボリューム自体のサイズを縮小できないので、必要容量に移すには新しいボリュームを使う。",
+        "EC2 のタイプを変えても EBS の確保済み容量は変わらない。",
+        "gp2 は確保した容量が料金に影響し、未使用領域が自動で費用から差し引かれない。"
+      ],
+      "en": {
+        "stem": "A small database on EC2 uses a gp2 EBS volume. The dataset is small but sustained I/O is important, so the team buys excess space purely for performance. The target is within gp3 limits and the instance has sufficient EBS bandwidth. Which approach reduces the amount of provisioned storage while preserving the required performance?",
+        "options": [
+          "Move data to a gp3 volume sized for the data, configure measured IOPS and throughput, and load-test it.",
+          "Convert the existing gp2 volume to gp3 without changing its size and shrink only the file system to remove unused capacity charges.",
+          "Attach the same gp2 volume to a smaller EC2 instance and use the compute change to reduce storage capacity charges.",
+          "Keep the oversized gp2 volume for performance and arrange for unused space to be excluded from billing."
+        ],
+        "rationales": [
+          "gp3 decouples performance from size, so storage need not be overprovisioned solely for I/O performance.",
+          "Shrinking the file system does not reduce provisioned EBS capacity. An existing volume cannot be shrunk in place; use a new volume to reduce the provisioned size.",
+          "Changing EC2 instance type does not change the provisioned EBS volume size.",
+          "Provisioned gp2 capacity contributes to cost even when filesystem space is unused."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS — General purpose SSD volumes",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Migrate gp2 to gp3",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/ebs-migrate-gp2-gp3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-33",
+      "task": "2.4",
+      "stem": "物流会社は監査で、AWS が担当する基盤の統制に関する第三者報告書と、自社アカウントで実際に適用した構成ルールの継続的な証拠の双方を求められた。報告書と自社証拠を取り違えずに集める対応を二つ選べ。",
+      "options": [
+        "CloudTrailの自社アカウントのAPIログから、AWS基盤の第三者監査への適合を証明する。",
+        "AWS Artifactの報告書を、自社リソースの構成ルールを評価した証拠にも使う。",
+        "対象のAWSサービスについて、AWS Artifactから第三者の監査報告書を取得する。",
+        "請求明細の利用サービス一覧を、自社リソースの構成ルールの継続評価の証拠にする。",
+        "自社のConfigルールの評価結果を、Audit Managerで該当する統制の証拠に集める。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "アカウントの操作ログは自社の証拠であり、AWS 基盤の第三者認証とは目的が異なる。",
+        "AWS 側の統制を示しても、自社が設定したリソースと運用が適切だった証拠にはならない。",
+        "Artifact は AWS 基盤・サービスの統制に関する SOC や ISO などの資料を入手する手段である。",
+        "請求は利用費用を示すもので、リソースの設定やルール評価の結果を示さない。",
+        "自社の構成状態に関する証拠を継続して収集し、基盤に関する第三者の報告書と分けて提示できる。"
+      ],
+      "en": {
+        "stem": "A logistics company needs both independent reports on controls AWS operates and ongoing evidence for configuration controls actually applied in its accounts. Which TWO steps gather the evidence without confusing the provider's and customer's responsibilities?",
+        "options": [
+          "Use the company's CloudTrail API logs to prove third-party compliance of the underlying AWS infrastructure.",
+          "Use AWS Artifact reports as evidence that the company's resource configuration rules were evaluated.",
+          "Download the third-party audit reports for the relevant AWS services from AWS Artifact.",
+          "Use a billing list of consumed services as evidence of ongoing evaluation of the company's resource configurations.",
+          "Collect results from the company's Config rules as control evidence with Audit Manager."
+        ],
+        "rationales": [
+          "Account API logs are customer evidence rather than independent assessment of AWS infrastructure.",
+          "Provider controls do not prove that the company's resources and operations met its requirements.",
+          "Artifact provides reports such as SOC and ISO evidence for AWS infrastructure and services.",
+          "Billing shows spend, not actual configuration and rule evaluations.",
+          "This collects evidence of customer configurations continuously and keeps it distinct from provider reports."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Artifact — Overview",
+          "url": "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Audit Manager — Evidence sources",
+          "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/setup-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-62",
+      "task": "5.1",
+      "stem": "CloudFormationで作った一部のS3バケットについて、テンプレートはバージョニングを明示的に有効化する。緊急時の直接操作でバージョニングが停止したバケットを継続的に把握し、次のスタック変更前に、実環境がテンプレートの宣言と異なるかも確認したい。対象の型とプロパティはドリフト検出に対応済みで、承認なしの自動修復は行わない。必要な二つの方法はどれか。",
+      "options": [
+        "AWS Configで対象バケットの実設定を記録し、バージョニングが停止したバケットをルールで検出する。",
+        "変更前にスタックのドリフトを検出し、明示したテンプレートの値と実際のバージョニング状態を比較する。",
+        "スタックが`UPDATE_COMPLETE`かを確認し、コンソールからの変更もその状態から判定する。",
+        "CloudFormation Hookを作り、作成イベントを評価するだけで、運用中の設定の違いを監視する。",
+        "テンプレートをGitで管理し、ヘッドのコミットに変更がなければ実リソースは同じと判断する。"
+      ],
+      "correct": [
+        0,
+        1
+      ],
+      "rationales": [
+        "AWS Configは実環境にあるリソースを記録し、指定したルールで現時点の準拠を判定する。作成方法に依存しない。",
+        "ドリフト検出はサポート対象でテンプレートに明示したプロパティを実設定と比較する。検出自体は値を変更しない。",
+        "このスタック状態はCloudFormationによる更新操作の結果を示し、後で直接行った設定変更の有無は示さない。",
+        "作成時に動くフックは既存リソースの直接操作を監視しない。",
+        "版管理が表すのは設定の宣言であり、実環境が一致することを証明しない。"
+      ],
+      "en": {
+        "stem": "CloudFormation explicitly enables versioning in the templates for some S3 buckets. The operations team wants ongoing detection of buckets where manual emergency actions suspend versioning, and also wants to check whether live settings differ from what the template declares before the next stack change. The resource type and property support drift detection. Do not remediate automatically without approval. Which TWO actions are appropriate?",
+        "options": [
+          "Record live bucket settings in AWS Config and use a rule to detect buckets where versioning has been suspended.",
+          "Detect stack drift before changes and compare the explicit template value with the live versioning state.",
+          "Check for `UPDATE_COMPLETE` and infer which settings were edited through the S3 console from that status.",
+          "Create a CloudFormation Hook for creation events and use it alone to monitor live settings for changes.",
+          "Version the template in Git and infer the live configuration has not changed whenever the head commit is unchanged."
+        ],
+        "rationales": [
+          "AWS Config records live resources and evaluates their settings against configured rules regardless of provisioning path.",
+          "Drift detection compares actual settings with explicitly set template properties for supported resources. Detecting drift does not change the value.",
+          "This stack state describes a CloudFormation update operation. It does not report later direct edits.",
+          "A hook running at creation does not monitor direct edits to existing resources.",
+          "Version control records the declared configuration, not whether live resources still match it."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFormation のドリフト検出",
+          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config の S3 バージョニングルール",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-versioning-enabled.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-05",
+      "task": "1.2",
+      "stem": "気象解析会社は、自社で学習した画像判定モデルを使用する。利用者が数百 MB の観測画像を1枚ずつ送信し、結果が得られ次第、通知を受ける。モデルの実行には12分かかり、要求のない日がある。要求を受け付けた直後に受付番号を返し、夜間にまとめて処理する運用や、自前の待ち行列の管理は避けたい。どの方式が要件を最もよく満たすか。",
+      "options": [
+        "SageMakerのリアルタイム推論に画像を要求本体で送り、クライアントが同期で応答を待つ。",
+        "SageMakerのサーバーレス推論に画像を要求本体で送り、処理完了時にクライアントへ応答を返す。",
+        "S3に置いた画像を夜間のBatch Transformでまとめて処理し、処理が終わってから通知する。",
+        "S3の画像を非同期推論に渡し、受付ID・SNS通知・S3出力と、待ちがないときのゼロ台設定を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "通常のリアルタイム応答は長時間・大容量の要件に合わず、即時に受付番号を返す構成にもならない。",
+        "アイドル費用の条件には合うが、サーバーレス推論はこの入力サイズと実行時間を扱えない。",
+        "事前にそろったデータの一括処理には向くが、夜間まで待たずに要求ごとの処理を始める条件に反する。",
+        "非同期推論は入力の S3 参照を受け付け、処理を待ち行列に入れた後で識別子を返す。大きな入力・長時間処理・通知・ゼロ台への縮小を満たす。"
+      ],
+      "en": {
+        "stem": "A weather analytics company uses its own trained image classification model. Users submit individual observation images hundreds of MB in size and receive a notification when each result is ready. Model execution takes 12 minutes, and some days have no requests. The company needs to return a tracking ID immediately, avoid waiting for nightly batches, and avoid managing its own request queue. Which approach best meets the requirements?",
+        "options": [
+          "Send the image in a SageMaker real-time inference request and make the client wait synchronously for the response.",
+          "Send the image in a SageMaker Serverless Inference request and return the response only when inference completes.",
+          "Use a nightly Batch Transform job for images staged in S3 and notify users when that job finishes.",
+          "Pass the S3 image to asynchronous inference and use its request ID, SNS completion notification, S3 output, and scale-to-zero configuration."
+        ],
+        "rationales": [
+          "Regular real-time responses do not suit this duration or input size, and the client would not receive an immediate tracking ID.",
+          "This addresses idle costs, but Serverless Inference cannot handle the stated input size and processing time.",
+          "Batch Transform suits an offline dataset, but the proposed nightly schedule violates per-request processing without waiting.",
+          "Asynchronous Inference queues the S3 input and returns an identifier immediately. It accommodates large inputs and long processing, supports notifications, and can scale to zero."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI — Inference options",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI — Asynchronous inference",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
