@@ -1,0 +1,423 @@
+{
+  "id": "S07",
+  "status": "complete",
+  "overview": "AWS Site-to-Site VPN は、拠点とAWSの間のIP通信を暗号化トンネルで運ぶ。AWS側の接続先、二つのトンネル、ルーティング、外側と内側のIP、鍵交換の方式を分けて設計する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "拠点とAWSの間に何を設定するか",
+      "body": "AWSはAWS側のトンネル終端を管理する。利用者は拠点側の装置またはソフトウェア、両トンネル、通す経路・許可、予備回線を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "役割"
+            ],
+            [
+              "Customer Gateway（CGW）",
+              "AWSに登録する、拠点側の接続先情報。実際にIPsecを終端する拠点ルーター等（customer gateway device）とは別。"
+            ],
+            [
+              "Virtual Private Gateway（VGW）",
+              "一つのVPCに接続するAWS側のVPN終端。複数VPCや拠点を共用するならTransit Gateway（TGW）等を比較する。"
+            ],
+            [
+              "IKEとIPsec",
+              "IKEは相手の認証と鍵・方式の交渉。IPsecは交渉後、実際のデータを暗号化して運ぶ。"
+            ],
+            [
+              "トンネルの外側・内側",
+              "外側のIPは終端同士をつなぐ。内側はトンネルを通る業務通信や経路交換で使うアドレス。"
+            ],
+            [
+              "BGPと静的経路",
+              "BGPは相手と経路を自動交換する。静的経路はアドレス範囲を明示して設定する。どちらもトンネルの暗号化とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "両トンネルを使えるように",
+          "text": "1つのVPN接続にはAWS側の2トンネルがある。両方を拠点側にも設定し、一方の保守や障害でも別のトンネルで到達できるようにする。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "用途で接続形態を分ける",
+      "body": "少ない拠点を一つのVPCにつなぐ場合と、支店やVPCを集約する場合では、必要な終端・帯域・経路制御が異なる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補の比較",
+          "rows": [
+            [
+              "構成",
+              "選ぶ条件",
+              "運用・費用"
+            ],
+            [
+              "VGW終端",
+              "一つのVPCへ標準VPN。BGPまたは静的経路を選ぶ。",
+              "構成が単純。Large帯域やTGWの等コスト分散を前提にしない。"
+            ],
+            [
+              "TGW終端・Cloud WAN",
+              "複数のVPCや拠点の経路を集約。条件を満たすLarge帯域を検討。",
+              "VPNと中継側が別の料金や経路ルールを持つ。AWS側の各経路表と復路も設計。"
+            ],
+            [
+              "Site-to-Site VPN Concentrator",
+              "低帯域の多数拠点をTGWに集約。BGPを使用し、拠点当たりの上限を踏まえる。",
+              "通常の高帯域VPNやLargeの置き換えではない。拠点ごとの要件・料金を比較。"
+            ],
+            [
+              "AWS Direct Connect",
+              "定常的な大容量を私設回線で運ぶ。必要に応じてDX上のPrivate IP VPNで暗号化。",
+              "回線と各サービスの費用。DX上のVPNは、元になる同じ回線の障害からは分離されない。"
+            ],
+            [
+              "AWS Client VPN",
+              "遠隔勤務者など個別端末をAWSへ接続する。",
+              "拠点ルーター同士の接続ではない。端末の認証と利用者の許可を設計。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "低遅延が課題なら加速型を比較",
+          "text": "Accelerated VPNは対応するTGW接続でAWS Global Acceleratorを使って近い入口へ運ぶ。DXのpublic VIFとは併用できない。帯域や二重化の代替とは考えない。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える制約：帯域、ルート、IPv6",
+      "body": "トンネルが2本あれば帯域が合計されるとは限らない。対応する接続先、ルーティング方式、機器の能力を確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "仕様の暗記表",
+          "rows": [
+            [
+              "対象",
+              "具体的な制約"
+            ],
+            [
+              "標準帯域とLarge",
+              "標準は1トンネル最大1.25 Gbps、Largeは最大5 Gbps。Largeは対応地域のTGW/Cloud WAN向けでVGW非対応。両トンネルで同じ帯域構成を使う。"
+            ],
+            [
+              "既存の帯域変更",
+              "2026年5月から対応する既存接続で標準とLargeを変更できる。変更時の中断や切替を作業計画に含める。"
+            ],
+            [
+              "TGWでECMP",
+              "等コストの複数経路へフローを分ける方式。同じ費用の動的経路とTGWのVPN ECMP設定が必要。単一フローの速度保証・静的経路での分散・VGWでの分散とは異なる。"
+            ],
+            [
+              "多数の低帯域拠点",
+              "VPN ConcentratorはBGPのみ、各拠点最大100 Mbps。標準VPNやLargeの上限と混同しない。"
+            ],
+            [
+              "IPv6",
+              "TGW/Cloud WANの対応オプションで、外側IPv6とトンネル内IPv6を区別する。VGWはIPv6を扱わない。内側IPv4とIPv6の両方が必要なら接続を分ける。"
+            ],
+            [
+              "トンネル外側を私設IPv4にする",
+              "Direct Connect上のPrivate IP VPN。TGWと社内装置に私設IPを割り当てる。公開インターネット経由VPNの外側IPとは別。"
+            ],
+            [
+              "VPN装置がNATの内側",
+              "NAT-T（NATを通過させる仕組み）の構成では外側の公開IPを用い、IKE用UDP 500やNAT-T用UDP 4500を許可する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "帯域は上限",
+          "text": "暗号化する装置、パケットの大きさ、経路品質、アプリの通信の偏りで実効速度は変わる。"
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "現行の暗号設定と2027年の予定",
+      "body": "交渉の既定値が変わる予定と、既に選べる暗号機能を混同しない。両側の装置が同じ方式を選べる必要がある。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "執筆時点と変更後",
+          "rows": [
+            [
+              "時点・機能",
+              "判断"
+            ],
+            [
+              "2026年12月13日時点",
+              "新規作成で暗号候補を指定しない場合、利用可能な候補が既定で有効。必要なものに絞る設定を明示できる。"
+            ],
+            [
+              "2027年3月1日開始予定の新規接続",
+              "明示しない場合の推奨既定値がIKEv2、AES256-GCM-16、SHA2-384、Diffie-Hellmanグループ20に変わるとAWSが告知。既存接続は自動で変わらず、互換性のため他の対応方式を新規作成時に明示指定できる。"
+            ],
+            [
+              "耐量子鍵交換",
+              "IKEv2の対応するトンネルで、既存の鍵交換とML-KEMを組み合わせる選択肢。ML-KEMは量子計算機を想定した鍵交換用の方式。2027年の推奨値変更そのものではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "既存設定を変えるとき",
+          "text": "自動的な変更はない。運用者が明示的に変更すると対象トンネルの再接続が発生し得るため、他方が使えることを確かめて順番に対応する。"
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "切替の失敗を経路とトンネルに分ける",
+      "body": "トンネルが起動していても、戻りの経路があるとは限らない。監視では暗号・BGP・実通信をそれぞれ観測する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "症状と確認点",
+          "rows": [
+            [
+              "症状",
+              "最初の確認"
+            ],
+            [
+              "トンネルが上がらない",
+              "終端のIP、通信許可、事前共有鍵や証明書、IKEとIPsecの交渉候補が合うか。"
+            ],
+            [
+              "片側だけ到達する",
+              "宛先の範囲がBGPで届き、VPC側の表や復路にも載るか。往路と復路が別トンネルになる場合に社内装置が許容するか。"
+            ],
+            [
+              "保守後に長時間停止",
+              "両トンネルを使用可能にしたか。DPD（相手が応答するかの確認）、BGP切替、拠点側の予備装置と実通信を確認。"
+            ],
+            [
+              "小さな要求だけ通る",
+              "トンネルが追加するヘッダーの分、通せる最大パケット長が小さくなる。MTU（最大の転送単位）やTCPが送る区切りの大きさを確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：初期の接続、DX退避、高帯域",
+      "body": "AWS側で2トンネルがあっても、同じ社内ルーターや回線を共用すれば、その障害は防げない。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "基幹系DXの予備としてインターネットVPN",
+          "ordered": true,
+          "items": [
+            "DXと異なる社内回線を用意し、VPNの2トンネルをTransit Gatewayにつなぐ。",
+            "通常時はDX、障害時はVPNへ移ることをBGPやTGWの経路表で検証。同じ回線上のPrivate IP VPNとは区別する。",
+            "帯域を落としても優先業務が通るか、社内ルーター停止時にも予備経路が実際に残るか試す。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "移行データの一時的な帯域を確保",
+          "ordered": true,
+          "items": [
+            "サポート条件を満たすTGW/Cloud WANのLarge帯域と拠点装置の能力を確認。必要なら対応する動的経路で複数の通信に分散する。",
+            "検証では転送レートだけでなく、片トンネル障害時の容量、パケットサイズ、実際の経路を測る。帯域の上限が不足する定常利用ならDirect Connectも比較する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "二つの終端、二種類のアドレス、暗号設定の時点を区別して答える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "1接続で2トンネルなので社内回線も冗長になる",
+              "AWS側トンネルの冗長性。社内回線・機器は別設計。"
+            ],
+            [
+              "VGWでLarge＋ECMPを使って帯域を増やす",
+              "Largeは対応地域のTGW/Cloud WAN、VGWでVPN ECMPを使わない。"
+            ],
+            [
+              "外側をIPv6にすれば必ず内側もIPv6にできる",
+              "外側と内側のIP版は別の対応条件。設計に合う組合せを公式表で確認。"
+            ],
+            [
+              "2027年3月1日に既存接続の暗号が一斉に置換される",
+              "告知は新規作成時の指定なしの既定値。既存設定はそのまま。"
+            ],
+            [
+              "VPNが起動していれば全サブネットに届く",
+              "経路の広告・両方向の表・通信許可を別に検証する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "VPNはIKEによる交渉とIPsecによる暗号化。AWS側2トンネル、社内側の装置と回線は利用者が設計。",
+    "トンネル外側の終端IPと、内側の業務通信・経路を区別する。"
+  ],
+  "memorization": [
+    "標準帯域とLarge：標準は1トンネル最大1.25 Gbps、Largeは最大5 Gbps。Largeは対応地域のTGW/Cloud WAN向けでVGW非対応。両トンネルで同じ帯域構成を使う。",
+    "既存の帯域変更：2026年5月から対応する既存接続で標準とLargeを変更できる。変更時の中断や切替を作業計画に含める。",
+    "TGWでECMP：等コストの複数経路へフローを分ける方式。同じ費用の動的経路とTGWのVPN ECMP設定が必要。単一フローの速度保証・静的経路での分散・VGWでの分散とは異なる。",
+    "多数の低帯域拠点：VPN ConcentratorはBGPのみ、各拠点最大100 Mbps。標準VPNやLargeの上限と混同しない。",
+    "IPv6：TGW/Cloud WANの対応オプションで、外側IPv6とトンネル内IPv6を区別する。VGWはIPv6を扱わない。内側IPv4とIPv6の両方が必要なら接続を分ける。",
+    "トンネル外側を私設IPv4にする：Direct Connect上のPrivate IP VPN。TGWと社内装置に私設IPを割り当てる。公開インターネット経由VPNの外側IPとは別。",
+    "VPN装置がNATの内側：NAT-T（NATを通過させる仕組み）の構成では外側の公開IPを用い、IKE用UDP 500やNAT-T用UDP 4500を許可する。"
+  ],
+  "comparisons": [
+    "VGW終端：一つのVPCへ標準VPN。BGPまたは静的経路を選ぶ。：構成が単純。Large帯域やTGWの等コスト分散を前提にしない。",
+    "TGW終端・Cloud WAN：複数のVPCや拠点の経路を集約。条件を満たすLarge帯域を検討。：VPNと中継側が別の料金や経路ルールを持つ。AWS側の各経路表と復路も設計。",
+    "Site-to-Site VPN Concentrator：低帯域の多数拠点をTGWに集約。BGPを使用し、拠点当たりの上限を踏まえる。：通常の高帯域VPNやLargeの置き換えではない。拠点ごとの要件・料金を比較。",
+    "AWS Direct Connect：定常的な大容量を私設回線で運ぶ。必要に応じてDX上のPrivate IP VPNで暗号化。：回線と各サービスの費用。DX上のVPNは、元になる同じ回線の障害からは分離されない。",
+    "AWS Client VPN：遠隔勤務者など個別端末をAWSへ接続する。：拠点ルーター同士の接続ではない。端末の認証と利用者の許可を設計。"
+  ],
+  "cases": [
+    "DXの予備は独立したインターネット回線の2トンネル。経路切替と容量を検証。",
+    "高帯域移行は対応するTGW/Cloud WANのLargeと拠点装置・実効速度を確認。"
+  ],
+  "pitfalls": [
+    "1接続で2トンネルなので社内回線も冗長になる：AWS側トンネルの冗長性。社内回線・機器は別設計。",
+    "VGWでLarge＋ECMPを使って帯域を増やす：Largeは対応地域のTGW/Cloud WAN、VGWでVPN ECMPを使わない。",
+    "外側をIPv6にすれば必ず内側もIPv6にできる：外側と内側のIP版は別の対応条件。設計に合う組合せを公式表で確認。",
+    "2027年3月1日に既存接続の暗号が一斉に置換される：告知は新規作成時の指定なしの既定値。既存設定はそのまま。",
+    "VPNが起動していれば全サブネットに届く：経路の広告・両方向の表・通信許可を別に検証する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S07/dual-tunnels.svg",
+      "alt": "社内のVPN装置からインターネット経由で二本のIPsecトンネルを張り、AWS Transit Gatewayで終端してVPCへ送る。社内の回線障害は二本で独立ではない。",
+      "caption": "1接続の2トンネルはAWS側の冗長性。社内に独立回線や予備装置を設ける設計は別。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Site-to-Site VPNの概要",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Site-to-Site VPNの構成",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/how_it_works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "トンネルとLarge",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "トンネル設定、NAT・耐量子鍵交換",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/tunnel-configure.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "既存接続の帯域変更",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/05/aws-site-to-site-vpn-modify-bandwidth/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VIF上のPrivate IP VPN",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/private-ip-dx.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IPv4/IPv6の組合せ",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/ipv4-ipv6.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ルート優先度",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-route-priority.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "静的・動的経路",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-static-dynamic.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPN Concentrator",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-concentrator.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "加速型VPN",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/accelerated-vpn.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クォータ・帯域",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CGW装置の要件",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/CGRequirements.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CGWの設定とNAT-T",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "トンネル保守時の切替",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/routing-vpn-tunnel-updates.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "2027年3月の暗号既定値変更の告知",
+      "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/new-site-to-site-vpn-connections-will-default-to-recommended-cryptography/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "耐量子鍵交換と保護",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS VPNの料金",
+      "url": "https://aws.amazon.com/vpn/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Client VPNとは",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
