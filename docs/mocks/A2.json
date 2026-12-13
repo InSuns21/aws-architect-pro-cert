@@ -370,6 +370,162 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-72",
+      "task": "5.4",
+      "stem": "店舗の会計 API は依存先の一時的な制限でタイムアウトする。すべての呼び出し元が同じ間隔で再送するため、復旧直後に依存先が再び過負荷になる。失敗応答の前に決済が記録済みの場合もあり、重複引き落としは禁止。適切な対応を二つ選べ。",
+      "options": [
+        "同じ決済の再送には同じ識別子を付け、依存先で処理済みの結果を再利用する。",
+        "入口と依存先への呼び出しの両方で、同じ固定間隔の再試行を成功まで続ける。",
+        "再送ごとに異なる決済識別子を作り、試行ごとに別の取引として記録する。",
+        "タイムアウト後は同じ決済を直ちに並行送信し、先に返った結果だけを採用する。",
+        "一時的な失敗だけを再試行し、上限を設け、待ち時間を徐々に延ばしてばらつかせる。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "応答を失った後も同じ更新として扱い、二重引き落としを防げる。",
+        "同期した要求が集中し続け、段階ごとの再試行で負荷も掛け算になる。",
+        "元の決済が成功していた場合に、新規の決済として処理される可能性がある。",
+        "依存先の負荷と重複決済の危険を増やす。",
+        "同時に殺到する再送をずらし、上限で障害が長引いた場合の追加負荷を止める。"
+      ],
+      "en": {
+        "stem": "A store's checkout API times out when a dependency is temporarily throttled. All callers retry at the same interval, overloading the service again during recovery. A payment may have committed before the failed response, so duplicate charges are prohibited. Which TWO changes fit?",
+        "options": [
+          "Reuse one identifier for retries of the same payment and return its stored result from the dependency.",
+          "Retry both at the entry point and at the dependency at the same fixed interval until the request succeeds.",
+          "Generate a different payment identifier on every retry and record each attempt as a separate transaction.",
+          "After a timeout, send the payment again immediately in parallel and accept only the first response.",
+          "Retry transient failures only, with limits and gradually increasing, randomized delays."
+        ],
+        "rationales": [
+          "Retries remain the same logical mutation even after a lost response, preventing duplicate charges.",
+          "Synchronized attempts maintain the retry wave, and retrying in every layer multiplies load.",
+          "The service could treat a retried, already committed payment as a new charge.",
+          "This increases dependency load and duplicate-charge risk.",
+          "Randomized delays de-correlate callers, and the cap bounds added load during extended failure."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Control and limit retries",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05-bp03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Retry with backoff",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-09",
+      "task": "1.3",
+      "stem": "決済会社はデータセンターと AWS を二本の専用回線（Direct Connect）で接続した。メンテナンス中に一方の接続設備が止まると、同じ接続拠点にあるもう一方も使えなかった。今後は拠点ひとつと別拠点の装置ひとつの同時停止でも専用回線を保ちたい。AWS が示す最大の回線冗長性を得る構成はどれか。",
+      "options": [
+        "現拠点の異なる装置へ接続を増やし、拠点全体の停止時はインターネット経由のVPNへ切り替える。",
+        "現拠点の接続の一方に仮想インターフェイスを二つ設け、異なる論理経路で広告する。",
+        "別々の二拠点に接続を一本ずつ設け、各拠点で別の装置と構内回線を使う。",
+        "別々の二拠点に接続を二本ずつ設け、各拠点で異なる装置に分ける。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "通信の代替経路にはなるが、拠点障害に対して専用回線を保つ条件とは異なる。",
+        "論理インターフェイスを増やしても物理接続と拠点の障害は共通する。",
+        "拠点単独の障害には備えられるが、残る拠点の装置も故障すると専用回線を失う。",
+        "接続拠点と装置の両方を分ける。一拠点を失っても、残る拠点で一装置の故障から回復する経路が残る。"
+      ],
+      "en": {
+        "stem": "A payments company connects its data center to AWS through two dedicated Direct Connect links. Maintenance at one connection facility made both links unavailable because they share the same location. The company must retain dedicated connectivity even when an entire location and one device at another location fail simultaneously. Which design provides AWS's maximum connection resiliency?",
+        "options": [
+          "Add connections to different devices at the current location and fail over to an internet VPN if that entire location fails.",
+          "Set up two virtual interfaces on one connection at the current location and advertise routes over distinct logical paths.",
+          "Use one connection at each of two locations, with separate devices and local circuits at the two locations.",
+          "Use two connections at each of two locations and distribute the connections over different devices at each location."
+        ],
+        "rationales": [
+          "The VPN may preserve connectivity, but does not preserve a dedicated link when the location fails.",
+          "Logical interfaces do not remove the shared physical and location failure domains.",
+          "This withstands a location outage but loses dedicated connectivity if the remaining location's device also fails.",
+          "This separates location and device failure domains. After one location fails, a device failure at the surviving location still leaves a path."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Direct Connect — Resiliency Toolkit",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Direct Connect — Maximum resiliency setup",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/max-resiliency-set-up.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-70",
+      "task": "5.3",
+      "stem": "出版社の注文 API は予算上、月単位の信頼性目標を許容する。運用者は単発の失敗に毎回対応するより、成功率の悪化でその月に許容できる失敗分が急速に尽きそうなときに警報を受けたい。どの方式が適切か。",
+      "options": [
+        "Application Signalsで注文成功率のSLOを設定し、失敗の許容分を使う速さを監視する。",
+        "CloudWatchでCPU使用率から成功率を推定し、月の平均値が閾値を下回ったら通知する。",
+        "注文失敗のメトリクスを作り、各観測区間で失敗が一件でもあれば通知する。",
+        "月末に注文成功率を集計し、月単位の信頼性目標に未達なら翌月に通知する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "成功率から目標と許容失敗分を定義し、期間内に使い切る速度を監視する。単発の失敗が直ちに通知になる必要はない。",
+        "CPU 指標だけでは業務 API が成功したか分からない。",
+        "単発通知を避け、月の失敗許容量に対して早期警報を出す目的に合わない。",
+        "振り返りはできるが、当月の許容分が急速に減っている間に対策できない。"
+      ],
+      "en": {
+        "stem": "A publisher's order API has a monthly reliability objective. Operators do not want to page on each individual failure; they want an alert when degradation is rapidly consuming the month's allowed failures. Which design fits?",
+        "options": [
+          "Set an order-success SLO in Application Signals and monitor how quickly its error budget is consumed.",
+          "Estimate success from CPU utilization in CloudWatch and notify when its monthly average falls below a threshold.",
+          "Publish an order-failure metric and notify on any observation interval containing at least one failed order.",
+          "Aggregate order success at month end and notify the following month if the monthly reliability goal was missed."
+        ],
+        "rationales": [
+          "A request-success objective defines an error budget, and a burn-rate alarm measures how quickly it is being consumed rather than paging on every failure.",
+          "CPU utilization alone does not measure a successful business request.",
+          "This violates the requirement to avoid paging for every isolated error and ignores monthly allowance.",
+          "This permits retrospective reporting but not an actionable early warning."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch — Service level objectives",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
