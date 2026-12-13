@@ -3767,6 +3767,95 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-41",
+      "task": "3.1",
+      "stem": "検索用インデックス作成のEC2 Auto Scalingグループは、処理を途中から再開できる。割り込みが多い時間帯もあるが、通常は高い稼働率があり、試算ではSpot主体の運用を維持したい。複数のインスタンスタイプとAZを使え、アプリは置き換わる個体を待つ間も他の個体で処理できる。利用可能な場合は、中断の直前まで待たず、リスクの高い個体の代替の準備を早める。どの構成を選ぶか。",
+      "options": [
+        "複数のSpot容量プールと容量を考慮する配分を利用し、Auto ScalingでCapacity Rebalancingを有効にする。",
+        "複数のSpot容量プールを使うが、価格だけを基準に選び、実際に割り込まれてから代替を準備する。",
+        "Spotを一つのインスタンスタイプ、一つのAZに限定する。中断通知に先立つ推奨が必ず来ることを前提にする。",
+        "すべてをオンデマンドへ変更し、Spotの中断リスクのある個体は使用しない。"
+      ],
+      "rationales": [
+        "容量取得先を分散し、容量を基準に選ぶ戦略で中断の可能性を抑える。Capacity Rebalancingでは推奨信号を利用して早めに代替を起動できる場合がある。",
+        "割り込み後に置き換えるだけでは、利用できる場合に代替準備を先行させる運用にならない。",
+        "供給元を狭めるうえ、リバランス推奨が割り込み通知より先に届くことは保証されない。",
+        "中断の回避にはなるが、試算で維持したいSpot主体の費用モデルを放棄する。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "EC2 Auto Scaling workers build search indexes and can resume interrupted work. Interruptions are frequent in some periods, but utilization is normally high and cost estimates favor remaining primarily on Spot. Several instance types and Availability Zones are supported, and other workers can continue while replacements come online. When possible, begin replacing an at-risk worker rather than waiting for the actual interruption. Which configuration is appropriate?",
+        "options": [
+          "Use multiple Spot capacity pools and a capacity-aware allocation strategy. Enable Auto Scaling Capacity Rebalancing.",
+          "Use multiple Spot capacity pools but pick only by price. Start replacement after actual interruption.",
+          "Limit Spot to one instance type and Availability Zone. Assume a recommendation always precedes the interruption notice.",
+          "Move entirely to On-Demand and eliminate Spot workers at risk of interruption."
+        ],
+        "rationales": [
+          "Diversify capacity pools and consider available capacity to reduce interruption exposure. Capacity Rebalancing can use recommendations to launch replacements early when possible.",
+          "Replacing only after interruption forfeits the opportunity to prepare earlier.",
+          "This narrows available capacity, and a rebalance recommendation is not guaranteed to precede an interruption notice.",
+          "It avoids Spot interruptions but gives up the Spot-heavy cost model favored by the estimate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Auto ScalingのCapacity Rebalancingと容量の分散",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2のリバランス推奨と中断通知",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-72",
+      "task": "5.3",
+      "stem": "観光予約サービスでは毎週末に予約件数が増える。CloudWatchで予約件数から異常を検出したいが、通常の週末増加を異常扱いせず、かつ計画済みの負荷試験を正常パターンとして学ばせない。負荷試験中も監視の判定は止めない。高い側の逸脱を通知するにはどうするか。",
+      "options": [
+        "週末の最大値を固定しきい値とし、負荷試験期間のCloudWatchアラームのアクションを無効にする。",
+        "予約件数のCloudWatch異常検出モデルを使い、負荷試験の期間を学習から外す。上側の予測帯を超えたら通知する。",
+        "予約件数の異常検出で負荷試験も学習させ、試験期間だけ通知アクションを無効にする。",
+        "欠測の扱いを `notBreaching` に設定し、負荷試験の計測値も欠測と同様に無視させる。"
+      ],
+      "rationales": [
+        "固定値は週単位の期待値の変化を反映できない。アクションの無効化は学習期間を調整する手段でもない。",
+        "異常検出は日・週などの周期を学習できる。訓練除外はモデル学習に対する設定で、監視停止とは別である。",
+        "通知を無効にしても、負荷試験の値が正常として学習されることは防げない。",
+        "欠測設定は値がないときの評価であり、測定された試験データを学習から除外しない。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "A travel booking service has recurring weekend spikes. It wants to detect anomalies in CloudWatch without treating every typical weekend spike as abnormal or teaching the detector that scheduled load tests are normal. Keep evaluation running during the tests. What configuration should alert on unusually high values?",
+        "options": [
+          "Use a static threshold at the weekend maximum and disable CloudWatch alarm actions during load tests.",
+          "Use CloudWatch anomaly detection for booking counts and exclude the load-test windows from training. Notify above the upper expected band.",
+          "Include load-test values when training the anomaly model and disable notification actions during tests.",
+          "Set missing data to notBreaching so observations during load tests are ignored like missing data."
+        ],
+        "rationales": [
+          "A static threshold does not model weekly patterns. Disabling actions does not control training.",
+          "Anomaly detection can learn daily and weekly seasonality. Training exclusions are separate from suspending monitoring.",
+          "Disabling notifications does not prevent load-test measurements from becoming part of the learned normal pattern.",
+          "The missing-data setting governs absent measurements, not exclusion of actual test observations from model training."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch異常検出の周期性、除外期間、再学習",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
