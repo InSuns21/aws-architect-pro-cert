@@ -2713,6 +2713,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-37",
+      "task": "2.5",
+      "stem": "保守担当者向けの検索アプリはAmazon BedrockのConverseで問い合わせを処理する。外部カタログから取得した文書の抜粋は、モデルが呼んだツールの結果を表す `toolResult` で返す必要があり、通常のメッセージに書き換えられない。検査で禁止された内容や検査失敗時の抜粋はモデルに渡さない。入力と生成回答を対象にする既存Guardrails設定は変更しない。抜粋も同じ入力保護の方針で検査するにはどうするか。",
+      "options": [
+        "アプリ側で抜粋を `ApplyGuardrail` のINPUTとして検査し、通過した結果だけを `toolResult` で返す。",
+        "アプリ側で抜粋を `ApplyGuardrail` のOUTPUTとして検査する。通過した結果だけを `toolResult` で返す。",
+        "抜粋をすぐ `toolResult` で返してから `ApplyGuardrail` のINPUTとして検査する。問題があれば生成回答を表示しない。",
+        "抜粋をそのまま `toolResult` で返し、Converse呼出時の `guardrailConfig` に既存の設定を指定する。"
+      ],
+      "rationales": [
+        "`ApplyGuardrail` はモデル推論やメッセージ内のフィールドとは独立に本文を検査する。INPUTを使い、介入やエラーの場合は抜粋を渡さない。",
+        "抜粋は生成した回答ではなく、モデルへ投入する資料。OUTPUTを使うと入力向けに設定した保護が同じようには適用されない。",
+        "入力として検査しても、先にモデルへ送っているため、検査後に回答を隠すだけでは入力を保護できない。",
+        "Converseに指定したGuardrailsは `toolResult` 内を自動評価しない。通常のメッセージが守られていても、ツール結果は別途検査する。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A maintenance search application uses Amazon Bedrock Converse. Excerpts from an external catalog must be returned as `toolResult` for a tool the model called, not rewritten as ordinary messages. Do not send excerpts to the model when checks block them or fail to run. Keep the existing Guardrails configuration for inputs and generated responses. How can the application evaluate excerpts against the same input protection policy?",
+        "options": [
+          "Evaluate the excerpt in the application using ApplyGuardrail with INPUT. Return it as `toolResult` only if it passes.",
+          "Evaluate the excerpt in the application using ApplyGuardrail with OUTPUT. Return it as `toolResult` only if it passes.",
+          "Return the excerpt as `toolResult`, then evaluate it using ApplyGuardrail with INPUT. Suppress the generated response if it fails.",
+          "Return the excerpt unchanged as `toolResult` and specify the existing guardrail in `guardrailConfig` for the Converse call."
+        ],
+        "rationales": [
+          "ApplyGuardrail evaluates the text separately from inference and from its message field. Use INPUT and do not return an excerpt after an intervention or an error.",
+          "The excerpt is material sent into the model, not a generated response. OUTPUT does not apply the protections configured for inputs in the same way.",
+          "The excerpt has already reached the model before inspection; hiding a response later does not protect the input.",
+          "Guardrails configured on Converse do not automatically evaluate `toolResult` fields. Protecting ordinary messages does not cover tool results."
+        ]
+      },
+      "sources": [
+        {
+          "title": "ConverseでGuardrailsが評価しないツールのフィールド",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-converse-api.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "モデル推論と独立したApplyGuardrail",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
