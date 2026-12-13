@@ -2,10 +2,10 @@
   "version": 1,
   "skills": {
     "1.1.1": {
-      "status": "partial",
+      "status": "verified",
       "checked": "2026-12-13",
-      "commit": "08009218434dad28a7995bee64a3c8932545251e",
-      "summary": "設計例を読み、配送・順序と外部システムの業務結果を区別できる本文を確認。",
+      "commit": "7cf5d72f15df4c9d152f3e7be87c7c805cdd149b",
+      "summary": "SNSと独立SQS、EventBridgeのイベント選別、FIFOの順序と重複排除の単位、Kinesisのシャードとパーティションキー、業務処理の冪等性を、講義・日英の設計問題・技術カードで確認。",
       "references": [
         {
           "role": "lesson",
@@ -34,9 +34,92 @@
           "anchor": "6. 冪等性：配送と外部システムへの書き込みは別",
           "explains": "条件付き書き込みと業務上の冪等性。",
           "sha256": "b8b19fb85b4ba17d9a7a7e0f5a7bf1b9257c8563b4a7f3e15920bf1904d35324"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "0. 基礎：イベント、メッセージ、配送と処理",
+          "explains": "届けた事実と、処理先が確定した業務結果は別。必要な処理と記録に応じて配布方式を選ぶ。",
+          "sha256": "acdf4631ac30070aed6e9d813de41dfd55bbd2bff92d772c7c5f3956ece0d327"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "3. 受信後に隠す時間と失敗を隔離するキュー",
+          "explains": "再受信と削除を区別し、個別の処理失敗を隔離して復旧する。",
+          "sha256": "e55a61dcc2ae0acb2d4ca1f340bafe6b1ea6dc4c15ac027e88aeb93bbd657bbf"
+        },
+        {
+          "role": "lesson",
+          "path": "docs/content/02.json",
+          "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
+          "explains": "条件に合うイベントを選んで送り、バスの種類と順序の前提を区別する。",
+          "sha256": "efb52193e275b2ed47684746c5d8b5de0a04d1009be8b059bb032d6a398232d4"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/02.json",
+          "anchor": "02-01",
+          "explains": "SNSが各サービスのSQSへ別々に届ける。既存発行元を変えず購読時の選別で絞る。単一キュー競合・HTTPS再試行・中継Lambdaとの違い。",
+          "sha256": "98df778b52b0682a3c1d3179272e989b7387356f9dd97d09a7f6c9e433653aa0"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/02.json",
+          "anchor": "02-02",
+          "explains": "注文・荷物ごとに順序のグループ、各イベントごとに重複排除IDを分ける。本文のハッシュでは属性違いを区別しない。",
+          "sha256": "0629ac5b365d94b9b770723b2f595f5d2e309a7e30a99b9d5ed30f8d2c37f3db"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/02.json",
+          "anchor": "02-05",
+          "explains": "機器をキーに直列PutRecord、読み始めは別コンシューマーのAT_TIMESTAMP。シャード内外の順序と本番の読取位置を区別。",
+          "sha256": "fe2af6329877af517acd282ceb364612cfe8361d2a3fd4a7acbcce9684107b87"
+        },
+        {
+          "role": "quiz",
+          "path": "docs/questions/02.json",
+          "anchor": "02-06",
+          "explains": "注文状態と送信待ち項目を同時に確定し、再送を見込んで下流の残高更新と処理済みIDを一括確定する。保持期間を超えた障害にも備える。",
+          "sha256": "d80d09f59f9b0252f43cb4855819db1aa462d41a4a405e8add845e4a56edd808"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/02.json",
+          "anchor": "02-F01",
+          "explains": "SQS FIFOの順序保証はMessageGroupId内に限定。",
+          "sha256": "a02a60e72cfba00bbd10e63cc150ce456b6c52f3dcf4e3603f0997413de497e7"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/02.json",
+          "anchor": "02-F02",
+          "explains": "SQS Standardでは再配信を前提に業務処理を設計。",
+          "sha256": "8cbcafe56b5097ef016ad0a0a295a125cdde1dd047d0f0e1165dde70fcc686da"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/02.json",
+          "anchor": "02-F06",
+          "explains": "SQS FIFOの送信重複排除の時間範囲。",
+          "sha256": "29f6524437650ace6d82db2403733f08f93167eb823b8d3fa418b717bfc7a217"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/02.json",
+          "anchor": "02-F14",
+          "explains": "Kinesisでパーティションキーとシャードの関係を想起。",
+          "sha256": "32a96c790ecbb835a303db0f7b9e1a1f966de5c529002ed9a3a45915bc1933d7"
+        },
+        {
+          "role": "flash",
+          "path": "docs/flashcards/02.json",
+          "anchor": "02-F17",
+          "explains": "条件付き書き込みによって同じ注文作成を上書きしない。",
+          "sha256": "ecfe1f61da69ec46e4be6fee9528330c829820b96ce85753125d9bbd41f90ddd"
         }
-      ],
-      "gap": "Day 02 の改稿済み設問とカードが揃った状態で、複数選択肢を含む設計判断と記憶事項を照合する。"
+      ]
     },
     "1.1.5": {
       "status": "verified",
