@@ -1,0 +1,465 @@
+{
+  "id": "S17",
+  "status": "complete",
+  "overview": "Amazon EKSはKubernetesの制御部分をAWSに任せてコンテナを運用できるサービスです。Podを動かす場所、管理者の許可、PodのAWS権限、アプリの公開を別々に選びます。",
+  "understanding": [
+    "EKSはKubernetes制御部分を運用する。ワークロードを実行するノード、アプリのPod、公開経路、権限は別の設定。",
+    "Auto Modeはノードの容量や連携部品まで管理を広げる。Kubernetes互換が必要か、計算基盤に特別な構成が必要かを判断する。"
+  ],
+  "memorization": [
+    "EKSアクセスエントリ：AWS IAM（識別とアクセス管理）の主体をKubernetes APIのアクセス許可に関連付ける。EKSのアクセスポリシーや、グループに対するKubernetes RBAC（役割による操作許可）と組み合わせる。",
+    "EKS Pod Identity：Podが使うServiceAccountにIAMロールを関連付ける。通常は各対応ノードのPod Identity Agentを使う。Auto Modeでは組み込み済み、Fargate上のPodには使えない。",
+    "IRSA：IAM Roles for Service Accounts。クラスタのOIDC（署名付きの識別情報で信頼を確認する方式）をIAMに登録し、ServiceAccountからIAMロールを引き受ける。Fargateでアプリ用AWS権限が必要なら比較。",
+    "非公開APIサーバー：Kubernetesの管理用APIをVPC（AWS上の専用ネットワーク）内から到達させる設定。社内管理者にはVPN等の経路や名前解決も要る。アプリの公開とは独立。",
+    "AWS APIの接続口：Kubernetes APIと、AWSサービスとしてのEKS APIは別。Pod Identityで外部に出ない構成ならEKS Authへの接続口など、使う機能ごとの経路を確認する。",
+    "Pod用アドレス：従来のAmazon VPC CNI（Podにネットワークをつなぐ部品）ではPodもVPCのIPを消費する。サブネットの空きとノードのネットワーク制限が不足していないか確認。",
+    "更新：Kubernetesの各マイナーバージョンはEKS公開後、通常標準14か月・延長12か月。延長は追加料金。制御部分・ノード・アドオンを順序と互換性を確認して更新する。"
+  ],
+  "comparisons": [
+    "Amazon ECS：Kubernetes互換を要求せず、AWSのコンテナ管理で十分。 主に実行基盤を支払う。EKSのクラスタ管理やKubernetes特有の学習・更新を避けられる。",
+    "EC2でKubernetesを自己運用：制御部分まで独自構成や差替えが必須。 EC2・記憶域等に課金。自分で制御部分の可用性・更新・復旧まで扱う。",
+    "AWS Lambda：リクエストまたはイベントごとの処理で、常駐するPodを管理する必要がない。 リクエストと計算量の方式。既存Kubernetesのデプロイ方法・拡張が要件なら同等の代替ではない。"
+  ],
+  "cases": [
+    "管理用Kubernetes APIは接続元を絞って非公開とし、外向け業務アプリは別経路のALBで公開。アクセスエントリ、Pod権限、複数区画配置を分ける。",
+    "Kubernetesの更新は廃止API、依存の互換性と交換先容量を確認。Pod中断制御を使ってノードを段階的に更新し、実データの復旧手段を別に用意する。"
+  ],
+  "pitfalls": [
+    "Private endpointならWebアプリも非公開になる。 → 設定対象は管理用Kubernetes API。Web公開はALBなど別の経路。",
+    "Node IAM roleを広げればすべての業務Podに適した権限になる。 → 業務機能ごとの権限をPod IdentityまたはIRSAで割り当て、ノードロールを共用しない。",
+    "FargateのPodはノードのDaemonSetもPod Identityも使える。 → どちらもFargateでは非対応。対応するノード方式やIRSAを検討する。",
+    "制御部分が複数区画ならアプリも自動的に分散する。 → Pod複製、配置分散、データの可用性を別に設計する。",
+    "PodDisruptionBudgetがあればどんな障害にも耐えられる。 → 計画した停止などの一部を制御する。突然のノードや区画の障害を防ぐ仕組みではない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "Kubernetesで何を管理するか",
+      "body": "Amazon EKSは、コンテナを配置し、障害時に入れ替え、設定した数を維持するKubernetesをAWSで運用するサービスです。AWSが管理する部分と、利用者が決める部分を最初に分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味と例"
+            ],
+            [
+              "コントロールプレーン（制御部分）",
+              "アプリをどのノードに置くか等を決める部分。APIサーバーでクラスタの管理要求を受け、状態を記録する。AWSが管理する。"
+            ],
+            [
+              "ノードとPod",
+              "ノードは実行場所。Podはコンテナを配置する最小単位。利用者はアプリのPodを何個動かすかを決める。"
+            ],
+            [
+              "Deployment",
+              "DeploymentはアプリのPodの個数と入れ替えを管理するKubernetesの定義。ECSサービスのタスク数維持と似た役割だが別のインターフェース（API）。"
+            ],
+            [
+              "Service・Ingress",
+              "Serviceは複数Podの安定した接続先。IngressはHTTP経路などを指定する定義。実際に配信するには負荷分散装置と、それを設定するコントローラーが要る。"
+            ],
+            [
+              "Namespace・ServiceAccount",
+              "Namespaceはクラスタ内の設定を区分する単位。ServiceAccountはクラスタ内でPodなどが使う識別子。いずれも単独でネットワークを隔離しない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "運用の境界",
+          "rows": [
+            [
+              "担当",
+              "内容"
+            ],
+            [
+              "AWS",
+              "Kubernetes制御部分を複数の稼働区画で管理。ノード・アドオン・通信などの管理範囲は利用する計算方式で異なる。"
+            ],
+            [
+              "利用者",
+              "Podの定義・アプリ・配置先、認証と権限、通信許可、負荷対策、Kubernetesの更新計画、対象障害からの復旧。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "場所が必要か、Kubernetesが必要か",
+          "text": "コンテナの実行だけが必要ならECSも比較します。KubernetesのAPI・既存マニフェスト（構成を記述した文書）・運用ツールが要件ならEKSが候補です。"
+        }
+      ]
+    },
+    {
+      "key": "compute",
+      "title": "ノードの管理方法を選ぶ",
+      "body": "クラスタの制御部分をEKSに任せることと、Podの実行場所をどの程度AWSに任せるかは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "実行場所で変わる運用",
+          "rows": [
+            [
+              "方式",
+              "選ぶ条件",
+              "残る判断"
+            ],
+            [
+              "EKS Auto Mode",
+              "ノードの容量追加、ネットワーク、負荷分散、ブロックストレージなどの連携をAWSへ広く委ねたい。",
+              "標準の仕組みに合わせる。ノードへSSH（遠隔ログイン）はできない。混在クラスタでは別のノード方式に必要なアドオンを確認。"
+            ],
+            [
+              "マネージドノードグループ",
+              "EC2のノード構成や対応アドオンを管理しつつ、ノードの作成や入れ替えをEKSの仕組みに任せたい。",
+              "更新の開始、バージョン互換性や容量・負荷分散の設定は別に行う。制御部分の更新でノードが必ず同時に更新されるわけではない。"
+            ],
+            [
+              "自己管理ノード",
+              "独自のOSイメージ、特殊な設定や運用制御に明確な要件がある。",
+              "用意・パッチ・入れ替え・容量を自分で管理。"
+            ],
+            [
+              "Fargate",
+              "対応するPodの実行場所を個別に用意してもらい、ノードを管理したくない。",
+              "プロファイルで対象Namespace・ラベルを選ぶ。非公開サブネットを使用。各ノードに常駐させるDaemonSetとPod Identityは非対応。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "増やす対象を先に決める",
+          "text": "水平Pod自動調整（HPA）はPod数を調整します。ノードの空き容量を補うのはCluster Autoscaler、Karpenter、Auto Modeなどです。Pod数を増やしても容量がなければ配置は待ちます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "3種類の権限と通信・更新を覚える",
+      "body": "管理者がKubernetesを操作すること、アプリがAWS APIを呼ぶこと、Pod同士が通信することには別の制御が必要です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "権限・経路・容量の判断",
+          "rows": [
+            [
+              "項目",
+              "覚えること"
+            ],
+            [
+              "EKSアクセスエントリ",
+              "AWS IAM（識別とアクセス管理）の主体をKubernetes APIのアクセス許可に関連付ける。EKSのアクセスポリシーや、グループに対するKubernetes RBAC（役割による操作許可）と組み合わせる。"
+            ],
+            [
+              "EKS Pod Identity",
+              "Podが使うServiceAccountにIAMロールを関連付ける。通常は各対応ノードのPod Identity Agentを使う。Auto Modeでは組み込み済み、Fargate上のPodには使えない。"
+            ],
+            [
+              "IRSA",
+              "IAM Roles for Service Accounts。クラスタのOIDC（署名付きの識別情報で信頼を確認する方式）をIAMに登録し、ServiceAccountからIAMロールを引き受ける。Fargateでアプリ用AWS権限が必要なら比較。"
+            ],
+            [
+              "非公開APIサーバー",
+              "Kubernetesの管理用APIをVPC（AWS上の専用ネットワーク）内から到達させる設定。社内管理者にはVPN等の経路や名前解決も要る。アプリの公開とは独立。"
+            ],
+            [
+              "AWS APIの接続口",
+              "Kubernetes APIと、AWSサービスとしてのEKS APIは別。Pod Identityで外部に出ない構成ならEKS Authへの接続口など、使う機能ごとの経路を確認する。"
+            ],
+            [
+              "Pod用アドレス",
+              "従来のAmazon VPC CNI（Podにネットワークをつなぐ部品）ではPodもVPCのIPを消費する。サブネットの空きとノードのネットワーク制限が不足していないか確認。"
+            ],
+            [
+              "更新",
+              "Kubernetesの各マイナーバージョンはEKS公開後、通常標準14か月・延長12か月。延長は追加料金。制御部分・ノード・アドオンを順序と互換性を確認して更新する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "資格情報をノードと共有しない",
+          "text": "管理者向けの許可やノードロールを広げても、Podだけに必要な最小権限にはなりません。データへアクセスする業務Podに対象のServiceAccountとIAMロールを割り当てます。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ECS・自己運用Kubernetes・Lambdaとの比較",
+      "body": "何を移植したいか、誰が何を保守できるかを材料に、コンテナの起動より広い要件を見ます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件と費用の差",
+          "rows": [
+            [
+              "候補",
+              "採用する条件",
+              "料金・運用の差"
+            ],
+            [
+              "Amazon EKS",
+              "KubernetesのAPI、既存定義や拡張機能を使いたい。",
+              "クラスタ料金と計算資源等に課金。必要によりAuto Modeや延長サポートの料金を考慮。"
+            ],
+            [
+              "Amazon ECS",
+              "Kubernetes互換を要求せず、AWSのコンテナ管理で十分。",
+              "主に実行基盤を支払う。EKSのクラスタ管理やKubernetes特有の学習・更新を避けられる。"
+            ],
+            [
+              "EC2でKubernetesを自己運用",
+              "制御部分まで独自構成や差替えが必須。",
+              "EC2・記憶域等に課金。自分で制御部分の可用性・更新・復旧まで扱う。"
+            ],
+            [
+              "AWS Lambda",
+              "リクエストまたはイベントごとの処理で、常駐するPodを管理する必要がない。",
+              "リクエストと計算量の方式。既存Kubernetesのデプロイ方法・拡張が要件なら同等の代替ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：社内から管理し、アプリだけを外部公開",
+      "body": "クラスタの管理口と業務APIの入口を分けます。管理者権限で外部からPodへ直に入れる必要はありません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "管理経路と業務経路を分ける",
+          "ordered": true,
+          "items": [
+            "Kubernetes APIを非公開にし、管理用のVPCやVPNから接続できるようにする。AWS IAMの運用者ロールをアクセスエントリに登録し、必要なNamespaceと操作だけ許可。",
+            "外向けWeb要求はALB（HTTP要求を処理先へ振り分ける装置）で受け、業務Podは非公開サブネットで稼働させる。管理口はALBの転送先に含めない。",
+            "AWSサービスを呼ぶPodに専用のServiceAccountを割り当て、Pod IdentityまたはIRSAで権限を制限。ノードロールには業務データの操作を含めない。",
+            "アベイラビリティーゾーン（同じ地域内の独立稼働区画）に複数Podを配置し、Kubernetesの配置分散設定と負荷分散の正常性確認を組み合わせる。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-upgrade",
+      "title": "設計例2：障害を抑えてノードとKubernetesを更新",
+      "body": "管理部分をAWSに任せていても、アプリに影響しない更新順序と容量の計画が必要です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "互換性と空き容量を先に確かめる",
+          "ordered": true,
+          "items": [
+            "廃止されるKubernetes API、管理部分・ノード・アドオンの対応版を事前に確認し、検証用クラスタで主要動作を試す。",
+            "Podの複製数と区画分散を確認し、計画的な入れ替えで同時に止めてよい数をPodDisruptionBudgetに設定。交換先の容量も確保。",
+            "制御部分・ノード・アドオンを互換性に従う順で移す。重要なデータは保存・復元経路を別に準備し、状態を持つ処理では記憶域がどの区画で使えるか確認する。",
+            "新ノードでアプリの正常性、配置待ち、ログ、権限を確認し、古いノードを段階的に退出。延長サポートの追加料金だけでなく互換性対応の期限も追う。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で見抜く誤答",
+      "body": "AWSサービスの管理と、Kubernetesの管理と、アプリの通信・権限をそれぞれ分けて考えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "よくある誤り",
+              "正しい判断"
+            ],
+            [
+              "Private endpointならWebアプリも非公開になる。",
+              "設定対象は管理用Kubernetes API。Web公開はALBなど別の経路。"
+            ],
+            [
+              "Node IAM roleを広げればすべての業務Podに適した権限になる。",
+              "業務機能ごとの権限をPod IdentityまたはIRSAで割り当て、ノードロールを共用しない。"
+            ],
+            [
+              "FargateのPodはノードのDaemonSetもPod Identityも使える。",
+              "どちらもFargateでは非対応。対応するノード方式やIRSAを検討する。"
+            ],
+            [
+              "制御部分が複数区画ならアプリも自動的に分散する。",
+              "Pod複製、配置分散、データの可用性を別に設計する。"
+            ],
+            [
+              "PodDisruptionBudgetがあればどんな障害にも耐えられる。",
+              "計画した停止などの一部を制御する。突然のノードや区画の障害を防ぐ仕組みではない。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S17/private-control-public-app.svg",
+      "alt": "管理者は社内経路から非公開のKubernetes APIを利用し、EKSの制御部分に要求を送る。一般の閲覧者は公開ALBから非公開サブネットの業務Podへ通信する。公開ALBはKubernetes APIへの経路ではない。",
+      "caption": "管理口と業務の入口は別です。AWSの運用する制御部分と、利用者側VPCの経路を分けています。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EKSの全体像",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSの制御部分の設計",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/control-plane.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Auto Mode",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/automode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto Modeの公式更新記録",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/auto-change.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto Modeの制約とトラブルシューティング",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/auto-troubleshoot.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSアドオンとAuto Mode混在",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-add-ons.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "マネージドノードグループ",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/managed-node-groups.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateの制約",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateプロファイル",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/fargate-profile.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Podの水平自動調整",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ノード自動調整の設計",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/autoscaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSとKubernetesのアクセス制御",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/cluster-auth.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Pod Identity",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IAM Roles for Service Accounts",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Auto ModeのセキュリティとPod Identity",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kubernetes APIの公開・非公開アクセス",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "インターネット制限のあるクラスタ",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/private-clusters.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC CNIのPod向けネットワーク",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/managing-vpc-cni.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kubernetes版のサポート期間",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クラスタの更新手順",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/update-cluster.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クラスタ更新の設計",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/cluster-upgrades.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBでアプリを公開",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/alb-ingress.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSの信頼性設計",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/reliability.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Podの配置分散",
+      "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Podの中断とPodDisruptionBudget",
+      "url": "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kubernetes Service",
+      "url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon EKSの料金",
+      "url": "https://aws.amazon.com/eks/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon ECSの料金",
+      "url": "https://aws.amazon.com/ecs/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Lambdaの料金",
+      "url": "https://aws.amazon.com/lambda/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
