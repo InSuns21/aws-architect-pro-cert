@@ -1,6 +1,6 @@
 {
   "id": "09",
-  "status": "sample",
+  "status": "complete",
   "summary": "配送ログを例に、Amazon S3への保存、AWS Glueによる整形、AthenaとIcebergの検索、別アカウントへの共有までを設計する。後半では、すでにあるRedshiftの表、連続データ、社外との集計結果だけの共有を別の仕組みとして比較する。",
   "sections": [
     {
@@ -151,7 +151,7 @@
             ],
             [
               "スナップショット",
-              "表のある時点のファイルと状態を示す版。AWS Athenaでは時刻または保持されたスナップショットIDを指定して過去版を読む。"
+              "表のある時点のファイルと状態を示す版。Amazon Athenaでは時刻または保持されたスナップショットIDを指定して過去版を読む。"
             ],
             [
               "パーティションの絞り込み",
@@ -289,7 +289,7 @@
         {
           "type": "note",
           "title": "C02からの更新点",
-          "text": "C03 1.1.3でサーバーレスのデータ処理・分析、1.5.1/1.5.2/1.5.7でレイクハウス、リアルタイム・一括分析、目録とアカウント間共有が明示。サービス名だけでなく、収集・処理・検索・許可の責任を分ける。"
+          "text": "C03 1.1.3でサーバーレスのデータ処理・分析を扱う。AWS公式比較では、レイクハウス（1.5.1）、リアルタイム・一括分析（1.5.2）、目録とアカウント間共有（1.5.7）がC03の追加内容。サービス名だけでなく、収集・処理・検索・許可の責任を分ける。"
         }
       ],
       "rows": [
@@ -359,7 +359,7 @@
           "items": [
             "Amazon AppFlowで必要な項目だけを自社バケットへ転送し、Glue Data Catalogに表を登録する。定期の差分転送では、対応する変更日時を選び、失敗後の再実行で欠損と重複がないか確認する。",
             "Salesforceの変更で即時に起動する案では、AppFlow側のイベント起動に加え、Salesforceの変更データキャプチャ（CDC、変更通知）を対象に設定する。締切に余裕があれば定期処理のほうが扱いやすい。",
-            "両社で AWS Clean Rooms の共同作業を作り、表と結合できる列・集計に使える列・出力制約を設定。元バケットへの相手ロールの権限は不要。件数が少ない結果を除くには、例として顧客IDの重複を除いた人数を数える。"
+            "両社で AWS Clean Rooms の共同作業を作り、表と結合できる列・集計に使える列・出力制約を設定。各社が自社の表と保存先を読めるサービスロールを AWS Clean Rooms に渡す。相手の利用者には元バケットの権限を与えない。件数が少ない結果を除くには、例として顧客IDの重複を除いた人数を数える。"
           ],
           "ordered": true
         },
@@ -499,6 +499,16 @@
     {
       "title": "AWS Clean Rooms：集計の最小人数",
       "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Athena：Lake FormationのIAM権限",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/lf-athena-user-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Clean Rooms：データを読むサービスロール",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/setting-up-roles.html",
       "checked": "2026-12-13"
     }
   ]
