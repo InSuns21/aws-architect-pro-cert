@@ -1,0 +1,343 @@
+{
+  "id": "28",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "28-01",
+      "stem": "小売グループの二つの AWS アカウントは同一リージョンで同じ IPv4 CIDR（アドレス範囲）の VPC を使う。改番せず、会計アカウントのアプリから商品アカウントの TCP API にだけ接続したい。公開通信は不可で、独自の変換サーバーも置きたくない。どの構成が適切か。",
+      "options": [
+        "商品側の NLB を AWS PrivateLink のエンドポイントサービスにし、会計側からインターフェイスエンドポイントを接続する。",
+        "VPC ピアリングを張り、商品側の NLB が存在するサブネットに限って会計側からのルートを追加する。",
+        "Transit Gateway に両 VPC を接続し、商品側の API だけを許可する静的ルートとセキュリティグループを配置する。",
+        "内部 NLB の DNS 名を会計 VPC の Route 53 プライベートホストゾーンに登録し、名前で API に接続する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "会計側は自分の VPC 内のエンドポイントへ接続する。VPC 全体を相互にルーティングせずに特定サービスを公開でき、重複 CIDR があっても使える。 提供側には接続を許可する AWS プリンシパルを指定する。",
+        "サブネットを絞っても、重複する CIDR を持つ VPC ではピアリング接続を作れない。",
+        "Transit Gateway 単体ではアドレスを変換しない。同じアドレス範囲を持つ VPC 間に、この設定だけで接続を提供できない。",
+        "名前解決ができてもパケットの経路は作られない。API 側のプライベート IP に届かない。"
+      ],
+      "en": {
+        "stem": "Two accounts in a retail group use VPCs with the same IPv4 CIDR block in a single Region. Without renumbering, the accounting application must privately reach only the product account's TCP API. Public traffic and custom translation servers are not permitted. Which design meets these requirements?",
+        "options": [
+          "Expose the product-side NLB as an AWS PrivateLink endpoint service and connect an interface endpoint from the accounting VPC.",
+          "Peer the VPCs and add routes from accounting only to the subnets containing the product NLB.",
+          "Attach both VPCs to Transit Gateway and configure static routes and security groups to allow only the product API.",
+          "Publish the internal NLB's DNS name in a Route 53 private hosted zone and have the accounting application call the API by name."
+        ],
+        "rationales": [
+          "The consumer connects to an endpoint inside its own VPC. PrivateLink exposes the specific service without routing the two VPCs to each other, so CIDR overlap is allowed. The provider authorizes the allowed AWS principals.",
+          "Restricting subnet routes does not make overlapping VPCs eligible for peering.",
+          "Transit Gateway does not translate addresses by itself. These controls alone do not provide connectivity between the overlapping VPCs.",
+          "DNS can resolve a name, but it does not establish a network path to the API's private IPs."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create a service powered by AWS PrivateLink",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC peering limitations",
+          "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit gateway VPC attachments",
+          "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-02",
+      "stem": "監査部門のアカウントにある S3 汎用バケットへ、分析アカウントの専用 IAM ロールが毎日ファイルを直接アップロードする。監査部門が管理する KMS キーで新規オブジェクトを暗号化し、両アカウントの運用者が許可された操作だけを実行できるようにする。どの構成が適切か。",
+      "options": [
+        "監査側の AWS 管理キー `aws/s3` を使用し、バケットポリシーから分析ロールのアップロードを許可する。",
+        "分析側のカスタマーマネージドキーを使い、監査ロールにはそのキーの復号権限を与えてファイルを読み込ませる。",
+        "監査側のカスタマーマネージドキーを完全な ARN で指定し、S3 と KMS の両方で分析ロールに必要な権限を付ける。",
+        "監査側のカスタマーマネージドキーを指定してバケットに書き込みを許可し、分析側の KMS 許可は S3 の委任に任せる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "バケットへの許可と KMS キー利用の許可は別。AWS 管理キーで暗号化した SSE-KMS オブジェクトはアカウントをまたいで共有できない。",
+        "クロスアカウント利用は構成できるが、キーを監査部門が管理する要件とは逆になる。",
+        "バケットとロールの S3 許可に加え、KMS キーポリシーと分析側の IAM ポリシーで必要な KMS 操作だけを許可する。完全な ARN なら別アカウントの同名エイリアスに解決されない。",
+        "バケットポリシーだけではアップロード元に暗号化で必要な `kms:GenerateDataKey` などを許可できない。"
+      ],
+      "en": {
+        "stem": "A role in an analytics account uploads files directly each day to a general purpose S3 bucket in an audit account. New objects must be encrypted under a KMS key managed by the audit team, with principals in both accounts granted only their required operations. Which design meets the requirements?",
+        "options": [
+          "Use the audit account's AWS managed `aws/s3` key and authorize uploads by the analytics role in the bucket policy.",
+          "Use a customer managed key from the analytics account and allow the audit role to decrypt the files with it.",
+          "Specify the audit account's customer managed key by full ARN and grant the analytics role the required access in both S3 and KMS.",
+          "Specify the audit account's customer managed key and authorize bucket writes, relying on S3 to delegate KMS access for analytics."
+        ],
+        "rationales": [
+          "Bucket access is separate from KMS access. SSE-KMS objects protected by the AWS managed key cannot be shared across accounts.",
+          "Cross-account access can be configured, but audit would not control the key as required.",
+          "In addition to S3 authorization, use the KMS key policy and the analytics IAM policy to grant only required KMS actions. A full ARN avoids resolving a same-named alias in the other account.",
+          "A bucket policy alone cannot grant the uploader KMS permissions such as `kms:GenerateDataKey`."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using SSE-KMS in S3",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Allowing other accounts to use a KMS key",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-03",
+      "stem": "注文の取り込み処理は SQS キューをきっかけに Lambda を起動し、RDS for PostgreSQL の書き込み先へ短いトランザクションを実行する。注文が集中すると、CPU より先に同時接続数が上限に達する。負荷試験で安全な同時実行数を確認済みで、アプリの SQL とデータベースは変更できない。接続を再利用し、ピーク時はキューで待機させるにはどの二つか。",
+      "options": [
+        "RDS のリードレプリカを増やして、各 Lambda を読み取り側へ均等に振り分ける。",
+        "Lambda の接続先を RDS Proxy へ変更し、同じ RDS 書き込み先への接続を再利用する。",
+        "Lambda のメモリを増やしてスクリプトを高速化し、同時実行数はキューの需要に応じて増えるままにする。",
+        "SQS のイベントソースマッピングで最大同時実行数を安全な値に制限し、処理待ちの注文をキューに残す。",
+        "Lambda のプロビジョンド同時実行を安全な値に設定し、SQS 側では最大同時実行数を設定しない。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "読み取りレプリカは読み取りを分担する。書き込みのトランザクションをそのまま移せない。",
+        "Proxy はデータベース接続をプール（まとめて保持）する。セッション状態で個別接続を固定する場合があるため、実際の SQL と負荷で効果を確認する。",
+        "処理時間が短くなる場合もあるが、同時接続の制御やデータベース接続の再利用は実現しない。",
+        "取り込みの同時実行を発生源で制御する。予約済み同時実行数を設定する場合は、関連する SQS ソースの最大値の合計を下回らないようにする。",
+        "プロビジョンド同時実行は事前初期化の機能で、実行数の上限ではない。超過分が通常の同時実行枠を使うことがある。"
+      ],
+      "en": {
+        "stem": "An order ingestion pipeline invokes Lambda from SQS and runs short transactions against an RDS for PostgreSQL writer. During bursts, concurrent connections hit their limit before CPU does. Load tests identified a safe concurrency limit. The SQL and database cannot change. Which two actions reuse connections and let the queue absorb bursts?",
+        "options": [
+          "Add RDS read replicas and distribute Lambda traffic evenly across their endpoints.",
+          "Point Lambda at RDS Proxy and reuse connections to the existing RDS writer.",
+          "Increase Lambda memory to speed up the code and keep concurrency scaling with queue demand.",
+          "Cap the SQS event source mapping at the tested concurrency level and let unprocessed orders remain in the queue.",
+          "Set Lambda provisioned concurrency to the tested limit without configuring a maximum on the SQS event source."
+        ],
+        "rationales": [
+          "Read replicas distribute reads. They cannot take these write transactions unchanged.",
+          "The proxy pools database connections. Some session state can pin a connection, so verify reuse with the actual SQL and workload.",
+          "Faster execution may help, but it does not bound concurrent connections or add database connection reuse.",
+          "This bounds ingestion concurrency at the source. If reserved concurrency is used, set it no lower than the sum of applicable SQS source limits.",
+          "Provisioned concurrency pre-initializes environments; it is not a cap. Excess invocations can use regular concurrency."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon RDS Proxy",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Scaling Lambda with Amazon SQS",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Configuring provisioned concurrency",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-04",
+      "stem": "地図会社はリージョン A を原本とし、変更されない地図タイルをリージョン B の既存処理から繰り返し読む。B での利用開始は複製完了を待てるが、処理のリージョンは変更できない。社内見積もりでは、A に毎回読みに行くと月 800 ドル、S3 のリージョン間レプリケーションで B に保管する追加費用は、複製転送と B での読み取りを含め月 180 ドル。共通費用は同じとする。どれを選ぶか。",
+      "options": [
+        "リージョン A にだけタイルを保持し、B の処理から通常の S3 読み取りを続ける。",
+        "リージョン B の VPC に S3 ゲートウェイエンドポイントを作り、A のタイルを同じ読み取り経路から取得する。",
+        "タイルを S3 のリージョン間レプリケーションで B に複製し、B の処理は複製済みのタイルを読む。",
+        "A にタイルを残し、リージョン B の処理だけを A に移して読み取りを同一リージョン内に収める。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "処理リージョンは維持できるが、見積もりでは毎回のリージョン間読み取りに月 800 ドルかかる。",
+        "S3 ゲートウェイエンドポイントは同一リージョンの S3 への接続で、A からのデータ転送を B 内通信にはしない。",
+        "複製時に転送費用はかかるが、同じデータを何度もリージョン間で読まない。見積もりの差は月 620 ドル。既存タイルには必要に応じて S3 Batch Replication を使う。",
+        "転送費を抑えられる場合はあるが、処理のリージョンを変更できない条件に違反する。"
+      ],
+      "en": {
+        "stem": "A mapping company keeps authoritative immutable tiles in Region A and repeatedly reads them from processing in Region B. The data can be withheld in B until replication completes, but the processing Region is fixed. Its estimate is $800 per month to read across Regions every time versus $180 per month to replicate and retain the data in B, including replication transfer and local reads. Common costs are equal. Which design should it choose?",
+        "options": [
+          "Keep the tiles only in Region A and keep reading them using regular S3 requests from processing in B.",
+          "Create an S3 gateway endpoint in Region B and keep obtaining tiles from A through the same read path.",
+          "Replicate the tiles to B with S3 Cross-Region Replication and have the processing in B read replicated tiles.",
+          "Keep the tiles in A and move only the processing from B to A so that reads are local."
+        ],
+        "rationales": [
+          "This preserves the processing Region, but the estimate is $800 per month for repeated cross-Region reads.",
+          "An S3 gateway endpoint reaches S3 in the same Region; it does not make transfer from A local to B.",
+          "Replication has transfer costs but avoids crossing Regions repeatedly for the same tiles. The estimates differ by $620 per month. Use S3 Batch Replication for existing tiles when needed.",
+          "This can reduce transfer costs, but it violates the requirement to keep processing in B."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Replicating objects",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 gateway endpoints",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-05",
+      "stem": "メーカーは工場内の販売管理サーバーを AWS へ一度だけ移す計画だったが、方針が変わった。本番は今後も工場で動かし、障害時だけ AWS で起動できるようにする。ディスク変更を継続して複製し、本番を止めずに復旧を演習したい。平常時は同等の本番サーバーを AWS で常時動かさない。どの設計が適切か。",
+      "options": [
+        "AWS Application Migration Service で本番を AWS へ最終切り替えし、移行完了後は工場の元サーバーを停止する。",
+        "毎晩ディスクイメージを S3 に保存し、障害時や演習時に EC2 イメージとして取り込む。",
+        "工場の本番と同等の EC2 を常時稼働させ、アプリのデータ同期で二つの拠点から利用できるようにする。",
+        "Elastic Disaster Recovery でディスクを複製し、演習と障害時だけ復旧用 EC2 を起動する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "最終切り替えで本番を AWS に移す方法は、工場を通常時の稼働先として維持する方針に反する。",
+        "待機費用は抑えられても、夜間の間隔があるためディスクの変更を継続して複製しない。",
+        "即時に使える可能性はあるが、平常時から本番相当サーバーを稼働させない制約に反する。",
+        "準備領域の複製サーバーとストレージは必要だが、本番相当の復旧インスタンスは常時不要。演習は複製を続けたまま行える。"
+      ],
+      "en": {
+        "stem": "A manufacturer planned a one-time migration of on-premises sales servers to AWS, but its policy changed. Production will stay at the factory and boot in AWS only during a disaster. The company needs continuous disk replication and non-disruptive recovery drills, without running equivalent production servers in AWS all the time. Which design fits?",
+        "options": [
+          "Use AWS Application Migration Service for a final cutover to AWS and shut down the original factory servers when the migration is complete.",
+          "Store nightly disk images in S3 and import them as EC2 images for recovery or drills.",
+          "Run an equivalent EC2 production stack continuously and use application data synchronization so both sites can serve traffic.",
+          "Use Elastic Disaster Recovery to replicate disks and launch recovery EC2 only for drills or disasters."
+        ],
+        "rationales": [
+          "A final cutover moves production to AWS and conflicts with keeping the factory as the normal production site.",
+          "This can reduce standby costs, but the nightly interval means disk changes are not continuously replicated.",
+          "It may enable fast failover but violates the constraint against running an equivalent production fleet in AWS in normal operation.",
+          "Replication still requires staging servers and storage, but full recovery instances need not run continuously. Drills can run without stopping replication."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Elastic Disaster Recovery?",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Recovery and failback",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/failback.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "28-06",
+      "stem": "法務部門の書類要約 API は Amazon Bedrock に直接リクエストを送る。契約上、推論は 1 リージョンに限定され、対象モデル・リージョンが Provisioned Throughput に対応することは確認済みである。繁忙時に処理の受け付けが制限されるため、測定に基づいて容量を確保し、制限による失敗と呼び出し時間の悪化を別々に監視するにはどの二つを選ぶか。",
+      "options": [
+        "繁忙時の入出力トークン量を測定して Provisioned Throughput の容量を決め、そのモデルの ARN に呼び出し先を切り替える。",
+        "同一地域内のクロスリージョン推論プロファイルを使い、エラーのたびに AWS に処理先の切り替えを任せる。",
+        "CloudWatch の `InvocationThrottles` と `InvocationLatency` に別々のアラームを設定する。",
+        "CloudWatch には入力トークン数と出力トークン数だけを記録し、トークン使用量から制限件数と時間を推定する。",
+        "呼び出し元の Lambda でプロビジョンド同時実行数を増やし、Bedrock へ送るリクエストの起動を安定させる。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "予約した容量を実際に使うには、作成したプロビジョンドモデルを呼ぶ。モデルとリージョンへの対応は前提条件で、必要な容量は負荷試験で確認する。",
+        "地域が同じでも複数のリージョンへ推論を振り分ける構成は契約に反する。単一リージョン内の容量予約にもならない。",
+        "受付制限の件数と呼び出しにかかる時間の違いを切り分け、異なるしきい値で運用できる。 呼び出し先のモデルに合うディメンションを選ぶ。",
+        "トークン数は容量見積もりに役立つが、受付制限回数や呼び出し時間そのものを測らない。",
+        "Lambda 側の起動準備をしても Bedrock 側の推論容量は予約できない。負荷を送る速度だけが上がる場合もある。"
+      ],
+      "en": {
+        "stem": "A legal document summarization API calls Amazon Bedrock directly. Inference is contractually limited to one Region, and the model and Region support Provisioned Throughput. At busy times requests are throttled. Which two actions reserve capacity based on measurements and monitor throttled calls separately from degraded invocation latency?",
+        "options": [
+          "Size Provisioned Throughput using measured peak input and output tokens, then invoke the provisioned model ARN.",
+          "Use an inference profile spanning Regions in the same geography and rely on AWS to route requests across those Regions.",
+          "Set separate CloudWatch alarms for `InvocationThrottles` and `InvocationLatency`.",
+          "Track only input and output token counts in CloudWatch and infer throttled requests and latency from token usage.",
+          "Increase provisioned concurrency on the calling Lambda to make initiation of Bedrock requests more consistent."
+        ],
+        "rationales": [
+          "The request must target the provisioned model to use reserved capacity. Model and Region support is assumed; load tests verify sizing.",
+          "Geographic proximity does not satisfy a single-Region processing contract. This does not reserve capacity in the specified Region.",
+          "This distinguishes rate-limit failures from response-time degradation and supports separate alarm thresholds. Select dimensions that match the invocation target.",
+          "Token counts help estimate capacity but do not directly measure either throttles or invocation latency.",
+          "Pre-initializing Lambda does not reserve inference capacity and can increase the rate of requests reaching Bedrock."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Capacity best practices",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Provisioned Throughput",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Runtime metrics",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
