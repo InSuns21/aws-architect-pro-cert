@@ -1674,6 +1674,199 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-35",
+      "task": "2.4",
+      "stem": "給付金申請サービスが、外部の本人確認業者を追加する。これまで申請データは社内システムだけを通っていた。稼働前に、暗号化やアクセス制御の製品名を並べるだけでなく、新しい境界でどのデータが漏えい・改変し得るかを評価し、修正の優先順位を付ける。最初に取るべき方法はどれか。",
+      "options": [
+        "通信が TLS になるので、業者が内部で複製した申請データの保存先と削除方法を監査対象から除外する。",
+        "関係者と申請データ・操作主体・保存先・信頼境界をデータフロー図に整理する。各境界の脅威と影響を記録し、軽減策と残余リスクの確認担当を決める。",
+        "稼働後のエラー件数だけを集め、件数が少なければ機密性・完全性のリスクが低いと判断する。",
+        "外部業者の認証方式だけを文書化し、社内から業者へ渡るテキストと添付文書の経路は調べない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "通信暗号化では、受け取った先での閲覧・保管・複製リスクを消せない。",
+        "実際のデータの流れと信頼の変化を把握してから、影響と可能性に応じて緩和策を選べる。",
+        "エラーの頻度だけでは、データ漏えいや改変が起こり得る経路を評価できない。",
+        "通信内容の種類や境界が分からないと、必要な保護と残余リスクを評価できない。"
+      ],
+      "en": {
+        "stem": "A public-benefits application is adding an external identity-verification provider. Application data previously remained within internal systems. Before launch, identify where data might be disclosed or modified at the new boundary and prioritize fixes rather than listing security products. What should the team do FIRST?",
+        "options": [
+          "Since transport uses TLS, exclude provider-side copies, storage destinations, and deletion practices from the review.",
+          "With stakeholders, diagram application data, actors, repositories, and trust boundaries. Record threats and impact at each boundary, then assign owners for mitigations and residual risks.",
+          "Collect only error counts after launch and judge confidentiality and integrity risks low if error counts stay low.",
+          "Document only the provider's authentication method and ignore which text and attachments move across the boundary."
+        ],
+        "rationales": [
+          "Transport encryption does not remove access, retention, or duplication risks at the recipient.",
+          "Actual flows and trust transitions let the team select mitigations based on impact and likelihood.",
+          "Error frequency alone does not identify exposure or modification paths.",
+          "Without data types and trust boundaries, the team cannot evaluate appropriate controls and residual risk."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Well-Architected 脅威モデリング",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp06.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected Security Pillar",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-36",
+      "task": "2.5",
+      "stem": "公共文化施設の日本語対話アプリは、移行期間だけ Amazon Bedrock の外にあるモデルを使う。認可済みモデルへの呼び出しは今のままにし、モデルへ送る前の入力と利用者へ表示する前の出力を、同じ Bedrock Guardrails の設定で別々に評価したい。評価のために別の生成モデルを実行してはならない。適切なのはどれか。",
+      "options": [
+        "外部モデルの応答を利用者に表示した後、出力だけを検査する。",
+        "Guardrails を作るだけで、組織の外部モデル通信をサービスが自動で検査すると見なす。",
+        "Amazon Bedrock の ApplyGuardrail をそれぞれ `source=INPUT` と `source=OUTPUT` で呼び、アプリが結果に従って外部モデルへの転送や利用者への表示を制御する。",
+        "外部事業者のモデル名を Bedrock の InvokeModel にそのまま書けば、外部モデルを現在の経路のまま呼べる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "入力送信も出力表示も事前に止められず、条件を満たさない。",
+        "外部経路を自動では仲介しないため、アプリがコンテンツを評価用の API に送る必要がある。",
+        "ApplyGuardrail はモデル呼び出しから分離した内容評価。外部モデルでも前後の判定に使え、許可・遮断はアプリが実施する。",
+        "任意の外部モデル名を指定して、既存の外部経路を Bedrock のモデル呼び出しとして扱えるわけではない。"
+      ],
+      "en": {
+        "stem": "A public cultural institution's Japanese-language chat app temporarily uses a model outside Amazon Bedrock. Keep the existing approved invocation path. Separately assess user input before sending it to the model and output before displaying it, using the same Bedrock Guardrails settings. Do not invoke another generative model for the assessments. Which design is appropriate?",
+        "options": [
+          "Display model output first, then check only the output.",
+          "Create the guardrail and assume the service automatically intercepts all organization traffic to external models.",
+          "Call Amazon Bedrock ApplyGuardrail with source=INPUT and source=OUTPUT as appropriate. Make the application enforce whether to send to the external model or display results.",
+          "Pass the external provider's model name to Bedrock InvokeModel and assume it follows the current external invocation path."
+        ],
+        "rationales": [
+          "This cannot prevent sending disallowed input or displaying disallowed output.",
+          "The application must submit content for evaluation; the external invocation path is not automatically intercepted.",
+          "ApplyGuardrail evaluates content without a model invocation. The application can use it around external inference and enforce its decisions.",
+          "An arbitrary external model name does not make a request an available Bedrock model invocation on that external path."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock Guardrails 対応機能",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-supported.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ApplyGuardrail API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ApplyGuardrail.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-37",
+      "task": "2.5",
+      "stem": "社内調達エージェントが Gateway 経由で単価照会・発注・取消ツールを呼び出す。認証済みの担当者の種類と、リクエストに含まれる金額によって許可範囲が異なる。プロンプトに規則を書くだけでは足りず、エージェントが異なるツールや金額を選んでも実行時に拒否できる必要がある。二つの策はどれか。",
+      "options": [
+        "最初のシステム指示に上限を記載し、Gateway とバックエンドの権限は全員に同じものを渡す。",
+        "対象ツールを直接利用できる経路を必要な管理用主体へ限定し、エージェントは Gateway の強制判定を通るよう IAM 権限等を制御する。",
+        "ツール一覧取得の認可だけで、後続の各ツール呼び出しの実際の引数のチェックを行わない。",
+        "AgentCore Gateway に Policy を強制モードで設定し、Cedar ルールで認証済み主体・対象ツール・入力条件を確認する。明示許可のない操作を拒否する。",
+        "Gateway のポリシーをログモードだけにし、本番でも違反が記録されればツールの呼び出しを未実行とみなす。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "プロンプトは信頼できる権限境界ではなく、実行時の認可が必要。",
+        "ツール側の直接アクセスを制御しないと、検証済みの Gateway 経路と同等の制限を保証できない。",
+        "一覧時に具体的な呼び出しの入力量を確認できないので、実行時の発注金額の制限を満たせない。",
+        "ツール呼び出しの境界でポリシー判定を行えば、生成モデルの指示遵守に依存しない。",
+        "記録は違反の把握に有用だが、実行を拒否するものではない。"
+      ],
+      "en": {
+        "stem": "An internal procurement agent calls price lookup, ordering, and cancellation tools through a Gateway. Permissions vary by the authenticated employee's category and the amount in the request. A prompt is not sufficient: unauthorized selections or amounts must be rejected at execution. Which TWO actions meet these requirements?",
+        "options": [
+          "Describe the limit in the system prompt and grant everyone identical Gateway and backend permissions.",
+          "Restrict direct access to the tools to trusted administrative principals, and constrain the agent's IAM or equivalent permissions so it must traverse Gateway enforcement.",
+          "Authorize tool discovery only and do not evaluate the arguments of subsequent calls.",
+          "Attach Policy in enforcing mode to the AgentCore Gateway and check the authenticated principal, tool, and input conditions with Cedar. Reject operations with no explicit permit.",
+          "Keep the Gateway policy only in log mode in production and treat a logged violation as an unexecuted call."
+        ],
+        "rationales": [
+          "A prompt is not a secure authorization boundary.",
+          "A direct-access path would bypass the evaluated Gateway controls unless independently restricted.",
+          "Discovery does not know concrete invocation arguments, so it cannot enforce the order amount.",
+          "Authorization at tool invocation does not depend on the model following instructions.",
+          "Logging supports observation, but does not reject execution."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AgentCore Gateway の Policy",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-getting-started.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Gateway の認可の仕組み",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/use-gateway-with-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-38",
+      "task": "2.5",
+      "stem": "サポートセンターが、方言を含む少数の質問で回答の妥当性を検証したい。現行と候補のモデル応答は既に生成して業務上安全なデータセットに保存済みで、元モデルを再度呼び出しても当時の回答は保証されない。担当者が保存済みの回答を比較して採点し、その結果を確認する。適切な設定はどれか。",
+      "options": [
+        "モデル呼び出しログの件数だけを比較し、回答が妥当か判定する。",
+        "生成のたびに新しい質問セットを抽出し、再実行した応答を過去のデータセットの代わりに人手で採点する。",
+        "保存済みの推論応答を含むカスタムプロンプトデータセットを用意し、対応する Bedrock の人手によるモデル評価ジョブへ渡す。",
+        "推論を指定リージョンに限定すれば、保存済み応答が同じ評価結果になるとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "件数は回答内容や方言への理解を評価しない。",
+        "対象が保存済みの応答である要件に反し、質問の差も比較に混入する。",
+        "持ち込んだ推論応答を指定すれば、モデルを再呼び出しせずに実際の回答を人が評価できる。",
+        "リージョン制限はデータ所在地の設定で、人手採点や評価用のデータ選択とは別である。"
+      ],
+      "en": {
+        "stem": "A contact center wants humans to judge answer quality on a small set of questions that include regional dialects. The current and candidate model responses were already generated and saved in an approved dataset; invoking the original models again would not necessarily reproduce those answers. Reviewers must compare and score the stored answers. Which configuration is appropriate?",
+        "options": [
+          "Compare only the number of calls in invocation logs and use it to decide answer quality.",
+          "Sample new questions whenever generating new answers and ask people to grade those answers instead of the stored dataset.",
+          "Prepare a custom prompt dataset containing the stored inference responses and submit it to a supported Bedrock human model evaluation job.",
+          "Restrict inference to one Region and assume this makes the evaluation of stored responses equivalent."
+        ],
+        "rationales": [
+          "Request counts do not assess the content of answers or understanding of dialects.",
+          "This violates the requirement to score stored responses and introduces differences in the question sets.",
+          "Supplying inference responses lets human reviewers evaluate the actual answers without invoking the models again.",
+          "Region restrictions govern where processing occurs, not which answers humans evaluate."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock 人手評価のデータセット",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets-custom-human.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock 人手によるモデル評価",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-type-human.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
