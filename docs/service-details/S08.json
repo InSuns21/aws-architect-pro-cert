@@ -1,0 +1,446 @@
+{
+  "id": "S08",
+  "status": "complete",
+  "overview": "Amazon Route 53 はドメイン登録、DNS応答、正常性監視などを提供する。公開サービスの接続先を返すDNS、VPCと社内での名前解決、許可した拠点や端末向けの名前解決で、使う機能が異なる。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "DNSが答えるものと答えないもの",
+      "body": "DNS（Domain Name System）は名前をIPアドレス等に引き直す仕組み。AWSはDNSの設備を管理し、利用者は登録内容、問い合わせを許す範囲、切替条件と接続先を設計する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "名前解決の登場人物",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "権威DNS",
+              "対象のドメインについて正式なDNS応答を返す。Route 53のホストゾーンにDNSレコードを登録する。"
+            ],
+            [
+              "再帰リゾルバー",
+              "利用者の代わりに必要なDNSサーバーへ問い合わせる。応答を一時保存することがある。VPC ResolverはVPCの再帰リゾルバー。"
+            ],
+            [
+              "公開ホストゾーン",
+              "インターネットから問い合わせられるDNSレコードの集合。上位のドメイン側から適切なネームサーバーへの委任が必要。"
+            ],
+            [
+              "プライベートホストゾーン",
+              "関連付けたVPC等で解決するDNSレコードの集合。公開DNSレコードを登録しない。"
+            ],
+            [
+              "TTL（Time to Live）",
+              "DNSの応答を保存してよい時間。すでに保存された応答や確立済み接続はレコード変更だけでは直ちに変わらない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "DNSは接続を中継しない",
+          "text": "Route 53がアドレスを返した後、利用者は別途サービスに接続する。TLS、ファイアウォール、業務権限、DB昇格をDNSが管理するわけではない。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Alias・CNAME・正常性確認",
+      "body": "同じ『名前でたどる』でも、応答の型、許される位置、監視元が違う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験で使う具体的な違い",
+          "rows": [
+            [
+              "対象",
+              "制約・選択基準"
+            ],
+            [
+              "ゾーン頂点（apex）",
+              "ゾーン名と同じ名前（例: example.com）。ここにはCNAMEを置けない。ALBなど対応先ならRoute 53 Aliasを使える。"
+            ],
+            [
+              "Aliasの対象・TTL",
+              "対応AWSリソースや同じゾーン内の対応レコードへ向けるRoute 53の機能。AWSリソース向けでは対象の既定TTLを使い、自分でTTLを指定しない。"
+            ],
+            [
+              "CNAME",
+              "www.example.com などを別のDNS名に対応させる。任意の外部DNS名に向けたい場合に使えるがゾーン頂点は不可。"
+            ],
+            [
+              "Aliasの Evaluate target health",
+              "転送先のサービスが提供する正常性を反映する。ALB/NLBとCloudFrontでは対応が異なり、CloudFront向けAliasでは有効にできない。"
+            ],
+            [
+              "プライベート監視",
+              "2026年11月からVPC内の監視元（3AZ）で到達可能な私設先をHTTP/HTTPS/TCPで直接確認できる。通常の公開監視のために公開する必要はない。監視とレコードの関連付けは同じアカウント。"
+            ],
+            [
+              "DNSSEC",
+              "公開ゾーンで応答へ電子署名し、途中での改変を検出できるようにする。プライベートホストゾーンの署名や通信内容の暗号化ではない。"
+            ],
+            [
+              "同名の公開・プライベートゾーン",
+              "一致するプライベートゾーンに対象の名前がなければ、公開側に探し直さずNXDOMAIN（名前が存在しない応答）。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "判定には監視元との到達性が必要",
+          "text": "私設のFQDN（完全なDNS名）を使う監視では、監視元VPCのRoute 53 VPC Resolverで解決できることと、監視通信を許可することを確認する。"
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "DNSの振り分けと障害時の応答",
+      "body": "ルーティングポリシーは『どのDNSレコードを答えるか』を決める。実際のリクエスト数を一定比率にする装置ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件別のルーティングポリシー",
+          "rows": [
+            [
+              "要件",
+              "候補と判断"
+            ],
+            [
+              "一つの入口・複数のアドレス回答",
+              "Simpleは単純な応答。複数のリソースを別々に正常性確認して複数の回答を返したいときはMultivalue answer。負荷分散装置の代替ではない。"
+            ],
+            [
+              "新旧への段階配分",
+              "Weightedは応答の重みによる配分。再帰リゾルバーのキャッシュや長い接続があり、実リクエスト比率とは異なる。"
+            ],
+            [
+              "正常な待機系へ切替",
+              "Failoverで主系/待機系を登録し、双方の正常性を評価する。両方が異常なら主系を返す。異常系を絶対に返さない仕組みではない。"
+            ],
+            [
+              "地域選択",
+              "LatencyはAWSへの測定遅延、Geolocationは問い合わせ元の地理、Geoproximityは利用者とリソースの位置関係を基準に範囲を調整する。"
+            ],
+            [
+              "特定のネットワーク範囲",
+              "IP-basedは送信元のCIDR（IPアドレス範囲）で応答を分ける。地理上の国で選ぶ方式とは異なる。"
+            ],
+            [
+              "VPCと同じAZを優先",
+              "AZ-affinity（2026年11月追加）。VPC Resolver経由の問い合わせ元AZを基に、AZ→ゾーングループ→リージョン→AWSパーティション→Globalの順で評価する。VPC Resolverを経由しない問い合わせはGlobalのみ。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "DNSを変える前に準備",
+          "text": "計画切替では以前のTTLが切れる時間も見込む。障害時の復旧目標は正常性判定、DNSキャッシュの期限、再接続、書き込み先の切替まで含めて測る。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "VPC ResolverとGlobal Resolver、近いサービス",
+      "body": "Resolverは問い合わせを解決する機能であり、アプリのデータ経路や公開ホストゾーンの権威応答に置き換わるわけではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択表",
+          "rows": [
+            [
+              "方式",
+              "適する要件",
+              "制約・運用"
+            ],
+            [
+              "Route 53 VPC Resolver",
+              "VPC内の問い合わせ、社内DNSとの双方向の条件付き転送。旧称はRoute 53 Resolver。",
+              "VPNやDirect Connectなどの経路と、リージョン内のResolverエンドポイントを用意。IPごとの利用料や問い合わせ等を比較。"
+            ],
+            [
+              "Route 53 Global Resolver",
+              "許可済みの離れた拠点・端末から、公開名と割り当てられた私設名を共通の再帰DNSで引く。",
+              "DNSビュー（端末群ごとに適用する解決設定）と私設ゾーンを関連付ける。インターネット経由とAWS Cloud WANの接続を選べる。名前解決の許可はアプリへのネットワーク到達性を作らない。"
+            ],
+            [
+              "AWS Global Accelerator",
+              "世界共通の固定IPでTCP/UDP接続を受け、正常なリージョンのAWSリソースへ。",
+              "DNSキャッシュ待ちで入口IPを差し替える方式と異なる。転送サービスの料金が加わる。"
+            ],
+            [
+              "Elastic Load Balancing（ELB）",
+              "到達した通信をリージョン内の正常な処理先へ配分。",
+              "DNSレコード側の切替と、ELB側の接続・HTTP要求の配分を別々に設定。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Global Resolverの提供状況",
+          "text": "2026年3月に一般提供。11月から対応するAWS Cloud WAN経由の私設接続が追加された。DNSビューとVPCへのホストゾーン関連付けを同じ設定とみなさない。"
+        }
+      ]
+    },
+    {
+      "key": "hybrid",
+      "title": "社内DNSとVPCの名前解決",
+      "body": "Inbound/Outboundは、誰が質問を始めたかをRoute 53 VPC Resolver側から見た向き。アプリの通信方向ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "質問者と設定",
+          "rows": [
+            [
+              "質問者",
+              "使う設定"
+            ],
+            [
+              "社内のDNSからVPC側の私設名を引く",
+              "InboundエンドポイントのIPへ社内DNSが該当名を転送。標準のDNSではTCP/UDPの53番への到達を許す。診断はルート、ポート、ゾーンの関連付けの順に行う。"
+            ],
+            [
+              "VPCから社内の名前を引く",
+              "Outboundエンドポイントと、その社内ドメインだけを転送するルールを設定。ルールを必要なVPCへ関連付け、社内DNSまでの往復経路を確認。"
+            ],
+            [
+              "委任か転送か",
+              "条件付き転送は名前に合う問い合わせを指定先へ渡す。DNS委任ではNS（ネームサーバー）レコードで子ゾーンの管理を渡す。Outboundの委任ルールは応答のNS情報が設定に合う場合に働く。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "避けたい構成",
+          "text": "同じ名前の問い合わせを双方が相手に送り返す転送ループを避ける。エンドポイントのIPを複数AZに置き、DNS/TCPとUDPの両方を試す。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：地域切替とハイブリッドDNS",
+      "body": "境界が見えるように、DNSの問い合わせと、名前解決後のアプリ接続を別の流れとして調べる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "公開注文APIを二つのリージョンへ切り替える",
+          "ordered": true,
+          "items": [
+            "公開ホストゾーンにAPI名の主系・待機系Aliasを作り、各リージョンのALBを指定する。対応する正常性を評価する。",
+            "ヘルスチェックに業務が続けられることを反映し、待機側が書き込みできることを別途確保する。",
+            "DNSキャッシュがある端末、既存接続、主系・待機系の同時障害を試験する。固定IPを変えられないならGlobal Acceleratorを比較する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "社内の名前とVPC内部の名前を相互に引く",
+          "ordered": true,
+          "items": [
+            "疎通済みの Direct Connect または VPN の上にVPC ResolverのInbound/Outboundを複数AZで構成する。",
+            "社内DNSは aws.example.com をInboundへ転送。VPC側は corp.example.com をOutbound経由で社内DNSへ転送する。",
+            "必要なVPCと私設ゾーンを関連付け、両AZのエンドポイントで問い合わせられることと、存在しない名前へ意図した応答が返ることを確認する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "レコードの種類、障害判定の場所、実際の到達経路を一緒に説明できるか確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "CNAMEでゾーン頂点をALBに向ける",
+              "対応先ならAlias。CNAMEはゾーン頂点に置けない。"
+            ],
+            [
+              "社内からVPC名を引くにはOutbound",
+              "社内が質問元ならInbound。VPCから社内DNSならOutbound。"
+            ],
+            [
+              "DNSのTTLを短くすれば障害時に即時切替",
+              "以前の応答の残存、判定時間、接続の持続、データ層を含めて確認。"
+            ],
+            [
+              "私設先は必ずCloudWatchアラーム等で間接監視",
+              "現在はPrivate Endpoint Health Checksがある。監視元の構成、範囲、関連付け、費用が要件に合うか比較。"
+            ],
+            [
+              "Global Resolverで私設名が引ければ私設IPにも到達できる",
+              "名前解決とアプリのネットワーク経路・権限は別。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "権威DNSは正式な応答を返し、再帰リゾルバーは問い合わせを代行しキャッシュする。",
+    "Route 53のDNSルールは接続先を答える手段で、アプリの通信・認可・書き込みを制御しない。"
+  ],
+  "memorization": [
+    "ゾーン頂点（apex）：ゾーン名と同じ名前（例: example.com）。ここにはCNAMEを置けない。ALBなど対応先ならRoute 53 Aliasを使える。",
+    "Aliasの対象・TTL：対応AWSリソースや同じゾーン内の対応レコードへ向けるRoute 53の機能。AWSリソース向けでは対象の既定TTLを使い、自分でTTLを指定しない。",
+    "CNAME：www.example.com などを別のDNS名に対応させる。任意の外部DNS名に向けたい場合に使えるがゾーン頂点は不可。",
+    "Aliasの Evaluate target health：転送先のサービスが提供する正常性を反映する。ALB/NLBとCloudFrontでは対応が異なり、CloudFront向けAliasでは有効にできない。",
+    "プライベート監視：2026年11月からVPC内の監視元（3AZ）で到達可能な私設先をHTTP/HTTPS/TCPで直接確認できる。通常の公開監視のために公開する必要はない。監視とレコードの関連付けは同じアカウント。",
+    "DNSSEC：公開ゾーンで応答へ電子署名し、途中での改変を検出できるようにする。プライベートホストゾーンの署名や通信内容の暗号化ではない。",
+    "同名の公開・プライベートゾーン：一致するプライベートゾーンに対象の名前がなければ、公開側に探し直さずNXDOMAIN（名前が存在しない応答）。"
+  ],
+  "comparisons": [
+    "Route 53 VPC Resolver：VPC内の問い合わせ、社内DNSとの双方向の条件付き転送。旧称はRoute 53 Resolver。：VPNやDirect Connectなどの経路と、リージョン内のResolverエンドポイントを用意。IPごとの利用料や問い合わせ等を比較。",
+    "Route 53 Global Resolver：許可済みの離れた拠点・端末から、公開名と割り当てられた私設名を共通の再帰DNSで引く。：DNSビュー（端末群ごとに適用する解決設定）と私設ゾーンを関連付ける。インターネット経由とAWS Cloud WANの接続を選べる。名前解決の許可はアプリへのネットワーク到達性を作らない。",
+    "AWS Global Accelerator：世界共通の固定IPでTCP/UDP接続を受け、正常なリージョンのAWSリソースへ。：DNSキャッシュ待ちで入口IPを差し替える方式と異なる。転送サービスの料金が加わる。",
+    "Elastic Load Balancing（ELB）：到達した通信をリージョン内の正常な処理先へ配分。：DNSレコード側の切替と、ELB側の接続・HTTP要求の配分を別々に設定。"
+  ],
+  "cases": [
+    "公開API：ALBの正常性を基にDNSを切替。TTLとデータ復旧を考慮。",
+    "ハイブリッドDNS：社内発の質問をInbound、VPC発の質問をOutboundへ。複数AZと往復経路を検証。"
+  ],
+  "pitfalls": [
+    "CNAMEでゾーン頂点をALBに向ける：対応先ならAlias。CNAMEはゾーン頂点に置けない。",
+    "社内からVPC名を引くにはOutbound：社内が質問元ならInbound。VPCから社内DNSならOutbound。",
+    "DNSのTTLを短くすれば障害時に即時切替：以前の応答の残存、判定時間、接続の持続、データ層を含めて確認。",
+    "私設先は必ずCloudWatchアラーム等で間接監視：現在はPrivate Endpoint Health Checksがある。監視元の構成、範囲、関連付け、費用が要件に合うか比較。",
+    "Global Resolverで私設名が引ければ私設IPにも到達できる：名前解決とアプリのネットワーク経路・権限は別。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S08/hybrid-resolver.svg",
+      "alt": "社内DNSからaws.example.comをVPC ResolverのInboundに転送する。VPCからcorp.example.comへの問い合わせはOutboundを経由し社内DNSへ転送する。",
+      "caption": "矢印はDNSの問い合わせ方向。各エンドポイントを複数AZに置く。アプリの通信経路は描いていない。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Route 53とは",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aliasと非Aliasの比較",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aliasの値・正常性",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-alias.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ルーティングポリシー",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AZ-affinityルーティング",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-azaffinity.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "主待機と両稼働",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "正常性に従った応答",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Private Endpoint Health Checks",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-private-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "プライベートホストゾーンの制約",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DNSSEC署名",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Resolverの概要",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC Resolverと社内DNS",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "社内からInboundへ",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-forward-network-to-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Outboundと委任ルール",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-outbound-queries.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Resolverの概要",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/gr-what-is-global-resolver.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Resolverの処理",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/gr-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DNSビューの私設ゾーン関連付け",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/gr-private-hosted-zone-associations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Resolver一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/03/amazon-route-53-global-resolver/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global ResolverのCloud WAN対応",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-global-resolver-cloud-wan/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Route 53の料金",
+      "url": "https://aws.amazon.com/route53/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Global Accelerator",
+      "url": "https://aws.amazon.com/global-accelerator/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Elastic Load Balancing",
+      "url": "https://aws.amazon.com/elasticloadbalancing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
