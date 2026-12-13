@@ -44,6 +44,8 @@
 
 ## 完了監査
 
+- 実装PR：[DAY-01 #10](https://github.com/InSuns21/aws-architect-pro-cert/pull/10)。
+
 - 着手：2026-12-13 12:48 JST。claim [#6](https://github.com/InSuns21/aws-architect-pro-cert/pull/6) は Validate run 49063554547 成功後にマージ。
 - 講義6節・比較表6件・構成図2枚。全節を再読し、75問180分・換算750・C02/C03分野差は公式試験ガイドと比較表、SQS配送・SCPの非付与・RDS単一スタンバイ・Guardrailsの限界・Budgetsの通知遅延・Savings Plansのコミットは各公式資料と照合。確認日 2026-12-13。CloudCampは分野別学習の構成のみ参考にし、問題・説明は転載していない。
 - 図版: [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) 2026-07-31版の64px SVG（Amazon Bedrock、AWS Organizations、Amazon RDS）。Amazon Web Services, Inc. または関連会社の商標・素材として、AWSの図版利用案内に従い図内に無改変で埋め込み。ZIPとのバイト一致、凡例、AZ境界・SCP適用方向、代替テキストを確認。
