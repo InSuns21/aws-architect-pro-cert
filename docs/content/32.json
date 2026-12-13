@@ -1,0 +1,648 @@
+{
+  "id": "32",
+  "status": "complete",
+  "summary": "IPアドレス、名前解決、経路、アクセス許可を別々に追い、VPC内・社内・インターネット間の接続を設計します。IPv6移行と、検査装置を経由する往復経路も扱います。",
+  "sections": [
+    {
+      "title": "1. CIDR・サブネット・ルート：住所と通り道を分ける",
+      "body": "Amazon VPCはリージョン内の論理ネットワークです。CIDRはIPアドレスの範囲、サブネットは1つのAZに割り当てた区画、ルートテーブルは宛先ごとの転送先です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に確認する用語",
+          "rows": [
+            [
+              "用語",
+              "意味・具体例"
+            ],
+            [
+              "CIDR（Classless Inter-Domain Routing）",
+              "10.48.0.0/16のように、左から何ビットをネットワーク部分とするかで示す。同じIPv4内では/24が/16より狭い。"
+            ],
+            [
+              "AZ（Availability Zone）とサブネット",
+              "サブネットは1AZ内だけ。別AZに同じ役割を作るなら、VPC内で重ならない別CIDRを割り当てる。"
+            ],
+            [
+              "メインルートテーブル（Main route table）",
+              "個別に関連付けていないサブネットが使う既定の表。明示的な関連付けで通信経路を役割別にできる。"
+            ],
+            [
+              "最長一致（Longest prefix match）",
+              "重なる経路なら宛先を含む最も狭い経路を選ぶ。例：10.90.8.5は10.90.8.0/24と0.0.0.0/0のうち/24を使う。転送先が機能するかは別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：注文システムを2つのAZに分ける",
+          "ordered": true,
+          "items": [
+            "VPCを10.48.0.0/16とし、AZ A/Bに公開入口・非公開アプリ・データ専用のサブネットを置く。例：アプリに10.48.16.0/24と10.48.17.0/24、データに10.48.32.0/24と10.48.33.0/24。",
+            "役割ごとに経路を関連付け、データ用にはインターネットへの既定経路を載せない。サブネットを分けただけではVPC内のローカル経路が残るため、アクセス条件は別に設定する。",
+            "AZ障害で片側のサブネットが使えない場合、残る側にアプリや接続用インターフェースのIP余力があるかを見積もる。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サブネットの公開と個々のリソースの公開は別",
+          "text": "インターネットゲートウェイへの経路があるサブネットを公開サブネットと呼びますが、IPv4の個別の通信には公開IPv4等と通信許可も必要です。逆に公開IPだけでも経路がなければ届きません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "役割別サブネット＋明示経路",
+          "出口と隔離を分ける",
+          "同一VPCのローカル通信は残る",
+          "AZごとのIP余力と経路を確認",
+          "管理境界自体の分離が契約条件"
+        ],
+        [
+          "別VPC",
+          "経路・運用の境界を分ける",
+          "相互接続は明示設計",
+          "アドレス計画と接続の運用が増える",
+          "単純な役割分離で十分"
+        ]
+      ]
+    },
+    {
+      "title": "2. IGW・NAT・IPv6出口：誰が通信を始めるか",
+      "body": "出口の設計では、IPv4かIPv6か、インターネットかプライベート接続か、相手から新しい通信を開始する必要があるかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "経路の選択",
+          "rows": [
+            [
+              "仕組み",
+              "使う場面",
+              "注意"
+            ],
+            [
+              "IGW（Internet Gateway）",
+              "VPCとインターネットをつなぐ。公開サブネットの経路と公開IP（IPv4）などを使って通信する。",
+              "ルートとアクセス許可は別。内部のEC2へ公開IPを直接付ける必要はない。"
+            ],
+            [
+              "パブリックNATゲートウェイ",
+              "非公開のIPv4が外部へ通信を開始するとき送信元を変換。相手からの新規接続は受けない。",
+              "従来のゾーン型は公開サブネットに置く。リージョン型は公開サブネットが不要で、AZ展開が自動または手動。新しいAZの自動展開までAZ間通信となり得る。"
+            ],
+            [
+              "プライベートNATゲートウェイ",
+              "接続先VPCや社内へ出るとき、プライベートIPv4への変換が必要。",
+              "従来のゾーン型。Elastic IP（固定公開IPv4）は付けられず、IGW経由の一般インターネット出口にはならない。"
+            ],
+            [
+              "Egress-only IGW",
+              "IPv6がインターネットへ通信を開始し、応答は受けるが外からの開始は拒む。",
+              "IPv6からIPv6への出口。アドレス変換やIPv4への接続を行う装置ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：非公開のアプリだけソフトウェア更新を取得",
+          "ordered": true,
+          "items": [
+            "IPv4で外部へ出る必要があるなら、非公開サブネットの0.0.0.0/0をパブリックNATへ向ける。ゾーン型では各AZから同じAZのNATを使う。リージョン型を選ぶなら利用可能なAZ、外部サービス側の許可IP、拡張直後の経路を確認する。",
+            "IPv6宛ての外向き通信は非公開側の::/0をEgress-only IGWへ向ける。IPv4専用宛先が残るかは第5節の移行手順で別に確認する。",
+            "対象がS3などのAWSサービスだけなら、NATを通さずVPCエンドポイントで完結できるか見直す。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "NATは通信許可やアプリ認可を代行しない",
+          "text": "NATで送信元を隠しても、接続先や通信内容の許可は別です。外部から開始できる公開入口が必要なら、公開ロードバランサー等とSG（次節）を別に用意します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "各AZのゾーン型NAT",
+          "特定AZ内の出口を明示制御",
+          "AZ増設ごとに経路とNATを設定",
+          "ゲートウェイとデータ処理の費用",
+          "公開IPv4出口を単一リージョン管理にしたい"
+        ],
+        [
+          "リージョン型のパブリックNAT",
+          "公開IPv4出口をリージョン単位で管理",
+          "私設接続用NATは非対応、展開待ちの検証",
+          "AZ単位の利用とデータ処理を確認",
+          "プライベートIPv4変換が主目的"
+        ]
+      ]
+    },
+    {
+      "title": "3. SG・NACL・Flow Logsと、社内とAWSをつなぐDNS",
+      "body": "IP経路があってもアクセス許可がなければ通信できず、名前解決が失敗すれば相手のIPも分かりません。名前・経路・許可・記録を順に切り分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "通信を許可する設定と記録",
+          "rows": [
+            [
+              "機能",
+              "働き",
+              "確認点"
+            ],
+            [
+              "セキュリティグループ（SG）",
+              "接続用インターフェース等に適用する許可ルール。状態を記憶するため許可した通信の応答は自動で通る。",
+              "拒否ルールは書かない。例：アプリ側はALBのSGからの443だけ許可。"
+            ],
+            [
+              "ネットワークACL（NACL）",
+              "サブネット単位。小さいルール番号から最初の一致を選び、許可・拒否ができる。",
+              "状態を記憶しない。戻り側の一時ポートも必要。"
+            ],
+            [
+              "VPC Flow Logs",
+              "送信元・宛先やACCEPT/REJECTなど通信のメタデータを記録する。",
+              "パケット本文やアプリの原因は分からない。AmazonProvidedDNS宛ての通信など、収集対象外もある。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "名前解決の方向",
+          "rows": [
+            [
+              "必要な名前解決",
+              "使う構成"
+            ],
+            [
+              "VPC内のプライベート名",
+              "Route 53プライベートホストゾーン（公開しないDNSレコードの集合）を対象VPCに関連付ける。"
+            ],
+            [
+              "社内からAWS内の名前を引く",
+              "社内DNSが該当ドメインだけをAWSのRoute 53 Resolver inbound endpointへ条件付き転送する。"
+            ],
+            [
+              "AWS内から社内の名前を引く",
+              "関連付けたResolverルールで該当ドメインをOutbound endpoint経由で社内DNSへ転送する。"
+            ],
+            [
+              "同じ名前の内部向けと外部向けを分ける",
+              "スプリットホライズンDNS（接続元ごとに別の応答）を使う。内部ゾーンが一致しても該当レコードがなければ、公開DNSへ自動で戻らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：社内の在庫サービスとAWS内の注文APIが名前で通信",
+          "ordered": true,
+          "items": [
+            "社内DNSは aws.corp.example をInboundへ転送し、AWS側は onprem.corp.example だけをOutboundから社内へ転送する。各Resolver endpointは複数AZで構成し、接続とDNSのTCP/UDP 53を確認する。",
+            "社内・VPC内・インターネットのそれぞれから想定した名前が返るかを検証し、返ったIPへの経路とSG/NACLを確認する。",
+            "通信拒否はFlow Logs、DNS質問の経路はResolverのクエリログ、HTTP応答はアプリログで追う。お互いに同じドメインを転送し続ける設定を避ける。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Inbound／OutboundはVPC Resolverから見た向き",
+          "text": "社内から来た質問はInbound。AWS側から社内へ質問を出すのはOutboundです。返答の向きで名前を判断しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Inbound＋Outbound＋条件付き転送",
+          "社内・AWSの名前を双方向に解決",
+          "通信経路と複数AZが必要",
+          "転送先とログ・障害試験を運用",
+          "AWS内だけで名前が完結"
+        ],
+        [
+          "プライベートホストゾーンのみ",
+          "VPC内だけで内部名を使う",
+          "社内への到達や転送は提供しない",
+          "関連付けとレコード管理",
+          "オンプレミスから名前解決が必要"
+        ]
+      ]
+    },
+    {
+      "title": "4. VPCエンドポイント：AWSサービスまでの出口を閉じる",
+      "body": "VPCエンドポイントは、対象サービスへ接続するVPC内の入口です。S3などへの経路をインターネットやNATから分けられますが、接続経路とAPIの認可は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Gateway型とInterface型の違い",
+          "rows": [
+            [
+              "種類",
+              "経路",
+              "主な制約"
+            ],
+            [
+              "Gateway endpoint（ゲートウェイ型）",
+              "S3またはDynamoDBの宛先集合（プレフィックスリスト）をVPCルートテーブルで指定。",
+              "作成したVPCのローカルな接続で使う。接続先の対等VPCや社内から、その経路をそのまま共有できない。"
+            ],
+            [
+              "Interface endpoint（インターフェース型）",
+              "AWS PrivateLinkを使い、選んだサブネットにENI（ネットワークインターフェース）とプライベートIPを用意。",
+              "対象サービスが対応していること。DNS・経路・エンドポイント側SGが要る。AZや転送量に応じた費用を確認。"
+            ],
+            [
+              "Private DNS（プライベートDNS）",
+              "対応するInterface endpointで、通常使うサービス名をVPC内のENIへ向ける。",
+              "名前が返っても疎通と権限は別。社内からも同じ通常名を使うならResolverと転送を設計する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：社内の審査員とAWSのアプリが非公開でS3へ接続",
+          "ordered": true,
+          "items": [
+            "AWS内のワーカーはS3のGateway endpointを利用する。社内はプライベート接続とS3のInterface endpointを設ける。",
+            "両種類を併用する場合、S3の『Inbound Resolver経由だけPrivate DNS』設定なら社内の質問はInterface、対象VPC内からはGatewayを使い分けられる。S3固有の条件としてGateway endpointも用意する。",
+            "IAMの許可、S3バケットの条件、対応エンドポイントのポリシーを確認する。各宛先で名前解決結果と通信経路を観測し、NATへの不要な迂回がないか確かめる。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Private DNSはサービスを許可するルールではない",
+          "text": "エンドポイントを作っても、アプリにオブジェクト読取の権限が付くわけではありません。障害時はDNS、ENIへの通信、サービスの認可を順に分けます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Gateway endpoint",
+          "VPC内からS3/DynamoDB",
+          "対象が限定・経路を他の接続元へ共有不可",
+          "専用の追加料金なし、ルートと権限を管理",
+          "社内から直接非公開アクセスが必要"
+        ],
+        [
+          "Interface endpoint",
+          "幅広い対応サービスや社内接続",
+          "DNS・ENI・SG・接続経路が必要",
+          "稼働するAZや転送の費用",
+          "VPC内のS3だけでGateway型が十分"
+        ]
+      ]
+    },
+    {
+      "title": "5. IPAM・IPv6・重複CIDR：増え続けるネットワークの移行",
+      "body": "Amazon VPC IP Address Manager（IPAM）はIPアドレスの割当・利用状況を管理するサービスです。IPの衝突を防ぐ仕組みと、既に重複したシステムを接続する手段は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "課題に応じた選択",
+          "rows": [
+            [
+              "課題",
+              "設計の候補"
+            ],
+            [
+              "VPCの増設でCIDRが衝突",
+              "IPAMのプール（割当元の範囲）を用途・リージョンなどで分け、承認済みの範囲から各VPCへ割り当てる。既存範囲も監視する。"
+            ],
+            [
+              "既にIPv4が重複",
+              "長期は再採番。サービス1個ならPrivateLinkで必要なサービスだけ公開し、ネットワーク全体の経路交換を回避。別の構成ではプライベートNATも比較。VPCピアリングは重複CIDRに使えない。"
+            ],
+            [
+              "IPv6の導入中にIPv4宛先が残る",
+              "デュアルスタック（IPv4とIPv6を併用）で段階移行し、IPv6専用の送信元がIPv4専用宛先にも接続するならDNS64＋NAT64を検討する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：利用者向け入口と内部サービスを段階的にIPv6へ",
+          "ordered": true,
+          "items": [
+            "VPCと対象サブネットにIPv6 CIDRを追加する。対象リソースのIPv6対応を確認し、IPv6用のルート、SG/NACL、監視を設定する。IPv4の0.0.0.0/0や許可ルールだけではIPv6を扱えない。",
+            "デュアルスタック化した入口でIPv4のAレコードとIPv6のAAAAレコードを出し、両方の経路・遅延・拒否・再切替を試してから利用を広げる。",
+            "IPv6専用ワーカーがIPv4専用サービスを名前で呼ぶ場合、DNS64がAレコードから合成AAAAを返し、64:ff9b::/96宛ての経路をNAT64対応のNATゲートウェイへ向ける。実IPv6の宛先は変換しない。",
+            "宛先名でしか動かない方式に頼り切らない。アプリがIPv4を直書きする場合や相手機器の対応を調べ、移行期間はデュアルスタックなどを維持する。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "IPv6の利用許可とルータの出口を確認する",
+          "text": "IPv6アドレスの割当自体は世界への公開ではありません。IPv6出口・入口の経路、Egress-only IGWの有無、SG/NACLを確認し、IPv4だけ許可している監視・防御も更新します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "デュアルスタック",
+          "IPv4互換を保ちながらIPv6導入",
+          "2系統の経路・許可・監視",
+          "両経路の試験と維持",
+          "IPv4アドレスをすぐ完全廃止する必要"
+        ],
+        [
+          "IPv6専用＋DNS64/NAT64",
+          "IPv6主体で名前ベースのIPv4接続を残す",
+          "IPv4直書き・非対応アプリは検証",
+          "合成名前応答、経路、変換を監視",
+          "呼出側がIPv4に強く依存"
+        ]
+      ]
+    },
+    {
+      "title": "6. Network Firewall・GWLB・WAF：検査する層と経路を選ぶ",
+      "body": "状態を追跡する検査装置は、行きの通信と戻りを関連付けて許可します。戻りが別の装置を通る非対称経路では、正しい通信でも失敗します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を見たいかで分ける",
+          "rows": [
+            [
+              "仕組み",
+              "検査対象・選択の理由"
+            ],
+            [
+              "AWS Network Firewall",
+              "AWSが管理するVPCのネットワーク検査。ルートを経由させ、状態を追跡するルールなどで検査する。機器群の構築は不要。"
+            ],
+            [
+              "Gateway Load Balancer（GWLB）",
+              "検査装置を増減・分散させる仕組み。既存製品の検査機能などを使う場合に、GWLB endpoint経由でトラフィックを装置へ渡す。GWLB自身が条件を判定するファイアウォールではない。"
+            ],
+            [
+              "AWS WAF（Web Application Firewall）",
+              "対応するCloudFrontやALB等に関連付け、HTTP(S)要求の内容や発信元に基づいて許否を決める。アプリ層の防御であり、汎用TCPの検査ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：複数VPCの外向き通信を中央で検査",
+          "ordered": true,
+          "items": [
+            "VPC間をつなぐAWS Transit Gateway（TGW）で、送信VPCから検査VPCに経由させる。検査用VPCの接続でアプライアンスモード（同じフローの往復を同一のインターフェースに保つ設定）を使う。",
+            "各AZの経路で、同じ通信の行きと戻りが同じ検査エンドポイントを通るようにする。モードだけでは片道の迂回や誤った戻りの経路を修正しない。",
+            "実際に両方向をログで追い、検査なしで外へ出られないことと、AZ切替後も意図した通信が通ることを試す。Web公開入口ではさらにWAFを使ってアプリ層の要求を選別できる。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "検査を増やすより通る場所を確かめる",
+          "text": "WAF、SG、NACL、Network Firewallは扱う範囲が異なります。HTTP許可、経路制御、ログ監査を混同しないことが試験の判断軸です。 公式スキルでは、1.3.4がハイブリッドDNS、1.4.2がサブネット・IPAM・分離、1.4.3がネットワークとアプリ層の防御、1.4.4がIPv6とデュアルスタック移行です。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Network Firewall",
+          "AWS管理でVPCの通信検査",
+          "往復経路の設計が必要",
+          "エンドポイント、データ量、ルール更新",
+          "既存製品固有の機能が必須"
+        ],
+        [
+          "GWLB＋検査製品",
+          "既存の検査アプライアンス群を利用",
+          "装置の運用・同一フローの扱いを確認",
+          "装置容量とエンドポイントを運用",
+          "AWS管理型で要件を満たす"
+        ],
+        [
+          "AWS WAF",
+          "公開HTTP(S)への要求を選別",
+          "対応リソースのアプリ層に限定",
+          "ルールの評価と誤検知の監視",
+          "非HTTPのネットワーク検査が主目的"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/32/hybrid-dns.svg",
+      "alt": "社内DNSがAWS内の名前の質問をRoute 53 ResolverのInbound endpointへ転送し、AWSのアプリが社内名を引く場合はOutbound endpointから社内DNSへ転送する。",
+      "caption": "矢印はDNS質問の向き。名前が返った後のアプリ通信は、別に経路と許可を設定します。各エンドポイントは複数AZに配置します。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/32/firewall-symmetry.svg",
+      "alt": "アプリVPCからTransit Gatewayで検査VPCに入り、AWS Network Firewallで検査して外へ出る。戻りも同じ検査エンドポイントを経由する。",
+      "caption": "往復ともフロー単位で同じ検査エンドポイントを通す。転送・変換に必要な経路やサブネットを省略した概念図。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式試験ガイド：分野1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "Amazon VPCのサブネット",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "サブネットのCIDR",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2 / 1.4.4"
+    },
+    {
+      "title": "VPCルートの優先順位",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "Internet Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "NATゲートウェイ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "リージョン型NATゲートウェイ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "Egress-only Internet Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+      "checked": "2026-12-13",
+      "task": "1.4.4"
+    },
+    {
+      "title": "セキュリティグループ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "ネットワークACL",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "VPC Flow Logsの制限",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "Route 53 Resolverの概要",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "Resolverの条件付き転送とエンドポイント",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-getting-started.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "プライベートホストゾーンの考慮事項",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "Resolverクエリログ",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4"
+    },
+    {
+      "title": "Gateway endpoint",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "Interface endpoint",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "S3とAWS PrivateLink",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13",
+      "task": "1.3.4 / 1.4.2"
+    },
+    {
+      "title": "VPC IP Address Manager",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/what-it-is-ipam.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "VPCピアリングの制約",
+      "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+      "checked": "2026-12-13",
+      "task": "1.4.2"
+    },
+    {
+      "title": "既存VPCへのIPv6移行",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-migrate-ipv6.html",
+      "checked": "2026-12-13",
+      "task": "1.4.4"
+    },
+    {
+      "title": "Route 53のDNSレコード",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html",
+      "checked": "2026-12-13",
+      "task": "1.4.4"
+    },
+    {
+      "title": "DNS64とNAT64",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+      "checked": "2026-12-13",
+      "task": "1.4.4"
+    },
+    {
+      "title": "Network Firewallの非対称ルーティング回避",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "Gateway Load Balancer",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "Gateway Load Balancer endpoint",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-load-balancer-endpoints.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "AWS WAFの検査対象",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "Transit GatewayのVPC接続とアプライアンスモード",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+      "checked": "2026-12-13",
+      "task": "1.4.3"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
