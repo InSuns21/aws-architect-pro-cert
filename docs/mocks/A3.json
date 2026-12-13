@@ -1350,7 +1350,7 @@
     {
       "id": "A3-66",
       "task": "5.2",
-      "stem": "予約システムの本番は CodePipeline の既存デプロイ段階から更新される。元のパイプライン構造と同じ構造の、戻せる過去の成功実行は残っている。変更は承認済みの時間帯にだけ開始し、時間外の実行は本番に入らず停止させる。さらに、配備処理が成功を返した直後に新しい失敗が増えたら、利用者向けのCloudWatchアラームを短時間確認して自動で旧版に戻す。承認時間帯内であっても、この監視結果は次の段階への進行より優先する。どの二つの設定が必要か。",
+      "stem": "予約システムの本番は CodePipeline の既存デプロイ段階から更新される。元のパイプライン構造と同じ構造の、戻せる過去の成功実行は残っている。変更は承認済みの時間帯にだけ開始し、時間外の実行は本番に入らず停止させる。さらに、配備処理が成功を返した直後に新しい失敗が増えたら、利用者向けのCloudWatchアラームを短時間確認し、確認期間の終了時にも警報状態なら自動で旧版に戻す。承認時間帯内であっても、この監視結果は次の段階への進行より優先する。どの二つの設定が必要か。",
       "options": [
         "本番段階の開始条件にDeploymentWindowを置き、条件に合わないと失敗にする。",
         "本番段階の失敗時条件にだけCloudWatchAlarmを置き、配備アクションが成功した場合は評価しない。",
@@ -1365,12 +1365,12 @@
       "rationales": [
         "入口の時間帯条件を満たすときだけ本番段階へ進める。Failを指定するので時間外は開始されない。",
         "ジッターや性能劣化で実際の利用者に失敗が出ても、配備アクションが成功した場合はこの条件が評価されない。",
-        "成功後の条件で品質を見る。待ち時間内のアラームを評価し、失敗した条件の結果をロールバックとする。事前に戻し先を確認する。",
+        "成功後の条件で品質を見る。待ち時間を置いても許容状態に戻らない場合に条件の失敗を判定し、失敗した条件の結果をロールバックとする。事前に戻し先を確認する。",
         "配備前の状態を確認できても、新版を配った後の劣化には対処できない。",
         "配備後に時間を確認しても、本番への開始時刻の制限を守れない。"
       ],
       "en": {
-        "stem": "A reservation application is updated by an existing production deployment stage in CodePipeline. A successful prior execution under the same pipeline structure remains available as a rollback target. A production deployment may start only within an approved window; outside it the execution must fail before entering production. The deployment action can report success before user-facing errors rise. Watch a CloudWatch alarm for a short period after successful deployment and automatically roll back if it indicates failure before the pipeline proceeds. Which TWO settings meet these requirements?",
+        "stem": "A reservation application is updated by an existing production deployment stage in CodePipeline. A successful prior execution under the same pipeline structure remains available as a rollback target. A production deployment may start only within an approved window; outside it the execution must fail before entering production. The deployment action can report success before user-facing errors rise. Watch a CloudWatch alarm for a short period after successful deployment and automatically roll back if the alarm remains in ALARM at the end of the check. Which TWO settings meet these requirements?",
         "options": [
           "Add DeploymentWindow as the production stage Entry condition and use Fail when the condition is not met.",
           "Check CloudWatchAlarm only under On Failure; do not evaluate it if the deployment action succeeds.",
@@ -1413,7 +1413,7 @@
         "固定UTCのrate(1 day)を使い、夏時間と平日判定はスケジューラが自動検出すると見なす。",
         "柔軟な実行時間枠を15分にして、通知や配送失敗保管を使わず遅延を検知する。",
         "柔軟な時間枠を無効にし、配信再試行の有効期間と失敗を送る専用キューを設定する。",
-        "ワーカー側で予定時刻の締切と同じ予定分の処理済みを確認し、遅延や重複では新しい確定処理を行わない。",
+        "予定時刻をメッセージに含め、配信時刻との差を記録する。ワーカーでは締切と処理済み状態を確認し、遅延・重複時は確定しない。",
         "キューへの配信成功を集計の成功と見なし、作業側では予定と確定済み状態を検査しない。"
       ],
       "correct": [
@@ -1426,7 +1426,7 @@
         "24時間間隔は週末を除外する指定でも現地時刻に合わせる指定でもない。",
         "柔軟な時間枠は正常時にも実行を分散させる設定であり、期限切れや配送エラーを報告する仕組みではない。",
         "予定枠の揺れを追加せず、再試行の経過上限と送信失敗を記録するキューを設定する。この記録と予定時刻からの遅延監視は作業側の障害と分ける。",
-        "配信と処理開始にはずれがある。キュー受付後も予定時刻に基づく期限を確認し、同じ予定時刻の集計を1回だけ確定する。",
+        "スケジューラの予定時刻はコンテキスト属性でメッセージに載せられる。SQSの送信時刻との比較で配信の遅れを把握し、ワーカーは処理開始時にも期限・同じ予定分の確定状態を確認する。",
         "配送の成功は入隊の成功であり、業務処理が始まった、完了した、あるいは期限に間に合ったことを示さない。"
       ],
       "en": {
@@ -1436,7 +1436,7 @@
           "Use a fixed UTC rate(1 day) schedule and rely on it to infer daylight saving time and weekdays.",
           "Enable a flexible 15-minute window and rely on it alone to report late or failed delivery.",
           "Disable the flexible window and configure a delivery retry age and a separate dead-letter queue.",
-          "Check the scheduled time against the deadline at the worker and suppress duplicate or expired commits.",
+          "Include scheduled time in the message and log the difference from delivery time. Check deadlines and prior commits at the worker, rejecting expired or duplicate work.",
           "Treat successful delivery to the queue as successful settlement and omit deadline and duplicate checks from the worker."
         ],
         "rationales": [
@@ -1444,7 +1444,7 @@
           "A 24-hour rate does not express weekday-only scheduling or keep a fixed local time when offsets change.",
           "A flexible window spreads successful deliveries; it is not a notification mechanism for expiration or delivery failures.",
           "Do not introduce a wider normal window, and configure bounded delivery retries and a queue for undeliverable events. Monitor delivery delay separately from worker errors.",
-          "Queue acceptance and job execution can occur at different times. Enforce the cutoff against the scheduled time and commit at most once for an occurrence.",
+          "Pass scheduled time as a context attribute. Its difference from the SQS sent timestamp measures delivery delay; the worker also verifies its execution deadline and checks for an existing commit for that occurrence.",
           "Successful delivery means the queue accepted a message, not that the operation started, succeeded, or met its deadline."
         ]
       },
@@ -1467,6 +1467,16 @@
         {
           "title": "Schedulerの配信エラー・DLQ",
           "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/configuring-schedule-dlq.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Schedulerのスケジュール時刻のコンテキスト属性",
+          "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-schedule-context-attributes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SQSの受信属性 SentTimestamp",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ReceiveMessage.html",
           "checked": "2026-12-13"
         }
       ]
