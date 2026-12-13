@@ -1,0 +1,433 @@
+{
+  "id": "S03",
+  "status": "complete",
+  "overview": "AWS PrivateLink は、VPCの中に私設の接続口を作り、対応するAWSサービス、別アカウントのサービス、個別リソースなどへ接続する仕組み。VPC同士の全経路をつなぐのではなく、何を共有するかを選ぶ。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "利用側の接続口と提供側の公開先",
+      "body": "接続を開始するのは原則として利用側。応答が戻ることと、提供側が利用側へ新規接続を開始できることは別。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "VPCエンドポイント",
+              "VPCから特定のサービスなどへ接続するための入口。種類によって名前解決や経路の設定が異なる。"
+            ],
+            [
+              "インターフェイス型",
+              "利用側サブネットにENI（仮想ネットワークカード）を作り、その私設IPで通信を受ける。"
+            ],
+            [
+              "エンドポイントサービス",
+              "提供側が共有するサービス。たとえばNetwork Load Balancer（NLB）の先にあるアプリを、許可した利用者へ公開する。"
+            ],
+            [
+              "リソースゲートウェイ",
+              "提供側で、リソース型などを通る接続を実際の共有先へ届ける窓口。リソース設定で何を共有するか指定。"
+            ],
+            [
+              "プライベートDNS",
+              "通常のサービス名を私設のエンドポイントIPへ引く設定。名前解決先を変えるが、通信の認可は別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWSと利用者の役割",
+          "text": "AWSは私設の接続基盤を管理する。利用者・提供者は接続先、使うAZ、許可する接続・API・アプリ権限、障害切替を決める。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "エンドポイントの種類と代替方式",
+      "body": "接続範囲を、サービス単体・リソース単体・サービス群・CIDR範囲のどれにするか決める。CIDRはまとまったIPアドレスの範囲を表す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "共有したいものから選ぶ",
+          "rows": [
+            [
+              "方式",
+              "適用",
+              "費用・運用"
+            ],
+            [
+              "インターフェイス型",
+              "対応AWSサービスのAPI、または提供側NLB背後のアプリへ私設接続。",
+              "利用するAZごとの時間・処理量の料金等。ENIとDNSを設定。"
+            ],
+            [
+              "ゲートウェイ型",
+              "VPCルートテーブルからそのリージョンの Amazon S3 / Amazon DynamoDB へ。",
+              "エンドポイントの追加料金なし。PrivateLinkではない。オンプレミスからこの入口を経由して直接使えない。"
+            ],
+            [
+              "リソース型",
+              "特定のデータベース、IP、DNS名などへ。提供側ゲートウェイを使い、NLBなしで公開可能。",
+              "共有する対象、ポート、共通AZを管理。アプリのUDP転送には使わない。"
+            ],
+            [
+              "サービスネットワーク型",
+              "Amazon VPC Latticeのサービスネットワークをまとめて利用。",
+              "対象の関連付けとDNS、IP消費を管理。VPCの関連付けとの違いを確認。"
+            ],
+            [
+              "トンネル型",
+              "提供側が指定したネットワーク範囲（CIDR）内の動的な宛先を利用。",
+              "利用側は包み込み用の設定が必要。通常の双方向IP接続を提供しない。"
+            ],
+            [
+              "GWLBエンドポイント型",
+              "通信を別のVPCにある検査装置へ経由させる。",
+              "経路・検査装置の容量・復路も設計。アプリ用のインターフェイス型とは別。"
+            ],
+            [
+              "VPC Peering / AWS Transit Gateway",
+              "複数のネットワーク間で対象サービス以外にも通信したい。",
+              "ネットワーク単位の経路設定が必要。IP範囲の重複や接続範囲を確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "PrivateLinkは一般の外向き通信の代替ではない",
+          "text": "公開Webへのパッケージ取得等を含む任意の通信出口が必要なら、別にNATや出口制御を計画する。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：接続・名前・権限",
+      "body": "通信を通せること、利用側の接続を承諾すること、業務データへの権限を持つことは分かれている。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこに制御を置くか",
+          "rows": [
+            [
+              "設定",
+              "制約と意味"
+            ],
+            [
+              "ENIとAZ",
+              "インターフェイスエンドポイントでは選んだAZごとにサブネットを一つ指定する。複数AZに設け、提供側も複数AZで実稼働させる。"
+            ],
+            [
+              "重複するIP範囲",
+              "インターフェイス型＋NLBでは提供側のIP範囲をVPCルートに載せないので、両VPCのCIDRが重複していても接続できる。"
+            ],
+            [
+              "AWSサービスの通常DNS名",
+              "対応するプライベートDNSを有効にし、VPC側でDNSホスト名とDNS解決を有効にする。接続元で私設IPを返すことを確認する。"
+            ],
+            [
+              "提供側の独自ドメイン",
+              "提供者がプライベートDNS名の所有を確認できるようDNSを設定。利用側でも当該DNS名の使用設定が必要。"
+            ],
+            [
+              "接続の許可と承諾",
+              "提供側の許可対象（AWSアカウント等）と、個々のエンドポイント接続要求の承諾要否は別設定。"
+            ],
+            [
+              "セキュリティグループ",
+              "利用側エンドポイントENIの受信ルールで必要な通信だけを許可する。サービス側も実際に届く送信元・経路に合う許可を設計。"
+            ],
+            [
+              "エンドポイントポリシー",
+              "対応するAWSサービスで、エンドポイントを通過できるAPI等を制限。サービス側のIAMやリソースポリシーを置き換えない。"
+            ],
+            [
+              "NLBの送信元",
+              "通常、提供側アプリが見る送信元はNLBノードの私設IP。TCP等で送信元情報が必要なら、対象で対応を確認してProxy Protocol v2（接続情報を付ける方式）を比較。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "プロトコルの思い込みを避ける",
+          "text": "インターフェイス型でNLBを使用する場合、対応した設定ではTCPに加えUDPも使える。IPv6とUDPを使うdualstack NLBではIPv6ターゲットグループが必要。"
+        }
+      ]
+    },
+    {
+      "key": "scope",
+      "title": "リージョンを越える接続とトンネル型",
+      "body": "接続できる範囲を増やす機能は、VPC同士を自由に接続する機能でも、リージョン障害を自動で切り替える機能でもない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "仕様を混同しない",
+          "rows": [
+            [
+              "機能",
+              "見るべき条件"
+            ],
+            [
+              "クロスリージョン",
+              "提供側の対応リージョンと、利用側の接続設定を確認。対応するAWSサービスも限定。組織のSCP（アカウントへの権限上限）等が vpce:AllowMultiRegion を妨げていないか確認。"
+            ],
+            [
+              "障害ドメイン",
+              "クロスリージョン接続のPrivateLinkはAZ障害への切替を処理するが、提供リージョン障害時に別リージョンのサービスへ自動転送しない。別入口とアプリの切替が必要。"
+            ],
+            [
+              "トンネル型（2026年9月発表）",
+              "利用側のトンネル端点から、提供側が共有したCIDR範囲へ。端点と提供側リソースゲートウェイに共通AZが必要。"
+            ],
+            [
+              "外側・内側の違い",
+              "GENEVEは元のIP通信を別の包みで送る方式。外側はUDP 6081、内側の通常アプリ通信はTCP、内側UDPはDNSの問い合わせに限る。"
+            ],
+            [
+              "トンネル型のDNS",
+              "端点のリージョンDNS名は外側の接続口を返す。通常のプライベートDNS名は使えない。必要なら設定されたトンネル経由で提供側の文脈で名前を調べる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "選択の分かれ目",
+          "text": "単一のRDS等の宛先で足りればリソース型。動的な多数の宛先を共有するならトンネル型。双方向に自由な経路が必要ならVPCの接続方式を比較。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：SaaS公開とS3の私設接続",
+      "body": "同じPrivateLinkでも、提供者が選ぶ共有方式と、利用者が選ぶ名前・経路は別の判断である。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "IP範囲が重なる取引先に注文APIだけ公開",
+          "ordered": true,
+          "items": [
+            "提供側の複数AZにNLBと処理先を用意し、エンドポイントサービスで取引先を許可する。必要な場合は接続を承諾する。",
+            "取引先は同じAZの組合せを確認し、複数AZにインターフェイスエンドポイントを作る。APIのポートだけを許可してDNSを確認する。",
+            "取引先のIAMやアプリ認証を別に制御する。片方のAZが停止したときも名前解決・新規接続・認可が機能することを検証する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "VPC内と社内からS3に接続",
+          "ordered": true,
+          "items": [
+            "VPC内はS3ゲートウェイ型から始め、私設回線からも必要ならS3インターフェイス型を追加する。",
+            "S3のPrivate DNSをInbound Resolverから来る問い合わせだけに適用する方式には、同じVPCのS3ゲートウェイ型が必要。社内はインターフェイス型、VPC内はゲートウェイ型を使う。",
+            "私設DNSと経路が期待どおりかを両方から検証する。バケットのポリシーで入口を縛る場合は、両経路と管理経路が意図せず遮断されないかも点検する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "verify",
+      "title": "最短の切り分け手順",
+      "body": "接続できないとき、アプリのエラーからNW設定を推測しない。どこまで届いているか順に調べる。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "症状を順に分ける",
+          "ordered": true,
+          "items": [
+            "サービス名、対象リージョン、エンドポイントの状態（承諾待ち等）、各AZの設定を確認する。",
+            "利用側の名前解決結果、ENIまでの到達性、TCPポート、提供側の負荷分散の正常性を確認する。",
+            "API認証・認可の失敗ならエンドポイントポリシーとサービス側の権限を照合し、通常のネットワーク障害と区別する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "だれが接続を開始し、何を共有し、どの障害単位まで扱うのかを答えられるか確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "すべてのVPCエンドポイントはPrivateLink",
+              "S3/DynamoDBのゲートウェイ型はPrivateLinkではない。"
+            ],
+            [
+              "提供側は利用側へ任意に接続を開始できる",
+              "NLBとインターフェイス型の構成は利用側発の接続と、その接続への応答。"
+            ],
+            [
+              "PrivateLinkはどの型でもTCPのみ、または全部UDPが使える",
+              "NLB＋インターフェイス型の対応構成と、リソース型・トンネル型の内側の制約を分ける。"
+            ],
+            [
+              "クロスリージョンを有効にすると提供リージョンの安全な自動切替も得られる",
+              "リージョンをまたげることと、別リージョンへサービスを切り替えることは別。"
+            ],
+            [
+              "承諾したらS3オブジェクトやAPI操作の権限も付く",
+              "エンドポイント接続の承諾、通過制限、アプリ側の認証・認可を分ける。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "利用側VPCに私設の接続口を作り、提供側のサービスやリソースへ接続する。",
+    "AWSが接続基盤を管理し、利用者と提供者が名前解決、通信の許可、アプリの権限、展開AZを設定。"
+  ],
+  "memorization": [
+    "ENIとAZ：インターフェイスエンドポイントでは選んだAZごとにサブネットを一つ指定する。複数AZに設け、提供側も複数AZで実稼働させる。",
+    "重複するIP範囲：インターフェイス型＋NLBでは提供側のIP範囲をVPCルートに載せないので、両VPCのCIDRが重複していても接続できる。",
+    "AWSサービスの通常DNS名：対応するプライベートDNSを有効にし、VPC側でDNSホスト名とDNS解決を有効にする。接続元で私設IPを返すことを確認する。",
+    "提供側の独自ドメイン：提供者がプライベートDNS名の所有を確認できるようDNSを設定。利用側でも当該DNS名の使用設定が必要。",
+    "接続の許可と承諾：提供側の許可対象（AWSアカウント等）と、個々のエンドポイント接続要求の承諾要否は別設定。",
+    "セキュリティグループ：利用側エンドポイントENIの受信ルールで必要な通信だけを許可する。サービス側も実際に届く送信元・経路に合う許可を設計。",
+    "エンドポイントポリシー：対応するAWSサービスで、エンドポイントを通過できるAPI等を制限。サービス側のIAMやリソースポリシーを置き換えない。",
+    "NLBの送信元：通常、提供側アプリが見る送信元はNLBノードの私設IP。TCP等で送信元情報が必要なら、対象で対応を確認してProxy Protocol v2（接続情報を付ける方式）を比較。"
+  ],
+  "comparisons": [
+    "インターフェイス型：対応AWSサービスのAPI、または提供側NLB背後のアプリへ私設接続。：利用するAZごとの時間・処理量の料金等。ENIとDNSを設定。",
+    "ゲートウェイ型：VPCルートテーブルからそのリージョンの Amazon S3 / Amazon DynamoDB へ。：エンドポイントの追加料金なし。PrivateLinkではない。オンプレミスからこの入口を経由して直接使えない。",
+    "リソース型：特定のデータベース、IP、DNS名などへ。提供側ゲートウェイを使い、NLBなしで公開可能。：共有する対象、ポート、共通AZを管理。アプリのUDP転送には使わない。",
+    "サービスネットワーク型：Amazon VPC Latticeのサービスネットワークをまとめて利用。：対象の関連付けとDNS、IP消費を管理。VPCの関連付けとの違いを確認。",
+    "トンネル型：提供側が指定したネットワーク範囲（CIDR）内の動的な宛先を利用。：利用側は包み込み用の設定が必要。通常の双方向IP接続を提供しない。",
+    "GWLBエンドポイント型：通信を別のVPCにある検査装置へ経由させる。：経路・検査装置の容量・復路も設計。アプリ用のインターフェイス型とは別。",
+    "VPC Peering / AWS Transit Gateway：複数のネットワーク間で対象サービス以外にも通信したい。：ネットワーク単位の経路設定が必要。IP範囲の重複や接続範囲を確認。"
+  ],
+  "cases": [
+    "アドレス範囲が重なる取引先には、インターフェイス端点→NLBで注文APIだけ公開。",
+    "VPC内と社内のS3接続をゲートウェイ型・インターフェイス型に分け、名前解決・到達性・権限を検証。"
+  ],
+  "pitfalls": [
+    "すべてのVPCエンドポイントはPrivateLink：S3/DynamoDBのゲートウェイ型はPrivateLinkではない。",
+    "提供側は利用側へ任意に接続を開始できる：NLBとインターフェイス型の構成は利用側発の接続と、その接続への応答。",
+    "PrivateLinkはどの型でもTCPのみ、または全部UDPが使える：NLB＋インターフェイス型の対応構成と、リソース型・トンネル型の内側の制約を分ける。",
+    "クロスリージョンを有効にすると提供リージョンの安全な自動切替も得られる：リージョンをまたげることと、別リージョンへサービスを切り替えることは別。",
+    "承諾したらS3オブジェクトやAPI操作の権限も付く：エンドポイント接続の承諾、通過制限、アプリ側の認証・認可を分ける。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S03/partner-service.svg",
+      "alt": "取引先のVPC内アプリがインターフェイスエンドポイントの私設IPへ接続し、PrivateLinkを経て提供側VPCのNLBから注文APIへ到達する。",
+      "caption": "同一リージョン構成の論理図。接続は利用側から開始し、複数AZの詳細は省略。VPC全体の経路を交換する構成ではない。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkの用語と種類",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "変更履歴",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/doc-history.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSサービスへの接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "インターフェイス型の作成",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "自前サービスの共有・リージョン・AZ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "エンドポイントサービスの作成",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "許可・受諾とプライベートDNS",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/configure-endpoint-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "対応AWSサービスのクロスリージョン",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/aws-services-cross-region-privatelink-support.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "エンドポイントポリシー",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リソースへの接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サービスネットワークへの接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-service-networks.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "トンネル端点の仕様",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-cidr-ranges.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "トンネル端点の発表",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/9/privatelink-tunnel-endpoint/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkとUDP対応のAWS技術解説",
+      "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/accelerate-ipv6-application-migration-with-aws-privatelink-and-dual-stack-network-load-balancers-udp-support/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ゲートウェイ型",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3ゲートウェイ型とDNS",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3インターフェイス型",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLink料金",
+      "url": "https://aws.amazon.com/privatelink/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLink利用の設計例",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/integrate-third-party-services/architecture-1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
