@@ -1,0 +1,224 @@
+{
+  "id": "29",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "29-F01",
+      "task": "1.1",
+      "serviceIds": [
+        "S20"
+      ],
+      "prompt": "SQS FIFOキューでメッセージの順序を保つ。通常は遅延なしで、特定の1件だけ送信時に `DelaySeconds` で受け取りを遅らせられるか。",
+      "answer": "FIFOキューでは遅らせられない。FIFOは個々のメッセージに対するタイマーをサポートしない。",
+      "distinction": "キュー全体の遅延設定と、送信する1件だけのタイマーは別。標準キューでは個別のタイマーを設定できる。",
+      "sources": [
+        {
+          "title": "SQSのメッセージ単位のタイマー",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-message-timers.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F02",
+      "task": "1.1",
+      "serviceIds": [
+        "S19",
+        "S18"
+      ],
+      "prompt": "Fargateタスクから他アカウントのECRプライベートリポジトリのイメージを取得する。リポジトリでイメージ取得を許可済み。取得に使うタスク実行ロールにレジストリ認証の `ecr:GetAuthorizationToken` を許可する必要はあるか。",
+      "answer": "ある。レジストリで認証するには、タスク実行ロールのIAMポリシーで `ecr:GetAuthorizationToken` を許可する。",
+      "distinction": "リポジトリ単位のイメージ取得許可と、レジストリで認証する許可は別。アプリ本体用のタスクロールに許可を加える話ではない。",
+      "sources": [
+        {
+          "title": "ECRのプライベートリポジトリ権限と認証",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECSのタスク実行IAMロール",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F03",
+      "task": "2.1",
+      "serviceIds": [
+        "S42",
+        "S24",
+        "S45"
+      ],
+      "prompt": "アプリがS3用VPCエンドポイントからKMS暗号化付きのアップロードを行う。S3がそのアプリの認証情報を引き継いでKMSを呼ぶとき、KMSの条件 `aws:SourceVpce` に元のS3用エンドポイントIDがそのまま入るか。",
+      "answer": "入らない。サービスが元の利用者を代理する呼び出し（FAS）では、最初のVPCエンドポイントは引き継がれない。",
+      "distinction": "ネットワーク条件で直接呼び出しを制限している場合、承認した代理経路には `aws:CalledVia` などで条件を分ける。代理経路をすべて無条件で許可するという意味ではない。",
+      "sources": [
+        {
+          "title": "IAMグローバル条件キーと代理呼び出しのコンテキスト",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourcevpce",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F04",
+      "task": "2.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "S3で手動によるオブジェクト版の完全削除に多要素認証（MFA）を要求しつつ、古い版はS3ライフサイクル規則で自動失効させたい。同じバケットにMFA Deleteとライフサイクルを併用できるか。",
+      "answer": "併用できない。S3のMFA Deleteはライフサイクル構成との組み合わせをサポートしない。",
+      "distinction": "版管理を有効にするだけならライフサイクルで古い版を消せる。MFA Deleteを加えた場合は別の制約になる。",
+      "sources": [
+        {
+          "title": "S3のMFA Deleteとライフサイクル",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F05",
+      "task": "3.1",
+      "serviceIds": [
+        "S18",
+        "S19"
+      ],
+      "prompt": "Fargateの短時間バッチで大きなコンテナイメージの取得に時間がかかる。処理時間の従量課金は、アプリの処理開始時点から数えるか。",
+      "answer": "数えない。Fargateはコンテナイメージのダウンロード開始からタスク終了までを計測する。",
+      "distinction": "バッチ処理が短くても、イメージ取得を短縮できれば計測対象の時間が減る。OSごとの最低課金時間は別に考える。",
+      "sources": [
+        {
+          "title": "AWS Fargateの料金と計測時間",
+          "url": "https://aws.amazon.com/fargate/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F06",
+      "task": "3.1",
+      "serviceIds": [
+        "S13",
+        "S25"
+      ],
+      "prompt": "EC2を休止し、メモリの内容を保持したまま `stopped` になった。インスタンスの稼働料金が止まれば、休止されたメモリの内容にも保存料はかからないか。",
+      "answer": "保存料はかかる。メモリの内容はEBSルートボリュームに保存され、インスタンスが停止してもEBSは課金対象になる。",
+      "distinction": "休止からの再開ではメモリを戻せる。停止中にインスタンス利用料がかからないことと、永続ストレージの費用は別。",
+      "sources": [
+        {
+          "title": "EC2の休止・停止状態とEBS料金",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F07",
+      "task": "4.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBの時点復旧で誤更新直前まで戻したい。復元操作を行うと、稼働中の元テーブルは同じ名前のまま直接上書きされるか。",
+      "answer": "上書きされない。選んだ時点のデータは新しいテーブルに復元される。",
+      "distinction": "復元の成功と、アプリが新しいテーブルを参照するように切り替えることは別作業。",
+      "sources": [
+        {
+          "title": "DynamoDBの時点復旧は新しいテーブルを作成",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/pointintimerecovery_restores.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F08",
+      "task": "4.2",
+      "serviceIds": [
+        "S28"
+      ],
+      "prompt": "開発用RDSインスタンスを複数日だけ停止した。自動バックアップを有効にしていれば、停止中も日次の新しい自動バックアップが作成されるか。",
+      "answer": "作成されない。DBインスタンスを停止している間は新しい自動バックアップを作成しない。",
+      "distinction": "停止前のバックアップがあることと、停止中にも新しい日次バックアップが追加されることは別。",
+      "sources": [
+        {
+          "title": "RDSのバックアップ保持期間と停止中の挙動",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F09",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S57"
+      ],
+      "prompt": "CodeDeployのデプロイグループでCloudWatchアラームを有効にした。既定の設定でアラーム状態の取得に失敗した場合、デプロイは異常なしと見なして続行されるか。",
+      "answer": "続行されない。`ignorePollAlarmFailure` の既定は `false` で、アラーム状態を取得できなければデプロイは止まる。",
+      "distinction": "確認できない場合と、取得したアラーム状態が正常だった場合は別。停止時に以前の版へ戻す設定も別に確認する。",
+      "sources": [
+        {
+          "title": "CodeDeployのアラーム状態の取得失敗時動作",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/APIReference/API_AlarmConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F10",
+      "task": "5.2",
+      "serviceIds": [
+        "S60",
+        "S24",
+        "S45"
+      ],
+      "prompt": "リージョンAのCodePipelineが、リージョンBで実行するアクションへビルド成果物を渡す。成果物用のバケットと暗号化キーはリージョンAだけに配置すればよいか。",
+      "answer": "足りない。リージョンBのアクションに使う成果物バケットと暗号化キーは、リージョンBかつパイプラインと同じアカウントに置く。",
+      "distinction": "アクションの実行リージョンと、パイプラインを所有するアカウントは別々の条件。ソース置き場のS3バケットとも区別する。",
+      "sources": [
+        {
+          "title": "CodePipelineのリージョンをまたぐアクションの成果物",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F11",
+      "task": "5.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "prompt": "社外モデルの回答をすでに自社で生成し、保存している。Bedrockで別の言語モデルを採点役にして既存の回答を評価したい。評価対象のモデルをBedrock上で再実行する必要はあるか。",
+      "answer": "必要ない。既存の推論結果を評価データセットに含めれば、持ち込んだ回答を別の言語モデルで評価できる。",
+      "distinction": "採点役に使うモデルと、評価される回答を生成したモデルは別。評価対象の回答は事前に生成したものでもよい。",
+      "sources": [
+        {
+          "title": "Amazon Bedrockで生成済みの回答をモデルで評価",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets-judge.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "29-F12",
+      "task": "5.3",
+      "serviceIds": [
+        "S41"
+      ],
+      "prompt": "SageMaker Model Monitorで配送遅延の予測精度を運用中に測りたい。推論時の入力と予測値だけを記録すれば、モデル品質を実測できるか。",
+      "answer": "できない。モデル品質を測るには、実際の遅延などの正解データを収集し、予測値と突き合わせる。",
+      "distinction": "入力分布の変化を調べるデータ品質の監視と、予測値が実績とどれほど一致するかを調べるモデル品質の監視は別。",
+      "sources": [
+        {
+          "title": "SageMaker Model Monitorのモデル品質と正解データ",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-model-quality.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
