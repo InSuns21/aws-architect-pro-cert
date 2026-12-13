@@ -787,7 +787,7 @@
         },
         {
           "title": "CloudWatch Application Signals",
-          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Application-Signals.html",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Application-Monitoring-Sections.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1494,9 +1494,9 @@
       "id": "B2-26",
       "stem": "公的機関の収集アプリは小さな JSON 文書を同一アカウントの S3 バケットへ単一の `PutObject` で保存する。古いクライアントが暗号化を明示しない事故があり、今後は『承認鍵で二層のサーバー側暗号化を要求した場合だけ受け付ける』ことを監査の判定条件にする。承認されたアプリの書き込みは維持し、個々の操作を後から直す運用には頼らない。どの二つか。",
       "options": [
-        "アプリが `aws:kms:dsse` と承認された KMS キーの ARN を指定するようにし、キーと S3 の必要な書き込み権限を与える。",
+        "アプリから `aws:kms:dsse` と承認キー ARN を送り、必要な書き込み・KMS 権限を設定する。",
         "バケットの既定を承認済みキーの DSSE-KMS にし、クライアントが暗号化を指定しなくても受け付ける。",
-        "KMS キーポリシーで承認済みアプリに `GenerateDataKey` を許可し、S3 の暗号化方式はソースコードの既定値に任せる。",
+        "キーに `GenerateDataKey` を許可し、暗号化方式はアプリのソースコードの既定値で管理する。",
         "バケットポリシーで DSSE-KMS と承認キー ARN のいずれかが欠けるか異なる要求を明示的に拒否する。",
         "S3 イベントで書き込み後にヘッダーを検査し、承認条件に合わないオブジェクトを後から暗号化し直す。"
       ],
@@ -1703,7 +1703,7 @@
       "stem": "海運会社はデータセンターの集荷エージェントから、署名済みの作業報告だけを AWS に送る。各エージェントは社内 CA が発行した X.509 証明書を持つが、同じ CA は別アプリの証明書も発行している。物理拠点のエージェントに IAM ユーザーキーを保存せず、証明書に埋め込んだ部署用の署名済み属性で許可する送信ロールを区別したい。契約解除した機器は新規セッションを取得できないよう定期的に失効情報を反映する。どの二つを組み合わせるか。",
       "options": [
         "CA をトラストアンカーに登録し、同じ CA が発行したすべての証明書を共通の送信ロールに割り当てる。",
-        "IAM Roles Anywhere に社内 CA を登録し、証明書属性をマップしてトラストアンカーと属性をロールの信頼条件にする。",
+        "IAM Roles Anywhere で CA を登録し、トラストアンカーとマップした証明書属性でロールを絞る。",
         "機器ごとに IAM ユーザーを作成し、アクセスキーを定期更新する。部署名は機器が付けるセッションタグで制御する。",
         "IAM Roles Anywhere に CA の証明書失効リスト（CRL）を登録し、更新して廃止機器の新しいセッションを拒む。",
         "部署の証明書を AWS Private CA が新たに発行するまで、署名済みの属性を検査せずに送信ロールを利用させる。"
@@ -1755,7 +1755,12 @@
         },
         {
           "title": "Certificate revocation in IAM Roles Anywhere",
-          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/crl.html",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/APIReference/API_ImportCrl.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Update an existing certificate revocation list",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/APIReference/API_UpdateCrl.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2658,11 +2663,6 @@
           "title": "Custom resource request and response reference",
           "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/crpg-ref.html",
           "checked": "2026-12-13"
-        },
-        {
-          "title": "CloudFormation custom resource responses",
-          "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/crpg-ref-responses.html",
-          "checked": "2026-12-13"
         }
       ]
     },
@@ -2818,7 +2818,7 @@
       "options": [
         "新しい EC2 に起動ライフサイクルフックを追加し、初期化が終わるまでターゲットグループに登録しない。",
         "SQS メッセージを受け取ったら先に削除し、EC2 停止時に途中成果物が残っていれば後から再処理対象を推定する。",
-        "終了ライフサイクルフックで一時停止し、ワーカーは新規受信を止めて処理中の作業だけを安全に終える。",
+        "終了ライフサイクルフックの通知でワーカーの新規受信を止め、処理中の分だけを制限時間内に終える。",
         "Auto Scaling のスケールイン保護だけをすべてのワーカーに設定し、処理中かどうかに関係なく解除しない。",
         "成果の永続化を確認してから受信メッセージを削除し、未完了分は非表示期間の後に再配送できる状態にする。"
       ],
@@ -2838,7 +2838,7 @@
         "options": [
           "Add a launch lifecycle hook and do not register new instances before initialization completes.",
           "Delete messages immediately at receipt and infer later which jobs to retry from partial output after termination.",
-          "Use a termination lifecycle hook to pause scale-in and have the worker stop polling while it drains in-flight work.",
+          "Use a termination lifecycle hook notification to stop polling and drain only in-flight work within a time limit.",
           "Enable scale-in protection on every worker and never remove it, regardless of whether it is processing messages.",
           "Delete a message only after durable output is verified, leaving incomplete messages eligible for redelivery after their visibility timeout."
         ],
