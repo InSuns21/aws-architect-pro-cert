@@ -1,0 +1,443 @@
+{
+  "id": "S18",
+  "status": "complete",
+  "overview": "AWS FargateはAmazon ECS・Amazon EKSのコンテナを、実行ホストを直接管理せずに動かす計算基盤です。資源と課金、起動用と業務用の権限、ネットワークと保存先の制約を分けて判断します。",
+  "understanding": [
+    "ECS/EKSはタスク・Podの数や置換を管理し、Fargateは実行場所の保守を担当する。利用者がイメージ、通信、保存、権限、エラーを設計する。",
+    "ECSはタスクのCPU・メモリの組合せを指定する。EKSはプロファイルで対象を選び、Podの要求に基づいて対応サイズへ切り上げる。"
+  ],
+  "memorization": [
+    "配置と資源：ECSはタスク定義でタスク全体のvCPUとメモリの組合せ・実行環境を指定する。 EKSはFargateプロファイルで対象Namespace（クラスタ内の区分）・ラベル（選別用の名前と値）・非公開サブネットを選ぶ。PodのCPU・メモリ要求に追加分を加え、対応サイズへ切り上げる。",
+    "起動する側の権限：ECSはタスク実行ロール。ECRの取得や設定したログ配送などに使う。 EKSはPod実行ロール。基盤側のKubernetes部品の操作やECR取得のため。",
+    "業務コードの権限：ECSはタスクロール。アプリからS3やDynamoDBを呼ぶときの権限。 EKSはIRSA（IAM Roles for Service Accounts）で、Podが使う識別子であるServiceAccountにAWSの操作権限を持つIAMロールを割り当てる。FargateではEKS Pod Identity非対応。",
+    "余剰容量（Spot）：ECSは対応するLinuxタスクで利用可。中断通知は約2分前で、通常容量への自動振り替えはない。 EKSはEKS FargateではSpotを選べない。",
+    "データ保存：ECSは一時領域はタスクが終了すると失われる。対応するLinux構成でEFSやEBSを比較。ECSサービスのタスクで作ったEBSは終了時に削除される。 EKSは一時領域はPodの寿命に依存。EBSはマウントできない。EFSは事前に用意した永続領域を割り当てる方式を使用できる。",
+    "特殊なホスト機能：ECSはネットワークはawsvpc必須（タスクごとに通信口とIPを割り当てる方式）。独自のホスト調整が要るならEC2。 EKSはPodごとに実行環境を割り当てる。各ノードで常駐するDaemonSet、特権コンテナ、GPUは非対応。",
+    "課金の時間：イメージのダウンロード開始からタスク・Podの終了まで。通常は秒単位（Linuxの最低1分、Windowsの最低5分）。加えてログ・通信・負荷分散などの費用も見積もる。",
+    "一時保存：現行のECS Linux Fargateでは一時領域が既定20 GiB、指定すれば最大200 GiB。イメージ用の領域も消費するため、全量を業務の一時ファイルに使えるわけではない。",
+    "閉域のイメージ取得：ECSで現行Fargateから通常のECRイメージを閉域取得するには、ECRのAPI・レジストリへのVPCエンドポイントとS3への経路を確認。ログや秘密情報の接続先も別に整える。",
+    "負荷分散のターゲット：ECSのawsvpc方式ではロードバランサーにタスクのIPを登録する。EKS FargateでALBなどを使う場合もPodのIPを対象にする。",
+    "ネットワーク容量：タスクまたはPodを増やすと、VPC（AWS内の専用ネットワーク）の空きIPや、下流への同時接続の余裕を消費する。計算サイズだけを増やしても解消しない。"
+  ],
+  "comparisons": [
+    "ECS on EC2 / EKSノード：独自OS、GPU、特権処理など、実行場所を広く制御したい。 EC2の空き容量を含む費用と更新作業。独自機能が必須ではない場合は、AWSが管理範囲を広げるECS Managed InstancesやEKS Auto Modeも比較。",
+    "AWS Lambda：イベント単位に分けられ、長く待機する実行環境を維持する必要がない。 呼び出しと計算量で費用計上。コンテナイメージ対応でもホスト/実行時間等の条件はFargateとは別。",
+    "AWS Batch：大量のジョブの優先度、待ち行列、再実行を管理したい。 BatchからFargateまたはEC2を使用できる。Batchは作業管理、Fargateは実行基盤。使った基盤などに費用がかかる。"
+  ],
+  "cases": [
+    "定時コンテナ処理はEventBridge SchedulerからECS RunTaskで起動。Fargate非公開タスクの一時領域で加工してS3に成果物を保存。開始と成功を別に監視。",
+    "EKSのWeb Podはプロファイルに合う区画の非公開サブネットで実行、ALBからPod IPに接続。各区画のプロファイル、IRSA、既存ノードに残す機能を設計する。"
+  ],
+  "pitfalls": [
+    "Fargateを選べばタスクの実行数の調整も不要になる。 → 必要数や変動への対応はECSサービスやKubernetes側で設計。Fargateは置き場所を管理。",
+    "タスク実行ロールやPod実行ロールを広げればアプリがS3を利用できる。 → 起動基盤のロールは業務権限と別。ECSはタスクロール、EKS FargateはIRSAなどを使用。",
+    "Spotが足りなければ通常容量に自動切替する。 → 自動振り替えはない。通常容量への配分と中断時の再実行を設計。",
+    "一時領域を増やせばタスク再起動時もデータが残る。 → 大きさと永続性は別。中間ファイルと出力成果物を分ける。",
+    "ECS FargateとEKS Fargateの機能差はない。 → Spot、アプリの権限、資源の決定、ストレージや配置の制約が異なる。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "コンテナの実行基盤をAWSに任せる",
+      "body": "AWS Fargateはコンテナを動かす計算資源です。コンテナを何個起動し、いつ置き換えるかはAmazon ECSやAmazon EKSが管理します。Fargateはコンテナの置き場所を用意します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と担当の境界",
+          "rows": [
+            [
+              "項目",
+              "説明"
+            ],
+            [
+              "イメージ",
+              "実行するアプリと依存物を含む配布物。Amazon ECRなどに保存する。Fargateはこの配布物の保管場所ではない。"
+            ],
+            [
+              "ECSのタスク・EKSのPod",
+              "どちらもコンテナを起動する配置単位。ECSではタスク定義、EKSでは配置と資源要求を記述するKubernetesの定義が起点。"
+            ],
+            [
+              "vCPUとメモリ",
+              "vCPUは仮想的なCPUの単位。メモリは作業領域。対応する組合せを選び、指定した資源と稼働時間に応じて費用がかかる。"
+            ],
+            [
+              "AWSの担当",
+              "実行ホストを用意・保守し、起動時に隔離された実行環境を割り当てる。利用者はホストにログインして調整しない。"
+            ],
+            [
+              "利用者の担当",
+              "イメージの更新、資源の指定、アプリや起動用の権限、ネットワーク、保存データ、監視と終了時の再処理を設計。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "どの要件なら採用しないか",
+          "text": "GPUなど特定の機器、特権コンテナ、ホストへの独自設定が必須なら、対応するEC2方式を確認します。短いイベント処理だけならLambdaも比較します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "ECSとEKSで設定・制約が異なる",
+      "body": "同じFargateでも、タスクとPodでは資源の決め方や永続データの扱いが異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ECS / EKS早見表",
+          "rows": [
+            [
+              "項目",
+              "ECS上のFargate",
+              "EKS上のFargate"
+            ],
+            [
+              "配置と資源",
+              "タスク定義でタスク全体のvCPUとメモリの組合せ・実行環境を指定する。",
+              "Fargateプロファイルで対象Namespace（クラスタ内の区分）・ラベル（選別用の名前と値）・非公開サブネットを選ぶ。PodのCPU・メモリ要求に追加分を加え、対応サイズへ切り上げる。"
+            ],
+            [
+              "起動する側の権限",
+              "タスク実行ロール。ECRの取得や設定したログ配送などに使う。",
+              "Pod実行ロール。基盤側のKubernetes部品の操作やECR取得のため。"
+            ],
+            [
+              "業務コードの権限",
+              "タスクロール。アプリからS3やDynamoDBを呼ぶときの権限。",
+              "IRSA（IAM Roles for Service Accounts）で、Podが使う識別子であるServiceAccountにAWSの操作権限を持つIAMロールを割り当てる。FargateではEKS Pod Identity非対応。"
+            ],
+            [
+              "余剰容量（Spot）",
+              "対応するLinuxタスクで利用可。中断通知は約2分前で、通常容量への自動振り替えはない。",
+              "EKS FargateではSpotを選べない。"
+            ],
+            [
+              "データ保存",
+              "一時領域はタスクが終了すると失われる。対応するLinux構成でEFSやEBSを比較。ECSサービスのタスクで作ったEBSは終了時に削除される。",
+              "一時領域はPodの寿命に依存。EBSはマウントできない。EFSは事前に用意した永続領域を割り当てる方式を使用できる。"
+            ],
+            [
+              "特殊なホスト機能",
+              "ネットワークはawsvpc必須（タスクごとに通信口とIPを割り当てる方式）。独自のホスト調整が要るならEC2。",
+              "Podごとに実行環境を割り当てる。各ノードで常駐するDaemonSet、特権コンテナ、GPUは非対応。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "CPUとメモリは独立に選べない",
+          "text": "例えばECSでLinuxの1 vCPUを指定すると、メモリは2～8 GiB（2進単位のメモリ）から対応値を選びます。EKSではシステム用にメモリ256 MBを加えてから対応サイズへ切り上げるため、設定値と請求サイズが一致しないことがあります。"
+        }
+      ]
+    },
+    {
+      "key": "cost-network",
+      "title": "費用・閉域接続・一時保存を切り分ける",
+      "body": "指定した計算量に対する費用と、通信経路やデータの永続性は関係があっても同じ設定ではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計前に確認する条件",
+          "rows": [
+            [
+              "項目",
+              "判断"
+            ],
+            [
+              "課金の時間",
+              "イメージのダウンロード開始からタスク・Podの終了まで。通常は秒単位（Linuxの最低1分、Windowsの最低5分）。加えてログ・通信・負荷分散などの費用も見積もる。"
+            ],
+            [
+              "一時保存",
+              "現行のECS Linux Fargateでは一時領域が既定20 GiB、指定すれば最大200 GiB。イメージ用の領域も消費するため、全量を業務の一時ファイルに使えるわけではない。"
+            ],
+            [
+              "閉域のイメージ取得",
+              "ECSで現行Fargateから通常のECRイメージを閉域取得するには、ECRのAPI・レジストリへのVPCエンドポイントとS3への経路を確認。ログや秘密情報の接続先も別に整える。"
+            ],
+            [
+              "負荷分散のターゲット",
+              "ECSのawsvpc方式ではロードバランサーにタスクのIPを登録する。EKS FargateでALBなどを使う場合もPodのIPを対象にする。"
+            ],
+            [
+              "ネットワーク容量",
+              "タスクまたはPodを増やすと、VPC（AWS内の専用ネットワーク）の空きIPや、下流への同時接続の余裕を消費する。計算サイズだけを増やしても解消しない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "一時保存と共有保存は別",
+          "text": "短い加工の中間ファイルなら一時領域で十分です。終了後も必要な成果物はS3などへ出し、複数の処理が同じファイルへアクセスするならEFSなどを検討します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "何を自分で運用するかから選ぶ",
+      "body": "同じ処理を実行できても、運用の仕事と費用の出方が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補の比較",
+          "rows": [
+            [
+              "候補",
+              "向いている要件",
+              "費用・制約と運用"
+            ],
+            [
+              "Fargate",
+              "ホスト運用を減らし、対応する任意のコンテナをサービスや単発タスクとして実行する。",
+              "指定したCPU・メモリ等と稼働時間で負担。ホストに依存する機能は要件と照合。"
+            ],
+            [
+              "ECS on EC2 / EKSノード",
+              "独自OS、GPU、特権処理など、実行場所を広く制御したい。",
+              "EC2の空き容量を含む費用と更新作業。独自機能が必須ではない場合は、AWSが管理範囲を広げるECS Managed InstancesやEKS Auto Modeも比較。"
+            ],
+            [
+              "AWS Lambda",
+              "イベント単位に分けられ、長く待機する実行環境を維持する必要がない。",
+              "呼び出しと計算量で費用計上。コンテナイメージ対応でもホスト/実行時間等の条件はFargateとは別。"
+            ],
+            [
+              "AWS Batch",
+              "大量のジョブの優先度、待ち行列、再実行を管理したい。",
+              "BatchからFargateまたはEC2を使用できる。Batchは作業管理、Fargateは実行基盤。使った基盤などに費用がかかる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：定時にデータ加工用コンテナを起動",
+      "body": "毎日稼働させる必要がないコンテナは、必要な時刻に単発で起動します。開始要求の受理と、加工の完了は別に確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ネットワーク・権限・成果物を選ぶ",
+          "ordered": true,
+          "items": [
+            "EventBridge SchedulerからECS RunTaskを実行するよう設定し、非公開サブネットにFargateタスクを置く。長く動かすサービスとは分ける。",
+            "Schedulerのロールは対象のタスク実行と必要なロールの受け渡しに限定。タスク実行ロールでイメージ取得やログ出力を許可、タスクロールで入出力のS3への権限を許可する。",
+            "中間加工だけを一時領域に置き、完了ファイルはS3へ書き出す。同じ日付の再実行で公開成果物が重複しないように出力単位を設計。",
+            "タスクの終了コードと出力の有無を監視。完了待ちや条件別リトライを管理する要件が強ければStep FunctionsやAWS Batchに作業管理を任せる。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-eks",
+      "title": "設計例2：EKSで顧客向けWebアプリを運用",
+      "body": "既存のKubernetes構成は維持しつつ、対応するWebアプリのノード管理を減らします。クラスタのすべての機能をFargateに載せる必要はありません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "対象のPodと配置先を限定する",
+          "ordered": true,
+          "items": [
+            "専用Namespaceとラベルを持つWeb Podをプロファイルで選ぶ。非公開サブネットに配置し、外部はALBの入口だけからPodのIPへ届ける。",
+            "FargateはKubernetesのtopologySpreadConstraints（区画間でPod数を均等にする指定）に非対応。区画ごとの単一サブネットを持つプロファイルを分け、対応するデプロイに各プロファイルを指定し、実際の分散を確認する。",
+            "AWSへの業務アクセスはIRSAで制限し、起動用のPod実行ロールと分離。DaemonSetを要する補助処理などは別のノードに残す。",
+            "標準構成に収まるPodだけを先に移し、起動時間・割当サイズ・ログ・ネットワークを観測する。継続運用費用にはEKSクラスタ料金も含める。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "設計問題で見抜く誤答",
+      "body": "実行基盤を任せても、配置の制約やアプリの副作用まで自動で設計されるわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤り",
+              "正しい判断"
+            ],
+            [
+              "Fargateを選べばタスクの実行数の調整も不要になる。",
+              "必要数や変動への対応はECSサービスやKubernetes側で設計。Fargateは置き場所を管理。"
+            ],
+            [
+              "タスク実行ロールやPod実行ロールを広げればアプリがS3を利用できる。",
+              "起動基盤のロールは業務権限と別。ECSはタスクロール、EKS FargateはIRSAなどを使用。"
+            ],
+            [
+              "Spotが足りなければ通常容量に自動切替する。",
+              "自動振り替えはない。通常容量への配分と中断時の再実行を設計。"
+            ],
+            [
+              "一時領域を増やせばタスク再起動時もデータが残る。",
+              "大きさと永続性は別。中間ファイルと出力成果物を分ける。"
+            ],
+            [
+              "ECS FargateとEKS Fargateの機能差はない。",
+              "Spot、アプリの権限、資源の決定、ストレージや配置の制約が異なる。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S18/scheduled-container.svg",
+      "alt": "EventBridge SchedulerはECSのRunTaskを呼ぶ。ECSは利用者VPCの非公開サブネットでFargateタスクを起動する。タスクの中間ファイルは一時領域に置き、成果物はS3に保存する。",
+      "caption": "時刻が起点の単発処理。起動要求の受理だけで完了とは判断せず、終了状態とS3の成果物を監視します。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateの仕組みとECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateの料金と最低請求時間",
+      "url": "https://aws.amazon.com/fargate/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS Fargateのタスク定義とCPU/メモリ",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargate Spotと容量プロバイダー",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateのタスクネットワーク",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSのawsvpc",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateタスクの一時保存",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSタスクのEBS連携",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ebs-volumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSタスクのEFS連携",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/efs-volumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSのタスク実行ロール",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSのタスクロール",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECRの閉域接続",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SchedulerでECSタスクを実行",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/tasks-scheduled-eventbridge-scheduler.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Schedulerの実行ロール",
+      "url": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/setting-up.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECSタスクとStep Functions",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-ecs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateのタスク保守・終了",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-maintenance.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS上のFargate",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/fargate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Fargateプロファイルと配置",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/fargate-profile.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "FargateのPod資源と永続ストレージ",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/fargate-pod-configuration.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Pod実行ロール",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-execution-role.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Pod Identityの制約",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "IRSAとServiceAccount",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSのALB連携",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/alb-ingress.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Auto Mode",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/automode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSの料金",
+      "url": "https://aws.amazon.com/eks/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "BatchでFargateを使う",
+      "url": "https://docs.aws.amazon.com/batch/latest/userguide/fargate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaの料金",
+      "url": "https://aws.amazon.com/lambda/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
