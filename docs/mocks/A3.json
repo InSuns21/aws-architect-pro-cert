@@ -2071,51 +2071,51 @@
     {
       "id": "A3-75",
       "task": "5.4",
-      "stem": "保守チームが、42台のEC2インスタンスの設定をSystems Manager Automationで変更する。変更を続行してよいのは、直前の1台が成功した場合だけ。最初の失敗が返った後は残りの未実行機へ操作を送らず、修正後に対象を選び直す。正常に完了した設定を一括で元に戻す要件はない。カスタムの配信制御を作らずに条件を満たす設定を2つ選べ。",
+      "stem": "返品システムのAmazon EventBridgeバスでは、在庫集計と顧客通知を別ルールで処理する。在庫集計が一定時間だけ失敗したが、顧客通知は完了した。イベントは同じバスからアーカイブ済みで、元の返品IDを含む。在庫集計だけを当該時間について再実行し、通常のイベント処理を続け、在庫の二重更新も避けるにはどの2手順が必要か。",
       "options": [
-        "同時実行数 `MaxConcurrency` を `1` に設定する。",
-        "同時実行数 `MaxConcurrency` を `5` に設定する。",
-        "エラーしきい値 `MaxErrors` を絶対数の `0` に設定する。",
-        "エラーしきい値 `MaxErrors` を絶対数の `1` に設定する。",
-        "一斉実行した後、最後の状態を集め、失敗を確認して未実行機のタグを外す。"
+        "該当期間のイベントを元のバスへ再生し、在庫集計ルールだけを指定する。",
+        "顧客通知ルールを無効にし、再生完了まで新着通知も止める。",
+        "元の返品IDで在庫更新を条件付きで適用し、処理済みの返品を再適用しない。",
+        "別バスへアーカイブを直接再生し、元のバスのルールをそのまま指定する。",
+        "再生を識別する `replay-name` を返品の一意キーとして使う。"
       ],
       "correct": [
         0,
         2
       ],
       "rationales": [
-        "1台ずつ実行するため、前の処理の成功・失敗を受け取る前に別の操作は開始しない。",
-        "失敗が判明したときに複数台がすでに実行中になり得る。それらはエラーしきい値に達しても自動的に止まらない。",
-        "絶対数0は最初の失敗後に追加送信を停止する設定。停止は成功済み変更の取り消しを意味しない。",
-        "絶対数1では一つ目の失敗を許容し、最初の失敗で止める条件に反する。",
-        "一斉に配信した後からタグを外しても、既に送信された操作を事前に止める仕組みにはならない。"
+        "再生先のルールを選べる。他ルールは通常の新着イベントを引き続き処理する。",
+        "新着通知まで止まり、継続要件に反する。",
+        "既処理の判定と反映を一体にし、同じ業務イベントによる二重更新を防ぐ。",
+        "アーカイブは元のバスへ再生する。任意の別バスに直接は送れない。",
+        "再生名は再生作業を識別する値で、同じ返品の処理を一意に識別しない。"
       ],
       "en": {
-        "stem": "An operations team changes settings on 42 EC2 instances with Systems Manager Automation. Start another target only after the previous one succeeds. After the first failure is returned, send no changes to remaining targets and select them again after remediation. The team does not need a mass rollback of successful changes. Which two native controls meet these requirements?",
+        "stem": "An Amazon EventBridge bus routes returns to separate inventory and customer-notification rules. Inventory processing failed for a period, but the notices succeeded. Events were archived from the same bus and preserve their original return IDs. Reprocess only inventory updates for that period, keep normal processing running, and avoid duplicate stock changes. Which two actions are required?",
         "options": [
-          "Set MaxConcurrency to 1.",
-          "Set MaxConcurrency to 5.",
-          "Set the absolute MaxErrors value to 0.",
-          "Set the absolute MaxErrors value to 1.",
-          "Dispatch the runbook to the entire fleet, collect final statuses, and untag unprocessed targets when a failure is detected."
+          "Replay the period to the source bus and select only the inventory rule.",
+          "Disable the notification rule and stop processing new notices until replay completes.",
+          "Conditionally update inventory using original return IDs without reapplying completed returns.",
+          "Replay directly to another bus while selecting the existing rule on the original bus.",
+          "Use replay-name as the unique business key for each return."
         ],
         "rationales": [
-          "Running one target at a time prevents another operation from starting before the prior result arrives.",
-          "Multiple targets can already be running when a failure is reported. Crossing the threshold does not automatically stop them.",
-          "An absolute threshold of zero stops new dispatches after the first reported failure. It does not undo successful changes.",
-          "An absolute threshold of one tolerates the first failure, violating the requirement to stop then.",
-          "Untagging after the fact does not prevent already dispatched work."
+          "Replay can target selected rules. Other rules continue processing normal new events.",
+          "This blocks normal incoming notices, violating the continuity requirement.",
+          "Make the processed check and update atomic so repeated business events do not change inventory twice.",
+          "Archives replay to the original bus, not directly to an arbitrary replacement bus.",
+          "A replay name identifies a replay operation, not the underlying return."
         ]
       },
       "sources": [
         {
-          "title": "Systems Manager Automationの同時実行、失敗しきい値",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "title": "EventBridgeの再生範囲と対象ルール",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-replay-archived-event.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "対象を指定するAutomationとrate controls",
-          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale.html",
+          "title": "EventBridgeアーカイブと再生メタデータ",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2284,51 +2284,46 @@
     {
       "id": "A3-34",
       "task": "2.4",
-      "stem": "研究会社が組織のAWS CloudTrailログを専用の監査アカウントに集約する。今後配信されるログについて、監査人は配信後にファイルが欠落・変更していないかを検証したい。加えて、配信されたファイルの元のバージョンは、監査アカウントの管理者でも法定期間内には削除できないようにしたい。ログを読み取る委託先には書き込みを許さない。必要な設定を2つ選べ。",
+      "stem": "全国展開する企業は複数リージョンでAWS Configを使用する。監査ではIAMユーザーとロールの構成記録および定期評価が必要だが、アカウント内の重複を減らしたい。指定した監査リージョンはこれらのグローバルIAMリソースの記録に対応する。他リージョンの通常リソースの監査は維持する。どの2手順を組み合わせるか。",
       "options": [
-        "証跡のログファイル検証を有効にし、監査時にログファイルと署名付きダイジェストを検証する。",
-        "証跡の設定は変えず、監査人がS3オブジェクトの現在のチェックサムを取得して配信時の完全性を確かめる。",
-        "監査バケットのS3 Object Lockをガバナンスモードとし、管理者に削除権限を付けない。",
-        "監査バケットでS3 Object Lockのコンプライアンスモードを使い、新規オブジェクトに法定期間の既定保持を設定する。",
-        "監査バケットでS3バージョニングを有効にし、委託先にオブジェクトの読み取りだけを許す。"
+        "グローバルIAMの記録を、対応する監査リージョン一つだけで有効にする。",
+        "グローバルIAMを全対応リージョンで記録し、集約画面では監査リージョンだけ表示する。",
+        "グローバルIAM向けの定期ルールを監査リージョンにだけ配置する。",
+        "定期ルールを全リージョンに置き、監査リージョン以外のIAMの記録を無効にすれば評価も止まるとみなす。",
+        "監査リージョン以外では、IAMとリージョン内リソースを区別せず全レコーダーを停止する。"
       ],
       "rationales": [
-        "署名付きダイジェストには配信されたログと検証に必要なハッシュが記録され、欠落や変更の検出に使える。有効化だけでは検証は実行されない。",
-        "S3から現在のチェックサムを取得するだけでは配信時の独立した記録を参照できず、ファイルの欠落も判定できない。",
-        "ガバナンスモードはバイパス権限を持つ者が保持を回避できる。管理者に対する保持の保証にはコンプライアンスモードが必要。",
-        "コンプライアンスモードの保持期間中は、監査アカウントのルートユーザーでも対象バージョンを削除したり、期間を短縮したりできない。",
-        "読み取り制限は委託先の操作を抑えるが、管理者による元バージョンの削除を防がない。バージョニングだけでは保存期間を強制しない。"
+        "旧来のグローバルIAMリソースを対応リージョン一つで記録し、構成項目の重複を減らす。",
+        "表示を絞るだけでは元のレコーダーが作る構成項目は減らない。",
+        "IAMの記録がいずれかのリージョンにある場合、別リージョンでも定期ルールが評価することがあるため、ルールの展開も絞る。",
+        "当該リージョンで記録しなくても、別リージョンの記録があれば定期評価され得る。",
+        "通常のリージョン内リソースも監査対象から外れてしまう。"
       ],
       "correct": [
         0,
-        3
+        2
       ],
       "en": {
-        "stem": "A research company centralizes its organization’s AWS CloudTrail logs in a dedicated audit account. For logs delivered from now on, auditors need to verify that files have not changed or gone missing after delivery. In addition, even audit-account administrators must not be able to delete the original delivered versions during statutory retention. An external reader will not receive write access. Which two settings are necessary?",
+        "stem": "An enterprise uses AWS Config in several Regions. Auditors require configuration recording and periodic evaluation for IAM users and roles, but want to avoid duplicate work within an account. A designated audit Region supports recording these global IAM resources. Keep monitoring ordinary Regional resources. Which two actions should be combined?",
         "options": [
-          "Enable log file validation on the trail. Validate log files and signed digests during audits.",
-          "Keep the trail settings. Have auditors obtain current S3 object checksums to establish integrity at delivery.",
-          "Use governance-mode S3 Object Lock on the audit bucket and withhold delete permissions from administrators.",
-          "Use compliance-mode S3 Object Lock on the audit bucket with default statutory retention for new objects.",
-          "Enable S3 Versioning on the audit bucket and grant the external reader only object read access."
+          "Enable global IAM recording only in the supported audit Region.",
+          "Record global IAM in every supported Region and display only the audit Region in the aggregated view.",
+          "Deploy periodic rules for the global IAM resources only in the audit Region.",
+          "Deploy rules in all Regions. Assume disabling IAM recording outside the audit Region stops evaluations there too.",
+          "Stop all recorders outside the audit Region, irrespective of resources being global IAM or Regional."
         ],
         "rationales": [
-          "Signed digests record delivered logs and hashes used to detect missing or changed files. Enabling the feature does not run the validation itself.",
-          "Obtaining current checksums from S3 gives no independent baseline from delivery and does not identify missing files.",
-          "Principals with bypass permissions can override governance retention. Use compliance mode to enforce retention against administrators.",
-          "During compliance retention, even the audit account's root user cannot delete retained versions or shorten the retention period.",
-          "Restricting the external reader does not prevent administrators from deleting original versions. Versioning alone does not enforce retention."
+          "Record these legacy global IAM resource types in one supported Region to avoid duplicate configuration items.",
+          "Filtering the aggregated view does not reduce items produced by the underlying recorders.",
+          "Recording in any Region can cause periodic rules in another Region to evaluate these resources, so also limit rule deployment.",
+          "A Region without local IAM recording can still perform periodic evaluation if another Region records the resources.",
+          "This also removes required monitoring of ordinary Regional resources."
         ]
       },
       "sources": [
         {
-          "title": "CloudTrailのログファイル整合性検証",
-          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "S3 Object Lockの保持モード",
-          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+          "title": "AWS ConfigのグローバルIAM記録と定期評価",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/select-resources.html",
           "checked": "2026-12-13"
         }
       ]
