@@ -1,0 +1,251 @@
+{
+  "id": "B",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "B-01",
+      "task": "1.1",
+      "stem": "学習管理SaaSが、800校の帳票生成を一つの Amazon SQS Standard キューに積んでいる。成績発表日に特定校のジョブが急増し、他校のジョブが長時間待たされる。学校によってジョブの処理時間も異なる。全ジョブを維持し、学校内の処理順序は不要である。学校ごとのキューや独自の割当処理を設けず、他校の待ち時間への影響を抑える変更はどれか。",
+      "options": [
+        "発行前に学校IDで Amazon SNS の購読条件を設定し、負荷が高い学校からのジョブは破棄する。",
+        "Standard キューを維持し、送信時の MessageGroupId（グループ識別子）を学校IDにする。完了結果の重複防止は処理側に残す。",
+        "全メッセージの可視性タイムアウトを長く設定し、キュー内の学校別の待ち時間を均等にする。",
+        "Standard キューを FIFO に変更し、すべての学校で同じ MessageGroupId を使う。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "購読の選別は不要なイベントを除く設定で、全ジョブを保持する要件に反する。",
+        "Standard の Fair Queues はグループ識別子から学校を区別し、処理中の件数が偏った学校の影響を抑える。順序や完全な隔離は保証しないため、順序不要の今回に適し、重複防止も引き続き必要。",
+        "受信済みメッセージを再受信できない時間を変えるだけで、学校別の処理優先度は制御しない。",
+        "全校を一つの FIFO グループにすると、学校間の並列処理を制約し、大量送信した学校の先行ジョブが他校を待たせる。"
+      ],
+      "en": {
+        "stem": "An education SaaS platform queues report-generation jobs for 800 schools in one Amazon SQS Standard queue. When grades are released, a surge from one school delays jobs for others. Processing duration also varies by school. Keep every job; in-school ordering is unnecessary. Which change reduces the effect on other schools' wait times without per-school queues or custom scheduling?",
+        "options": [
+          "Set an Amazon SNS subscription filter on the school ID before enqueueing and discard jobs from busy schools.",
+          "Keep the Standard queue and set MessageGroupId (group identifier) to the school ID when sending. Retain duplicate-result prevention in the consumer.",
+          "Increase the visibility timeout for every message to equalize queue wait times across schools.",
+          "Replace the Standard queue with a FIFO queue and use the same MessageGroupId for all schools."
+        ],
+        "rationales": [
+          "Subscription filtering removes unwanted events and would violate the requirement to keep every job.",
+          "Standard Fair Queues uses the group identifier to distinguish schools and reduce the impact of a school overrepresented among in-flight messages. It provides neither ordering nor hard isolation, and consumer deduplication remains necessary.",
+          "Changing how long received messages stay hidden does not control school-specific processing priority.",
+          "One FIFO group limits parallel processing across schools; earlier jobs from the high-volume school can delay other schools."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon SQS Fair Queues",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon SQS SendMessage",
+          "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-02",
+      "task": "1.1",
+      "stem": "医療予約の変更通知を、優先キューと通常キューから同一の AWS Lambda Event Function が処理する。どちらも通常の Amazon SQS イベントソースマッピング（キューから取得して関数を呼び出す設定）を使い、プロビジョンドポーラーは使わない。下流の予約APIを守るため、優先キューは関数の同時実行18、通常キューは6までに制限したい。関数には別の呼び出し元がなく、必要なリージョンの同時実行枠は十分ある。二つのキューが同時に上限に達しても、関数側の設定で絞られないようにする二つの変更はどれか。",
+      "options": [
+        "同じ関数の別名にプロビジョンド同時実行数6を設定して、それを通常キューの最大同時実行数として使う。",
+        "優先キューと通常キューのイベントソースマッピングの最大同時実行数を、それぞれ18と6にする。",
+        "関数の予約済み同時実行数を18にし、通常キューは余った枠だけを利用させる。",
+        "関数の予約済み同時実行数を24にする。",
+        "通常キューで、バッチサイズを6、バッチ待機時間を0秒にすることで同時実行を6に制限する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "プロビジョンド同時実行は起動済みの関数実行環境を準備する設定。通常キューの同時実行上限の代わりにならない。",
+        "マッピングごとの最大同時実行数を設定すると、それぞれのイベントソースが並行して起動できる関数の実行数を上限内に抑えられる。",
+        "通常キューが優先キューより後から枠を使う保証はなく、両方が最大負荷のときに18+6の枠を確保できない。",
+        "関数は合計24の枠を持つ。別の呼び出し元がなく、両マッピングの上限の合計も24なので、関数の予約済み枠自体による競合を避ける。",
+        "バッチサイズは一回の呼び出しにまとめるメッセージ数の設定であり、並行する呼び出しの数の上限ではない。"
+      ],
+      "en": {
+        "stem": "A medical scheduling platform uses one AWS Lambda Event Function to process a priority queue and a regular queue. Both use standard Amazon SQS event source mappings, which poll a queue and invoke the function; neither uses provisioned pollers. To protect a downstream booking API, cap function concurrency at 18 from the priority queue and 6 from the regular queue. The function has no other invocation sources, and the Region has sufficient concurrency capacity. Which TWO changes also avoid throttling from the function's own settings if both queues reach their caps simultaneously?",
+        "options": [
+          "Set provisioned concurrency to 6 on an alias of the function and use that as the regular queue's concurrency limit.",
+          "Set the event source mapping maximum concurrency to 18 for the priority queue and 6 for the regular queue.",
+          "Set the function's reserved concurrency to 18 and let the regular queue consume only spare slots.",
+          "Set the function's reserved concurrency to 24.",
+          "Set the regular queue's batch size to 6 and batching window to zero to cap its concurrency at six."
+        ],
+        "rationales": [
+          "Provisioned concurrency preinitializes execution environments; it is not a concurrency maximum for that queue.",
+          "The mapping-specific setting caps concurrent function invocations driven by each event source.",
+          "The regular queue is not guaranteed to use slots only after the priority queue, and 18 cannot cover a simultaneous 18 plus 6.",
+          "Twenty-four slots cover the sum of both mapping caps. With no other invocation sources, the function's reserved concurrency does not create a competing bottleneck.",
+          "Batch size sets the message count per invocation, not the number of invocations that can run simultaneously."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Lambda SQS スケーリング",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Lambda 同時実行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-03",
+      "task": "1.1",
+      "stem": "地域別の災害支援サイトでは、Application Load Balancer の背後のコンテナが利用者の仮申請をメモリに保存する。障害や増設で次のリクエストが別のコンテナへ行っても状態を引き継ぐ必要がある。15分後の再開は禁止するが、期限切れデータは後から削除できればよい。AWSで管理する保存先を使い、要求を満たす二つの対策はどれか。",
+      "options": [
+        "DynamoDB の TTL を設定し、まだ項目が取得できる場合は期限内であると判断する。",
+        "ロードバランサーの固定割当てに依存し、元コンテナが停止してもメモリ上の状態が別コンテナに同期されると見なす。",
+        "DynamoDB の TTL（有効期限による自動削除）を設定し、アプリも照会・更新の判断で有効期限と現在時刻を比較する。",
+        "コンテナイメージに申請情報を書き込み、新しく開始したコンテナが以前の実行状態を引き継ぐようにする。",
+        "仮申請を Amazon DynamoDB に保存し、サーバー側が発行したセッション識別子で取得できるようにする。"
+      ],
+      "correct": [
+        2,
+        4
+      ],
+      "rationales": [
+        "期限切れ項目が削除までは取得できるため、期限を過ぎた申請を再開できてしまう。",
+        "固定割当てはリクエストの宛先選択であり、停止したコンテナのメモリを復元しない。",
+        "削除は非同期なので、期限に達した利用を厳密に止めるのはアプリ側。TTLは後片付けに使う。",
+        "イメージは起動用テンプレートで、実行ごとの仮申請を引き継ぐための共有状態ではない。",
+        "状態をコンテナから分離するので、別のコンテナでも同じ識別子で仮申請を照会できる。"
+      ],
+      "en": {
+        "stem": "A regional disaster-relief website uses containers behind an Application Load Balancer and stores application drafts in container memory. Users must retain state when failover or scaling sends the next request to another container. Resuming after 15 minutes must be rejected, but expired data can be cleaned up later. Which TWO changes meet these requirements using AWS-managed storage?",
+        "options": [
+          "Configure DynamoDB TTL and treat any item the application can still retrieve as unexpired.",
+          "Use load balancer stickiness and assume memory state synchronizes to another container when the original one stops.",
+          "Configure DynamoDB TTL (automatic cleanup of expired items) and also compare the expiration with the current time when the application reads or updates the draft.",
+          "Write application drafts into the container image so newly launched containers inherit the prior execution state.",
+          "Store draft state in Amazon DynamoDB, retrievable using a server-issued session identifier."
+        ],
+        "rationales": [
+          "Expired items remain readable until deletion, so this can let users resume after expiry.",
+          "Stickiness selects a destination; it does not recover the memory of a stopped container.",
+          "Deletion is asynchronous, so application checks enforce the deadline; TTL handles cleanup.",
+          "An image is a launch template, not a shared store for drafts generated by running containers.",
+          "Externalizing state lets another container retrieve the same draft by identifier."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DynamoDB 期限切れ項目の扱い",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ttl-expired-items.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ALB スティッキーセッション",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-04",
+      "task": "1.1",
+      "stem": "複数の AWS アカウントにあるコンテナが、共通の調達API群を Amazon VPC Lattice サービスネットワーク経由で呼び出している。各仮想ネットワークからの到達性は設定済みだが、請求APIを呼べるのは請求処理用の IAM ロールだけにしたい。同じ仮想ネットワーク内でも複数のロールを使う。呼び出し元アプリは AWS 方式でリクエストに署名できる。最も適切な構成はどれか。",
+      "options": [
+        "サービスは NONE のままにし、請求アプリがリクエストに IAM ロール名を通常の HTTP ヘッダーで付けたら、Lattice が署名済みの身元として扱うと見なす。",
+        "請求サービスの許可を仮想ネットワークの範囲に絞り、同じ仮想ネットワーク内のロールの違いはセキュリティグループが署名から判定すると見なす。",
+        "各仮想ネットワークとサービスネットワークの接続だけで IAM ロールが照合されるため、請求サービスの認証方式は NONE のままにする。",
+        "請求サービスで AWS_IAM 認証を有効にし、サービスの認証ポリシーと必要な呼び出し側権限を請求ロールに絞る。呼び出し側はロールの認証情報を使い SigV4 でリクエストに署名する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "自己申告のHTTPヘッダーは IAM の認証済み主体を表さない。NONE の構成では署名によるサービス認証も有効にならない。",
+        "ネットワークやセキュリティグループの絞り込みは接続を制御するが、同一ネットワークにいる IAM ロールを署名で判別しない。",
+        "仮想ネットワークの接続は到達性の条件。NONE では要求の署名によって IAM 主体を認可する要件を満たせない。",
+        "Lattice の AWS_IAM 認証は署名から呼び出し主体を確認できる。サービス単位の認証ポリシーで請求APIを呼べるロールを絞り、接続の許可とAPIの許可を分ける。"
+      ],
+      "en": {
+        "stem": "Containers in several AWS accounts access shared procurement APIs through an Amazon VPC Lattice service network. Connectivity from each virtual network is already configured. Only the billing workload's IAM role may call the billing API. Multiple roles are used within the same virtual network, and callers can sign requests using the AWS signing method. Which configuration is MOST appropriate?",
+        "options": [
+          "Keep auth type NONE and assume Lattice trusts an ordinary HTTP header that declares the IAM role as a signed identity.",
+          "Restrict access to the virtual network and assume security groups pick out the calling role from the signature within that network.",
+          "Keep auth type NONE on the billing service because attachment of each virtual network to the service network already checks the IAM role.",
+          "Enable AWS_IAM auth on the billing service and restrict the service auth policy and required caller-side permissions to the billing role. Sign requests with SigV4 using the role credentials."
+        ],
+        "rationales": [
+          "A self-declared HTTP header is not an authenticated IAM identity. With NONE, signed service authentication is not enabled.",
+          "Network controls and security groups govern connectivity, not signed IAM identity for callers in the same network.",
+          "Network attachment provides reachability. Auth type NONE does not authorize the IAM principal through signed requests.",
+          "AWS_IAM auth identifies the caller from the request signature. The service auth policy limits which roles can call the billing API, independently of network reachability."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC Lattice 認証ポリシー",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice 署名付きリクエスト",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/sigv4-authenticated-requests.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-05",
+      "task": "1.2",
+      "stem": "工場の品質検査では、作業員が200 MBほどの画像セットを Amazon S3 に置く。モデルの判定には数分かかり、要求がない時間帯は推論用インスタンスをゼロにしたい。投入した作業員はHTTP接続を開いたまま待つ必要がなく、到着順の厳密な処理も不要である。シフト開始前に少量だけ送られた要求も、十分な件数がたまるまで放置してはいけない。運用負荷が最も小さい構成はどれか。",
+      "options": [
+        "Amazon SageMaker AI の非同期推論を使い、S3の入力位置を渡して結果をS3に出す。最小インスタンス数を0にし、容量ゼロで待ち行列に要求があることを示す HasBacklogWithoutCapacity でも起動できるようにする。",
+        "インスタンス数が0のリアルタイム推論を使い、S3に結果を書いたことをトリガーにモデルを初めて起動する。",
+        "Amazon SageMaker AI のリアルタイム推論を使い、画像セットを通常の同期呼び出しの本文に載せて結果まで接続を保つ。",
+        "毎晩1回だけ SageMaker AI Batch Transform を起動し、その時点で保存済みの画像すべてを処理する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "非同期推論は大容量入力への対応と要求の待ち行列を備える。最小0に加えて、容量なし・未処理要求ありを示す指標で1件でも起動できるようにする。",
+        "推論結果を起動条件にすると、モデルがまだ動いていない状態では起動条件を満たせない。リアルタイム推論を指定するだけでも非同期入力の仕組みは付かない。",
+        "同期呼び出しは大きな入力と長時間処理の条件に適さず、利用者が接続を維持しないという要件にも合わない。",
+        "定時処理は一括処理には有効だが、到着した少数件を夜まで放置するため、今回の運用とは異なる。"
+      ],
+      "en": {
+        "stem": "Factory inspectors place image sets of about 200 MB in Amazon S3. Model inference takes minutes, and inference instances must scale to zero when idle. Submitters do not keep an HTTP connection open, and strict processing order is unnecessary. Even a small number of requests submitted before a shift must not wait for a larger backlog. Which configuration has the LEAST operational overhead?",
+        "options": [
+          "Use Amazon SageMaker AI Asynchronous Inference, pass an S3 input location, and store results in S3. Set the minimum instance count to zero and also scale out on HasBacklogWithoutCapacity, which signals queued requests with no capacity.",
+          "Use a zero-instance real-time endpoint and start the model for the first time when it writes inference output to S3.",
+          "Use Amazon SageMaker AI real-time inference, put the image set in the regular synchronous request body, and keep the connection open until the result is ready.",
+          "Start SageMaker AI Batch Transform once per night and process every image then in storage."
+        ],
+        "rationales": [
+          "Asynchronous Inference queues requests and supports large payloads. With a zero minimum and the no-capacity-with-backlog metric, a request can prompt scale-out even when the queue is small.",
+          "An inference result cannot trigger the first startup while the model is not yet running. A real-time endpoint alone does not provide the asynchronous input workflow.",
+          "A regular synchronous request does not fit the large payload and long processing time, and holding the connection is not the submission model.",
+          "Scheduled batch processing is suitable for bulk processing, but leaves the small arrival waiting until the nightly run."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SageMaker AI 非同期推論",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI 非同期推論の自動スケーリング",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference-autoscale.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
