@@ -1,0 +1,404 @@
+{
+  "id": "37",
+  "status": "sample",
+  "summary": "既存の接続方式を残すのか、大量データをどこから送るのか、現地の計算・管理をどこに置くのかを分ける。移行後の復旧手順も含め、設備・責任・通信の境界から設計を選ぶ。",
+  "sections": [
+    {
+      "title": "1. Amazon MQ：利用者を書き換えずブローカーを移す（1.3.3・4.1）",
+      "body": "例：既存の物流システムがActiveMQを使用し、次のリリースまでクライアントを変更しにくい。管理するサーバーを減らしつつ、接続とメッセージの意味を保つ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と役割",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "メッセージブローカー",
+              "送信者のメッセージを預かり、受信者へ届ける中継ソフト。キューは仕事を貯め、トピックは複数の購読先に通知することがある。"
+            ],
+            [
+              "メッセージの確認応答",
+              "受信した側が処理の完了を伝える仕組み。移行中に失敗した場合の再送・重複・順序に関係する。"
+            ],
+            [
+              "Amazon MQ",
+              "対応するActiveMQやRabbitMQのブローカーをAWSが管理する。アプリの利用プロトコルと対応版・機能の確認は必要。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "互換性を確認して移す",
+          "items": [
+            "現行のエンジン・版・通信方式・認証・キュー設定・再接続動作を棚卸しする。Amazon MQの対応構成で、同じクライアントが接続でき、再起動後にも処理が進むことを試す。",
+            "可用性が必要ならエンジンに応じた複数AZを選び、待機側へ切り替わるときのクライアント再接続を検証。ActiveMQの別リージョン複製をRabbitMQやリージョン内の冗長方式と同じ仕様とみなさない。",
+            "クライアントを書き換えられるならAmazon SQSやSNSなどの管理型も比較。互換を優先する場合は、旧ブローカーのメッセージをどう処理し切るか、再送・順序をどう検証するかを決めてから接続先を変える。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "2. Transfer Family：ファイルの受け口と保存先を分ける（1.3.2）",
+      "body": "例：取引先が毎晩SFTPで注文ファイルを送る。相手のクライアントと認証を変えず、受領後はAmazon S3のデータ処理につなぐ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "混同しやすい三つの層",
+          "rows": [
+            [
+              "層",
+              "設計"
+            ],
+            [
+              "プロトコル",
+              "SFTPはSSHでファイルを送る方式。FTPSはTLSでFTPを保護する別方式。相手の対応方式と入口を確認する。"
+            ],
+            [
+              "利用者とサーバーの確認",
+              "利用者の公開鍵・外部認証と、サーバーを識別するホスト鍵は別。既存ホスト鍵を移行する場合は安全な管理と指紋確認を計画する。"
+            ],
+            [
+              "保存先",
+              "Amazon S3はファイルをオブジェクトとして扱い、Amazon EFSはファイルシステム。ディレクトリやファイル操作の細かな挙動を同じとみなさない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "接続とファイルの両方を限定",
+          "items": [
+            "AWS Transfer Familyで対応する入口を作る。閉域ならVPC側の非公開の入口、取引先公開なら要件に適合した公開経路と接続元の制限を構成する。FTPは公開向けに選ばない。",
+            "利用者ごとに格納先、名前の見せ方、アップロード・取得の権限を限定。保存先がKMS暗号化の場合は鍵の利用権限も別に確認する。",
+            "大容量の既存データを一括コピーするだけならDataSyncなどの移行方式を比べる。Transfer Familyは相手がファイル転送プロトコルで継続接続する受付を提供するための選択肢。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. Data Transfer Terminal：大容量を物理拠点から送る（1.3.2・4.1.3関連）",
+      "body": "例：映像素材の初回移行量が大きく、既設回線では期日までに送れない。新しい専用回線を敷く時間もない。継続転送は少量で既設回線が使える。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "別の意味を持つ『専用』",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "Data Transfer Terminal",
+              "AWSの物理拠点を予約し、担当者が持ち込んだ機器を高速ネットワークに接続してAWSへ転送するサービス。AWSに媒体を郵送する仕組みではない。"
+            ],
+            [
+              "AWS DataSync",
+              "ネットワーク越しに対応ストレージ間のデータ転送を管理し、検証や定期処理を行うサービス。物理拠点・回線を提供するものではない。"
+            ],
+            [
+              "AWS Direct Connect",
+              "拠点からAWSへ継続利用する専用のネットワーク接続。転送タスク自体は別に用意する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "初回と差分を別に見積もる",
+          "items": [
+            "実効速度で期限を試算し、予約枠、担当者の入室、対応する機器・光接続と安全な媒体輸送、対象リージョン・AWSサービスの到達性を事前に確認する。",
+            "クラウドの保存先、IAM権限、転送中・保存時の暗号化、マニフェスト（転送対象の一覧）と照合を準備する。機器の持ち込みはAWS側で自動的にデータを取り込むことではない。",
+            "大容量の初回を物理拠点から送り、変更分は回線と差分転送を組み合わせる。毎週同規模で移動するなら専用接続の費用・納期と比較し、移動や予約に依存する案を見直す。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Data Transfer Terminal",
+          "初回大容量、回線では期限不足",
+          "施設・人・機器・接続・予約が必要",
+          "運搬・枠・受入・照合まで費用化",
+          "遠隔から定期的に転送したい"
+        ],
+        [
+          "回線＋DataSync",
+          "継続的なファイル移動",
+          "対応保存先・回線帯域が必要",
+          "定期転送と検証を管理",
+          "初回量を期限までに送り切れない"
+        ]
+      ]
+    },
+    {
+      "title": "4. OutpostsとLocal Zones：設備を置く場所と接続への依存（1.3.5）",
+      "body": "例：製造機械の近くで処理を行い、元データの一部は工場外へ出せない。一方、映像配信の別部署は大都市の視聴者の近くで低遅延にしたい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基礎の境界",
+          "rows": [
+            [
+              "仕組み",
+              "責任範囲"
+            ],
+            [
+              "AWS Outposts",
+              "AWSの設備を顧客拠点に置き、対応するAWSサービスを実行する。親リージョンの管理機能と接続するサービスリンクや、現地ネットワークを設計する。"
+            ],
+            [
+              "AWS Local Zones",
+              "AWSが特定都市等で提供する設備。利用者が工場に置く機器ではなく、親リージョンを拡張する立地。"
+            ],
+            [
+              "制御面と業務の通信",
+              "AWS APIで作成や監視を行う経路と、アプリの要求・データを扱う経路を分ける。通信断の影響も両方で異なる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "要求を設備・経路・障害に分ける",
+          "items": [
+            "現場に置くことが必須ならOutpostsを検討し、装置種別、現地経路、電源・物理管理、サービスリンクの冗長化と、必要データが外へ出る経路を確認する。",
+            "利用者に近い都市で実行すれば足り、対応サービスがあるならLocal Zone。親リージョンに残るサービスと通信・費用も含め、単独のリージョン相当と考えない。",
+            "切断中の既存処理と、新規リソース作成・管理の可否は別。復旧に必要な構成や起動設定を切断時にも使えるか、選んだ方式ごとに試す。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Outposts",
+          "顧客拠点にAWS設備が必要",
+          "現地要件と親リージョン依存を確認",
+          "現地電源・回線・設備責任を分ける",
+          "都市近郊のAWS設備で十分"
+        ],
+        [
+          "Local Zones",
+          "対応するAWS設備を特定都市で使う",
+          "利用可能地域・サービスが限定",
+          "親リージョンへの通信と費用も見る",
+          "装置が顧客施設内でないと不可"
+        ]
+      ]
+    },
+    {
+      "title": "5. EKS AnywhereとECS Anywhere：どこで管理するか（1.3.5）",
+      "body": "例：既存の自社サーバーでコンテナを動かす。一方の工場はKubernetesを現地で管理したい。別拠点ではAWSからECS方式でタスクを管理したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と選定",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "Amazon EKS Anywhere",
+              "対応する顧客インフラにKubernetesクラスタを構築・運用する仕組み。クラスタの制御面を現地に持てる。Amazon EKSのクラウド管理制御面とは別。"
+            ],
+            [
+              "Amazon ECS Anywhere",
+              "外部インスタンスをECSクラスタの実行対象として登録する。制御面はAWSリージョンにあり、通信・登録のしくみが必要。"
+            ],
+            [
+              "切断環境",
+              "更新・イメージ取得・監視・認証などを普段どこに依存するか確認する。単にワーカーが現地で動くこととは違う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "ローカル運用の負担も含める",
+          "items": [
+            "現地のKubernetes管理が必須ならEKS Anywhereを検討。対応するハードウェア基盤、クラスタの更新、現地レジストリ、バックアップ、監視を担当範囲に含める。隔離設計は対応手順と事前準備が必要。",
+            "常時接続しAWS側からECSタスクを管理するならECS Anywhereを検討。接続喪失時に新規配布や管理が通常どおり行えると想定しない。必要なAWS接続先と利用可能なECS機能を確認する。",
+            "工場内にAWS設備を設置したい場合はEKSのOutpostsローカルクラスタ等の選択肢も比較。EKS Anywhereという名前だけでOutpostsの購入が必須とは考えない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. スキーマ・行・ファイルを別々に移す（1.3.2・4.1.3）",
+      "body": "例：古いOracleの注文DBと添付ファイルを新クラウド基盤へ移したい。複製が完了しても、旧システムへ戻したときに新しい書込みを失わないようにする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "対象で選ぶ道具",
+          "rows": [
+            [
+              "道具",
+              "担当すること"
+            ],
+            [
+              "AWS SCT / DMS Schema Conversion",
+              "別エンジン用の表・データ型・SQLの変換を助ける。対応範囲、手直し、業務ロジックの同等性は別に確認。"
+            ],
+            [
+              "AWS DMS",
+              "既存行のコピーと、対応する元ログからの継続転送CDC。手続きやアプリが同じ意味で動くことは保証しない。"
+            ],
+            [
+              "AWS DataSync",
+              "対応するファイルやオブジェクトの転送と検証。DBトランザクションログから確定更新を追う機能ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "逆方向を移行前に設計",
+          "items": [
+            "先にスキーマ評価を行い、未変換SQL、索引、型、順序を試験する。DMSでデータを転送し、別経路のDataSyncで添付ファイルを移す。DBの行とファイルが一致する時点を決めて検証する。",
+            "最終切替では元の書込みを一時停止し、遅れ・未転送・業務集計を確認してから新環境へ向ける。旧環境への経路を戻す操作と、移行先で確定した書込みを旧環境へ戻す作業は別。",
+            "安全に逆転送できない場合は新環境への書込みを開ける前に戻す期限を決める。新環境で処理済みの取引は、逆方向の技術検証や業務照合・補正なしに捨てない。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "公式1.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "公式4.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQの概要",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQへの移行",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/migration-guide/concept-chapter-about.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQ ActiveMQのリージョン間複製",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/crdr-for-active-mq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transfer Familyの通信方式",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/tf-server-endpoint.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SFTPサーバー設定",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-sftp.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Transfer FamilyのVPC入口",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Transfer Terminal要件",
+      "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/tech-requirements.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Transfer Terminal施設での転送",
+      "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/accessing-site.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Transfer Terminal保護",
+      "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/data-protection.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Direct Connect",
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS DataSync",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Outpostsの構成",
+      "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Outpostsのサービスリンク",
+      "url": "https://docs.aws.amazon.com/outposts/latest/userguide/service-links.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Local Zonesの概念",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/concepts-local-zones.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Anywhere",
+      "url": "https://anywhere.eks.amazonaws.com/docs/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKS Anywhere隔離構成",
+      "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/airgapped/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS Anywhere",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS Anywhere接続の診断",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere-troubleshooting.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSのOutpostsローカル構成",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-outposts-local-cluster-overview.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS SCTの対象と手順",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_GettingStarted.SCT.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DMS Schema Conversion",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DMS CDC",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
