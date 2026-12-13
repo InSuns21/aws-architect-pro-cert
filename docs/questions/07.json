@@ -343,6 +343,120 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "07-07",
+      "task": "1.4",
+      "stem": "自治体の公開受付APIは、二つのAWSリージョンのApplication Load Balancer（ALB、HTTP通信の振り分け装置）に展開済みである。利用者はRoute 53の公開ゾーン頂点（ゾーン名と同じ名前）に接続し、接続先IPの固定は不要。通常は主リージョンだけを使う。待機系として切替先を選ぶときは、待機系も正常性を確認し、主系が異常・待機系が正常なら、新しいDNS応答を待機系に向ける。復旧試験では、端末に以前の応答や切替前の接続が残る場合も扱う。要件を満たす設計はどれか。",
+      "options": [
+        "レイテンシールーティングのAliasで両ALBを登録し、再接続時は最も遅延の短いリージョンを選ばせる。",
+        "フェイルオーバー方式のCNAMEでゾーン頂点を両ALBに向け、利用者には切断後に同じ名前で再接続させる。",
+        "主系と待機系のフェイルオーバーAliasでALBの正常性を評価し、キャッシュの残存と切断後の再接続を復旧試験に含める。",
+        "主系と待機系のフェイルオーバーAliasを作り、主系ALBだけの正常性を評価する。待機系は応答後にアプリ側で確認する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "レイテンシー方式では、主系が正常でも利用者ごとに遅延の短いリージョンが選ばれ得る。主系を優先する要件には合わない。",
+        "フェイルオーバー方式自体は適切だが、ゾーン頂点にCNAMEは作成できない。対応するALBへのAliasなら頂点に置ける。",
+        "主系が異常で待機系が正常なら、切替後の新しい応答は待機系を指す。DNSの応答の有効時間（TTL）が残る端末や既存の接続が即時に切り替わるわけではないため、再名前解決と再接続を含めて復旧時間を測る。",
+        "待機系を確認しないと、主系が異常のときに実際は異常な待機系を返す場合もある。両系が異常なら主系を返す挙動も含めて、DNS切替をアプリの復旧そのものと区別する。"
+      ],
+      "en": {
+        "stem": "A municipality has deployed a public intake API behind Application Load Balancers (ALBs) in two AWS Regions. Clients connect at the apex of a public Route 53 hosted zone and do not require fixed destination IP addresses. Only the primary Region should serve traffic in normal operation. Evaluate standby health before selecting the standby as the failover destination. If the primary is unhealthy and the standby is healthy, new DNS answers should point to the standby. Recovery tests must include clients retaining cached answers or connections established before failover. Which design meets these requirements?",
+        "options": [
+          "Register both ALBs with latency-routing alias records so reconnecting clients are directed to the lowest-latency Region.",
+          "Point failover CNAME records at both ALBs at the zone apex, and have clients reconnect with the same name after interruption.",
+          "Use primary and standby failover alias records with evaluation of ALB health. Test cached answers and reconnecting after interruption.",
+          "Create primary and standby failover alias records, but evaluate only the primary ALB's health. Check the standby at the application layer after DNS responds."
+        ],
+        "rationales": [
+          "Latency-based routing can select a Region with lower latency for a client even when the primary is healthy. It does not enforce the required preference for the primary.",
+          "Failover routing is appropriate, but a CNAME cannot be created at the zone apex. An alias record for a supported ALB can be created at the apex.",
+          "When the primary is unhealthy and the standby is healthy, new answers after failover point to the standby. Clients retaining a cached answer within its time to live (TTL), or an established connection, do not switch immediately. Measure recovery time including renewed DNS resolution and reconnection.",
+          "If the standby is not evaluated, Route 53 can return it when the primary is unhealthy even if the standby is actually unhealthy. When both records are evaluated and both are unhealthy, the primary is returned. DNS failover is not itself application recovery."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Route 53: Choosing between alias and non-alias records",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53: How records are chosen when health checking is configured",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53: Values for failover alias records",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53: TTL considerations for failover records",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "07-08",
+      "task": "1.4",
+      "stem": "社内の複数VPCから同じAmazon VPC Latticeのサービスネットワークを使って、監査用HTTPS APIと既存のPostgreSQLデータベースに接続する。APIはLatticeのサービス、データベースはLatticeのリソース設定（TCPで到達させる別の公開方法）として登録済みである。VPCからの到達範囲は維持する。APIは指定したIAMロールの署名付き要求に限り、DBへのログインは指定したDB利用者に限る。必要な対策を二つ選べ。",
+      "options": [
+        "APIのLatticeサービスをAWS_IAM認証とし、認可ポリシーで指定のIAMロールが呼び出せるようにする。",
+        "サービスネットワークのIAM認可ポリシーだけを設定し、同じ制御をAPIとTCPのDBログインにも適用する。",
+        "AWS Resource Access Managerで対象VPCのアカウントにネットワークを共有し、それだけでAPI呼び出し元をロール単位に限定する。",
+        "DBエンジンの利用者認証と権限でDBログインを制御し、Latticeへの接続許可では代替しない。",
+        "APIとDBの入口で送信元VPCを絞り、同じVPCにいる各IAMロールとDB利用者をその設定で区別する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "LatticeサービスではAWS_IAM認証と認可ポリシーでAWS署名方式（SigV4）で署名した要求の主体を評価できる。呼び出し側にも必要な権限を与え、上位の制御に拒否されていないことを確認する。",
+        "サービスネットワークの認可ポリシーは、そこに関連付けたリソース設定には適用されない。TCPでDBに到達できることと、DBにログインできることは別である。",
+        "AWS Resource Access Managerは別アカウントとAWS資源の利用を共有する仕組みであり、個々のHTTPS要求を特定ロールだけに認可する仕組みではない。",
+        "PostgreSQLの利用者認証と権限をDB側に残せば、TCP接続を許す範囲の中でログインできる利用者を分離できる。",
+        "送信元VPCを絞る制御はネットワーク到達範囲を制限する。同じVPCから接続するIAMロールやDB利用者の認証・認可は別に必要である。"
+      ],
+      "en": {
+        "stem": "Several internal VPCs use one Amazon VPC Lattice service network to connect to an HTTPS audit API and an existing PostgreSQL database. The API is registered as a Lattice service, and the database as a Lattice resource configuration, a separate way to provide TCP access. Keep the existing VPC reachability. Only signed requests from a designated IAM role may invoke the API, and only designated database users may log in to the database. Which two actions meet the requirements?",
+        "options": [
+          "Use AWS_IAM authentication on the API's Lattice service and configure its auth policy to allow the designated IAM role to invoke it.",
+          "Configure only the service network's IAM auth policy and have it enforce the same restrictions for both the API and database logins over TCP.",
+          "Share the service network with the VPC accounts using AWS Resource Access Manager and rely on that alone to limit API calls to a particular role.",
+          "Enforce database logins with database-engine user authentication and permissions, rather than relying on permission to connect through Lattice.",
+          "Restrict source VPCs at the API and database entry points and use those settings to distinguish IAM roles and database users within the same VPC."
+        ],
+        "rationales": [
+          "A Lattice service can evaluate the caller of a request signed with AWS Signature Version 4 (SigV4) through AWS_IAM authentication and an auth policy. Grant the caller the required permissions and confirm it is not denied by higher-level controls.",
+          "A service network's auth policy does not apply to associated resource configurations. Network reachability to the database over TCP is separate from permission to log in.",
+          "AWS Resource Access Manager shares AWS resources across accounts. It does not authorize individual HTTPS requests from a particular role.",
+          "PostgreSQL authentication and permissions can distinguish which users may log in among clients with TCP reachability.",
+          "Restricting source VPCs limits network reachability. Authentication and authorization are still needed to distinguish IAM roles and database users connecting from the same VPC."
+        ]
+      },
+      "sources": [
+        {
+          "title": "VPC Lattice: Access management overview",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/access-management-overview.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice: Control access to services using auth policies",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Lattice: Resource configurations",
+          "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-configuration.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
