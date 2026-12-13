@@ -44,3 +44,6 @@
 
 ## 着手
 - Dot。講義JSONと図だけを編集し、QUIZ/FLASHは変更しない。
+
+### チェックポイント
+- 6節と公式SVGを用いた2図の初稿、公式23件、比較表を作成。QUIZ-05/FLASH-05と整合。レビュー、Chromium/CI前のためstatus sampleで保存。

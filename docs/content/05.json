@@ -1,0 +1,519 @@
+{
+  "id": "05",
+  "status": "sample",
+  "summary": "Amazon Bedrock と Amazon SageMaker AI を軸に、社内資料の検索、生成モデルの呼び出し、エージェントの外部操作、学習済みモデルの実行を分けて設計する。C03の4スキルを、費用・待ち時間・組織の権限境界まで含めて判断できるようにする。",
+  "sections": [
+    {
+      "title": "1. 生成AIとRAG：モデルと社内資料は別（1.2.1・1.2.4）",
+      "body": "例：製造会社が、毎週更新される一般向け保守手順を回答に使う。人事資料は回答に混ぜない。モデルを学習し直すのではなく、質問のたびに許可された手順書を探す。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "権限区分ごとにManaged Knowledge Base",
+          "手順書・人事の境界を強制したい",
+          "対応リージョンと入力形式を確認",
+          "検索基盤の管理を委ねる。組の数は増える",
+          "同じ資料内を文書単位で利用者ごとに制御し、分割が成り立たない場合は対応ACLを検討"
+        ],
+        [
+          "質問と共に原文を渡す",
+          "少数の短い資料で軽く始める",
+          "入力上限・権限・資料の選択をアプリが管理",
+          "索引不要だが毎回の入力が増える",
+          "大量資料や頻繁な更新、検索が前提"
+        ]
+      ],
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初の用語",
+          "rows": [
+            [
+              "用語",
+              "何をするか"
+            ],
+            [
+              "基盤モデル（Foundation model）",
+              "あらかじめ広いデータから学習したモデル。Bedrockから呼ぶことができる。"
+            ],
+            [
+              "推論（Inference）",
+              "学習済みモデルへ入力を渡して結果を得ること。文章生成も画像判定も推論。"
+            ],
+            [
+              "プロンプト（Prompt）",
+              "モデルに渡す指示・質問・参照情報をまとめた入力。"
+            ],
+            [
+              "検索拡張生成（RAG）",
+              "質問に関連する資料を取り出し、それをモデルへ渡して回答を生成する方式。"
+            ],
+            [
+              "ナレッジベース（Knowledge Base）",
+              "根拠資料を取り込んで検索できるようにする仕組み。回答を書く生成モデルそのものとは別。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "取り込みと回答を分けて設計",
+          "items": [
+            "取り込み：一般向け文書を Amazon S3 に置き、専用の取り込みロール（AWSサービスに与える権限）で対象フォルダー相当のキーの先頭文字列だけ読み取る。初回と更新時は同期ジョブを実行する。",
+            "検索：利用者を認証してから、その権限で読めるナレッジベースを選ぶ。サービス側の `Retrieve` 権限も対象ナレッジベースに絞り、アプリの振り分けミスだけで人事側を読めないようにする。",
+            "生成：得られた抜粋を Amazon Bedrock のモデルに渡す。回答と資料への参照を示し、十分な根拠がなければ回答保留・窓口案内に切り替える。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "権限に関する落とし穴",
+          "text": "S3 上の元ファイルを利用者が直接読めないことと、検索用データを読めないことは別。機密区分を跨いだ取り込みを避ける。共有方式が必要なら、対応する文書単位のアクセス制御（ACL）と利用者情報を検証する。アプリが付ける検索条件だけを唯一の権限境界にしない。"
+        }
+      ]
+    },
+    {
+      "title": "2. Knowledge Basesと検索方式（1.2.4）",
+      "body": "例：部品サポートでは「電源が入らない」と「起動しない」は近い意味だが、AB-120とAB-121を取り違えてはいけない。意味と文字列の両方が判断材料になる。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "意味検索（SEMANTIC）",
+          "言い換え・症状の違い",
+          "文字列の完全一致を保証しない",
+          "索引と埋め込みの設計を検証",
+          "品番の厳密一致が必須なら型番条件を別に確認"
+        ],
+        [
+          "複合検索（HYBRID）",
+          "意味と本文中の文字列が両方重要",
+          "対応する検索先・本文フィールドが必要",
+          "複数の評価軸で検索結果を試験",
+          "本文を検索できない索引"
+        ],
+        [
+          "Managed Knowledge Base",
+          "索引や容量の管理を AWS に任せる",
+          "取込元と権限制御が要件に合うか確認",
+          "運用箇所が減る",
+          "既存の索引を自分で選定・構成する必要がある"
+        ]
+      ],
+      "blocks": [
+        {
+          "type": "table",
+          "title": "意味で探すための準備",
+          "rows": [
+            [
+              "用語",
+              "意味・例"
+            ],
+            [
+              "文書の分割（Chunking）",
+              "長い文書を見出しや段落などの小片に分ける。小さすぎると前提・条件が切れ、大きすぎると余分な文章が混ざる。"
+            ],
+            [
+              "埋め込み（Embedding）",
+              "文や質問の特徴を数値の並び（ベクトル）に変換すること。似た意味を近い数値として探せる。"
+            ],
+            [
+              "索引・ベクトルストア",
+              "本文を探すための台帳が索引。意味を表す数値を保存し、似たものを探せる保存先がベクトルストア。"
+            ],
+            [
+              "メタデータ",
+              "文書を区別する補足情報。例：機種・公開日・適用地域。検索対象の絞り込みに使う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "設計の確認順",
+          "items": [
+            "利用者が実際に尋ねる質問から、同義語、正確な部品番号、旧製品、該当なし、の検証用セットを作る。",
+            "指定した自社管理の OpenSearch Serverless を使うなら、本文を検索条件にできる索引と合わせて HYBRID を評価する。Classic の運用では本番の冗長性（構成を二重化して一方の故障に備えること）を確認し、単一AZの障害を想定して試す。",
+            "元資料を差し替えたら同期完了と取り込み失敗件数を確認し、検索で新しい版のみ返るか調べる。先に Retrieve で抜粋を確認すると、検索失敗と生成失敗を切り分けられる。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "APIの取り違え",
+          "text": "Managed Knowledge Base で検索は Retrieve または対応する AgenticRetrieveStream。検索結果を使った生成はアプリ側でモデル呼び出しと組み合わせられる。対応する顧客管理型では RetrieveAndGenerate で検索と生成を一体化できるが、Managed Knowledge Base へ同じAPIを流用しない。"
+        }
+      ]
+    },
+    {
+      "title": "3. AgentCore：本体と外部の操作を分離（1.2.2）",
+      "body": "例：修理受付の案内は、手順書を読み、最新の作業状況は社内機能を呼んで調べる。会話は契約者別に分け、他人の修理情報も変更操作も許さない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割と権限",
+          "rows": [
+            [
+              "構成要素",
+              "役割",
+              "境界"
+            ],
+            [
+              "Amazon Bedrock AgentCore Runtime",
+              "判断や会話を扱うエージェント本体を実行",
+              "受け取った認証情報とサービス側の利用者記録を照合し、会話IDを利用者と結び付ける"
+            ],
+            [
+              "AgentCore Gateway",
+              "既存の Lambda や API を外部の道具として公開",
+              "呼び出し元の認証と、Gateway が接続先を呼ぶ認証を分ける"
+            ],
+            [
+              "Amazon Bedrock Knowledge Bases",
+              "その場で使う根拠資料を検索",
+              "利用者が見てよい資料のみ返す"
+            ],
+            [
+              "AWS Lambda",
+              "実際に修理情報を読む処理",
+              "依頼者がその修理情報の所有者か再検証し、DBの更新権限を付けない"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "呼び出しの順序",
+          "items": [
+            "在籍や契約を確認した認証基盤の署名済みトークン（JWT）を検証する。Runtime の microVM（会話ごとに分けた小さな仮想マシン）では、同じ会話を続けるときだけ同じ実行セッションIDを使う。",
+            "アプリ側でもIDと利用者を結び付け、クライアントが送ったIDを無条件に受け付けない。実行環境が分離されても、IDを取り違えると利用者の境界を破る。",
+            "Gateway に許可したツールだけ登録し、Runtime には Gateway への呼出権限、Gateway 側のロールには対象 Lambda の起動権限だけを与える。外部APIが本人の権限を求めるなら利用者が許可する OAuth（利用者に代わって限定権限を使う方式）の委任を検討する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "検索で足りるか、操作が必要か",
+          "text": "更新頻度が低い手順だけなら資料検索と生成で足りる。今この瞬間の在庫や修理状況は業務システムをツールとして呼ぶ。MCPはツールの発見や呼び出しの共通手順で、ツール単位・データ単位の認可を置き換えない。"
+        }
+      ]
+    },
+    {
+      "title": "4. SageMaker AIの推論方式を選ぶ（1.2.3）",
+      "body": "例：橋梁の検査画像が200 MBずつ不定期に届き、モデル処理に数分かかる。受付はすぐ必要だが結果は後でよい。判定の正確さと受付の速さを別に考える。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "リアルタイム推論",
+          "応答を待つ、安定負荷やGPU指定",
+          "入力と処理時間の上限、常設の接続先",
+          "低遅延を保ちやすいが、使用が少ない時間の容量も考慮",
+          "大容量で数分以上かかり待てる処理"
+        ],
+        [
+          "サーバーレス推論",
+          "断続的な小さい同期リクエスト",
+          "初回起動の遅延やGPU・機能への対応を確認",
+          "常設計算機の管理が少ない",
+          "大きい入力・厳しい応答保証・GPUが必須"
+        ],
+        [
+          "非同期推論",
+          "大きな入力が個別に届き結果を待てる",
+          "入力・結果の場所、待機期限、エラー処理",
+          "管理された待ち行列。ゼロ台への縮小による待ち時間と費用を評価",
+          "回答を同じ接続で直ちに返す必要"
+        ],
+        [
+          "Batch Transform（一括変換）",
+          "事前に揃う大規模データをまとめて処理",
+          "オンラインの受付や即時応答を目的としない",
+          "常設の推論接続先が不要",
+          "一件の到着からすぐ受付・結果を追いたい"
+        ]
+      ],
+      "blocks": [
+        {
+          "type": "list",
+          "title": "方式を決める順番",
+          "items": [
+            "まず利用者が処理の終了まで待つ必要があるか決める。同期は応答を待つ方式、非同期は受け付けた後に別途結果を返す方式。",
+            "次に入力サイズと処理時間、GPU（並列計算用の処理装置）の必要性、一定の応答時間を維持する必要性を確認する。",
+            "非同期なら、Amazon S3に置いた入力の場所を受付に渡す。受付番号と出力先を保存し、結果をS3から取得する。必要なら Amazon SNS の成功・失敗の通知を使う。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "台数ゼロは常に得とは限らない",
+          "text": "非同期の実行台数は設定すればゼロまで落とせる。ただしゼロから動かす時間と待ち行列の滞留を測る。すぐ結果を出す必要に変わったら、入力の小型化や計算時間を見直してリアルタイム方式を検討する。"
+        }
+      ]
+    },
+    {
+      "title": "5. 生成モデルと費用・遅延の測り方（1.2.1）",
+      "body": "例：編集部は同じ長い表記規則で短い記事を対話的に要約する。一方、夜間に集まった過去記事は終了まで待てる。用途を二つに分け、品質を変えずにコストを落とす。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "比較の基準",
+          "rows": [
+            [
+              "観測点",
+              "最初に確認するもの"
+            ],
+            [
+              "回答品質",
+              "承認した記事と参照回答で、要約の正しさ・書式・根拠を比較。小さなモデルで品質基準を満たせるか測る。"
+            ],
+            [
+              "待ち時間",
+              "画面で最初の文字が出るまでと、全文が返るまでを別々に計測し、負荷が高いときも確認。"
+            ],
+            [
+              "費用",
+              "トークン（モデルが数える入力や出力の細かな単位）数、同じ入力の再利用、失敗時の再試行、検索費用を確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件に応じた選択",
+          "items": [
+            "同じ規則が繰り返される対話では、固定の規則をプロンプト冒頭に置いて可変の記事を後ろに置く。明示的なプロンプトキャッシュに対応するなら、固定部分の直後を区切りとする。",
+            "モデル・APIごとの最小長と有効期間を確認し、キャッシュへの書き込み料・読み取り料・通常入力料を含めて測る。有効期限内でも毎回再利用される保証はない。",
+            "応答に余裕のある処理では対応モデルの Flex 階層を、入力が一括で揃い非同期でよい場合は Bedrock のバッチ推論を検討する。即時応答を優先する場合は Standard と Priority を費用・遅延で比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "キャッシュは保存済み回答の再配布ではない",
+          "text": "共通の入力処理結果の再利用であって、同じ出力や品質を保証しない。長い指示文を蓄えて使う機能を、回答の検索やモデルの学習と区別する。Bedrock のバッチ推論APIではこのキャッシュを使わない。"
+        }
+      ]
+    },
+    {
+      "title": "6. 複数アカウントとリージョンのデータ境界（1.2.1・1.2.4）",
+      "body": "例：安全手順を持つ保管アカウントと索引管理アカウントを分け、業務アプリは第三のアカウントで動かす。資料を複製しなくても、取り込み・検索・生成の許可がそれぞれ必要になる。",
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "単一リージョン",
+          "処理場所を一つに固定",
+          "対応モデルを個別に確認",
+          "経路は単純、別リージョンの容量は利用しない",
+          "単一リージョン停止を許容できない場合は別途要件整理"
+        ],
+        [
+          "地域別プロファイル",
+          "許可された地理範囲内の複数リージョンで処理",
+          "候補全域の許可が必須",
+          "容量を分散できる。監査ではCloudTrailで推論先確認",
+          "リージョン一点限定"
+        ],
+        [
+          "グローバルプロファイル",
+          "地理的制限なしで対応先の容量を活用",
+          "対応する商用リージョンへ振り分け",
+          "可用性を測り、全候補が混雑する場合の再試行を設計",
+          "国内・指定地域のみの処理要件"
+        ]
+      ],
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの主体に、何を許すか",
+          "rows": [
+            [
+              "要求",
+              "必要な許可・点検"
+            ],
+            [
+              "取り込み",
+              "Amazon S3 の一覧と取得の許可をナレッジベースのサービスロールに付け、別アカウントの S3 バケット側でもそのロールを許可。バケットは同一リージョン、対象キーのみ。"
+            ],
+            [
+              "復号",
+              "AWS KMS（鍵の管理サービス）のカスタマー管理キーを使う場合、別アカウントの取り込みロールに対する鍵側の許可と、取り込みロール側の IAM の `kms:Decrypt` が必要。S3の許可だけでは開けない。"
+            ],
+            [
+              "検索",
+              "別アカウントから Managed Knowledge Base を直接読むなら、呼び出し側IAMとナレッジベースのリソースポリシーの双方を確認し、対象ARN（AWSリソースの識別子）と対応する検索APIだけを許可。"
+            ],
+            [
+              "生成",
+              "モデルを呼ぶ権限と許可された推論先を別途確認。資料・索引・入力・結果・ログの置き場所を一覧にし、推論の実行先と混同しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "境界を検証する",
+          "items": [
+            "検索と生成を別アカウントで行う、または検索だけ中央に任せる構成を比較する。アプリ側に資料バケットや復号キーの広い権限を渡さない。",
+            "地域別クロスリージョン推論では、候補の全リージョンを組織のSCP（メンバー権限の上限）とモデル権限で確認する。候補の一つをSCPが拒否する場合、許可済み候補だけへ自動で絞って成功するとは限らず、AWS公式上、例外なしならリクエストは失敗する。",
+            "指定リージョンだけで処理するなら対応モデルの単一リージョン呼び出しを使い、他リージョンの代替やグローバル推論を設定しない。単一リージョン障害時の停止を許せないなら要件の再調整が必要。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "SAP-C02からの更新点",
+          "text": "C03のタスク1.2では、①Bedrock等の生成AI・複数アカウント設計、②AgentCoreなどのツール連携、③SageMaker AI等の推論方式、④RAGの取り込みと検索が明示された。モデルの自作学習に時間を使うより、処理方式・権限・データ境界を説明できるようにする。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/05/rag-boundaries.svg",
+      "alt": "同じリージョンで、保管アカウントのS3から文書を同期し、検索アカウントのBedrockで索引を作る。アプリは許された抜粋だけを取得し生成モデルに渡す。",
+      "caption": "RAGのデータ経路。矢印はデータの向きで、APIの呼び出し方向とは異なる。別アカウントの許可と復号条件は第6節。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/05/agentcore-tools.svg",
+      "alt": "認証したアプリがAgentCore Runtimeを呼び、RuntimeがAgentCore Gatewayへツールを要求する。Gatewayは別ロールで読み取り専用Lambdaを起動し、Lambdaが記録の所有者を確認する。",
+      "caption": "道具の呼び出し経路。認証・会話の分離と、実際の業務データを読む権限は別。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：Domain 1・Task 1.2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SAP-C02とSAP-C03の公式比較",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock Knowledge Bases：2つの形式",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Managed Knowledge Base：Amazon S3からの取り込み",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-ds-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：同期の動作",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：検索方法の設定",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RetrieveAndGenerate：対応形式",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_RetrieveAndGenerate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "OpenSearch Serverless：冗長性",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore：セッション分離",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Gateway：概要",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Gateway：接続先の認証",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-outbound-auth.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCore Gateway：サービスロール",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-prerequisites-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker AI：推論方式の比較",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SageMaker AI：非同期推論の処理経路",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：プロンプトキャッシュ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：推論のサービス階層",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：バッチ推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：モデル評価",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Managed Knowledge Base：リソースポリシー",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-cross-account.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：ナレッジベースのサービスロール",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：クロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：地域別推論とSCP",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock：対応モデル・推論先とSCP失敗条件",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
