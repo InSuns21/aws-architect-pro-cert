@@ -2124,6 +2124,167 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-16",
+      "task": "1.4",
+      "stem": "社内メッセージ基盤のEC2クライアントは、同一リージョンの別サブネットのEC2へTCP接続する。ネットワーク設定の変更後、同じエラーが再発したが、変更前のトラフィック記録は保持されていない。まず現時点の設定で経路表、セキュリティグループ、ネットワークACLのどれが接続を妨げるかを、本番通信を発生させずに調べる。その後、接続試行時に観測した許可・拒否の通信メタデータを保存する。既知のENIは双方とも分析対象となり、ペイロードの収集は禁止する。必要な対応を二つ選べ。",
+      "options": [
+        "Reachability Analyzerで対象ENI間を分析し、構成上の阻害と考えられる箇所を特定する。",
+        "Reachability Analyzerを有効にして、以後の通信の許可・拒否を時系列ログとして保存する。",
+        "対象ENIのVPC Flow Logsを許可・拒否の両方が対象になるよう設定し、今後の試行を保存する。",
+        "対象ENIのVPC Flow Logsを有効にし、接続失敗中に送信されたパケットの本文を再構成する。",
+        "変更後にFlow Logsだけを有効にし、試行をせず、過去の通信と現在のすべての設定要因を復元する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "Reachability Analyzerは設定を分析する。実パケットを送信せず、経路を妨げる構成要素の診断を行える。",
+        "設定上の経路分析は実際に発生した通信を時系列で記録する機能ではない。",
+        "Flow Logsは実際の通信について許可・拒否などの記録を保存する。設定前の記録は補完できない。",
+        "Flow Logsは通信のメタデータを対象とし、パケットの本文は保存しない。",
+        "新しく設定しても過去へさかのぼれず、通信試行も設定解析もないため原因をすべて判定できない。"
+      ],
+      "en": {
+        "stem": "An internal messaging workload uses TCP between EC2 instances in two subnets in one Region. Failures recurred after network changes, but no pre-change traffic history is retained. The team must first identify which current route table, security group, or network ACL blocks reachability without generating production test packets. It must then retain metadata for accepted and rejected observed connection attempts. The relevant ENIs are known and supported, and payload collection is prohibited. Which TWO actions address the two parts?",
+        "options": [
+          "Analyze the path between the supported ENIs with Reachability Analyzer to identify the relevant configuration blocker.",
+          "Enable Reachability Analyzer and use it as the time-series log of accepted and rejected connection attempts.",
+          "Enable VPC Flow Logs on the relevant ENIs for both accepted and rejected traffic and retain subsequent observations.",
+          "Enable VPC Flow Logs on the ENIs and reconstruct the payload that was transmitted during the failures.",
+          "Enable only Flow Logs after the change and reconstruct the previous traffic and all current blockers without any attempts."
+        ],
+        "rationales": [
+          "Reachability Analyzer checks network configuration. It does not send packets to identify a modeled path or configuration blocker.",
+          "Path analysis is not a time-series record of observed traffic.",
+          "Flow Logs capture metadata such as accepted and rejected actions for observed traffic after configuration. They do not backfill the earlier events.",
+          "Flow Logs include traffic metadata, not application payloads.",
+          "New logs cannot reconstruct previous incidents or model configuration blockers without recorded attempts or path analysis."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Reachability Analyzerの仕組み",
+          "url": "https://docs.aws.amazon.com/vpc/latest/reachability/how-reachability-analyzer-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC Flow Logsの記録項目",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-18",
+      "task": "1.5",
+      "stem": "研究向け分析システムは Aurora Serverless v2 の書き込みインスタンスと、別AZの読み取りインスタンス二つを使う。ひとつは書き込み側が停止した場合の昇格候補とし、書き込み側がピークに合わせて大きくなるときも同程度まで成長させたい。もうひとつは夜間の報告にだけ使い、書き込みが増えても、報告処理がなければ個別に低い容量へ戻りたい。構成を変えるのは昇格の優先順位だけとし、アプリは各読み取り先を用途別に選べる。昇格優先度の組み合わせとして適切なのはどれか。",
+      "options": [
+        "切替候補をティア0、報告側をティア1にする。",
+        "切替候補をティア10、報告側をティア0にする。",
+        "切替候補をティア2、報告側をティア10にする。",
+        "切替候補をティア0、報告側をティア10にする。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "同じ書き込み側に追従して容量を上げる低い番号の範囲に両方が入り、報告側が個別に小さくなる条件を満たさない。",
+        "報告側の方が高い昇格優先度になり、書き込み側への追従も報告側が担当することになる。",
+        "切替候補の優先度は高くできるが、どちらも書き込み側と独立に増減する範囲であり、切替候補の容量の追従要件を満たさない。",
+        "昇格候補を優先度の高い0にして書き込み側の容量に追従、報告側は2〜15の範囲に置いて独立した容量調整を使う。"
+      ],
+      "en": {
+        "stem": "A research analytics application uses one Aurora Serverless v2 writer and two readers in another AZ. One reader is the preferred failover candidate and should scale with the writer's peak usage. A separate reporting reader is busy only during nightly reports and should scale down independently of the writer while idle. Change only the promotion priorities; the application can already select the appropriate readers. Which combination of promotion tiers meets the requirements?",
+        "options": [
+          "Use tier 0 for failover and tier 1 for reporting.",
+          "Use tier 10 for failover and tier 0 for reporting.",
+          "Use tier 2 for failover and tier 10 for reporting.",
+          "Use tier 0 for failover and tier 10 for reporting."
+        ],
+        "rationales": [
+          "Both tiers scale with the writer, so the reporting reader cannot independently shrink as required.",
+          "Reporting would be preferred for promotion and would be the reader that scales with the writer.",
+          "The failover reader has a better promotion priority, but both readers scale independently rather than keeping the failover reader aligned to writer capacity.",
+          "Tier 0 gives the failover reader priority and writer-aligned scaling; tier 10 falls in the independently scaling range of 2–15."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第1領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora Serverlessの容量と昇格優先度",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.setting-capacity.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-33",
+      "task": "2.4",
+      "stem": "学校法人はAWS Backupの管理対象になっている本番資源について、最後の復旧点が24時間以内にあり、復旧点が暗号化されていることを統制として確認する。監査チームは、バックアップ作成ジョブの成否件数ではなく、基準を満たさなかった個々の資源を日次のファイルで受け取る。東京の単一アカウント内で運用し、対象の資源型・保存先は対応済み。復元を実際に試したかどうかは今回の帳票の対象外で、独自のConfigルールや定期集計のコードを増やさない。必要な二つの設定はどれか。",
+      "options": [
+        "Backup Audit Managerで最後の復旧点の時刻と暗号化を統制に持つフレームワークを作る。",
+        "日次のバックアップジョブレポートだけを出力し、成否から資源の暗号化と最新復旧点の存在を判断する。",
+        "資源の準拠レポートを選ぶ報告計画を作り、該当フレームワークの日次結果をS3へ出力する。",
+        "復元テスト計画だけを作り、試験の成功を最後のバックアップ時刻と暗号化の適合証拠にする。",
+        "暗号化した復旧点を確認せず保管庫の設定だけを一覧し、保管庫の一覧を日次の準拠ファイルとする。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "必要な統制は既製で提供されており、復旧点の時刻と暗号化の条件を個別に指定できる。",
+        "ジョブの成否は定義した統制への資源ごとの適合状況を保証しない。",
+        "資源準拠レポートは定義した統制の評価を資源ごとに追えるので、非準拠対象と実績をS3のファイルで確認できる。",
+        "復元試験には意味があるが、異なる統制を評価する目的ではなく、今回必要な時刻や暗号化の結果を代用しない。",
+        "保管庫の属性の一覧と、実際の復旧点の暗号化・作成時刻は異なる証拠である。"
+      ],
+      "en": {
+        "stem": "A university must assess production resources protected by AWS Backup against two controls: the last recovery point is no more than 24 hours old, and recovery points are encrypted. Auditors need a daily file identifying individual noncompliant resources, not a tally of failed or successful backup jobs. This runs in one account and Region with supported resources and destinations. Restore testing is out of scope for this report, and custom Config rules or recurring aggregation code are prohibited. Which TWO settings meet the requirements?",
+        "options": [
+          "Create a Backup Audit Manager framework with the last-recovery-point timing and encryption controls.",
+          "Export only daily backup job status and infer resource encryption and latest recovery points from job outcomes.",
+          "Create a report plan for resource compliance and deliver the framework's daily results to S3.",
+          "Create only a restore testing plan and substitute successful tests for encryption and recovery point recency checks.",
+          "List vault configuration without checking recovery point encryption and use that list as the compliance file."
+        ],
+        "rationales": [
+          "These managed controls evaluate recovery point timing and encryption separately without creating custom rules.",
+          "Job success or failure does not establish each resource's compliance with the stated controls.",
+          "A resource compliance report provides resource-level findings for the defined controls and can be delivered to S3 for the daily audit.",
+          "Restore testing is useful for another purpose but does not substitute for the requested age and encryption controls.",
+          "A vault's configuration inventory is distinct from evidence of individual recovery points and their age or encryption."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第2領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backupで選べる監査統制",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/choosing-controls.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Backup Audit Managerの準拠レポート",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/choosing-report-template.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
