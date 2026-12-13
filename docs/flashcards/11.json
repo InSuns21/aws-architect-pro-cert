@@ -1,0 +1,375 @@
+{
+  "id": "11",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "11-F01",
+      "prompt": "同じAWSアカウントのアプリロールに、IAMのポリシーで kms:Decrypt を許可した。キー自体のポリシーは、そのロールやIAMによる許可を認めておらず、Grant（個別の権限付与）もない。復号できるか。",
+      "answer": "できない。KMSキー側で、直接許可するか、アカウントがIAMポリシーによって許可できるようにする必要がある。",
+      "distinction": "IAMロールに許可を書くだけで、キー側の許可が不要になるわけではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "KMS キーポリシー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F02",
+      "prompt": "KMSキーを管理する担当者に、設定変更だけを許し、業務データを読む権限を別のロールへ分けた。管理操作だけを許可された担当者は、その許可だけで暗号文を復号できるか。",
+      "answer": "できない。キーを管理するための操作と、データを復号する kms:Decrypt は別権限。",
+      "distinction": "管理者に権限設定の変更まで許しているなら、自分を復号できる主体に加え得る。厳格な職務分離は設定変更の権限も分ける。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "KMS キーポリシーの既定と管理者・利用者",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F03",
+      "prompt": "S3から利用者の代理で呼ばれるときだけ特定のKMSキーを使わせ、アプリからKMSを直接呼ぶ経路は許可したくない。この許可をどの条件キーで絞るか。",
+      "answer": "kms:ViaService。ポリシーの許可を、指定したAWSサービス経由のリクエストに限定する。",
+      "distinction": "IAMロールが誰かを指定することと、KMSへ直接ではなくどのサービス経由で使うかを指定することは別。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "KMS の条件キー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F04",
+      "prompt": "アカウントAの顧客管理KMSキーを、アカウントBのロールが直接使う。Grantは使わない。Aのキーポリシーに加え、B側でどこに復号許可を書くか。",
+      "answer": "BのロールのIAMポリシー。外部アカウントからの直接利用では、キー側と利用者側の両方の許可が必要。",
+      "distinction": "A側のキーポリシーで外部ロールを指定しただけでは、B側のIAM許可を代替できない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "KMS キーのクロスアカウント権限",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F05",
+      "prompt": "AWS管理キーで暗号化した標準階層のEBSスナップショットを、元のキーへのアクセスを相手に渡さずに別アカウントへ共有したい。元のスナップショットへ何を関連付けられるか。",
+      "answer": "共有相手が使える顧客管理KMSキーを、EBSの関連付けキー（associated KMS key）として追加する。",
+      "distinction": "AWS管理キーそのものへの権限を別アカウントに付ける方式ではない。相手にはスナップショットの共有と追加キーの利用許可が必要。",
+      "task": "2.2",
+      "serviceIds": [
+        "S25",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "EBS の関連付け KMS キー",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/associated-kms-keys.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "暗号化 EBS スナップショットの共有",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F06",
+      "prompt": "S3のSSE-KMS（KMSキーを使う保存時暗号化）で、単一リージョンキーを使ったオブジェクトを別アカウント・別リージョンへ複製する。複製先の暗号化に指定するキーはどこに置くか。",
+      "answer": "複製先アカウントの、複製先バケットと同じリージョンにある顧客管理KMSキー。",
+      "distinction": "暗号化されたオブジェクトの複製を明示して有効にし、複製処理に元キーの復号と先キーの暗号化を許す設定も必要。",
+      "task": "2.2",
+      "serviceIds": [
+        "S24",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "S3 の暗号化オブジェクトの複製",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F07",
+      "prompt": "KMSキーを利用するGrant（個別の許可）を作った直後に同じ処理で暗号化したい。作成結果のKMS全体への反映を待たず、呼び出しに何を添えられるか。",
+      "answer": "Grantトークン。作成時に返された値を、許可された操作の呼び出しに渡す。",
+      "distinction": "Grant IDは付与した許可を識別する値。反映前に許可を使うために渡すのはGrantトークン。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS の Grant",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS の Grant トークン",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/using-grant-token.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F08",
+      "prompt": "KMSのGrantで、暗号化コンテキスト（暗号処理に結びつける属性）に Project=Blue が含まれる場合だけ許したい。他の属性が追加されてもよい。どちらの制約を使うか。",
+      "answer": "EncryptionContextSubset。指定した属性を含めば、他の属性があっても一致する。",
+      "distinction": "EncryptionContextEquals はGrantで指定した属性の組と完全一致を要求する。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS の Grant",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS 暗号化コンテキスト",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F09",
+      "prompt": "大きなファイルをアプリ側で暗号化するため、KMSの GenerateDataKey を使った。処理後、暗号化したファイルと一緒にどちらのデータキーを保存するか。",
+      "answer": "KMSキーで暗号化されたデータキーを保存する。平文のデータキーは、ファイルの暗号処理に使った後に破棄する。",
+      "distinction": "ファイルを暗号化する鍵と、その鍵を保護するKMSキーを分ける方式を、エンベロープ暗号化と呼ぶ。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS GenerateDataKey",
+          "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F10",
+      "prompt": "対称KMSキーでデータキーを生成したとき、暗号化コンテキストに order=42 を含めた。後で暗号化済みデータキーを復号するとき、同じ付加情報を渡す必要はあるか。",
+      "answer": "必要。同じキーと値の組を大文字・小文字も含め一致させる。",
+      "distinction": "暗号化コンテキストは秘密値ではない。監査ログに記録され得るため、パスワードなどは入れない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS GenerateDataKey",
+          "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS 暗号化コンテキスト",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F11",
+      "prompt": "外部の証明書発行元から取得したTLS証明書をACM（AWS Certificate Manager）へインポートし、ロードバランサーで利用している。ACMは有効期限前にその証明書を自動更新するか。",
+      "answer": "自動更新しない。発行元から更新後の証明書を取得し、ACMへ再インポートする。",
+      "distinction": "ACMが管理する更新対象の証明書と、外から持ち込んだ証明書は更新手順が異なる。",
+      "task": "2.2",
+      "serviceIds": [
+        "S46",
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "ACM への証明書のインポート",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F12",
+      "prompt": "AWS Private CA（組織専用の認証局）から発行した証明書を、一般の利用者向けWebサイトで使う。利用者の端末は追加設定なしで、通常の公開証明書と同じように信頼するか。",
+      "answer": "信頼しない。証明書の発行元をたどった先の組織の認証局を、端末側で信頼に加える必要がある。",
+      "distinction": "社内で管理する端末に信頼先を配布できる場合と、一般の端末にそのまま公開する場合は別。",
+      "task": "2.2",
+      "serviceIds": [
+        "S102",
+        "S46"
+      ],
+      "sources": [
+        {
+          "title": "ACM のプライベート証明書",
+          "url": "https://docs.aws.amazon.com/acm/latest/userguide/private-certificates.title.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F13",
+      "prompt": "鍵を専用の暗号装置に置く要件があり、AWS CloudHSMをKMSのカスタムキーストア（鍵の保管場所）にした。その中にKMSの非対称署名キーを作れるか。",
+      "answer": "作れない。CloudHSMを保管先に使うKMSの仕組みでは、対称暗号化KMSキーのみを作成できる。",
+      "distinction": "CloudHSMをアプリが直接利用する場合にできる処理と、KMSのカスタムキーストアが提供する機能は同じではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45",
+        "S96"
+      ],
+      "sources": [
+        {
+          "title": "CloudHSM キーストアでの KMS キー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/manage-cmk-keystore.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F14",
+      "prompt": "Application Load Balancerで、従来方式と耐量子方式を併用する鍵交換を有効にしたい。TLS 1.2しか使えないクライアントも、その鍵交換で接続できるか。",
+      "answer": "できない。ALBのハイブリッド耐量子の鍵交換はTLS 1.3接続で利用する。",
+      "distinction": "TLS 1.3が使えるだけで必ず成立するわけではない。クライアントと選択したALBセキュリティポリシーも対応する必要がある。",
+      "task": "2.2",
+      "serviceIds": [
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "ALB の TLS セキュリティポリシー",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F15",
+      "prompt": "閲覧者とCloudFrontの間でHTTPSを必須にした。CloudFrontからカスタム配信元へ取りに行く通信も、設定を変えずに必ずHTTPSになるか。",
+      "answer": "ならない。配信元への通信方式は別設定。必ずHTTPSにしたいなら、配信元のプロトコルポリシーを HTTPS Only にする。",
+      "distinction": "閲覧者側のTLS設定と、CloudFrontから配信元へのTLS設定は別の通信区間を扱う。",
+      "task": "2.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "CloudFront の配信元設定",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F16",
+      "prompt": "配布するソフトウェアの改ざんを検出するため、AWS KMSで耐量子のデジタル署名を作りたい。ML-DSAとML-KEMのどちらを選ぶか。",
+      "answer": "ML-DSA。ソフトウェアが発行元のもので、署名後に変更されていないことを確認する署名・検証に使う。",
+      "distinction": "ML-KEMは通信相手と秘密の値を共有するための方式で、ファイルに署名する方式ではない。通信で耐量子の鍵交換を使っても、保存済みの署名は別に移行する。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS の耐量子キー（ML-DSA と ML-KEM）",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F17",
+      "prompt": "AWS KMSで、対応する対称キーの自動ローテーション（鍵の中身の更新）を有効にした。更新後、過去の暗号文を直ちに暗号化し直さないと読めなくなるか。",
+      "answer": "読めなくならない。KMSは同じキーIDの下で以前の鍵素材も保持し、過去の暗号文には対応する素材を使う。",
+      "distinction": "自動ローテーションは保存済み暗号文を一括で暗号化し直す機能ではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS キーのローテーション",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F18",
+      "prompt": "手動で新しいKMSキーを作り、アプリが新規暗号化に使うエイリアス（キーの別名）を新キーへ変えた。旧KMSキーが保護した既存データも、新キーで自動的に復号できるか。",
+      "answer": "できない。新しいキーを指す別名に変えただけで、既存暗号文を保護した旧キーは置き換わらない。",
+      "distinction": "暗号文を移行するまで旧キーを保ち、必要な復号権限も残す。同じキーIDのまま鍵素材を更新する自動ローテーションとは別。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS キーの手動切替",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys-manually.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F19",
+      "prompt": "KMSマルチリージョンキーを複製し、主キーに新しいアクセス許可を追加した。別リージョンの複製キーにも同じキーポリシーの変更が自動で反映されるか。",
+      "answer": "反映されない。複製キーのキーポリシーは別々に管理する。",
+      "distinction": "鍵素材やキーIDを共有しても、キーポリシー・Grant・別名まで同じ設定になるわけではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS マルチリージョンキー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "11-F20",
+      "prompt": "アプリがKMSの Encrypt で暗号化した暗号文を、KMSマルチリージョン対称キーの複製がある災害復旧先へ持ってきた。復号時に元リージョンのKMSを呼ぶ必要はあるか。",
+      "answer": "ない。対応する複製キーを使えば、復旧先リージョンのKMSで復号できる。",
+      "distinction": "単に二つのリージョンで同じ別名のキーを作った場合とは違う。復旧先でも複製キーの利用許可が必要。",
+      "task": "2.2",
+      "serviceIds": [
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "KMS マルチリージョンキー",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
