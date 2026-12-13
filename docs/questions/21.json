@@ -1,0 +1,343 @@
+{
+  "id": "21",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "21-01",
+      "stem": "出版会社のデータ管理システムは、リージョン全体の障害から4時間以内に再開し、失ってよい更新は最大1時間分である。別リージョンでの試験では、復元できた直近のデータの時点は障害直前から30分以内で、復元から業務確認まで2時間で完了した。事業はこれ以上短い復旧時間に費用をかけない。最小の平時費用で要件を満たす案はどれか。",
+      "options": [
+        "Pilot light とし、回復側に主要なデータ基盤を常時動かして、障害時に処理サーバーを起動する。",
+        "Warm standby とし、回復側でも低い容量ですべての業務を動かしておく。",
+        "今の別リージョンへのバックアップを維持し、復元手順とデータ復旧時点を定期的に試験する。",
+        "主リージョン内の別 AZ にだけバックアップを置き、転送の時間と保管費を削減する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "短縮効果はあるが、復元試験で要件内なら、回復側サービスを常時持つ費用の理由がない。",
+        "復旧の待ちを減らせる一方、本文の事業要件より短縮するために常時費用が増える。",
+        "試験結果では復旧時間目標（RTO）と復旧時点目標（RPO）の両方を満たす。回復側に業務環境を常時運用しない。",
+        "同じリージョン全体の障害時には別 AZ だけでは復元先・元データを確保できない。"
+      ],
+      "en": {
+        "stem": "A publisher's data management system must recover within four hours of Region loss and may lose at most one hour of updates. Tests recovered data to a point within 30 minutes before the simulated failure and completed restoration and business verification in two hours. The business will not pay to recover faster than required. Which design meets the objectives with the least steady-state cost?",
+        "options": [
+          "Run a pilot light with core data services continuously online and start processing servers after a disaster.",
+          "Use warm standby with a fully functional recovery stack running at reduced scale.",
+          "Retain cross-Region backups and periodically verify restoration procedures and the achieved data recovery point.",
+          "Keep backups only in another AZ of the primary Region to reduce transfer expense."
+        ],
+        "rationales": [
+          "It can improve recovery time, but required objectives are already met by tested backup and restore without continuous services.",
+          "A warm stack can speed up recovery, but it adds operating cost beyond the needed recovery objectives.",
+          "Observed recovery meets both the downtime objective (RTO) and data-loss objective (RPO) without running a permanent recovery stack.",
+          "Another AZ of the same Region does not provide a recovery site for a whole-Region outage."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS recovery objectives",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Defined DR strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-02",
+      "stem": "運送会社の復旧試験で、別リージョンのバックアップから DB を復元すると業務再開が目標の30分を超える。一方、データがすでに利用可能なら、必要なアプリ群を起動して15分で再開できた。平時には復旧側で業務アプリを稼働させず、データの遅れは複製で小さく保つ。どの構成が最適か。",
+      "options": [
+        "バックアップを増やし、データベースの復元からすべての環境を起動する手順はそのまま使う。",
+        "データ基盤を別リージョンへ継続複製し、待機側アプリの起動を自動化する Pilot light を使う。",
+        "Warm standby として、書き込みを受けない小規模の業務アプリ群を回復側で稼働させる。",
+        "主側と回復側をともに常時本番処理へ参加させ、二つのリージョンで常に業務アプリを動かす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "バックアップ間隔は失う更新を減らせるが、DB 復元の時間不足は残る。",
+        "データは稼働・複製を続け、アプリは障害時に起動する。起動と切替の一連を測って目標内かを確かめる。",
+        "短時間に切替しやすいが、平時に復旧側の業務アプリを動かさない条件と合わない。",
+        "稼働系を並行して持つ案であり、待機側のアプリを止めておく費用・運用制約に反する。"
+      ],
+      "en": {
+        "stem": "Restoring a logistics database from cross-Region backup misses its 30-minute recovery objective. When data is already usable, launching the application stack and resuming service takes 15 minutes. Do not run business application servers in the recovery Region normally, and keep data lag low through replication. Which design is BEST?",
+        "options": [
+          "Take more frequent backups while continuing to restore the database before launching the entire stack.",
+          "Use pilot light: continuously replicate the data layer and automate recovery-side application startup.",
+          "Use warm standby by keeping a reduced-scale application stack running without production writes in the recovery Region.",
+          "Serve live traffic from both Regions, keeping full production application stacks running."
+        ],
+        "rationales": [
+          "Backup frequency can reduce data loss but does not remove the restoration delay that misses the RTO.",
+          "The data tier stays ready while business applications launch only on recovery. Test end-to-end startup and cutover.",
+          "It can accelerate cutover but violates the no-standing-business-app requirement.",
+          "Active-active adds continuously running app capacity in the second Region, which is outside the stated constraints."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS recovery objectives",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Defined DR strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-03",
+      "stem": "決済以外の会員システムを別リージョンへ復旧できるようにする。復旧目標は5分で、アプリをゼロから起動する試験では間に合わなかった。小規模な全構成なら目標内で処理を始められ、増強は後からできる。平時は二つのリージョンから同時に書き込めない設計とする。二つの施策はどれか。",
+      "options": [
+        "復旧側で縮小した業務一式を稼働させ、初期容量と後続の増強を試験する。",
+        "データだけ複製し、アプリは停止したままとして、復旧時にゼロから起動する。",
+        "両リージョンで同時にアプリを本番稼働させ、同じデータ項目を並行して更新する。",
+        "全構成を小規模で用意するが、復旧側の処理開始を判断する前に主側と両方へ新規書き込みを流す。",
+        "切替前に旧側の書き込みを止め、復旧側のデータと接続の準備を確認して経路を移す。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Warm standby は接続先を変えれば既存の小規模構成が処理を始められる。初期容量を十分か試験し、本番規模の常時配置を避ける。",
+        "この手順は試験で5分を超えた。データを複製するだけで復旧目標を満たさない。",
+        "同時書き込みを禁じる設計要件と合わず、競合解決も追加で必要になる。",
+        "処理先を余分に増やしてしまい、書き込みの重複や競合に備えていない。",
+        "待機側を事前に動かすことと、書き込み先の切替は別。経路変更だけに頼らず、旧側が書けないことを確認する。"
+      ],
+      "en": {
+        "stem": "A membership system needs recovery in another Region within five minutes. Starting the app from zero failed tests, while a complete reduced-scale stack can serve within the objective and scale later. Avoid simultaneous writes from both Regions in normal operation. Which TWO measures meet the requirements?",
+        "options": [
+          "Keep the reduced recovery stack running and test initial capacity and subsequent scaling.",
+          "Replicate only data and launch the application stack from zero at recovery time.",
+          "Run both Regions actively and allow concurrent changes to the same data items.",
+          "Keep a reduced recovery stack but route new writes to both Regions before confirming readiness.",
+          "Block old-side writes and verify data and connectivity readiness before routing to recovery."
+        ],
+        "rationales": [
+          "Warm standby can serve from a reduced running stack once routed. Test initial capacity without paying for a full active production stack there.",
+          "The stated test showed that startup from zero misses the five-minute objective.",
+          "This violates the single-writer constraint and introduces conflict-resolution requirements.",
+          "It creates two write paths before ownership and readiness are established.",
+          "Pre-running standby capacity is distinct from transferring write ownership. Routing alone does not prevent old-side writes."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Recovery pattern trade-offs",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Test disaster recovery implementation",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp03.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-04",
+      "stem": "対話ゲームは新しい利用者設定を一つのキーで管理する。主リージョンが停止しても、成功応答済みの書き込みは失わず、第二リージョンで直前の確定値を強い整合性で読みたい。API は DynamoDB の項目単位で使い続け、対応する三つのリージョンを利用できる。第三リージョンからアプリがデータを読む必要はない。どの構成が最適か。",
+      "options": [
+        "二つの DynamoDB レプリカを最終的に一致する MREC で作り、復旧側で強い読み取りを指定して未反映の書き込みも返せるとみなす。",
+        "継続バックアップを別リージョンで復元できるようにし、障害時は利用可能な直近の時点へ復元する。",
+        "Aurora Global Database にデータを移し、災害時は非同期複製の進捗を問わず損失ゼロを前提にフェイルオーバーする。",
+        "MRSC のレプリカを二つ、立会い役（witness）を第三リージョンに置き、復旧側で強い読み取りを使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "MREC のリージョン間複製は非同期。復旧側の強い読み取りは、まだそこに到着していない更新を探してくれない。",
+        "復旧対象のコピーと復元時間には制約がある。成功応答済みの全書き込みを即座に第二リージョンから読める構成ではない。",
+        "既存の項目 API を維持できず、非同期の災害切替では未複製データを失う可能性がある。",
+        "確定した書き込みの回復時点目標をゼロにできる。立会い役は合意に参加するがアプリで読み書きするレプリカではない。対応リージョンの組合せや機能制約を確認する。"
+      ],
+      "en": {
+        "stem": "A game stores a new settings dataset by item key. After losing the primary Region, it must not lose acknowledged writes and must strongly read the latest committed value in the other serving Region. Keep DynamoDB item APIs. Three supported Regions are available, and apps do not need to read data in the third. Which design is BEST?",
+        "options": [
+          "Use two MREC replicas and request a strong read in recovery, assuming it will return writes not yet replicated there.",
+          "Prepare cross-Region recovery from continuous backups, then restore the latest available point when the primary fails.",
+          "Migrate to Aurora Global Database and assume disaster failover guarantees zero loss regardless of replication progress.",
+          "Use two DynamoDB MRSC replicas and a third-Region witness; read strongly in the recovery Region."
+        ],
+        "rationales": [
+          "MREC uses asynchronous inter-Region replication. A strong read cannot reveal writes that never arrived at that replica.",
+          "Restore requires an available recovery point and recovery time, not a strongly current second-Region copy.",
+          "This changes the item API and does not guarantee zero loss with asynchronous disaster failover.",
+          "MRSC supports zero recovery point loss for acknowledged writes. A witness participates in quorum but is not an application-read replica. Verify supported Regions and feature constraints."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How DynamoDB global tables work",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB read consistency",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB MRSC Region configuration",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-global-table-design.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-05",
+      "stem": "電子契約サービスの二つのリージョンには別々の API 接続先があり、利用者は DNS キャッシュに応じた切替の遅れを許容する。災害時は運用者が復旧側の DB の書き込み準備を確認した後に切り替えたい。旧リージョンが応答を再開しても、データが追い付くまでは自動で戻したくない。どの接続制御が最適か。",
+      "options": [
+        "両リージョンの TCP 接続可否だけを監視し、旧側に再接続でき次第、自動で旧側を優先する。",
+        "Global Accelerator の固定 IP を導入し、接続先の正常応答だけで DB の昇格とデータ同期も完了したとみなす。",
+        "ARC と Route 53 で運用者が経路を制御し、切替前に復旧先、切戻し前に旧側の同期を確認する。",
+        "Route 53 で両接続先を同じ優先度で常時応答させ、クライアントに書き込み先を決めさせる。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "API が応答することと、DB のデータが書き込み可能な状態に追いつくことは別。未準備で戻す恐れがある。",
+        "固定 IP と経路の健全性は、書き込み担当の準備やデータ同期を代行しない。",
+        "DNS の制御を運用判断に結び付け、単なるエンドポイント復帰で戻さない。既存キャッシュや旧接続の影響を手順に含める。",
+        "復旧側が準備できるまで送らない段階や、書き込み担当の切替を制御できない。"
+      ],
+      "en": {
+        "stem": "An e-contract service has API endpoints in two Regions. Clients tolerate DNS-cache convergence time. During a disaster, operators switch only after confirming recovery write readiness. Recovery of the old endpoint must not trigger automatic failback before data catches up. Which routing design is BEST?",
+        "options": [
+          "Check only TCP reachability in both Regions and automatically prefer the old endpoint as soon as it accepts connections.",
+          "Introduce Global Accelerator static IPs and use endpoint health alone as proof of database promotion and synchronization.",
+          "Use ARC and Route 53 for operator-controlled routing after checking destination readiness on failover and synchronization on failback.",
+          "Always return both Route 53 destinations with equal preference and let clients choose a writer."
+        ],
+        "rationales": [
+          "Endpoint reachability and database readiness differ. The system can fail back prematurely.",
+          "Static IPs and endpoint health do not perform database promotion or prove synchronization.",
+          "Routing is governed by operator readiness checks rather than simple endpoint recovery. Include DNS cache and stale connections in the runbook.",
+          "Client choice does not enforce the recovery readiness or writer transfer gates."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARC routing controls",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Route 53 failover and TTL practices",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-dns.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Global Accelerator endpoints and health",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "21-06",
+      "stem": "請求処理は、リージョン間の通信が途切れても、各リージョン自体は稼働する場合がある。データの複製は非同期であり、同じ請求に対して両側が確定処理をしてはいけない。書き込み権限の所在を確認できない場合、可用性を一時的に犠牲にして拒否できる。復旧手順の有効性も確認する。必要な二つの対策はどれか。",
+      "options": [
+        "各リージョンで相手のヘルスチェックが失敗したら、どちらも直ちに書き込みを受ける。",
+        "一貫性のある仕組みで書き込み担当を一方に限定する。担当を確認できないときは確定を拒否する。",
+        "DNS の切替だけを担当交代とし、旧側の既存接続は書き込めるままにする。",
+        "両側で確定を続け、通信復帰後に版番号と時刻を突き合わせて最新データを機械的に選ぶ。",
+        "検証環境で通信分断と部分復旧を試し、旧側の書き込み拒否、復旧目標、切戻しを確認する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "相手に届かないだけで停止したとは限らない。両方が担当になり、請求が競合する恐れがある。",
+        "通信断と主側の停止を区別できない場合にも、二重の書き込み担当を作らない。後続処理でも世代番号などをチェックして古い担当の書き込みを止める。",
+        "キャッシュや既存接続が残るため、経路を変えるだけでは旧担当を止められない。",
+        "後から行の競合を解決しても、二重請求のような業務上の副作用は取り消せないことがある。",
+        "通常の停止試験だけでは分断時の両側の動作が見えない。狙った拒否やデータ復旧の目標を計測し、手順を修正できる。"
+      ],
+      "en": {
+        "stem": "During an inter-Region partition, both Regions of a billing system can remain operational. Replication is asynchronous and both sides must not finalize the same bill. When write ownership cannot be confirmed, write unavailability is acceptable. The recovery procedure must also be validated. Which TWO actions are required?",
+        "options": [
+          "Have both Regions start accepting writes whenever their health check to the other side fails.",
+          "Enforce one writer with a consistent authority check; reject commits if write ownership is uncertain.",
+          "Use DNS switching as the only writer handoff and leave old-side connections able to commit.",
+          "Allow commits on both sides and reconcile versions and timestamps to select the newest data after connectivity returns.",
+          "Exercise partition and partial recovery to verify old-writer rejection, recovery objectives, and controlled failback."
+        ],
+        "rationales": [
+          "A failed remote check does not establish that the peer is down. Both sides could become writers.",
+          "This avoids split-brain even when partition and failure cannot be distinguished. Enforce ownership at the write path, for example with a fencing token.",
+          "Cached DNS and existing connections can still access the old writer.",
+          "Resolving row conflicts after reconciliation may not undo duplicate billing effects.",
+          "A simple outage test misses two-sided partition behavior. Measure rejection and recovery outcomes and update the runbook."
+        ]
+      },
+      "task": "4.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Test disaster recovery",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp03.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Recovery objectives",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How DynamoDB global tables handle concurrent writes",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
