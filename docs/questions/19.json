@@ -1,0 +1,343 @@
+{
+  "id": "19",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "19-01",
+      "stem": "音声会社は、作成から10日だけ使う中間ファイルと、年単位で保管する配信原本を同じ S3 バケットで扱う。中間ファイルは10日で削除し、原本は長期間保管するが取り出しに数時間かかってもよい。中間ファイルに短期保管の追加料金が発生しないようにし、原本は必要な復旧時間を満たす安価な階層を使う。どの設計が最適か。",
+      "options": [
+        "全ファイルを同じルールで早期に Standard-IA に移し、中間ファイルは10日で削除する。",
+        "すべてを Glacier Flexible Retrieval に同じ日に移し、中間ファイルだけは10日で削除する。",
+        "中間ファイルは Standard のまま期限切れにし、原本は別ルールで取り出し時間と最小保管期間に合う階層へ移す。",
+        "中間ファイルは短期のまま残し、すべての原本は読み出し回数に関係なく Standard に固定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Standard-IA のライフサイクル移行時期には制約がある。作成時などに置いた場合でも短期削除では最小保管期間の費用が発生し得る。",
+        "原本には選択肢になるが、中間用には復元待ちが生じ、短期削除の費用も避けられない。",
+        "ライフサイクルの対象を接頭辞やタグで分け、それぞれの寿命と読み取りを考慮できる。移行要求や取り出しの費用も比較する。",
+        "短期削除料金は避けられるが、数時間の取り出しを許容する原本で保管階層を最適化しない。"
+      ],
+      "en": {
+        "stem": "An audio company stores temporary files used for only ten days and long-lived masters in one S3 bucket. Delete intermediates after ten days. Long-lived masters may take several hours to retrieve. Avoid early-deletion charges on intermediates while using a cheaper class for masters that meets recovery time. Which design is BEST?",
+        "options": [
+          "Use one early Standard-IA transition rule for all files and expire intermediates after day ten.",
+          "Transition all files to Glacier Flexible Retrieval together and expire intermediates after ten days.",
+          "Expire intermediates in Standard and tier masters separately, accounting for restore time and minimum duration.",
+          "Expire intermediates on schedule but keep every long-lived master in Standard regardless of retrieval patterns."
+        ],
+        "rationales": [
+          "Lifecycle transition to Standard-IA is subject to age constraints, and storing short-lived files there from upload can incur minimum storage duration charges.",
+          "This may suit masters but introduces retrieval waits and minimum-duration costs for intermediates.",
+          "Separate rules by prefix or tag to respect each object's lifetime and retrieval needs. Include transition and retrieval charges in the comparison.",
+          "This protects short-lived files from minimum-duration charges but misses lower tiers for long-lived masters."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 storage class duration and retrieval",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Lifecycle minimum storage charges",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-02",
+      "stem": "データ処理の EC2 は EBS の gp2 を使っている。容量は足りているが、定常的な IOPS（1秒当たりの入出力回数）とスループット（1秒当たりのデータ量）が不足する。要求値は gp3 と EC2 の上限内にあり、追加の空き容量は買わず、対応済みの Elastic Volumes で既存ボリュームを外さず変更したい。どの対策が最適か。",
+      "options": [
+        "Elastic Volumes で gp3 へ変更し、現行容量を維持したまま必要な IOPS とスループットを指定する。",
+        "Elastic Volumes で gp2 の容量を増やして性能を引き上げる。EC2 の機種とスループットの想定は維持する。",
+        "gp3 に変更するが、性能値は明示せず、アプリが必要なすべての性能が常に自動設定されるとみなす。",
+        "EC2 を EBS 帯域が広い上位機種へ変更し、gp2 の容量・性能設定は変えずに転送速度を上げる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "gp3 は容量と性能の指定を分けられる。既存ボリュームを外さずに変更できる条件を満たし、変更の進行状況と実測は確認する。",
+        "gp2 の容量と性能の関係は利用できるが、不要な容量を買わない条件に反する。",
+        "既定値や移行時の引継ぎだけで、実測された新しい必要値を満たすとは限らない。",
+        "今回のインスタンス上限は十分。ボリューム側の不足を解決せず、計算費用を増やす。"
+      ],
+      "en": {
+        "stem": "A data-processing EC2 workload uses EBS gp2 volumes with enough capacity but insufficient sustained IOPS and throughput. The needed rates are within gp3 and instance limits. Avoid buying unneeded capacity and adapt attached volumes with supported Elastic Volumes. Which change is BEST?",
+        "options": [
+          "Use Elastic Volumes to switch to gp3, retain the current volume size, and specify the required IOPS and throughput.",
+          "Use Elastic Volumes to enlarge gp2 for additional performance while retaining the current instance and application limits.",
+          "Switch to gp3 without specifying performance and assume it always auto-configures to the application's required rates.",
+          "Move to an EC2 type with higher EBS bandwidth and leave the gp2 volume size and performance unchanged."
+        ],
+        "rationales": [
+          "gp3 separates size from provisioned performance. Supported Elastic Volumes can modify the attached volume; verify modification progress and observed performance.",
+          "Size can increase gp2 performance, but buying unused capacity is not allowed.",
+          "Defaults and source-volume performance carryover do not necessarily meet newly measured requirements.",
+          "The instance is not the stated bottleneck. Upsizing leaves the volume limit in place and increases compute cost."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS general-purpose SSD performance",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic Volumes modifications",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-03",
+      "stem": "建築会社はリージョナル EFS の同じパスから設計ファイルを開く。大半は長期間読まれないが、案件が再開すると同じファイルを短時間に繰り返し開く。利用者のパスやマウント設定を変えず、読まれないファイルの保管費と、再開後の繰り返し読み取りの費用を抑える。試す価値のある二つの設定はどれか。",
+      "options": [
+        "EFS IA への移動を設定し、Standard への初回アクセス時の移行は無効にして再開後も一貫して IA を使う。",
+        "使われていない期間が一定を超えると EFS IA に移るルールを設定し、対象ファイルのサイズや読み取り頻度で費用を見積もる。",
+        "完了した案件は EBS へコピーし、EFS 内の元パスを開いた利用者にボリュームの再接続を求める。",
+        "案件の休眠状況は見ず、全ファイルを EFS Standard に置いたままスループット設定だけ変える。",
+        "EFS の初回アクセス時に Standard へ戻す設定を評価し、案件再開時の繰り返し読み取りを Standard で処理する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "読まれない期間の保管費は下がり得るが、頻繁に読み出す局面でもアクセス費と性能の違いを残す。",
+        "同じ EFS のパスを維持したまま階層化できる。保管単価だけでなく、アクセス費や最小課金の影響を確認する。",
+        "保管方法は変えられるが、既存パスと共有マウントを変えないという条件に反する。",
+        "性能に対する費用の見直しであり、未使用ファイルの保管階層は変わらない。",
+        "初回には低頻度階層のアクセス費用がかかり得る。後続の参照が続くほど Standard に戻す効果が期待できる。"
+      ],
+      "en": {
+        "stem": "An architecture firm accesses files through unchanged paths in Regional EFS. Most files are idle for long periods, but many repeated reads occur when a project reopens. Reduce cold-file storage cost and recurring reads after reopening without changing paths or mounts. Which TWO settings should it evaluate?",
+        "options": [
+          "Tier idle files to IA but disable first-access promotion so a reopened project consistently uses the lower storage tier.",
+          "Transition idle files to EFS IA after an inactivity period and estimate its benefit using file sizes and read patterns.",
+          "Copy completed projects to EBS and ask users to attach the volume when they use the old path.",
+          "Keep every file in EFS Standard and adjust throughput settings instead of recognizing idle files.",
+          "Evaluate EFS transition to Standard on first access so repeated reads of reopened projects use Standard."
+        ],
+        "rationales": [
+          "It reduces idle storage costs but retains IA access charges and performance characteristics during bursts of repeated reads.",
+          "Lifecycle tiering keeps the same paths. Include access and minimum billing effects, not just storage rates.",
+          "This changes the path and shared-mount workflow.",
+          "Throughput tuning does not optimize storage class for idle files.",
+          "The first access may incur IA retrieval cost, while subsequent repeated reads can benefit from transition to Standard."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFS lifecycle management",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EFS lifecycle policy configuration",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/enable-lifecycle-management.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-04",
+      "stem": "予約サービスの単一リージョン DynamoDB テーブルは予測しやすい高い負荷が長時間続き、GSI（別のキーで検索する索引）の負荷も測定済み。現行のオンデマンド料金と比較した結果、安定した負荷には必要な余裕を含めたプロビジョンド容量の方が安い。急増を測定しながら移行し、不要な容量は固定しない設計はどれか。",
+      "options": [
+        "テーブルだけに必要な読み書き容量を用意し、GSI は使用量を考えず固定の最小容量にする。",
+        "オンデマンドのまま最大スループットを設定し、それを超える要求も常に処理できるものとして費用を制御する。",
+        "テーブルと GSI の容量を測定値から決め、余裕を持つ Auto Scaling と監視を設定する。",
+        "テーブルと GSI をそれぞれ観測史上最大の固定容量へ変更し、移行後も容量を下げない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "GSI の不足が書き込みなどに影響し得る。索引の消費が独立に測定済みなら、その容量も管理する。",
+        "最大値を超えた要求は制限され得る。費用の上限との引き換えを考えず、確かめたプロビジョンド側の条件にも乗らない。",
+        "プロビジョンド容量は安定負荷に適し得る。拡張には時間がかかるので、ピークへの余裕と検証が大切。",
+        "余裕は確保できるが、不要な容量を固定しない費用要件と合わない。"
+      ],
+      "en": {
+        "stem": "A single-Region DynamoDB booking table has sustained predictable high load, and global secondary index (GSI) traffic is measured. For the steady load, provisioned capacity with headroom is cheaper than its current on-demand mode. Migrate while monitoring spikes without fixing capacity at unnecessary levels. Which design is BEST?",
+        "options": [
+          "Right-size only the table and set the indexes to a fixed minimal capacity without using their metrics.",
+          "Keep on-demand and set a maximum throughput, assuming requests above it will still be served.",
+          "Set table and GSI capacity from metrics, configure auto scaling headroom, and track throttling.",
+          "Set fixed capacity for the table and GSIs to their highest observed peaks and keep those values after migration."
+        ],
+        "rationales": [
+          "Undersized indexes can affect workload throughput. Manage measured index consumption as well as table capacity.",
+          "Requests can be throttled beyond the cap. This ignores the workload's requirements and the verified provisioned economics.",
+          "Provisioned can suit steady traffic. Scaling takes time, so use appropriate headroom and verify peak behavior.",
+          "This provides headroom but retains unnecessary peak capacity at all times."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB capacity mode cost evaluation",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CostOptimization_TableCapacityMode.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB auto scaling",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-05",
+      "stem": "決済事業者は Aurora Standard を使い、安定運転のインスタンス費の一部に既存の Reserved DB Instances を適用している。最近は I/O が大きく変動し、請求の予測可能性を改善したい。対象構成は I/O-Optimized に対応し、両方の価格を比較できる。既存の割引契約も含めて判断する方法はどれか。",
+      "options": [
+        "現行のストレージ使用量だけを比較し、同じストレージ量なら両構成の請求は同じとみなす。",
+        "Standard の計算・保管・I/O と、I/O-Optimized の計算・保管を実績で比較する。切替後の予約割引の適用量も見直す。",
+        "I/O-Optimized のほうが常に安いので、使用状況や既存のインスタンス予約は考慮せず切り替える。",
+        "インスタンス予約で Standard のストレージと I/O もすべて割引されるとして、Standard を維持する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "インスタンスとストレージ単価、Standard の I/O 費用が違うため、容量だけでは判断できない。",
+        "I/O-Optimized は I/O リクエストごとの追加料金がない一方、他の単価が異なる。既存の Reserved DB Instances が同量を同じ条件で覆うと仮定しない。",
+        "I/O が占める比率とその他の単価によって最適な構成は変わる。",
+        "計算側のインスタンス契約の効果を、ストレージや I/O の別課金にそのまま適用できない。"
+      ],
+      "en": {
+        "stem": "A payments provider uses Aurora Standard with existing Reserved DB Instances covering part of its steady compute. I/O now varies widely, and the team wants more predictable billing. The workload supports I/O-Optimized, and both prices are available. Which analysis correctly includes existing discounts?",
+        "options": [
+          "Compare only storage volume and treat both configurations as equivalent whenever the stored size is unchanged.",
+          "Compare measured Standard compute, storage, and I/O with I/O-Optimized compute and storage. Recalculate reservation coverage after switching.",
+          "Switch unconditionally, assuming I/O-Optimized always costs less without reviewing utilization or reserved instances.",
+          "Keep Standard, treating the instance reservation as a complete storage and I/O discount."
+        ],
+        "rationales": [
+          "Instance and storage rates, plus Standard I/O costs, differ; volume alone is insufficient.",
+          "I/O-Optimized removes separate I/O request charges but has other rate differences. Do not assume identical coverage from existing reservations.",
+          "The better configuration depends on I/O's share and the other prices.",
+          "Instance reservation benefits do not directly cover separately billed storage and I/O."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora storage pricing modes",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora reserved database instances",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_WorkingWithReservedDBInstances.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Aurora pricing",
+          "url": "https://aws.amazon.com/rds/aurora/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "19-06",
+      "stem": "通販会社はアプリログを CloudWatch Logs で毎日調べるのは直近30日だけだが、1年分の原文を監査用に保管する必要がある。アプリの AWS Backup 復旧ポイントは規定期間だけ保存し、古いものの復旧にはより長い時間を許せる。ログ保全を切らさず、復旧要件を確かめながら長期費用を下げる二つの施策はどれか。",
+      "options": [
+        "S3 への継続配信と既存ログの移行を検証し、CloudWatch は30日、S3 は1年の保持に分ける。",
+        "CloudWatch の保存を30日にした後で、期限切れになった元ログを AWS Backup の復旧ポイントから読み出す。",
+        "すべての復旧ポイントを最初の日からコールド階層へ移し、直近の復元時間も確認しない。",
+        "対応する古い復旧ポイントを階層化し、保管期間の条件と実際の復元時間を確認する。",
+        "CloudWatch の保管を30日にし、過去分の監査はメトリクスと定期集計の S3 保管で代用する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "頻繁に使う分析先と長期保管先を分けられる。既存分や配信の失敗を確認してから短縮し、保存の欠落を防ぐ。",
+        "アプリのバックアップが CloudWatch ログの原文を含むとは限らず、期限切れ前の別保管が必要。",
+        "リソースによって階層化を利用できない。最近の復旧を遅くする可能性もあり、復旧要件の確認が必要。",
+        "容量単価だけでなく、保管期間・復元可能性・復元時間も評価する。期限変更がロックされた保管先と矛盾しないようにする。",
+        "元情報の保管要件が満たせない。メトリクスは原文の代替ではない。"
+      ],
+      "en": {
+        "stem": "A retailer queries CloudWatch application logs daily only for the last 30 days, but must retain one year of original logs for audit. Keep AWS Backup recovery points for the specified period; older points can tolerate slower restoration. Which TWO steps lower long-term costs without gaps in log retention or untested recovery?",
+        "options": [
+          "Verify continuous delivery and backfill to S3, then retain 30 days in CloudWatch and a year in S3.",
+          "Reduce CloudWatch retention to 30 days and later recover expired log text from application backup recovery points.",
+          "Move every recovery point to cold storage immediately without testing recent-backup restore time.",
+          "Tier eligible older recovery points and verify minimum retention and recovery time through restore tests.",
+          "Use 30-day CloudWatch retention and archive periodic aggregates and metrics to S3 in place of older original logs."
+        ],
+        "rationales": [
+          "Separate interactive and archival storage. Verify historical exports and ongoing delivery before reducing retention.",
+          "Application recovery points do not necessarily include CloudWatch log data; preserve it before expiration.",
+          "Not all resource types support cold storage and this can slow recent restores without validating recovery requirements.",
+          "Consider retention constraints, recoverability, and restore time, not just storage rates. Avoid conflicting with locked-vault retention.",
+          "Metrics do not meet retention requirements for original log records."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs retention",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch Logs subscriptions",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup recovery point lifecycle",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/APIReference/API_Lifecycle.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Backup restore testing",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
