@@ -1,0 +1,353 @@
+{
+  "id": "09",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "09-01",
+      "stem": "物流会社は S3 に到着する複数種類の JSON ログを Athena で分析する。元ファイルは監査のため残し、分析用は日時と運行区分をそろえて圧縮した列指向形式にする。分析者には保存先や列を示す共通の台帳を提供し、変換の常駐サーバーは運用しない。どの構成が最適か。",
+      "options": [
+        "Glue クローラーだけを実行し、スキーマを検出した時点で JSON が列指向形式に変換されたとみなす。",
+        "Athena の表定義で JSON を Parquet と宣言し、変換処理は行わない。",
+        "Glue の ETL ジョブ（抽出・変換・保存）で正規化した Parquet を別の S3 保存先に出力する。元は残し、分析用データの列と保存先を Glue Data Catalog に登録する。",
+        "分析者ごとに EC2 を常駐させ、ローカルファイルへ変換した結果だけを渡す。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "クローラーはデータの形式や列などを調べて台帳へ登録する。内容を別形式のファイルへ書き換えない。",
+        "表定義がバイト列を変換するわけではない。ファイル形式と読み取り設定が一致せず、要求した変換も行われない。",
+        "変換ジョブがデータを加工し、カタログが Athena 用の表情報を持つ。元データと加工済みデータの役割を分けられる。 Parquet は同じ列の値をまとめて保存するため、必要な列だけ読む処理に向く。",
+        "継続してサーバーを運用し、共通台帳なしで個別に配るため要件に反する。"
+      ],
+      "en": {
+        "stem": "A logistics company analyzes different JSON logs arriving in S3 using Athena. Keep original files for audit and produce a compressed columnar analytics copy with normalized dates and service categories. Provide analysts with a shared catalog of storage locations and columns. Do not run persistent transformation servers. Which design is BEST?",
+        "options": [
+          "Run only a Glue crawler and treat schema discovery as conversion to a columnar format.",
+          "Declare the existing JSON as Parquet in Athena without transforming it.",
+          "Use a Glue extract-transform-load job to write normalized Parquet to a separate S3 location. Retain raw files and register the curated storage location and columns in Glue Data Catalog.",
+          "Run persistent EC2 instances per analyst and provide only locally converted files."
+        ],
+        "rationales": [
+          "A crawler discovers metadata and registers it. It does not rewrite files into another format.",
+          "Declaring metadata does not convert bytes. The declared format mismatches the files and no normalization occurs.",
+          "The job transforms the data and the catalog supplies table metadata to Athena. Raw and curated data serve separate purposes. Parquet stores values by column, which helps when queries read only selected columns.",
+          "This introduces persistent servers and siloed outputs without a shared catalog."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Glue crawlers and the Data Catalog",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Using AWS Glue with Athena",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/data-sources-glue.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Glue support for Parquet",
+          "url": "https://docs.aws.amazon.com/glue/latest/dg/aws-glue-programming-etl-format-parquet-home.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-02",
+      "stem": "医療機器会社は中央アカウントの S3 データレイクを Lake Formation で管理する。別アカウントの分析者は Athena で承認済みの表・列だけを読み取る。元データをコピーせず、元バケットへの広い直接読み取り権限は渡さない。アカウント間共有に対応した構成で、必要な権限をどのように設定するか。",
+      "options": [
+        "保管側で対象表・列の Lake Formation 権限を共有する。受け手は必要な場合に AWS RAM の共有を承認し、Athena が参照できるリソースリンクと分析者の権限を用意する。",
+        "共有先に S3 のすべてのオブジェクトを読む権限を渡し、Athena で使う列は利用者の判断に任せる。",
+        "受信アカウントでリソースリンクだけを作り、保管側からは権限を何も付けない。",
+        "夜間に承認済み列だけを書き出して、受信アカウントの S3 に毎日複製する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "Lake Formation が対象データへの権限を管理する。リソースリンクは共有先で使う参照名で、リンクだけで元データの権限が付くわけではない。",
+        "S3 の広い読み取りは利用者がファイルを直接取得できるため、列の制約を強制しない。",
+        "参照名が作れても共有元の表を読む許可にはならない。",
+        "対象を限定できるが、共有をコピーなしで行う条件に反する。"
+      ],
+      "en": {
+        "stem": "A medical device company governs a central S3 data lake with Lake Formation. Analysts in another account must use Athena to read only approved tables and columns. Do not copy the source data or grant broad direct read access to its bucket. Which cross-account permissions design meets the requirements?",
+        "options": [
+          "Share the approved tables and columns with Lake Formation permissions. In the recipient account, accept the AWS RAM share if required, create a resource link for Athena, and grant analysts the required permissions.",
+          "Grant the recipient access to every S3 object and let analysts choose which Athena columns to query.",
+          "Create only a resource link in the recipient account without granting underlying permissions from the owner.",
+          "Export only approved columns nightly and copy them into a recipient S3 bucket."
+        ],
+        "rationales": [
+          "Lake Formation governs access to the shared data. A resource link is a local reference; it does not grant permission to the underlying data by itself.",
+          "Broad S3 read access permits direct file access and cannot enforce column restrictions.",
+          "A reference name grants no permission to read the owner table.",
+          "This could limit the fields but violates the no-copy constraint."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lake Formation cross-account sharing",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-account-permissions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "How resource links work",
+          "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena cross-account Data Catalog access",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/lf-athena-limitations-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-03",
+      "stem": "電力会社は Athena で一日に何度も S3 の Iceberg テーブルを検索する。主な絞り込み条件は、イベント時刻の UTC での一日単位の範囲。細かい書き込みが続いて小さいファイルが増え、同じ日でも読み取るファイル数が多い。イベント時刻とは別の日付列を利用者に入力させず、読み取り対象の絞り込みと小ファイル問題を改善する二つの対応はどれか。",
+      "options": [
+        "テーブルをパーティションで分けず、S3 上のファイル名に日付を付けるだけにする。",
+        "日単位に分ける Iceberg の `day(event_time)` を用い、検索では UTC の日の境界にそろえたイベント時刻の範囲を指定する。",
+        "小さいファイルを減らすため、テーブルデータの現行ファイルを S3 のライフサイクルだけで削除する。",
+        "Athena の `OPTIMIZE` を使い、小ファイルをまとめて読み取りやすい配置に書き直す。",
+        "`VACUUM` だけを頻繁に実行し、現在の小さいファイルが大きなファイルへ統合されるとみなす。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "Iceberg の表情報に日付の区分がなければ、名前を変えるだけで問い合わせ時に該当日だけを選べるわけではない。",
+        "検索者はイベント時刻の列を使う。Iceberg はその時刻から分け方を導けるので、日付を別の検索キーとして覚えなくても該当区分に絞れる。",
+        "Iceberg が参照中のファイルを直接削除すると、読み取りが失敗したりデータが欠けたりする。",
+        "この処理はデータを Iceberg の手順でまとめる。古いスナップショット等を片付ける `VACUUM` とは役割が異なる。",
+        "有効期間を過ぎた履歴などの整理と、現行データファイルをまとめる処理は別。VACUUM だけでは統合しない。"
+      ],
+      "en": {
+        "stem": "A utility repeatedly queries an Iceberg table on S3 using Athena. Queries usually filter event timestamps by full UTC-day ranges. Frequent small writes have produced many small files within a day. Improve partition pruning and the small-file problem without requiring queries to reference a separate date column. Which TWO measures meet the requirements?",
+        "options": [
+          "Leave the table unpartitioned and encode the date only in S3 filenames.",
+          "Partition Iceberg by day(event_time), and query full timestamp ranges aligned to UTC day boundaries.",
+          "Remove small files by applying an S3 lifecycle rule directly to current table data files.",
+          "Use Athena OPTIMIZE to rewrite small files into a more efficient layout.",
+          "Run VACUUM frequently and assume that it merges small current files into larger ones."
+        ],
+        "rationales": [
+          "Naming files does not create an Iceberg partition specification that the query planner can use.",
+          "Users filter the event timestamp. Iceberg derives a partition from it so the query can prune by day without a second query column.",
+          "Deleting live files behind the Iceberg table can produce missing data or query failures.",
+          "This compacts files using Iceberg-aware operations. VACUUM, which removes eligible old snapshots and files, has a different purpose.",
+          "Expiring old history is not compaction of live data. VACUUM alone does not merge current files."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena Iceberg partition transforms",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-creating-tables.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena timestamp filtering",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/data-types-timestamps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Athena Iceberg optimization",
+          "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-data-optimization.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-04",
+      "stem": "小売会社は本部の Amazon Redshift で売上を更新する。別アカウントの分析チームは対応する Redshift Serverless を持ち、本部とは別の処理能力で最新の確定済みデータを読みたい。分析用のデータコピーと日次の更新処理を作らず、承認した表だけを読み取り可能にする。どの構成が最適か。",
+      "options": [
+        "毎日 UNLOAD で S3 に書き出し、分析用 Redshift に読み込む。",
+        "分析者に本部 Redshift の共通ユーザーを渡し、本部の計算資源で問い合わせる。",
+        "分析側のスナップショットから毎日新しい Redshift を復元する。",
+        "本部 Redshift が承認済みの対象だけをデータ共有に追加し、別アカウントを許可する。分析側はその共有からデータベースを作り、許可した利用者に読み取りを渡す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "別の処理能力を使えるが、コピーと更新ジョブが必要で、最新の確定済み状態を常に読めるわけではない。",
+        "分析処理を本部から分ける条件に反し、共通ユーザーでは権限管理も粗くなる。",
+        "バックアップから別のデータを作る方法であり、ライブ共有でもコピー不要でもない。",
+        "利用者は最新の確定済みデータをコピーせずに参照できる。分析の問い合わせは利用側の計算資源を使う。"
+      ],
+      "en": {
+        "stem": "A retailer updates sales in a central Amazon Redshift warehouse. Analysts in another account use a supported Redshift Serverless deployment and must query current committed data using separate compute. Share only approved tables for reading, without copying data or operating a daily refresh pipeline. Which design is BEST?",
+        "options": [
+          "UNLOAD to S3 daily and ingest into the analyst warehouse.",
+          "Give analysts a shared user on the producer warehouse and run their queries on producer compute.",
+          "Restore an analyst Redshift deployment from a snapshot each day.",
+          "Publish only approved objects in a Redshift datashare and authorize the consumer account. On the consumer, create a database from the share and give authorized users read access."
+        ],
+        "rationales": [
+          "This gives separate compute but requires copies and refresh jobs. The copy can lag current committed state.",
+          "This runs analyst queries on producer compute and relies on shared credentials.",
+          "This creates an independent copy from backup, not live sharing without duplication.",
+          "The consumers query current committed data without copying it. Their queries use consumer compute."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Redshift Serverless live data sharing",
+          "url": "https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-datasharing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Redshift data sharing overview",
+          "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-05",
+      "stem": "鉄道会社は、車両が送るイベントを Apache Kafka のクライアントで送信し、Spark Structured Streaming で解析している。AWS への移行で送信側の Kafka プロトコルとトピックを維持し、既存 Spark の処理も活用する。Kafka ブローカーの更新を自社で維持せず、連続的な解析を続ける。どの構成が最適か。",
+      "options": [
+        "Amazon MSK に Kafka トピックを用意する。Amazon EMR Serverless の Spark Structured Streaming から、そのトピックを認証済みの Kafka 接続で読み取る。",
+        "Kafka クライアントの送信先を Kinesis Data Streams の API に差し替え、クライアントの実装は変更しない。",
+        "EC2 に自社管理 Kafka を作り、Spark を EMR に置く。",
+        "EMR を使わず、S3 に書き出したファイルを毎晩だけ一括処理する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "MSK は管理された Kafka なので送信側のプロトコルを保てる。EMR の Spark は解析を担う。接続設定と権限、保存した読み取り位置（チェックポイント）からの再開を移行時に確かめる。",
+        "Kinesis の独自 API は Kafka ブローカーと同じ通信口ではない。送信側の Kafka プロトコルを維持できない。",
+        "プロトコルは保てるが、Kafka ブローカーの更新を自社で維持しないという条件に反する。",
+        "連続的な解析が不要な用途には合うが、この設問では連続処理が必須。"
+      ],
+      "en": {
+        "stem": "A railway sends vehicle events with Apache Kafka clients and analyzes them with Spark Structured Streaming. On AWS, retain the producer's Kafka protocol and topic model and reuse Spark processing. Continue streaming analytics without managing Kafka broker patching. Which design is BEST?",
+        "options": [
+          "Use Amazon MSK for Kafka topics and consume them from Spark Structured Streaming on Amazon EMR Serverless over an authenticated Kafka connection.",
+          "Point unchanged Kafka clients directly to the Kinesis Data Streams API.",
+          "Run self-managed Kafka on EC2 and Spark on EMR.",
+          "Replace streaming processing with a nightly batch over exported S3 files."
+        ],
+        "rationales": [
+          "MSK runs managed Kafka, retaining the producer protocol. EMR Spark performs the analytics. Verify connectivity, permissions, and restart from a saved streaming checkpoint during migration.",
+          "The Kinesis API is not a Kafka broker endpoint and cannot preserve the unchanged Kafka producer protocol.",
+          "This preserves the protocol but leaves broker patching with the company.",
+          "Nightly batches can suit offline workloads but violate the continuous analytics requirement."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is Amazon MSK?",
+          "url": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Run streaming jobs with Spark in EMR Serverless",
+          "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/jobs-streaming.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "09-06",
+      "stem": "小売会社と広告会社は、共通の顧客識別子を使って施策の集計結果だけを共同分析する。小売会社は Salesforce の必要な列を毎日 S3 に取り込むが、相手に元ファイルや顧客ごとの行は渡さない。会員が少なすぎる集計区分も出力しない。連携用のサーバーを常駐運用せずに満たす二つの方法はどれか。",
+      "options": [
+        "Salesforce の全列を共用 S3 バケットへ複製し、広告会社に元ファイルの読み取りを許可する。",
+        "Amazon AppFlow の定期フローで、必要な Salesforce の項目だけを小売会社の非公開 S3 へ送る。分析用の表として利用できるよう Glue Data Catalog に登録する。",
+        "相手との共同分析では AWS Clean Rooms のリスト分析ルールを使い、顧客キーの一致行を返す。",
+        "共有 IAM ロールで広告会社が小売会社の S3 オブジェクトを取得できるようにする。利用規約だけで元データの持ち出しを禁じる。",
+        "AWS Clean Rooms に対象表を登録し、集計分析ルールで結合に使う列、集計に使う列、出力区分に必要な最小人数を制限する。元バケットは相手に許可しない。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "元ファイルと不要な列を公開するため、集計だけを渡す条件に反する。",
+        "マネージド連携で取り込みを自動化する。取り込み先を非公開のままにし、分析時の公開範囲は次の段階で別に制御する。",
+        "リスト分析ルールは行単位の一致結果を返せるが、この共同分析は集計のみを許可する。",
+        "IAM で元ファイルを取れる時点で、相手に元ファイルを渡さない技術上の制約は満たさない。",
+        "許した方法で結合・集計できるが、元データを直接渡さず、基準未満の顧客数の集計行を抑制する。最小人数だけであらゆる再識別への完全な対策とはみなさない。"
+      ],
+      "en": {
+        "stem": "A retailer and an advertiser use a common customer identifier to produce campaign aggregates jointly. Import the needed Salesforce columns into S3 daily, but do not give the advertiser source files or customer-level rows. Suppress small groups. Which TWO actions meet the requirements without persistent integration servers?",
+        "options": [
+          "Copy all Salesforce columns into a shared S3 bucket and let the advertiser read the raw files.",
+          "Use a scheduled Amazon AppFlow flow to transfer only required Salesforce fields into the retailer's private S3 bucket. Register a Glue Data Catalog table for use in analysis.",
+          "Use a Clean Rooms list analysis rule and return overlapping rows of customer identifiers.",
+          "Let the advertiser retrieve retailer S3 objects via a shared IAM role and prohibit export only in usage terms.",
+          "Configure tables in AWS Clean Rooms with aggregation rules restricting join columns, allowed aggregates, and the minimum number of distinct customer IDs per output group. Do not grant the partner access to the source bucket."
+        ],
+        "rationales": [
+          "This exposes raw files and unnecessary fields instead of only aggregates.",
+          "Managed ingestion automates transfer while retaining a private source. Control the scope of analysis output separately.",
+          "A list analysis rule can return row-level overlap, which violates the aggregate-only requirement.",
+          "IAM access to raw S3 objects fails the technical requirement that the advertiser cannot receive raw files.",
+          "This permits only the specified join and aggregation patterns and suppresses output groups below the threshold without sharing raw files. Minimum group size is not a comprehensive re-identification defense."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Salesforce connector for AppFlow",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/salesforce.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AppFlow flow triggers",
+          "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Clean Rooms aggregation rule",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Clean Rooms configured tables",
+          "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/working-with-configured-tables.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
