@@ -2567,6 +2567,58 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-44",
+      "task": "3.2",
+      "stem": "設計会社はAmazon S3を毎日数TB読む集計処理をVPC内で動かしている。夜間には、Direct ConnectでVPCに到達できる社内設備から少量のログも同じリージョンのS3に送る。両方とも標準のリージョン別S3ホスト名を使い続け、インターネットやNATを経由させない。社内DNSは条件付き転送を設定できる。VPC内の大容量アクセスにエンドポイントのデータ処理料金を追加せず、社内設備のアクセスを成立させる設計を2つ選べ。",
+      "options": [
+        "S3ゲートウェイエンドポイントを用意し、VPC内集計処理のサブネットのルートテーブルに関連付ける。",
+        "S3インターフェイスエンドポイントのプライベートDNSをVPC内外で有効にし、VPC内でも同じ経路に集約する。",
+        "社内DNSからRoute 53 Resolverのインバウンドエンドポイントに問い合わせを転送し、S3インターフェイスエンドポイントをインバウンドDNS限定で使う。",
+        "社内設備の通信をゲートウェイエンドポイントへの経路として、Direct Connect経由でVPC外へ広告する。",
+        "社内設備にインターフェイスエンドポイント固有のS3ホスト名を設定し、標準のリージョン別ホスト名は使わない。"
+      ],
+      "rationales": [
+        "VPC内集計のS3宛て通信は料金追加のないゲートウェイエンドポイントを使用する。DNSの結果をインターフェイスだけに向けない設定と組み合わせる。",
+        "VPC内のDNSもインターフェイスエンドポイントへ向くと、大量の転送にそのエンドポイントのデータ処理料金がかかる。",
+        "社内設備には標準ホスト名をインターフェイスのプライベートIPに解決させ、VPC内の標準ホスト名はゲートウェイ経路で使える。",
+        "S3ゲートウェイエンドポイントはVPCの外の社内設備から直接利用できず、Direct Connectで延長できない。",
+        "固有のDNS名でアクセスできる構成でも、社内設備が標準のリージョン別ホスト名を維持する条件に反する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "en": {
+        "stem": "An engineering firm's analytics jobs read several TB daily from Amazon S3 inside a VPC. On-site devices reachable through Direct Connect send a small set of logs to S3 in the same Region nightly. Both sets of clients must keep using standard Regional S3 hostnames without using the internet or NAT. On-premises DNS supports conditional forwarding. Which two configurations enable on-site delivery without adding endpoint data processing charges for high-volume in-VPC reads?",
+        "options": [
+          "Create an S3 gateway endpoint and associate it with the route tables of the subnets where in-VPC analytics runs.",
+          "Enable the S3 interface endpoint’s private DNS for both in-VPC and on-premises traffic, consolidating in-VPC requests on the same path.",
+          "Forward on-premises DNS queries to a Route 53 Resolver inbound endpoint, and use the S3 interface endpoint with private DNS only for the inbound endpoint.",
+          "Advertise a route to the gateway endpoint out of the VPC over Direct Connect for on-site devices.",
+          "Configure on-site devices with endpoint-specific S3 hostnames instead of the standard Regional hostnames."
+        ],
+        "rationales": [
+          "S3 traffic from in-VPC analytics uses the gateway endpoint without endpoint charges. Pair this with a DNS configuration that does not direct in-VPC resolution to the interface endpoint.",
+          "When DNS in the VPC also directs traffic to the interface endpoint, its data processing charges apply to the high-volume transfers.",
+          "On-premises devices resolve the standard hostname to interface endpoint private addresses; standard hostnames in the VPC still work over the gateway path.",
+          "The S3 gateway endpoint is not directly usable by on-premises devices outside the VPC and cannot be extended over Direct Connect.",
+          "Using endpoint-specific DNS names can provide connectivity but violates the requirement for devices to retain standard Regional names."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3ゲートウェイエンドポイントとインバウンドDNS限定の設定",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3インターフェイスエンドポイントの到達範囲とDNS",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
