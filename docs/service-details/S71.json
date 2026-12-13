@@ -1,0 +1,370 @@
+{
+  "id": "S71",
+  "status": "complete",
+  "overview": "Amazon QuickSight（試験ガイドの表記）は、現在のAWS Quick内のAWS Quick Sightとして分析・可視化・共有を提供します。データを読む方式と、閲覧できる画面・行・列を分けて設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "集計と、誰にどう見せるかを分ける",
+      "body": "部署ごとの売上を、営業担当が同じ画面で見ながら自部門の数値だけ読めるようにします。Amazon QuickSightは試験ガイドの表記です。そのBI（Business Intelligence、業務データの集計・可視化）機能は、現行のAWS Quickの中でAWS Quick Sightとして提供され、既存QuickSight APIとSDKを引き続き利用できます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "元のデータから公開画面まで",
+          "rows": [
+            [
+              "用語",
+              "仕組み"
+            ],
+            [
+              "データソース",
+              "Amazon Athena、対応するDBやファイルなどへの接続設定。利用者のアクセス許可と、サービスがデータを取得する権限は別。"
+            ],
+            [
+              "データセット",
+              "分析で使う列、型、結合、行の権限などを組み立てたデータのまとまり。直接クエリかSPICEへ取り込むかを選ぶ。"
+            ],
+            [
+              "分析（Analysis）",
+              "作成者がデータセットを使ってグラフや表を組み立てる作業用の状態。"
+            ],
+            [
+              "ダッシュボード（Dashboard）",
+              "分析から公開する閲覧向けの画面。フィルター等で調べられるが、閲覧者へ作成権限まで渡す必要はない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サービスが担当すること",
+          "text": "AWSはBIの実行基盤を管理します。担当者は元データ・その接続・更新間隔、分析の公開と権限、閲覧者として正しい行が見えるかを管理します。DBの設計やデータの収集を自動で任せるものではありません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "SPICEと直接クエリ：どのコピーを読むか",
+      "body": "経営会議の定型集計は朝の更新で足りますが、在庫担当は直前の修正も見たいとします。速く読めることと、今のデータを読めることは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "更新、接続、容量の条件",
+          "rows": [
+            [
+              "方式・設定",
+              "試験で分ける境界"
+            ],
+            [
+              "SPICE（Super-fast, Parallel, In-memory Calculation Engine）",
+              "BI用に取り込んだコピーをメモリー中心に処理する。閲覧のたびに元データをクエリせず、取り込み・更新時にアクセスする。見える時点は最後の成功した取り込みまで。"
+            ],
+            [
+              "直接クエリ（Direct Query）",
+              "対応する元データにクエリを送る。ダッシュボード等を開いたときにデータが更新されるが、フィルターコントロールの選択肢は別に更新される。接続・元DBの同時負荷・クエリ費用に依存。"
+            ],
+            [
+              "増分更新",
+              "Enterprise EditionのSQLベースのデータソースが対象。遡って更新する時間範囲に入る古い行を再照会結果で置換する。期間より前に修正があれば、範囲を広げるか全件更新が必要。"
+            ],
+            [
+              "手動アップロード",
+              "アップロードしたファイルはSPICEに入るが、接続先を保持しないため自動更新できない。S3から定期更新したい場合はS3データソースを使って接続する。"
+            ],
+            [
+              "SPICEの容量",
+              "AWSアカウント内でリージョンごとに割り当てが異なる。別リージョンへ展開するときは容量と更新権限をそのリージョンで確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "運用DBを守りながら、新しさと応答を選ぶ",
+      "body": "同じ売上を大人数が読む場合、元データに毎回負荷を掛ける必要があるかを先に考えます。どの条件なら別の手段を選ぶかも確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件で選ぶ",
+          "rows": [
+            [
+              "要件",
+              "選ぶ手段",
+              "運用・費用・採らない条件"
+            ],
+            [
+              "同じ日次売上を大人数に速く見せる",
+              "AWS Quick Sight＋SPICE",
+              "取り込みの負荷と容量を計画。最新時刻を画面に示し、更新失敗を知らせる。更新待ちが許されないデータにはこのコピーだけを使わない。"
+            ],
+            [
+              "頻繁な修正を読ませる",
+              "AWS Quick Sight＋直接クエリ",
+              "元データのクエリ・同時実行の負荷を試す。対応DBのプライベート接続、認証、DNSを確認。主系が読み切れないなら分析用の読み取り先か要件内の定期更新を選ぶ。"
+            ],
+            [
+              "S3にあるデータをSQLで調べる",
+              "Amazon Athena",
+              "SQLを実行する役割。S3の読取、クエリ結果の書込場所、読み取るデータ量を管理。ダッシュボードの公開と誰がどのデータを閲覧できるかはQuick Sight等で設計。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "同じ画面を部署内へ公開する場合と、顧客アプリへ組み込む場合",
+      "body": "社内アカウントに登録済みの利用者と、外部顧客でBI側の利用者登録を行わない構成を区別します。画面を見てよいことと、その画面でどの行を見てよいかを両方判断します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "ケース1：営業が自部門のデータだけを見る",
+          "ordered": true,
+          "items": [
+            "S3の売上データをAthenaで集計し、Quick SightのSPICEへ日次で取り込む。更新の成功時刻と失敗通知を用意する。",
+            "閲覧者グループと部門列を照合する行レベルセキュリティ（RLS）を設定し、ダッシュボードを閲覧者として共有する。利益率の列だけを別権限にするなら列レベルセキュリティ（CLS）も併用する。",
+            "部門異動直後、他部門、成果物の所有者、画面の出力やダウンロードを試す。データセットの所有権は全行を見る必要のある担当に絞る。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "ケース2：取引先アプリで自社の取引だけを見る",
+          "ordered": true,
+          "items": [
+            "アプリは取引先を認証し、どの取引先かをサーバーで判断する。Quick Sightへ利用者を登録しない構成なら未登録ユーザー向けの埋め込みとタグベースRLSを使う。",
+            "限定したIAM権限と許可ドメインを実装。組織の識別子をブラウザーからそのまま受け取らず、信頼するバックエンドがアクセス可能な組織に対応するセッションタグを指定する。",
+            "別組織の行が混ざらないことを実際の閲覧経路で確認する。取引先がQuick Sightに登録済みなら、登録済み利用者向けの埋め込みと権限を検討する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "access",
+      "title": "ダッシュボード共有と行・列の権限を重ねる",
+      "body": "東京営業部をダッシュボードの閲覧者にしても、どの行が見えるかは別に決めます。元のデータへも到達できる利用者がいれば、BIの画面だけで守れません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "違う層を守る三つの仕組み",
+          "rows": [
+            [
+              "制御",
+              "できることと注意"
+            ],
+            [
+              "ダッシュボード共有",
+              "人・グループへ画面を開く権限を渡す。データソースへの別経路の権限は制御しない。"
+            ],
+            [
+              "ユーザー・グループベースのRLS",
+              "Enterprise Editionで権限データセットの行と照合する。閲覧者の行は制限されるが、データセット所有者は全行を参照可能。親のRLSを引き継いだ子データセットは直接クエリのみで、SPICE不可。"
+            ],
+            [
+              "CLS",
+              "Enterprise Editionで機微な列を読める人やグループへ限定する。部門別などの行フィルターの代わりではない。"
+            ],
+            [
+              "未登録ユーザー向けのタグベースRLS",
+              "Enterprise Editionの未登録ユーザー向け埋め込みで、セッション単位で行を制限。信頼するサーバーだけが値を決める。パブリック公開やブラウザーでの絞り込みとは異なる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "プライベートDBの場合",
+          "text": "Enterprise EditionのVPC接続で対応するデータソースに接続し、サブネット、通信許可、名前解決とDBの認証を確認します。VPCの通信が通ることも、S3やDBを読む権限も、閲覧者への行制御とは別です。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "直前チェック：古さ、負荷、所有者を確認する",
+      "body": "同じ「データが見える」でも、古いコピー、公開画面、元データは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験での取り違え",
+          "rows": [
+            [
+              "誤認",
+              "選ぶべき判断"
+            ],
+            [
+              "SPICEを選ぶと直前の修正が自動で表示される",
+              "SPICEは取り込んだコピー。必要な鮮度を満たす更新方式と失敗時の対策を選ぶ。"
+            ],
+            [
+              "直接クエリなら元DBの負荷・費用は増えない",
+              "閲覧時に元へクエリする。必要な負荷を試し、AthenaのスキャンやDBの容量を見積もる。"
+            ],
+            [
+              "画面に部門フィルターがあれば他部門は読めない",
+              "画面フィルターは使い勝手のため。権限はRLSで設定し、所有者や出力を別に試す。"
+            ],
+            [
+              "Quick SightのRLSが元のS3やDBにも効く",
+              "元データへの直接のIAM・DB等の権限は別に設計する。"
+            ],
+            [
+              "未登録埋め込みなら誰でも任意の部門データを読んでよい",
+              "アプリ側で利用者を認証・認可し、サーバーが許可されたタグをセッションへ付与する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Amazon QuickSightは試験ガイド表記。現行のBI機能AWS Quick SightがAWS Quick内で提供され、既存API/SDKは継続。",
+    "データソース、データセット、編集用の分析、公開用のダッシュボードを区別。"
+  ],
+  "memorization": [
+    "SPICEは取り込んだコピー。最後に成功した更新の時点になる。",
+    "直接クエリは元データの負荷や可用性に依存する。",
+    "増分更新はEnterpriseのSQLベースのみ、指定した時間範囲を置換する。",
+    "手動アップロードしたファイルは自動更新できない。",
+    "SPICE容量はAWSアカウント内でリージョン別。",
+    "RLSは閲覧者の行制御で、データセット所有者は全行参照可能。",
+    "親のRLSを継承する子データセットは直接クエリ限定。",
+    "列の制限はCLS、未登録埋め込みの行制御は信頼サーバー側のタグ。"
+  ],
+  "comparisons": [
+    "多数が同じ確定済みの集計を読むならSPICE、鮮度が最優先で元データが対応するなら直接クエリ。",
+    "AthenaはS3へのSQL分析。可視化と公開、行・列の閲覧権限はQuick Sightで別途設計。"
+  ],
+  "cases": [
+    "S3とAthenaで集計しSPICEへ取り込み、社員は部門に応じた行だけをダッシュボードで読む。",
+    "取引先アプリは信頼バックエンドで組織を判断し、埋め込みセッションのタグを設定。"
+  ],
+  "pitfalls": [
+    "画面フィルターをRLSの代用にしない。",
+    "SPICEの画面を開くだけでは元データ更新を取り込まない。",
+    "直接クエリにした際の元DB負荷、Athenaスキャン料と接続は別に確認する。",
+    "RLSは元DBの権限の代用でなく、所有者は全行を読める。",
+    "未登録利用者への埋め込みでもアプリで認証・認可する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S71/sales-dashboard.svg",
+      "alt": "S3の売上をAthenaで照会し、AWS Quick内のAWS Quick SightがSPICEへ取り込み、共有ダッシュボードで営業部門ごとに許された行を表示する。",
+      "caption": "矢印はデータが渡る向きです。共有した画面を開ける権限と、その人が見てよい行は別に設計します。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象一覧（Amazon QuickSight）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quickの概要：旧QuickSightと現行AWS Quick Sight",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS公式発表：Amazon QuickからAWS Quickへ",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-quick-aws-quick/",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quick Sightで分析・可視化・共有",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/quick-bi.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quick Sightとデータの接続",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/working-with-data.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quick Sightのダッシュボード共有",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/sharing-a-dashboard.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "SPICEへの取り込みとリージョン別容量",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/spice.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "直接クエリとSPICEの更新",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/refreshing-data.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "SPICEの増分リフレッシュ",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/refreshing-imported-data.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "RLS：ユーザー・グループベースの行制限",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/restrict-access-to-a-data-set-using-row-level-security.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "CLS：列の制限",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/restrict-access-to-a-data-set-using-column-level-security.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "未登録利用者の埋め込みとタグベースRLS",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/quicksight-dev-rls-tags.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "埋め込みのセキュリティ",
+      "url": "https://docs.aws.amazon.com/quicksight/latest/developerguide/embedded-analytics-security.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "埋め込み：登録済み利用者",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/embedded-analytics-dashboards-for-authenticated-users.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "埋め込み：未登録利用者",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/embedded-analytics-dashboards-for-everyone.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quick SightのVPC接続",
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/working-with-aws-vpc.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Quick Sight料金",
+      "url": "https://aws.amazon.com/quick/quicksight/pricing/",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "Athenaが提供するSQL分析",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+      "checked": "2026-12-13",
+      "task": "1.1 / 対象サービス"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
