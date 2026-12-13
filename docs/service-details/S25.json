@@ -1,0 +1,389 @@
+{
+  "id": "S25",
+  "status": "complete",
+  "overview": "Amazon EBS はEC2にディスクを提供する。通常の単一AZ型、二つのAZに同期するMulti-AZ、同じAZで複数台が使うMulti-Attachはそれぞれ別の機能。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "ディスクの容量・性能・保持",
+      "body": "AWSは保存・複製基盤を管理する。利用者は接続先と性能、ファイルシステム、書き込みの整合と復旧を設定する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本用語",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "ブロックストレージ",
+              "OSからディスクとして部分的な読み書きに使う。複数サーバーのファイル共有とは別。"
+            ],
+            [
+              "IOPS",
+              "1秒当たりの入出力回数。EC2側のEBS性能も実効値の上限。"
+            ],
+            [
+              "転送量と遅延",
+              "単位時間に送るデータ量と、1回の読み書きにかかる時間。別々に見る。"
+            ],
+            [
+              "スナップショット",
+              "ある時点のブロックデータ。復元先で新しいボリュームを作る。"
+            ],
+            [
+              "AZ",
+              "リージョン内の障害分離領域。単一AZ型と稼働・待機の2AZ型を分ける。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "停止と終了",
+          "text": "EBSはEC2停止後も残せる。終了時に削除する属性とバックアップは別。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "用途、性能、費用で選ぶ",
+      "body": "高性能なディスク、別AZへの復旧、複数台からのファイル共有は同じ問題ではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "候補の違い",
+          "rows": [
+            [
+              "種類",
+              "要件と制約"
+            ],
+            [
+              "gp3",
+              "汎用のSSD。容量とIOPS/転送量は別に選ぶ。通常は確保した容量・追加性能で見積もる。"
+            ],
+            [
+              "io2",
+              "安定した高IOPSと低遅延を重視するDB等。EC2側も含めて実測し、確保したIOPSと容量の費用を比較。"
+            ],
+            [
+              "gp3a/io2a",
+              "利用量課金のAdaptive Volumes。OSが見る最大サイズを別に設定し、その値は上限枠の消費に関係する。Multi-AZ非対応。"
+            ],
+            [
+              "st1 / sc1",
+              "大きく連続する読み書きを重視するHDD系。起動ボリュームやランダムI/Oには使わない。"
+            ],
+            [
+              "Amazon EFS / Amazon S3",
+              "複数AZからファイルを共有するならEFSのRegional、専用APIでオブジェクトを保存するならS3。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "単一AZ・2AZ・Multi-Attach",
+      "body": "複製される場所と、書き込みを行える処理先の数を区別する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "接続と復旧",
+          "rows": [
+            [
+              "しくみ",
+              "制約"
+            ],
+            [
+              "単一AZ型",
+              "同じAZのEC2に接続。別AZへ移すならスナップショットから対象AZへ新規作成。"
+            ],
+            [
+              "Multi-AZ",
+              "2026年11月提供。対応gp3/io2のみ。稼働AZと待機AZを一つずつ選ぶ。ブート・データに使える。"
+            ],
+            [
+              "作成と既存移行",
+              "CreateVolumeまたはRunInstancesでMulti-AZを指定。既存の単一AZをその場変換せず、スナップショットから作り直す。"
+            ],
+            [
+              "Multi-Attach",
+              "対応io1/io2/io2aを同じAZの複数EC2に接続する。共用ディスクに複数台が書くため、クラスタ対応のファイルシステム・排他制御が必要。Multi-AZとの併用不可。"
+            ],
+            [
+              "読み込み性能",
+              "スナップショットからの復元は初回読み込みが遅い場合があり、初期化速度指定やFast Snapshot Restore（FSR）を比較。Multi-AZはFSR非対応。"
+            ],
+            [
+              "設定の引き継ぎ",
+              "Multi-AZのスナップショットやAMIから新しく作るときは、Multi-AZ設定を再指定する。"
+            ],
+            [
+              "暗号化と共有",
+              "暗号化スナップショットの共有には、対応する顧客管理KMS鍵と利用許可が必要。既定のAWS管理鍵のままでは共有できない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "multi-az",
+      "title": "同期複製と明示フェイルオーバー",
+      "body": "待機へ同期複製することと、待機側へ自動でアプリを切り替えることは違う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "2AZの導入・運用",
+          "rows": [
+            [
+              "条件",
+              "判断"
+            ],
+            [
+              "I/O",
+              "待機AZのEC2を事前に接続できるが、昇格するまで待機側へ読み書きできない。対応するNitro EC2と対象AZを選ぶ。"
+            ],
+            [
+              "障害前",
+              "DescribeVolumeStatus等で複製状態とFailoverReadinessを観測。待機が追い付いていなければ切替は拒否される。"
+            ],
+            [
+              "切替操作",
+              "FailoverVolumesが待機を昇格する。AWSの自動昇格はない。DryRunは操作権限だけを確認し、昇格できる状態までは確認しない。"
+            ],
+            [
+              "性能",
+              "読み取りは稼働側。書き込みはAZ間往復と同期処理で遅延が増え、実効書き込みIOPSが下がり得る。"
+            ],
+            [
+              "制約",
+              "対応しないリージョン・EC2型がある。Auto Scalingグループ、Spot、Multi-Attach、Fast Snapshot Restoreは非対応。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "RPOとRTOを分ける",
+          "text": "同期済みデータの復旧時点と、アプリを再開するまでの時間は別。DB復旧、利用者の再接続、別リージョン用の保管も要件に含める。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：別AZへの切替と低頻度保存",
+      "body": "ボリュームが使えることと、業務データを特定時点へ戻せることを両方試す。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "EC2上の状態を別AZへ引き継ぐ",
+          "ordered": true,
+          "items": [
+            "対象AZ・型でMulti-AZを作る。アプリを動かす複数のボリュームは待機AZをそろえる。",
+            "複製・接続と切替可能性を観測。明示的に昇格してアプリを待機側で起動し、二重書き込みやクライアントの再接続を確認。",
+            "通常型＋スナップショットやアプリ独自の複製と、遅延・費用・復旧時間を比較。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "低頻度バックアップと早い復元を分ける",
+          "ordered": true,
+          "items": [
+            "標準層にすぐ使いたい世代を残す。低頻度の長期保管はArchiveを比較。増分スナップショットはアーカイブ時にその時点の完全な内容になり、標準層に戻してから復元する。",
+            "別アカウントやリージョンにコピーする場合は鍵・権限と復元手順を用意。DBの論理的な整合まで試す。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "性能・整合・費用を観測する",
+      "body": "ドライブの性能だけでなくEC2側の上限やアプリの書き込み方式も結果に影響する。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "切り分け手順",
+          "ordered": true,
+          "items": [
+            "CloudWatchとOSで読み書き回数、転送量、待ち時間を観測。EC2側の帯域と要求数を確認する。",
+            "TRIM（ファイル削除で空いた範囲をディスクに知らせる機能）の対応・設定を確認。対応するEBS/NitroでスナップショットとAdaptiveの使用料金に影響し得る。",
+            "クラッシュ時相当のバックアップとアプリ整合は別。DBの永続化やDB自身のバックアップを組み合わせる。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前の誤認チェック",
+      "body": "複製・共有・バックアップ・切替のどれを実現したいか明確にする。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認を直す",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "EBSはすべて一つのAZ",
+              "通常型の話。対象gp3/io2にMulti-AZ機能がある。"
+            ],
+            [
+              "Multi-Attachは別AZのレプリカ",
+              "同一AZの複数EC2による共有。"
+            ],
+            [
+              "Multi-AZならアプリまで自動切替",
+              "ボリューム昇格は明示操作。アプリ、DNS、通信復旧は利用者が設計。"
+            ],
+            [
+              "アーカイブから直接復元",
+              "標準層に戻す作業と時間が必要。"
+            ],
+            [
+              "同期なら誤削除も元に戻る",
+              "過去時点のバックアップは別に保持。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "容量、性能、AZ可用性を別々に設計。",
+    "単一AZ、2AZの稼働・待機、同一AZの共有は別機能。"
+  ],
+  "memorization": [
+    "単一AZ型：同じAZのEC2に接続。別AZへ移すならスナップショットから対象AZへ新規作成。",
+    "Multi-AZ：2026年11月提供。対応gp3/io2のみ。稼働AZと待機AZを一つずつ選ぶ。ブート・データに使える。",
+    "作成と既存移行：CreateVolumeまたはRunInstancesでMulti-AZを指定。既存の単一AZをその場変換せず、スナップショットから作り直す。",
+    "Multi-Attach：対応io1/io2/io2aを同じAZの複数EC2に接続する。共用ディスクに複数台が書くため、クラスタ対応のファイルシステム・排他制御が必要。Multi-AZとの併用不可。",
+    "読み込み性能：スナップショットからの復元は初回読み込みが遅い場合があり、初期化速度指定やFast Snapshot Restore（FSR）を比較。Multi-AZはFSR非対応。",
+    "設定の引き継ぎ：Multi-AZのスナップショットやAMIから新しく作るときは、Multi-AZ設定を再指定する。",
+    "暗号化と共有：暗号化スナップショットの共有には、対応する顧客管理KMS鍵と利用許可が必要。既定のAWS管理鍵のままでは共有できない。"
+  ],
+  "comparisons": [
+    "gp3：汎用のSSD。容量とIOPS/転送量は別に選ぶ。通常は確保した容量・追加性能で見積もる。",
+    "io2：安定した高IOPSと低遅延を重視するDB等。EC2側も含めて実測し、確保したIOPSと容量の費用を比較。",
+    "gp3a/io2a：利用量課金のAdaptive Volumes。OSが見る最大サイズを別に設定し、その値は上限枠の消費に関係する。Multi-AZ非対応。",
+    "st1 / sc1：大きく連続する読み書きを重視するHDD系。起動ボリュームやランダムI/Oには使わない。",
+    "Amazon EFS / Amazon S3：複数AZからファイルを共有するならEFSのRegional、専用APIでオブジェクトを保存するならS3。"
+  ],
+  "cases": [
+    "状態を持つEC2にMulti-AZを使い、明示昇格と別AZでのアプリ再開を計画。",
+    "標準スナップショットとアーカイブで復元時間・費用を比較。"
+  ],
+  "pitfalls": [
+    "EBSはすべて一つのAZ：通常型の話。対象gp3/io2にMulti-AZ機能がある。",
+    "Multi-Attachは別AZのレプリカ：同一AZの複数EC2による共有。",
+    "Multi-AZならアプリまで自動切替：ボリューム昇格は明示操作。アプリ、DNS、通信復旧は利用者が設計。",
+    "アーカイブから直接復元：標準層に戻す作業と時間が必要。",
+    "同期なら誤削除も元に戻る：過去時点のバックアップは別に保持。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S25/active-standby.svg",
+      "alt": "AZ AのEC2は稼働EBSへ読み書きし、EBSはAZ Bの待機側へ同期複製する。運用者が明示的に待機を昇格し、アプリの復旧は別途行う。",
+      "caption": "EBS Multi-AZの通常時。稼働側の書き込みを待機側へ同期する。同一AZの複数EC2で使うMulti-Attachとは別。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式対象一覧",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EBSボリューム",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EBSの種類・Adaptive",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "汎用SSD",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multi-AZの提供告知",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-multi-az-volumes/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multi-AZの動作と制約",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "明示フェイルオーバーAPI",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_FailoverVolumes.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Multi-Attach",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "NVMe予約",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/nvme-reservations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "初期化",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fast Snapshot Restore",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "スナップショット",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アーカイブ",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "アーカイブの制約",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "暗号化共有",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "複数ボリュームのバックアップ",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multi-volume-crash-consistent.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TRIM",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EBS料金",
+      "url": "https://aws.amazon.com/ebs/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
