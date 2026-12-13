@@ -2554,6 +2554,328 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-50",
+      "task": "4.1",
+      "stem": "倉庫会社は閉鎖予定のデータセンターにある数十台の Windows と Linux の業務サーバーを移す。OS とアプリは大きく変えず、旧環境を稼働させたまま AWS 側で受入試験を行う。移行当日の停止を短くしたい。どの構成が適切か。",
+      "options": [
+        "ソースサーバーをすべて止め、停止後に空の EC2 へアプリを手作業で再構築する。",
+        "AWS DMS の CDC だけで各サーバーの OS ボリュームとファイルを複製する。",
+        "AWS Transform MGN でサーバーのデータを AWS 側に複製する。隔離されたテスト先で起動と受入試験を行い、複製状況を確認して本番を切り替える。",
+        "すべてのプログラムを Lambda に書き換え、書換え完了後にまとめて切り替える。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "事前複製と動作確認ができず、停止時間が長くなりやすい。",
+        "DMS はデータベースデータの移行に使い、サーバーの OS 全体の移行ではない。",
+        "現在の OS とアプリを変えずに再配置する移行方式で、待機中に複製を進めた上でテスト起動と本番起動を分けられる。",
+        "全面再設計なので、OS とアプリを大きく変えず退出を優先する方針に反する。"
+      ],
+      "en": {
+        "stem": "A warehouse operator must exit a data center containing dozens of Windows and Linux application servers. It will keep the operating systems and application architecture, run acceptance tests in AWS while the old site remains live, and minimize cutover downtime. Which design fits?",
+        "options": [
+          "Stop every source server, then manually rebuild the applications on empty EC2 instances.",
+          "Use only AWS DMS CDC to replicate operating system volumes and server files.",
+          "Replicate servers to AWS with AWS Transform MGN. Launch and validate isolated test instances, check replication, and perform cutover in a planned window.",
+          "Rewrite all programs as Lambda functions and change over only after the rewrite is complete."
+        ],
+        "rationales": [
+          "This lacks pre-replication and acceptance testing, extending downtime.",
+          "DMS migrates database data rather than an entire server OS.",
+          "This rehosts the existing OS and application, separating isolated tests from cutover while pre-replication progresses.",
+          "A complete redesign contradicts the plan to rehost before exiting the site."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN — Quick start",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/quick-start-guide-gs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transform MGN — Best practices",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/best_practices_mgn.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-51",
+      "task": "4.1",
+      "stem": "小売業のオンプレミス Oracle データベースを Aurora PostgreSQL へ移す。表の定義とストアドプロシージャ（DB 内の処理）の変換が必要。旧システムは切替直前まで更新を続け、切替前に移行先データを点検する。適切な対応を二つ選べ。",
+      "options": [
+        "DMS Schema Conversion で変換可能範囲を評価し、自動変換できない処理を修正して新しいスキーマに適用する。",
+        "Oracle の物理バックアップを Aurora PostgreSQL の DB スナップショットとしてそのまま復元する。",
+        "DMS の全件ロードだけを早めに実行し、その後の旧 DB 更新は反映しない。",
+        "変換作業を省略し、DNS レコードだけを Aurora の接続先に切り替える。",
+        "DMS で全件ロードと変更データの継続取り込み（CDC）を構成し、検証と遅延監視を行う。切替時に書き込みを止め、差分の追いつきを確認する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "定義と処理の互換性を先に点検できる。データ転送だけでは異なるエンジンの手続きは変換されない。",
+        "異なるエンジンが同じ物理形式を読めるわけではない。",
+        "初期コピー後の変更が移行先に届かず、切替まで更新を続ける条件に合わない。",
+        "名前の変更では、異なる SQL 方言・手続き・データの移行はできない。",
+        "既存行と稼働中の変更を移せる。CDC は同期ではないため、追いつきを確認してから切り替える。"
+      ],
+      "en": {
+        "stem": "A retailer is moving an on-premises Oracle database to Aurora PostgreSQL. Table definitions and stored procedures must be converted. The source keeps accepting writes almost until cutover, and target data must be checked before switching. Which TWO actions are appropriate?",
+        "options": [
+          "Assess the conversion with DMS Schema Conversion, correct unsupported objects, and apply the target schema.",
+          "Restore an Oracle physical backup directly as an Aurora PostgreSQL snapshot.",
+          "Run an early DMS full load without replicating later source changes.",
+          "Skip conversion and simply change DNS to point at Aurora.",
+          "Run DMS full load and change data capture (CDC), validate data, and monitor lag. Pause writes at cutover and confirm replication has caught up."
+        ],
+        "rationales": [
+          "This resolves schema and procedural compatibility, which row replication alone cannot handle.",
+          "Different engines do not share a directly restorable physical backup format.",
+          "Updates after the initial copy would be missing at cutover.",
+          "DNS cannot convert SQL dialects, procedures, or data.",
+          "This moves existing rows and ongoing changes. CDC is not synchronous, so verify catch-up before switching."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS — Schema Conversion",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS — Ongoing replication",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS — Data validation",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-52",
+      "task": "4.1",
+      "stem": "会員向けサイトは一つの既存アプリで請求、検索、登録を処理する。今期は検索機能だけ先に独立させ、自分で負荷に応じて増やせるようにしたい。利用者の URL は変更せず、請求と登録は既存どおり動かす。検索で問題があれば旧処理へ戻せるようにする。どの移行方式が適切か。",
+      "options": [
+        "機能をすべて書き直し、同じ日付に一斉切替する。",
+        "既存の入口に振り分けを追加し、検索パスだけ新サービスへ段階的に送る。ほかは旧処理に残し、検索の経路を戻せるようデータ移行と切替を設計する。",
+        "旧アプリ全体を MGN で移動し、検索も同じプロセス内に残す。",
+        "利用者に別域名へ手動で切り替えるよう依頼し、請求と登録も新サービスが完成するまで停止する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "検索だけを先に切り出す要件に反し、障害の影響範囲も大きい。",
+        "ストラングラーフィグ方式は、既存機能を残しながら対象機能だけを段階的に置き換える。戻すためには経路だけでなくデータの互換も確認する。",
+        "サーバーの配置は変わるが、検索だけ独立して増やせる構成にならない。",
+        "URL 維持と既存機能の継続を破る。"
+      ],
+      "en": {
+        "stem": "A member portal handles billing, search, and registration with one existing application. This quarter only search must move out and scale independently. User URLs cannot change; billing and registration must continue as before. The search route must be reversible if issues arise. Which migration approach fits?",
+        "options": [
+          "Rewrite all functions and switch them all at once.",
+          "Put routing in front of the existing application and gradually direct only search paths to the new service. Keep other routes on the monolith and plan data and traffic changes so search can roll back.",
+          "Rehost the entire application with MGN and leave search in the same process.",
+          "Ask users to switch domains manually and suspend billing and registration until replacements are ready."
+        ],
+        "rationales": [
+          "A big-bang change does not isolate search and increases the blast radius.",
+          "The strangler fig pattern gradually replaces selected functions while keeping others in place. Rollback requires attention to data compatibility as well as routing.",
+          "Server location changes, but search does not become independently scalable.",
+          "This changes user URLs and violates continuing service for the other functions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Prescriptive Guidance — Strangler fig",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-53",
+      "task": "4.1",
+      "stem": "部品会社の独自アプリは EC2 上の PostgreSQL に接続する。変更期限までに OS パッチと DB バックアップの手間を減らしたいが、現行アプリの SQL と主要拡張機能は維持する必要がある。必要なバージョンと拡張が RDS for PostgreSQL でサポートされることは確認済み。最も適切な戦略はどれか。",
+      "options": [
+        "DB の EC2 インスタンスを別の EC2 にリホストし、OS パッチとバックアップを引き続き手動で行う。",
+        "SQL を全面変更して DynamoDB へ移し、拡張機能はアプリ側に再実装する。",
+        "DB の移行を取りやめ、バックアップだけを別ストレージへコピーする。",
+        "互換性を検証した RDS for PostgreSQL に移し、マネージドのバックアップ・保守機能を設定する。接続切替と復元を事前に試す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "配置を変えるだけでは、減らしたい DB 運用作業が残る。",
+        "全面的な設計変更であり、SQL と主要拡張を保つ要件に合わない。",
+        "バックアップ保存場所を変えても DB ホストのパッチ作業は減らない。",
+        "同じエンジンを管理サービスに載せ直し、アプリ変更を抑えながらホスト管理を AWS に委ねられる。"
+      ],
+      "en": {
+        "stem": "A parts supplier's application uses PostgreSQL running on EC2. The team must reduce OS patching and database backup work by its migration deadline but retain its SQL and key extensions. Compatibility of its PostgreSQL version and extensions with RDS for PostgreSQL is confirmed. Which strategy best fits?",
+        "options": [
+          "Rehost the database on another EC2 instance and continue manual OS patching and backups.",
+          "Rewrite SQL access for DynamoDB and reimplement all extensions in the application.",
+          "Keep the database where it is and copy backups to another storage service.",
+          "Move to the validated RDS for PostgreSQL platform, configure its managed backup and maintenance features, and rehearse connection cutover and restore."
+        ],
+        "rationales": [
+          "Changing placement does not remove the operational responsibilities targeted by the project.",
+          "This is a major redesign that does not preserve the SQL and extensions.",
+          "Changing the backup destination does not offload host patching.",
+          "Replatforming to a managed service for the same engine reduces host management while keeping application changes limited."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — What it is",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — PostgreSQL",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-54",
+      "task": "4.2",
+      "stem": "データセンター上のアプリの障害対策として AWS への復旧を設計する。検証済みの方式でデータの直近分を確保したいが、平常時は復旧先で本番と同じ台数を動かしたくない。元サーバーの OS は AWS Elastic Disaster Recovery に対応する。必要な二つの対応はどれか。",
+      "options": [
+        "毎晩一回だけ OS の手動コピーを行い、日中の変更も即時反映されるとみなす。",
+        "AWS Elastic Disaster Recovery で元サーバーをステージング用サブネットへ連続複製し、復旧起動の設定も事前に作る。",
+        "復旧リージョンを常時本番と同じ台数で動かし、復旧専用の費用を削減する。",
+        "復旧環境へ切り替えない訓練起動を定期的に行い、測定した復旧時間と復旧時点を目標と比較する。",
+        "MGN の移行完了処理を使い、元サーバーへの運用復帰を検証せずに毎回完了する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "夜間コピーは連続複製ではない。復旧時には直近の変更を失い得る。",
+        "準備領域に複製し、平常時に本番と同じ台数の実行環境を維持せずに復旧起動できる。",
+        "計算機を常時用意しないという費用制約に反する。",
+        "複製の稼働と、実際に OS・アプリが目標内に復旧することは別なので、起動と検証が必要。",
+        "一度の移行完了を目的とする構成であり、継続する災害対策と復旧訓練とは異なる。"
+      ],
+      "en": {
+        "stem": "A data-center application needs disaster recovery in AWS. The company wants to maintain recent recoverable data and verify the solution, without running fleet-sized production compute at the recovery site in normal operation. Source operating systems are supported by AWS Elastic Disaster Recovery. Which TWO actions fit?",
+        "options": [
+          "Copy the operating system manually once per night and assume daytime changes are captured immediately.",
+          "Use AWS Elastic Disaster Recovery to replicate source servers continuously into a staging subnet and define recovery launch settings in advance.",
+          "Run the full recovery fleet at production scale at all times to save standby cost.",
+          "Run regular non-disruptive recovery drills and compare observed recovery time and recovered data points with the objectives.",
+          "Use the MGN migration finalization workflow for every incident without testing a return to the primary servers."
+        ],
+        "rationales": [
+          "Nightly copies do not continuously capture writes and can miss recent changes.",
+          "Staging replication enables on-demand recovery launches without running full production compute in normal operation.",
+          "Always running a full fleet violates the standby cost requirement.",
+          "Successful replication alone does not prove the application can meet recovery objectives; drills test actual recovery.",
+          "Finalizing a one-time migration is not an ongoing disaster recovery and drill strategy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Elastic Disaster Recovery — Overview",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-55",
+      "task": "4.2",
+      "stem": "顧客ポータルの復旧要件では、主リージョン障害時に第二リージョンの稼働中の全階層で、追加のアプリ起動なしにまず少量のトラフィックを受けたい。平常時に全量を両リージョンへ配信する必要はない。データは継続複製し、切替後に必要量まで拡張する。どの方式か。",
+      "options": [
+        "バックアップとリストア。障害時にアプリを初めて配置する。",
+        "パイロットライト。データだけ複製してアプリ階層を停止する。",
+        "ウォームスタンバイ。縮小した完全構成を稼働させ、切替後に拡張する。",
+        "マルチリージョンのアクティブ・アクティブ。平常時も両方で全量を処理できるよう常時運用する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "追加起動なしで一部トラフィックを受ける要件に合わない。",
+        "データは準備できてもアプリ階層の起動が必要。",
+        "全階層を最小構成で動かすため、切替先で直ちに一部のトラフィックを処理できる。",
+        "稼働要件は満たし得るが、平常時の同時配信と全量分の能力を用意することは必要でなく、費用を増やす。"
+      ],
+      "en": {
+        "stem": "A customer portal must receive a small amount of traffic on an already-running complete stack in a second Region after a primary outage, without first starting application servers. Serving normal full traffic in both Regions is not required. Data is replicated continuously, and the secondary Region scales out after failover. Which strategy fits?",
+        "options": [
+          "Backup and restore, with the application provisioned only after the outage.",
+          "Pilot light, retaining replicated data but leaving the application tier off.",
+          "Warm standby, running a scaled-down complete deployment and scaling after failover.",
+          "Multi-Region active-active, with both Regions always provisioned to serve the normal load."
+        ],
+        "rationales": [
+          "It cannot accept traffic without deploying compute after the outage.",
+          "Data is ready, but the application tier must still be started.",
+          "The complete reduced-capacity stack can process some traffic immediately.",
+          "This could meet the availability requirement but adds parallel serving capacity and cost that are not required."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Well-Architected — Recovery strategies",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS whitepaper — DR options",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
