@@ -1,0 +1,328 @@
+{
+  "id": "35",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "35-01",
+      "stem": "申請書アプリは MongoDB のドライバーと基本的な文書の検索・更新を使っている。運用チームはマネージド DB に移行したいが、既存ドライバーは接続時に再試行可能な書き込みを有効にする。AWS 上で必要なクエリと索引を検証して移し、接続設定の変更は許容する。どの設計が適切か。",
+      "options": [
+        "DocumentDB に接続し、MongoDB の全機能が同一として、接続文字列だけを新ホスト名に置き換える。",
+        "DynamoDB に文書を格納し、現在の MongoDB ドライバーのエンドポイントを DynamoDB に直接変更する。",
+        "DocumentDB の MongoDB 互換バージョン名だけを照合して本番移行し、失敗したクエリと索引は切り替え後に特定する。",
+        "対応クエリと索引を DocumentDB で検証し、TLS と `retryWrites=false` を設定して切り替える。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "DocumentDB は対応する MongoDB API を実装するが全機能が同じではない。ドライバーの再試行設定と必要なコマンドを点検する必要がある。",
+        "文書状のデータは扱えるが、DynamoDB は MongoDB の接続プロトコルやコマンドをそのまま受け付けない。",
+        "バージョン名の照合だけでは使用中の機能を保証しない。失敗を本番切替前に見つけるという条件に反する。",
+        "対応 API と実動作を先に確認する。再試行可能な書き込みは未対応なので接続設定を直し、必要な再試行は重複に配慮して別途設計する。"
+      ],
+      "en": {
+        "stem": "A forms application uses a MongoDB driver and basic document queries and updates. The team wants a managed database, but its current driver enables retryable writes. It can change connection settings and must validate its required queries and indexes before migrating. Which approach fits?",
+        "options": [
+          "Point the driver to DocumentDB by changing only the hostname, assuming full feature parity with MongoDB.",
+          "Store documents in DynamoDB and point the existing MongoDB driver directly at its endpoint.",
+          "Match only the DocumentDB compatibility version name, cut over production, and identify unsupported queries and indexes afterward.",
+          "Test the required queries and indexes on DocumentDB using TLS and `retryWrites=false`, then cut over after validation."
+        ],
+        "rationales": [
+          "DocumentDB implements supported MongoDB APIs rather than full feature parity. Check driver retry settings and required commands.",
+          "DynamoDB can store document-like values but is not a MongoDB protocol endpoint.",
+          "Version names do not guarantee all used features. This postpones required compatibility testing until after cutover.",
+          "Verify supported API behavior first. Retryable writes are unsupported, so change the client setting and design application retries to avoid duplicating writes."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DocumentDB MongoDB compatibility",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/compatibility.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Functional differences from MongoDB",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-02",
+      "stem": "設備台帳は Apache Cassandra の CQL を使い、単一リージョンで記録を読む。ノードのパッチや容量管理をサービスに任せたい。既存のパーティションキーと CQL クエリは検証済みで、ドライバー設定は変更できる。最新の書き込み確認直後に読む処理で、古い値を許容しない。適切なのはどれか。",
+      "options": [
+        "Amazon Keyspaces を使い、書き込み・読み取りをどちらも `ONE` にして元の Cassandra の設定を維持する。",
+        "Amazon Keyspaces を使い、同じリージョンの読み書きに `LOCAL_QUORUM` を設定する。",
+        "DynamoDB の強い整合性を有効にし、既存の Cassandra ドライバーをそのまま DynamoDB へ向ける。",
+        "EC2 上に Cassandra クラスターを再構成し、全ノードのパッチ・ディスク・容量をアプリチームが引き続き管理する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "Keyspaces の書き込みは `LOCAL_QUORUM` を使う。`ONE` の読み取りも最新値の条件を満たさない。",
+        "CQL との互換範囲を使い、書き込みの成功応答の後に同じリージョンから最新値を読むため、読み取り側でも `LOCAL_QUORUM` を選ぶ。",
+        "整合性の選択肢はあるが、DynamoDB は既存の CQL プロトコルをそのまま提供しない。",
+        "CQL は維持できるが、ノード運用をサービスに任せるという変更目的を満たさない。"
+      ],
+      "en": {
+        "stem": "An equipment inventory uses Apache Cassandra CQL and reads records within one Region. Its team wants a managed service to handle node patching and capacity. Existing partition keys and CQL queries have been validated, and driver settings can change. Reads immediately after an acknowledged write cannot use stale values. Which design fits?",
+        "options": [
+          "Use Amazon Keyspaces and keep `ONE` for both reads and writes.",
+          "Move to Amazon Keyspaces and configure CQL writes and reads in the Region at `LOCAL_QUORUM`.",
+          "Enable strong consistency on DynamoDB reads and point the existing Cassandra driver directly at DynamoDB.",
+          "Run Cassandra on EC2 and keep application-team responsibility for node patching, disks, and capacity."
+        ],
+        "rationales": [
+          "Keyspaces writes use `LOCAL_QUORUM`; `ONE` reads also do not provide the required freshness.",
+          "Use the compatible CQL operations and select `LOCAL_QUORUM` on reads as well as writes to see acknowledged changes in that Region.",
+          "DynamoDB has a strong read option but is not an endpoint for the existing CQL driver.",
+          "This preserves CQL but does not transfer node operations to a managed service."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Keyspaces versus Apache Cassandra",
+          "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/functional-differences.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Keyspaces consistency levels",
+          "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-03",
+      "stem": "旅行会社の乗り継ぎシステムは、空港や便の間で何段階も関係をたどって経路を調べる。接続ごとに移動時間や運休状態を持ち、日中に変わる。クエリは openCypher のままにし、空港のホップ数の上限が変わっても、新しい結合テーブルや全経路の事前計算を作りたくない。どの二つを組み合わせるか。",
+      "options": [
+        "日別の全区間を結合した一覧を毎晩作り、運休や接続変更は次の集計まで待って経路を探す。",
+        "Neptune DB では空港と便をノード、接続を属性付きエッジとしてプロパティグラフにする。",
+        "Neptune に RDF の三つ組としてデータを入れ、既存の openCypher を同じエンドポイントでそのまま実行する。",
+        "各便の次の1便だけをキーで保存し、乗り継ぎ全体はクライアントから固定回数の単件読取で判断する。",
+        "openCypher で接続エッジを必要なホップまでたどり、移動時間・運休属性を使って経路を選別する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "固定パターンを高速に検索できても、日中の変化や事前計算なしでのホップ数変更に対応しない。",
+        "関係をデータとして持つため、接続や移動時間を更新して経路探索で参照できる。",
+        "Neptune の RDF モデルは SPARQL で扱う。既存の openCypher クエリを維持するならプロパティグラフを選ぶ。",
+        "候補が複数ある場合やホップ数が変わる場合に表現できず、既存の可変長の探索を保持しない。",
+        "関係を動的に探索できるため、上限を変えても結合済みデータを作り直す必要はない。"
+      ],
+      "en": {
+        "stem": "A travel system traverses multiple connections among airports and flights to find routes. Connections have travel-time and outage properties that change during the day. Existing queries must remain in openCypher, and changes to hop limits must not require new join tables or precomputing every path. Which two choices meet these goals?",
+        "options": [
+          "Build a fully joined path list each night and wait until the next refresh to reflect disruptions and new connections.",
+          "Represent airports and flights as nodes and connections as edges with properties in a Neptune DB property graph.",
+          "Store the routes as RDF triples in Neptune and run the existing openCypher queries unchanged on that data.",
+          "Store only a single next flight per flight and determine the route from a fixed number of client-side key lookups.",
+          "Use openCypher to traverse connection edges up to the needed hop limit and filter routes by travel time and outage properties."
+        ],
+        "rationales": [
+          "This can speed up fixed paths but does not reflect daytime changes or adapt hop limits without precomputation.",
+          "Relationships are first-class data, allowing connections and travel-time properties to be updated for traversal.",
+          "Neptune uses SPARQL for RDF data. Keep a property graph to run the existing openCypher queries.",
+          "This cannot represent multiple next flights or preserve variable-length traversal when the hop bound changes.",
+          "Dynamic traversal avoids rebuilding prejoined data whenever the hop limit changes."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Querying a Neptune graph",
+          "url": "https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-queries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Getting started with openCypher",
+          "url": "https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-opencypher-overview-getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-04",
+      "stem": "工場は自社管理の InfluxDB 2 へ Telegraf から設備データを書き込む。AWS 上での新規構築では管理型に替えたいが、既存の InfluxDB 2 の書き込み API、対応クライアントと検証済みクエリを変更できない。AWS アカウントが Timestream for LiveAnalytics の新規利用対象外であることも確認済みである。どれが最も適切か。",
+      "options": [
+        "Timestream for LiveAnalytics に新規登録し、既存の InfluxDB 2 の接続情報だけを LiveAnalytics の接続先へ変更する。",
+        "CloudWatch のカスタムメトリクスにすべての時系列を送り、InfluxDB 2 のクエリはそのまま CloudWatch に発行する。",
+        "Timestream for InfluxDB で対応する InfluxDB 2 のインスタンスを使い、Telegraf の接続先を変更して互換性を検証する。",
+        "EC2 で InfluxDB 2 を手動構築し、OS 更新、バックアップ、DB 運用は従来どおり自社で行う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "このアカウントは新規利用対象外で、LiveAnalytics と InfluxDB は同じ接続 API を提供しない。",
+        "時系列の可視化はできるが、CloudWatch は InfluxDB 2 の書き込み・クエリ API の代替ではない。",
+        "クライアントと API の条件を優先し、使用するエンジン版に対応する構成を選ぶ。InfluxDB 3 などの別版でも全クエリが同じとはみなさない。",
+        "既存 API を維持しやすいが、管理型 DB に移る目的に合わない。"
+      ],
+      "en": {
+        "stem": "A factory uses Telegraf to write device data to self-managed InfluxDB 2. The new AWS deployment should be managed, but it must keep the InfluxDB 2 write API, supported clients, and tested queries unchanged. The account is confirmed ineligible to start using Timestream for LiveAnalytics. Which choice fits?",
+        "options": [
+          "Enroll in Timestream for LiveAnalytics and change only the InfluxDB 2 connection endpoint.",
+          "Send all series to CloudWatch custom metrics and issue the existing InfluxDB 2 queries directly to CloudWatch.",
+          "Use an InfluxDB 2 instance on Timestream for InfluxDB, update Telegraf's connection, and verify compatibility.",
+          "Install InfluxDB 2 on EC2 and retain responsibility for OS updates, backups, and database operations."
+        ],
+        "rationales": [
+          "The account is not eligible for new LiveAnalytics usage, and the two engines do not share the InfluxDB 2 API.",
+          "CloudWatch supports time-series monitoring but does not implement the InfluxDB 2 write and query APIs.",
+          "Pick the engine version that supports the required client interface. Do not assume all queries carry unchanged to a different version such as InfluxDB 3.",
+          "This preserves the API but does not meet the managed-database goal."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "LiveAnalytics availability change",
+          "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Timestream for InfluxDB",
+          "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/timestream-for-influxdb.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-05",
+      "stem": "決済会社は Valkey 互換の台帳を同一リージョンで使う。成功した書き込みは AZ 障害で失えない。毎日よく読むのは全データの一部であり、稀に読む値は SSD を使っても遅延目標を満たす。全キー等に必要なメモリ容量と対応ノードを検証済みで、すべてをメモリだけに置くより費用を抑えたい。どの構成が適切か。",
+      "options": [
+        "MemoryDB の対応ノードでデータ階層化を使い、よく使う値をメモリに、低頻度の値を SSD に配置する。",
+        "ElastiCache for Valkey でデータ階層化と新しい同期の耐久機能を、同一クラスターで同時に有効にする。",
+        "ElastiCache for Valkey の通常のデータ階層化を使い、毎日のスナップショットで応答済み更新の損失も防ぐ。",
+        "MemoryDB のメモリだけのノードを使い、古い値は TTL で削除して低頻度アクセス用の容量をなくす。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "対応する r6gd 系では使用頻度に応じて値をローカル SSD とメモリに分け、書き込みは複数 AZ のトランザクションログに保存する。",
+        "ElastiCache は同期耐久モードに対応するが、その機能はデータ階層化と同じクラスターでは併用できない。",
+        "日次スナップショットでは最後の採取後に成功した書き込みをすべて守れない。",
+        "容量は減るが、稀に必要になる台帳の値そのものが消える。SSD への移動と削除は異なる。"
+      ],
+      "en": {
+        "stem": "A payments company uses a Valkey-compatible ledger in one Region. Acknowledged writes cannot be lost in an AZ failure. Only a subset is accessed daily, and tests show rarely accessed values can meet latency objectives from SSD. Required memory for keys and compatible node types have been validated. Which design reduces cost relative to keeping all values in RAM while maintaining durability?",
+        "options": [
+          "Use MemoryDB data tiering on supported nodes to keep frequently used values in memory and colder values on SSD.",
+          "Enable ElastiCache for Valkey data tiering and synchronous durability together on the same cluster.",
+          "Use ordinary ElastiCache for Valkey data tiering and take daily snapshots to preserve all acknowledged updates.",
+          "Keep MemoryDB on memory-only nodes and delete cold values with TTL to reduce the memory footprint."
+        ],
+        "rationales": [
+          "Supported r6gd nodes tier values across memory and local SSD while writes are durably stored in a Multi-AZ transaction log.",
+          "ElastiCache supports synchronous durability, but that feature cannot be combined with data tiering on the same cluster.",
+          "A daily snapshot cannot protect every acknowledged write after the last snapshot.",
+          "The footprint drops because the values are deleted. Expiration is not tiering recoverable data to SSD."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "MemoryDB data tiering",
+          "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/data-tiering.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ElastiCache durability and restrictions",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "35-06",
+      "stem": "商品検索では DynamoDB を原本とし、商品説明の埋め込み（意味を数値で表したベクトル）も各項目に保存済みである。既存商品を取り込んだ後も更新や削除を追従し、ユーザーの入力と意味が近い商品を OpenSearch から取得したい。検索インデックスを原本に置き換えず、独自の DynamoDB ポーリングは運用しない。どの二つを選ぶか。",
+      "options": [
+        "PITR と Streams を有効にし、OpenSearch Ingestion で初期データと変更を送る。",
+        "DynamoDB を一度 S3 へ出力して OpenSearch に取り込み、新規の書き込み・削除は索引に自動反映されるとみなす。",
+        "OpenSearch でベクトルを普通の文字列フィールドに入れ、文字列一致だけで意味の近い商品を順位付けする。",
+        "OpenSearch のベクトル型で埋め込みを索引化し、検索文を同じ方式でベクトル化して近傍検索を行う。",
+        "OpenSearch を書き込みの原本に切り替え、DynamoDB は障害時だけ検索用の代替索引とする。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "ポイントインタイムリカバリ（PITR）から初期データを読み出し、ストリームで変更を追う。文書 ID は元のキーに対応させ、削除も反映する。",
+        "初期取り込みだけでは DB の変更を継続して受け取らない。見えてはいけない削除済み商品が索引に残り得る。",
+        "文字列の一致とベクトルの近さは別。埋め込みを使うにはベクトル型と近傍検索が必要。",
+        "索引と問い合わせのモデル・次元などをそろえて意味的な近さを計算する。検索結果は原本 DB の項目へ対応付ける。",
+        "原本の置き換えは禁止されている。DynamoDB はそのままでベクトル検索インデックスの代わりにはならない。"
+      ],
+      "en": {
+        "stem": "A product search system keeps DynamoDB as its source of record. Each item already stores an embedding, a numerical representation of the description's meaning. After indexing the existing catalog, the search index must follow updates and deletes and return semantically similar products from OpenSearch. Do not replace the source with the index or operate a custom DynamoDB poller. Which two actions should it take?",
+        "options": [
+          "Enable DynamoDB PITR and Streams, and use OpenSearch Ingestion for the initial load and subsequent change synchronization.",
+          "Export DynamoDB once to S3 and bulk load OpenSearch, assuming new writes and deletes are reflected automatically.",
+          "Store embeddings as ordinary text fields in OpenSearch and rank semantic similarity by exact string matching.",
+          "Index embeddings as vectors in OpenSearch and embed queries in the same way for nearest-neighbor search.",
+          "Make OpenSearch the source for writes and use DynamoDB as a fallback search index only on failure."
+        ],
+        "rationales": [
+          "Use a point-in-time export for the initial catalog and stream subsequent changes. Map document IDs to source keys so deletes are reflected.",
+          "A one-off load cannot consume later changes and can leave deleted products searchable.",
+          "Exact text matching does not measure embedding similarity. Use a vector field and nearest-neighbor search.",
+          "Use compatible embedding models and dimensions for both indexing and queries. Map search results back to source records.",
+          "This replaces the mandated source of record and does not make DynamoDB a drop-in vector search index."
+        ]
+      },
+      "task": "1.5",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB integration with OpenSearch Ingestion",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/configure-client-ddb.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "OpenSearch vector search",
+          "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/vector-search.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
