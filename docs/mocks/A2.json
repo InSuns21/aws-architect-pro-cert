@@ -2126,6 +2126,281 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-07",
+      "task": "1.2",
+      "stem": "出版グループは EU の文書を Amazon Bedrock で要約する。本番アカウントは AWS Organizations で管理され、EU 外で推論を実行できない。特定の EU リージョンに処理が集中すると制限が掛かるため、対象モデルが対応する EU 内の複数リージョンへ、呼び出し側が振り分けを実装せずに分散したい。必要な変更を二つ選べ。",
+      "options": [
+        "モデルのProvisioned Throughputを購入し、その専用容量をEUの推論プロファイル経由で使う。",
+        "一つのEUリージョンに直接モデルを呼び出し、制限に達した場合はBedrockによる自動振り分けに任せる。",
+        "モデルとプロファイルの呼び出しを許可し、プロファイルの宛先をSCPが拒否していないことを確認する。",
+        "選んだモデルのEU地域別推論プロファイルを使って、対応するEUリージョンへ処理を分散する。",
+        "グローバル推論プロファイルを設定し、EUリージョンのエンドポイントから呼び出す。"
+      ],
+      "correct": [
+        2,
+        3
+      ],
+      "rationales": [
+        "公式仕様上、推論プロファイルと Provisioned Throughput は組み合わせられない。",
+        "単一リージョンのモデル呼び出しにはクロスリージョン推論プロファイルの経路選択は適用されない。",
+        "地域別プロファイルを成立させるには、呼び出し元の権限と全宛先リージョンに適用される組織側制約の両方を満たす必要がある。",
+        "地域別プロファイルは定義済み地域内の対応リージョンに処理を分散し、呼び出し側に振り分けの実装を要求しない。",
+        "発信元が EU 内でも、グローバルプロファイルは推論先を EU に制限しない。"
+      ],
+      "en": {
+        "stem": "A publishing group summarizes EU documents with Amazon Bedrock. Its production account is managed through AWS Organizations, and inference must not run outside the EU. A single EU Region hits throttling, so requests must spread to several supported EU Regions without routing code in the caller. Which TWO changes are required?",
+        "options": [
+          "Purchase Provisioned Throughput for the model and use that dedicated capacity through an EU inference profile.",
+          "Invoke the model directly in one EU Region and rely on Bedrock to route requests elsewhere when throttled.",
+          "Authorize invocation of the model and profile, and ensure that SCPs do not deny the profile destinations.",
+          "Use the selected model's geographic EU inference profile to distribute processing among supported EU Regions.",
+          "Configure a global inference profile and call it through an endpoint in an EU Region."
+        ],
+        "rationales": [
+          "Inference profiles do not support Provisioned Throughput.",
+          "Invoking a model directly in one Region does not activate cross-Region profile routing.",
+          "The caller needs invocation permissions and the organization controls must permit all destinations in the geographic profile.",
+          "The geographic profile distributes inference within its defined geography without caller-written routing.",
+          "An EU source endpoint does not constrain the global profile's inference destinations to the EU."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Cross-Region inference",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock の地域別クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-53",
+      "task": "4.1",
+      "stem": "部品会社の独自アプリは EC2 上の PostgreSQL に接続する。変更期限までに OS パッチと DB バックアップの手間を減らしたいが、現行アプリの SQL と主要拡張機能は維持する必要がある。必要なバージョンと拡張が RDS for PostgreSQL でサポートされることは確認済み。最も適切な戦略はどれか。",
+      "options": [
+        "別のEC2へDBをリホストし、新しいホストでOSパッチとバックアップの手順を継続する。",
+        "互換性を確認したRDS for PostgreSQLに移し、マネージド保守とバックアップを構成して切替・復元を試す。",
+        "現行EC2上のDBを維持し、バックアップだけを外部へ転送して運用を続ける。",
+        "DynamoDBへ移し、既存のSQLと拡張を置き換えるアプリ側の処理を作り直す。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "配置を変えるだけでは、減らしたい DB 運用作業が残る。",
+        "同じエンジンを管理サービスに載せ直し、アプリ変更を抑えながらホスト管理を AWS に委ねられる。",
+        "バックアップ保存場所を変えても DB ホストのパッチ作業は減らない。",
+        "全面的な設計変更であり、SQL と主要拡張を保つ要件に合わない。"
+      ],
+      "en": {
+        "stem": "A parts supplier's application uses PostgreSQL running on EC2. The team must reduce OS patching and database backup work by its migration deadline but retain its SQL and key extensions. Compatibility of its PostgreSQL version and extensions with RDS for PostgreSQL is confirmed. Which strategy best fits?",
+        "options": [
+          "Rehost the database on another EC2 instance and continue OS patching and backup procedures on the new host.",
+          "Move to the validated RDS for PostgreSQL configuration, set up managed maintenance and backups, and test cutover and restore.",
+          "Keep the database on EC2 and continue operating it while copying only backups to external storage.",
+          "Move to DynamoDB and rewrite the application logic to replace the existing SQL and extensions."
+        ],
+        "rationales": [
+          "Changing placement does not remove the operational responsibilities targeted by the project.",
+          "Replatforming to a managed service for the same engine reduces host management while keeping application changes limited.",
+          "Changing the backup destination does not offload host patching.",
+          "This is a major redesign that does not preserve the SQL and extensions."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — What it is",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "RDS — PostgreSQL",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-03",
+      "task": "1.1",
+      "stem": "映像制作会社は Amazon ECR の非公開リポジトリを二つ使う。本番用は障害時に戻せるよう、ECS で稼働中のイメージと承認済みの復元候補の両方を保持する。検証用はタグを付けない使い捨てイメージだけで、登録から14日経ったら自動で整理してよい。本番では一度登録した後に判明した OS とプログラミング言語の依存パッケージの脆弱性も、必要な監視期間中に検知したい。独自の定期処理を増やさずに満たせる変更を二つ選べ。",
+      "options": [
+        "本番を基本のプッシュ時スキャンにし、公開後に判明した脆弱性も登録時の結果が追跡するとみなす。",
+        "本番をECRの拡張・継続スキャンの対象にして、Inspectorで必要な再スキャン期間を設定する。",
+        "検証リポジトリに限定し、14日を超えたタグなしイメージをライフサイクルで期限切れにする。",
+        "本番は拡張のプッシュ時スキャンにし、監視期間中は初回結果の通知だけを追跡する。",
+        "本番と検証を同じ14日条件にし、稼働中や復元用のイメージは自動で除外されるとみなす。"
+      ],
+      "correct": [
+        1,
+        2
+      ],
+      "rationales": [
+        "登録時の基本スキャンは登録後に新しく判明した脆弱性を継続監視する方式ではなく、言語の依存パッケージも要件に含まれる。",
+        "拡張スキャンは Inspector と連携し、OSと言語のパッケージを検査できる。本番を継続スキャン対象に指定し、カバーすべき期間を設定する。",
+        "検証用だけで登録からの日数とタグなしを条件にすれば、本番の候補を巻き込まない。プレビューで期限切れ対象の範囲を確認できる。",
+        "通知は検出結果の変化を知らせる手段であり、登録時のみというスキャン頻度を継続スキャンに変えない。",
+        "ライフサイクルルールは条件に一致するイメージを選ぶ。単純な経過日数の条件では、現在使っているものや復元用イメージが残ることを保証できない。"
+      ],
+      "en": {
+        "stem": "A media production company uses two Amazon ECR private repositories. The production repository must retain both the images running on ECS and approved rollback images. The testing repository contains only disposable untagged images that can be removed automatically after 14 days. During a required monitoring period, production must detect operating system and programming language dependency vulnerabilities disclosed after an image was first pushed. Which TWO changes meet these requirements without adding custom scheduled jobs?",
+        "options": [
+          "Set basic scanning on push in production and assume the push-time results track vulnerabilities discovered later.",
+          "Enable enhanced continuous scanning for production ECR and configure the needed rescan period in Inspector.",
+          "Apply a lifecycle rule only to staging that expires untagged images older than 14 days.",
+          "Set enhanced scan on push in production and track only notifications for the initial results during the monitoring window.",
+          "Apply the same 14-day policy to both repositories and rely on automatic exemptions for running and rollback images."
+        ],
+        "rationales": [
+          "Basic scan on push does not continuously monitor vulnerabilities disclosed after push, and the company also requires programming language package coverage.",
+          "Enhanced scanning integrates with Inspector to scan OS and language packages. Select continuous scanning for production and configure the required monitoring period.",
+          "Scoping the age and untagged criteria to the testing repository avoids affecting production rollback candidates. A preview confirms which images would expire.",
+          "Notifications report changes to findings; subscribing does not change a scan-on-push configuration to continuous scanning.",
+          "Lifecycle rules select matching images. A simple age rule does not guarantee preservation of running or rollback images."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Enhanced scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Lifecycle policies",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Basic scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-36",
+      "task": "2.5",
+      "stem": "自治体の住民案内チャットは Bedrock 知識ベースから制度案内を引用する。制度と無関係な指定トピックを入力・出力で制限し、回答に含まれる電話番号などは許可した方針に従って伏せたい。さらに検索した参照文書に裏付けられない回答を検出したい。どの設計が適切か。",
+      "options": [
+        "システム指示で許可分野と伏せ字方針を指定し、モデルの温度を下げて根拠付き回答を促す。",
+        "モデル呼び出しログで参照文書と応答を記録し、記録だけで利用者に返す前の制御も行う。",
+        "Guardrailsで拒否トピックと機密情報を制御し、参照文書・質問・回答を指定して根拠を検査する。",
+        "知識ベースの検索件数を増やし、検索結果の順序から禁止トピックと個人情報を除外する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "回答のばらつきを減らしても、特定トピック・個人情報・根拠を審査する機能にはならない。",
+        "ログは発生後の監査用であり、内容の判定・遮断を行わない。",
+        "話題と機密情報の制御に加え、参照と質問に基づく回答の裏付けを確認できる。各フィルターの検出精度は検証して用いる。",
+        "文書を多く検索しても、入出力を審査するポリシーは追加されない。"
+      ],
+      "en": {
+        "stem": "A city help chatbot uses a Bedrock knowledge base to cite public program guidance. It must restrict specified out-of-scope topics in inputs and outputs, redact phone numbers when policy requires, and detect answers not grounded in retrieved references. Which design fits?",
+        "options": [
+          "Specify topic and redaction rules in system instructions and lower model temperature to encourage grounded answers.",
+          "Log retrieved documents and responses with model invocation logging and rely on logging alone to enforce the checks before responses are returned.",
+          "Configure Guardrails for denied topics and sensitive information, and pass sources, the query, and the answer for a contextual grounding check.",
+          "Retrieve more knowledge-base results and use result ordering to exclude prohibited topics and personal information."
+        ],
+        "rationales": [
+          "Less variability does not enforce topic policy, protect personal information, or evaluate grounding.",
+          "Logs support after-the-fact audit and do not evaluate or block content.",
+          "This combines topic and sensitive-information controls with groundedness evaluation against the references and question. Test detection quality before relying on each filter.",
+          "Retrieving more documents does not add an input or output policy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Guardrails components",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-components.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon Bedrock — Contextual grounding",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ApplyGuardrail API をアプリに組み込む",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-10",
+      "task": "1.3",
+      "stem": "分析会社は工場の検品端末が既存の SMB ファイルプロトコルで毎時ファイルを書き込む。端末は共有の接続先を変更できるが、S3 API や SFTP を話すようには改修できない。AWS 側では新しいファイルを S3 のオブジェクトとして直接処理し、工場で繰り返し読むデータはローカルで高速に読みたい。どの設計が適切か。",
+      "options": [
+        "工場にS3 File Gatewayを置き、S3に対応付けたSMB共有とゲートウェイのローカルキャッシュを使う。",
+        "工場からVPCのS3エンドポイントへ接続し、端末にはそのエンドポイントをSMB共有として設定する。",
+        "AWS Transfer FamilyのSFTPをS3に接続し、端末は今までと同じSMB接続で書き込む。",
+        "Volume Gatewayでローカルにブロック領域を設け、AWSからファイルを個別S3オブジェクトとして読む。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "端末は SMB のままファイルを扱い、アプリは S3 オブジェクトとして利用できる。繰り返し読み取りにはローカルキャッシュが使われる。",
+        "S3 のサービスに対する経路であり、SMB のファイル共有を提供しない。",
+        "SMB と SFTP は別の通信方式で、サーバーを設置するだけでは相互に代替できない。",
+        "ブロックデバイス上のファイルは、File Gateway と同じように個別の S3 オブジェクトとして公開されない。"
+      ],
+      "en": {
+        "stem": "A factory's inspection terminals write files hourly over SMB. They can change the share endpoint but cannot be rebuilt to use the S3 API or SFTP. AWS applications must process new files directly as S3 objects, and frequently read local content should benefit from a factory-side cache. Which architecture fits?",
+        "options": [
+          "Deploy S3 File Gateway at the factory with an SMB share backed by S3 and use its local cache.",
+          "Connect the factory to an S3 VPC endpoint and configure that endpoint as an SMB share on each terminal.",
+          "Connect an AWS Transfer Family SFTP server to S3 and keep terminals writing with their existing SMB connection.",
+          "Provide local block storage through Volume Gateway, and access the files as individual S3 objects in AWS."
+        ],
+        "rationales": [
+          "Terminals use SMB while cloud applications access S3 objects directly. The local cache serves repeated reads.",
+          "An S3 gateway endpoint provides API connectivity, not an SMB share.",
+          "SMB and SFTP are different protocols and cannot be substituted without client changes.",
+          "Files on a block volume are not exposed as individual S3 objects like a File Gateway share."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Storage Gateway — S3 File Gateway",
+          "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
