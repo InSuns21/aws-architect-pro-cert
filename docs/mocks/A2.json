@@ -1061,6 +1061,266 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-28",
+      "task": "2.3",
+      "stem": "医療機器グループは AWS Organizations の複数の製品アカウントで、リソース設定を変更した API 操作を継続記録する。新規アカウントにも適用し、各製品管理者に記録の停止や削除を許さない。記録は監査チームの S3 にまとめる。最も管理が簡単な構成はどれか。",
+      "options": [
+        "各製品アカウントに同じ通常の証跡を配備し、各アカウントの管理者が証跡を運用する。",
+        "Configの集約先を監査用にし、設定変更を行ったAPIの実行者と時刻を集約データから追う。",
+        "組織のマルチリージョン証跡を設定し、管理イベントを監査側の保護したS3に配信する。",
+        "各アカウントのイベント履歴を監査ロールで定期取得し、その結果をS3に保管する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "新アカウントへの手動設定が必要で、製品管理者が証跡を止めない要件も満たさない。",
+        "Config は構成と準拠状態の集約を扱うものであり、CloudTrail 管理イベントの保存を代替しない。",
+        "組織証跡はメンバーアカウントに適用され、一般のメンバーアカウントからその証跡を変更・停止できない。",
+        "履歴の定期取得は、組織全体に継続適用される中央配信の証跡とは異なる。"
+      ],
+      "en": {
+        "stem": "A medical device group uses AWS Organizations across product accounts and must continuously record resource configuration changes made through APIs. New accounts must inherit collection, and product administrators must not stop or delete it. Audit logs must be consolidated in the audit team's S3 bucket. Which solution is simplest to administer?",
+        "options": [
+          "Deploy identical standalone trails in the product accounts and let each account's administrators operate its trail.",
+          "Aggregate Config data in the audit account and use it to identify the caller and time of each configuration-changing API call.",
+          "Set up a multi-Region organization trail and deliver management events to a protected audit S3 bucket.",
+          "Periodically collect the event history of each account using audit roles and save the results in S3."
+        ],
+        "rationales": [
+          "This requires manual onboarding and does not prevent product administrators from stopping their trails.",
+          "Config aggregation of configuration and compliance data does not replace management-event logging.",
+          "The organization trail applies across member accounts, and ordinary members cannot change or stop it.",
+          "Periodically querying event history is not continuous organization-wide trail delivery."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail — Organization trails",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config — Data aggregation",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-73",
+      "task": "5.4",
+      "stem": "動画配信の EC2 Auto Scaling グループでは毎週水曜のイベント開始時に需要が急増する。インスタンスの立ち上がりに時間が掛かる一方、イベントが延長した場合の変動にも対応したい。平日ずっと最大台数を維持せず、開始時に余裕を用意するにはどうするか。",
+      "options": [
+        "ターゲット追跡だけを使い、イベント開始後に観測した負荷から台数を増やす。",
+        "開催前に希望台数を増やす。常に同じ時刻に戻し、開催時間内は負荷では台数を変えない。",
+        "直近の最大需要に合わせた固定台数を全曜日に適用し、イベント外も維持する。",
+        "開始前に最低台数を増やす予定を組み、負荷で台数を調整し、終了後は下限を戻す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ターゲット追跡だけでは負荷上昇を観測してから増強する。起動が遅いので、開始時の需要に先回りできない。",
+        "予定された増強は初動に役立つが、負荷に基づく調整がないため、延長・需要変動に対応できない。",
+        "開始時の容量は確保するが、平常時の余分な計算費を避ける条件に反する。",
+        "予測できる急増に先回りし、追加の変動には指標を見て追従できる。"
+      ],
+      "en": {
+        "stem": "A streaming service's EC2 Auto Scaling group sees a sharp increase at the start of its weekly Wednesday event. Instances take time to warm up, and demand may also vary if the event runs long. Which design makes capacity available at the start without running at peak capacity all week?",
+        "options": [
+          "Use target tracking alone and increase instances using load observed after the event starts.",
+          "Schedule a larger desired capacity before each event. Always revert at a fixed time and do not adjust capacity based on load during the event.",
+          "Set a fixed capacity for the most recent peak and keep it on every day, including outside the event.",
+          "Schedule a higher minimum before the start, adjust capacity based on observed load, and restore the lower limit after the event."
+        ],
+        "rationales": [
+          "Target tracking alone scales after observing demand. Slow instance startup means it does not prepare capacity before the spike.",
+          "Scheduled scaling helps before the initial spike, but without load-driven adjustment it cannot respond to extensions or changing demand.",
+          "This guarantees readiness at the expense of the explicit off-peak cost constraint.",
+          "Scheduled capacity handles the known spike in advance; target tracking responds to additional demand changes."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling — Scheduled scaling",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scheduled-scaling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling — Target tracking",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-04",
+      "task": "1.1",
+      "stem": "劇場の字幕アプリは API Gateway WebSocket API でブラウザーと常時接続する。字幕は接続を受け付けた処理とは別の Lambda 関数が後から受け取り、同じ公演を視聴中のブラウザーにだけ届ける。観客が突然タブを閉じても、古い接続先の記録が残り続けないようにしたい。接続を維持するサーバーを自前で運用しない前提で、どの構成が最も適切か。",
+      "options": [
+        "公演と接続IDをDynamoDBに記録し、Management APIで配信する。記録は切断通知でだけ削除する。",
+        "認証済みの公演購読をDynamoDBに記録し、Management APIで配信する。切断通知・切断応答で削除し、期限切れも除去する。",
+        "公演と接続IDを接続時のLambdaメモリに置き、配信用のLambdaは同じサブネットから読み出す。",
+        "公演と接続IDをDynamoDBに記録し、配信時はIDを指定してWebSocketの接続ルートを再実行する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "配信はできるが、切断イベントの通知は保証されない。通知されなかった接続が配信先の記録に残り得る。",
+        "別の関数からも公演別の配信先を引ける。接続済み相手への `PostToConnection` と複数の削除経路を組み合わせることで、切断通知の欠落にも対処できる。",
+        "同じサブネットは Lambda 関数間でメモリを共有する仕組みではない。別の実行環境から接続情報を取得できない。",
+        "`$connect` は新規 WebSocket 接続を確立する際に動く。確立後の接続への配信には Management API が必要。"
+      ],
+      "en": {
+        "stem": "A theater captioning app maintains browser connections through an API Gateway WebSocket API. A Lambda function separate from the connection handler receives captions later and must deliver them only to browsers watching the relevant performance. Stale connection records must be removed even when viewers abruptly close a tab. Which design is most appropriate without operating servers that maintain the connections?",
+        "options": [
+          "Store performance and connection IDs in DynamoDB and deliver with the Management API. Remove records only on disconnect notifications.",
+          "Store authorized performance subscriptions in DynamoDB and use the Management API. Remove records on disconnect notifications or stale-connection responses, and expire leftovers.",
+          "Keep performance and connection IDs in the connection Lambda's memory and read them from a broadcaster Lambda in the same subnet.",
+          "Store performance and connection IDs in DynamoDB, and deliver captions by invoking the WebSocket connect route again with the ID."
+        ],
+        "rationales": [
+          "Delivery works, but disconnect events are not guaranteed to arrive. A missed event can leave a stale subscription record.",
+          "The separate function can look up recipients by performance. `PostToConnection` delivers to established connections, and multiple cleanup paths account for missed disconnect notifications.",
+          "A shared subnet does not share memory between Lambda functions. A separate execution environment cannot retrieve that connection information.",
+          "The `$connect` route runs when establishing a new WebSocket connection. Delivery to an established connection uses the Management API."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "API Gateway — Connect and disconnect routes",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "API Gateway — Management API callbacks",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-20",
+      "task": "2.1",
+      "stem": "製造グループは外部の従業員 ID 基盤を維持したまま、複数 AWS アカウントへのログインを一元化したい。アカウント割り当てに使う従業員グループは復職・異動に合わせて自動同期し、CLI では短期の認証情報を使う。必要な対応を二つ選べ。",
+      "options": [
+        "外部ID基盤をSAML 2.0でIAM Identity Centerに接続し、既存の従業員認証を使う。",
+        "従業員認証をCognitoのユーザープールに移し、各アカウントの権限もそこで管理する。",
+        "SCIMで利用者とグループを同期し、IAM Identity Centerの許可セットを割り当てる。",
+        "SAMLで認証し、グループの作成と更新は各アカウントの管理者が手動で行う。",
+        "各AWSアカウントで従業員のIAMユーザーとアクセスキーを用意し、CLIに設定する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "外部基盤で本人を認証し、AWS アクセスポータルを使う。認証情報は長期 IAM キーに切り替える必要がない。",
+        "外部基盤を維持する要件に反し、Cognito ユーザープールはアプリの利用者認証に使う。",
+        "SCIM が ID 情報を同期し、許可セットが AWS アカウントで利用できる操作を決める。CLI は割り当てを使った短期セッションを取得できる。",
+        "SAMLは認証連携で、選択肢の手動運用では利用者・グループの変更が自動同期されない。",
+        "人の登録と権限を一元管理できず、短期認証の要件にも反する。"
+      ],
+      "en": {
+        "stem": "A manufacturer wants centralized sign-in to multiple AWS accounts while retaining its external workforce identity provider. Employee groups used for account assignments must sync automatically as people return or change teams. CLI users must use short-lived credentials. Which TWO actions meet the requirements?",
+        "options": [
+          "Connect the external identity provider to IAM Identity Center with SAML 2.0 and use the existing workforce sign-in.",
+          "Move workforce authentication to a Cognito user pool and administer permissions for each AWS account there.",
+          "Synchronize users and groups by SCIM and assign IAM Identity Center permission sets.",
+          "Use SAML for sign-in and have each account administrator create and update groups manually.",
+          "Create IAM users with access keys in each AWS account and configure the CLI to use those keys."
+        ],
+        "rationales": [
+          "The external provider authenticates employees for the AWS access portal without requiring long-lived IAM keys.",
+          "This replaces the required provider. A Cognito user pool is for application user authentication.",
+          "SCIM synchronizes identity data; permission sets define authorized AWS account access, including temporary CLI sessions.",
+          "SAML federates sign-in, but the proposed manual process does not automatically synchronize user and group changes.",
+          "This does not centralize workforce management and violates the temporary-credential requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Center — External identity providers",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Center — Permission sets",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-17",
+      "task": "1.5",
+      "stem": "通販会社の商品ページは DynamoDB の同じ商品を繰り返し読み、多少古い情報を許容する。一方、倉庫担当者は予約数量を更新した直後の確認画面で書き込み後の値を必ず読みたい。両機能が同じリージョンの同じテーブルを使用する。商品ページの読み取り負荷を下げ、倉庫側の読み取り要件も満たす設計はどれか。",
+      "options": [
+        "両機能をDAXに通して強い整合性で読み、繰り返しの読み取りはDAXキャッシュから返す。",
+        "両機能をDAXに通して結果整合性で読み、倉庫機能用にはキャッシュ保持時間を短くする。",
+        "商品ページはDAXから結果整合性で読み、倉庫機能はベーステーブルを強い整合性で読む。",
+        "商品ページはベーステーブルを強い整合性で読み、倉庫機能だけDAXキャッシュを利用する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "DAX は強い整合性の読み取りを DynamoDB に転送し、結果をキャッシュしない。商品ページの低負荷化にならない。",
+        "古い結果を返す時間を減らす対策と、書き込み直後に必ず最新の値を読む保証は異なる。",
+        "商品ページは共有キャッシュで負荷を下げる。確認画面は強い整合性の読み取りを用い、成功済みの書き込みを反映した値を得る。",
+        "倉庫側の要件は結果整合性のあるキャッシュでは保証できない。また、負荷を下げたい商品ページ側にキャッシュを使っていない。"
+      ],
+      "en": {
+        "stem": "An online retailer's product pages repeatedly read the same DynamoDB items and can tolerate slightly stale values. Warehouse staff, however, must see the committed value immediately when they confirm a quantity change. Both paths use the same table in one Region. Which design reduces product-page read load while preserving the warehouse read guarantee?",
+        "options": [
+          "Send both features' reads through DAX with strong consistency and serve repeated reads from its cache.",
+          "Use eventually consistent DAX for both features and shorten the cache lifetime for warehouse reads.",
+          "Use eventually consistent DAX reads for product pages and strongly consistent reads against the base table for warehouse users.",
+          "Use strongly consistent base-table reads for product pages and only use the DAX cache for warehouse reads."
+        ],
+        "rationales": [
+          "DAX passes strongly consistent reads through to DynamoDB and does not cache their results, so this does not reduce product-page read load.",
+          "Reducing staleness is not a guarantee that a read immediately reflects a committed write.",
+          "The shared cache reduces load for product pages. Strongly consistent base-table reads reflect successful writes for confirmation.",
+          "Eventually consistent cached reads do not guarantee the warehouse's required freshness, and the feature whose read load should fall does not use the cache."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB — DAX consistency models",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
