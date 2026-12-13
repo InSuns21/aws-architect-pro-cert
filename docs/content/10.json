@@ -1,0 +1,597 @@
+{
+  "id": "10",
+  "status": "complete",
+  "summary": "IAMで拒否される理由を切り分け、社員・アプリ利用者・コンテナ・社内機器に用途別の一時権限を設計します。本人確認、権限付与、信頼範囲の分析を別の工程として扱います。",
+  "sections": [
+    {
+      "title": "1. IAM評価：許可を追加する前に、拒否がどこかを探す",
+      "body": "IAMではプリンシパル（操作を行う主体）の操作を判断します。Allowは許可、Denyは明示的拒否。誰に何を許したかと、上限で拒否していないかを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "アクセスが許可されるまで",
+          "rows": [
+            [
+              "要素",
+              "切り分け方"
+            ],
+            [
+              "明示的な拒否",
+              "当該要求に一致するDenyが資源、主体、組織の適用ポリシー等にあれば、別のAllowを足しても許可されない。"
+            ],
+            [
+              "暗黙的な拒否",
+              "該当する許可がない状態。同一アカウントの資源ポリシーの効果は、付与先がロールか発行済みセッションかなどで変わる。"
+            ],
+            [
+              "同一アカウント内の例外",
+              "資源ポリシーが特定のロールセッションARN（資源の識別名）に直接Allowしたとき、権限境界・セッションポリシーの暗黙的拒否が上限にならない場合がある。適用される明示的Denyは残る。"
+            ],
+            [
+              "別アカウントへ同じロールでアクセス",
+              "呼出元アカウント側の許可と、宛先資源側の許可の両方が必要。宛先のAllowだけでは足りない。"
+            ],
+            [
+              "資源の組織上限（RCP）",
+              "Resource Control Policy。メンバーアカウント内の対応資源への操作を制限できる。組織外の主体が資源ポリシーで許可されても、適用されるRCPの明示的拒否は優先。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：監査ログの削除を原則拒否し、廃棄専用ロールだけ承認する",
+          "items": [
+            "まず拒否に一致する条件と、対象キーや版を確認する。専用ロールだけを拒否の適用から除外しても、通常利用者の拒否が残ることを確かめる。",
+            "専用ロールには承認対象の期限切れデータに必要な操作だけをAllowする。実際に期限切れを判断する管理経路も用意し、単なるロール条件を期限の保証と扱わない。",
+            "Object Lock等の別制約やRCPもあり得る。正規操作・対象外の操作・別ロールを分けて試す。既存Denyを全面解除しない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "Denyの例外とAllowは別設定",
+          "text": "専用ロールを拒否の対象外にするだけでは削除権限は付与されません。逆に、明示的拒否を残したままAllowを足しても機能しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "既存Denyを維持し対象を限定",
+          "規則を保ち例外を認める",
+          "承認対象・ロールと他の呼出元の確認",
+          "監査と否定テスト",
+          "例外なしの保護が規制条件"
+        ],
+        [
+          "別保管・別の廃棄工程",
+          "例外によるログ全体への影響を避ける",
+          "保管先や導線を変更",
+          "二系統の保管・監査",
+          "小さく限定した例外で十分"
+        ]
+      ]
+    },
+    {
+      "title": "2. STSと外部ID：誰が引き受け、その後に何をさせるか",
+      "body": "AWS STSは、期限付きのAWS認証情報を発行します。ロールの信頼ポリシーは入口、ロールの許可ポリシーは引受後に実行できる操作を決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割が違う設定",
+          "rows": [
+            [
+              "設定",
+              "確認すること"
+            ],
+            [
+              "AssumeRole",
+              "別アカウントの場合、呼出元に引受けの許可があり、対象ロールの信頼ポリシーも呼出元を許す必要がある。"
+            ],
+            [
+              "External ID（外部ID）",
+              "複数顧客を代理する業者が、顧客の取り違えを防ぐために顧客ごとに作る値。対象ロールは期待する値を信頼条件にする。長期アクセスキーや秘密の代わりではない。"
+            ],
+            [
+              "既にロールの認証情報を使う再引受け",
+              "ロール連鎖（Role chaining）。CLI/API経由では、次のロールの最大時間が長くてもAssumeRoleのセッションは最大1時間。"
+            ],
+            [
+              "セッションポリシー",
+              "発行するセッションを元のロールより狭くする。新しい権限を加えない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：外部SaaSに特定バケットの監査だけを委託",
+          "items": [
+            "業者の特定実行ロールだけを信頼し、業者が顧客ごとに管理する固有の外部IDを照合する。自社ロールのARNだけで業者の操作先を決めない。",
+            "引受後は監査用読取に限定する。暗号鍵、組織の上限、失効時の手順、CloudTrailの監査を確認する。",
+            "比較的長い作業は、認証情報を安全に更新できるよう設計する。ロールの有効期限設定だけで、連鎖した1回のセッションが伸びると思わない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "外部IDが正しいだけでは引き受けられない",
+          "text": "信頼される呼出元、外部IDの条件、呼出元側の許可をそろえます。外部IDは発行済みの認証情報やデータの権限を置き換えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "STS＋対象ロール＋外部ID",
+          "複数顧客を扱う業者へ限定委任",
+          "両側の引受許可と条件が必要",
+          "監査、期限、業者の顧客割当",
+          "業務APIだけで委託が完結"
+        ],
+        [
+          "自社の読取処理＋承認済出力",
+          "外部にAWSアカウントを操作させない",
+          "出力・共有を自社負担",
+          "更新と監査に追加運用",
+          "業者の短期直接読取が必須"
+        ]
+      ]
+    },
+    {
+      "title": "3. Identity Center：社員ログイン、ID同期、AWSの権限を分ける",
+      "body": "フェデレーションは、別の認証基盤が確認した身元を受け入れることです。外部IdP（ユーザーの身元を管理する基盤）を使うとき、社員の同期とサインインは別経路です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの規格をいつ使うか",
+          "rows": [
+            [
+              "方式",
+              "用途"
+            ],
+            [
+              "SAML 2.0",
+              "外部IdPが確認した社員の身元を、署名付きの認証結果としてIAM Identity Centerへ伝える。"
+            ],
+            [
+              "SCIM（System for Cross-domain Identity Management）",
+              "IdPからユーザーやグループを同期・削除する仕組み。ログインするための認証プロトコルではない。"
+            ],
+            [
+              "アクセス許可セット",
+              "IAM Identity CenterでAWS操作の権限を束ね、対象グループとAWSアカウントに割り当てる。対象アカウント側に対応するIAMロールが用意される。"
+            ],
+            [
+              "OIDC（OpenID Connect）",
+              "トークンで認証元・対象者の情報を渡す。たとえば外部CIの実行がAWSのWeb IDフェデレーションでロールを引き受けるときに用いる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：入社・異動・退職を一度の操作で管理する",
+          "items": [
+            "社員は外部IdPで既存の多要素認証を使い、SAMLでIAM Identity Centerへサインインする。ユーザー・部署をSCIMで同期する。",
+            "人事の変更はIdPのグループからAWSのアクセスに伝える。開発と本番を別アカウント・別許可セットで制限し、アクセス削除が反映されるかを確認する。",
+            "機械である外部CIには社員アカウントや固定鍵を使わず、OIDC発行元と対象、許可するジョブの属性を絞った一時権限を設定する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "SCIM同期の成功ではAWS操作が許可されない",
+          "text": "同期は社員を登録・更新する工程です。担当者がどのAWSアカウントに何をできるかは、割り当てと許可セットで決まります。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SAML＋SCIM＋Identity Center",
+          "既存IdPで社員と権限を管理",
+          "同期と割り当ての設計が必要",
+          "異動・退職・サインインの試験",
+          "ワークロードの短期認証が主目的"
+        ],
+        [
+          "OIDCによるWeb ID連携",
+          "外部のCIやアプリに短期権限",
+          "発行元・対象・条件の検証",
+          "環境ごとの最小権限と失効試験",
+          "社員が複数AWSアカウントを使う"
+        ]
+      ]
+    },
+    {
+      "title": "4. Cognito：ログイン用トークンと、S3を操作する短期認証情報",
+      "body": "ユーザープールはアプリ利用者を認証し、JWT（署名付きのトークン）を発行します。アプリにログインしただけでは、AWSのAPIを直接操作する権限は得ません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "別の二つのプールと信頼条件",
+          "rows": [
+            [
+              "要素",
+              "役割"
+            ],
+            [
+              "Cognitoユーザープール",
+              "ユーザー登録・サインインを管理。発行されるIDトークンは本人情報、アクセストークンはAPIの利用範囲などを伝える。"
+            ],
+            [
+              "Cognito IDプール",
+              "ログイン元のトークンを信頼し、STSの一時的なAWS認証情報を得る。端末がS3などを直接使う必要がある場合に比較する。"
+            ],
+            [
+              "IDプールのロール信頼条件",
+              "`aud` は許可するIDプールを指定し、`amr` で認証済み（`authenticated`）などを絞る。認証していない利用者に同じロールを使わせない。"
+            ],
+            [
+              "利用者別の対象",
+              "`cognito-identity.amazonaws.com:sub` はIDプール側の利用者ID。ユーザープールの`sub`とは区別し、S3キー（オブジェクトの名前）の利用者別接頭辞に使う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：個人用アプリが非公開S3へ直接アップロード",
+          "items": [
+            "既存のユーザープールを使い、IDプールに信頼する認証元を登録する。該当プールかつ認証済みの場合だけ一時認証情報を得られるようにする。",
+            "S3書込みは利用者ごとの接頭辞だけに制限し、他人のキーへの書込み・一覧を許可しない。ログを確認し、本人と別利用者の要求をそれぞれ試す。",
+            "端末にAWS認証情報を渡す必要がなく、1回の特定アップロードだけなら、バックエンドで認可して生成する短時間の署名付きURLも比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "アプリの本人確認とAWSの署名付きAPI要求は別",
+          "text": "JWT自体はAWS SDKのS3呼出しに使うアクセスキーではありません。権限の対象が利用者識別子に一致するかを確認し、任意の申告値に置き換えません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ユーザープール＋IDプール",
+          "端末が限定AWS操作を繰り返す",
+          "期限、対象ID、信頼条件の設計",
+          "権限分離の試験とログ",
+          "バックエンドだけからAWSに接続"
+        ],
+        [
+          "アプリ認可＋署名付きURL",
+          "特定のアップロード・取得だけ必要",
+          "URLの寿命と操作・キーを限定",
+          "発行と漏洩時の扱い",
+          "クライアントで多数のAWS操作が必要"
+        ]
+      ]
+    },
+    {
+      "title": "5. Pod Identity・Roles Anywhere：処理の場所でAWSの身元を選ぶ",
+      "body": "PodはKubernetesがコンテナを動かす単位です。AWS内のPodと敷地内の物理サーバーでは、同じ長期キーを使い回さず、実行環境ごとに短期認証情報を受け取ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ワークロードの信頼条件",
+          "rows": [
+            [
+              "仕組み",
+              "確認事項"
+            ],
+            [
+              "EKS Pod Identity",
+              "KubernetesのServiceAccount（Podが使う身元）を特定のIAMロールに関連付ける。対応するEKSノードとPod Identity Agentを使う。"
+            ],
+            [
+              "既定のセッションタグ",
+              "使用時はロールが`pods.eks.amazonaws.com`からの`sts:AssumeRole`と`sts:TagSession`を許可。クラスター、名前空間、サービスアカウントなどのタグで権限を限定できる。"
+            ],
+            [
+              "別アカウントのターゲットロール",
+              "関連付け元のロールはEKSと同じアカウント。アクセス先にターゲットロールを置き、起点ロールによる引受を許す。対象資源への許可をターゲットロール側に置く。"
+            ],
+            [
+              "IAM Roles Anywhere",
+              "AWS外の処理はX.509証明書で機器の身元を示し一時認証情報を得る。信頼アンカー（信頼する認証局）、許可するロール、秘密鍵と失効を管理する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：EKSの天気集計と社内計測サーバーが同じ保存先を使う",
+          "items": [
+            "EKSのPodに専用ServiceAccountを割り当て、Pod Identityを使う。ノード上のすべてのPodに一律で同じ権限を配らない。",
+            "保存先が別アカウントなら起点ロールとターゲットロールを用意し、引受と所定の操作の許可を別々に検証する。",
+            "社内サーバーは自社の適切な認証局と証明書をRoles Anywhereに関連付ける。証明書更新・失効と短期権限が切れた場合の扱いを試験する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "人用フェデレーションと区別する",
+          "text": "従業員のログインを簡単にするIdentity Centerとは目的が違います。アプリが必要なAWS操作だけを行い、利用者へ固定キーを渡さない構成にします。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "EKS Pod Identity",
+          "対応するEKS上のワークロード",
+          "エージェント・関連付け・別アカウントの信頼",
+          "タグと権限の否定テスト",
+          "AWS外の物理サーバー"
+        ],
+        [
+          "IAM Roles Anywhere",
+          "認証局を持つAWS外の処理",
+          "証明書の期限・廃止・鍵管理",
+          "信頼範囲の監査と更新",
+          "EKS内でPod専用の短期権限を発行できる"
+        ]
+      ]
+    },
+    {
+      "title": "6. ABACとAccess Analyzer：防ぐ設定と見つける検査を分ける",
+      "body": "ABAC（Attribute-Based Access Control、属性に基づくアクセス制御）は、利用者やリソースに付けた属性を照合して権限を決めます。Access Analyzerは意図しない許可や、使われていない可能性のある権限を調べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "タグと分析の使い分け",
+          "rows": [
+            [
+              "名前",
+              "意味"
+            ],
+            [
+              "`aws:PrincipalTag`／`aws:ResourceTag`",
+              "対応操作で、実行主体の属性と既存の資源タグを照合する。例：Projectが同じ場合だけEC2を起動・停止させる。"
+            ],
+            [
+              "`aws:RequestTag`／`aws:TagKeys`",
+              "作成やタグ操作で要求に含まれるタグ値／キーを制約する。既に資源に付いたタグと混同しない。"
+            ],
+            [
+              "Access Analyzer 外部アクセス分析",
+              "信頼範囲を組織またはアカウントに設定し、その外の主体へ共有され得る対応資源を検出する。実際にアクセスされた証明ではない。"
+            ],
+            [
+              "Access Analyzer 未使用アクセス分析",
+              "利用履歴等を使い、使われていない権限を候補として見つける。障害対応など低頻度で必要な権限を機械的に削除しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：担当者のプロジェクトだけ操作でき、組織外公開を発見する",
+          "items": [
+            "運用チームだけが信頼できるProjectタグを配賦し、対応操作で実行主体と資源のタグを照合する。未タグや他プロジェクトを拒否するテストを加える。",
+            "タグを自分で書き換えて他プロジェクトを操作できないよう、タグ作成・変更権限も設計する。タグ制約の対応はサービス・アクションごとに確認する。",
+            "外部アクセス分析は公開経路を見つけて修正の優先順位に使う。未使用分析と監査記録を確認し、権限は承認したものから段階的に見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "C03は権限の設計と検証の両方を問う",
+          "text": "属性の照合は動的な権限管理、分析は予防設定を補う検出です。認証、短期権限、外部アクセス評価、AWS外ワークロードの要件を一つの製品で代用しないようにします。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ABAC＋タグ統制",
+          "多数の担当・新規資源に共通規則",
+          "タグ変更の許可と未設定資源",
+          "タグ監査と拒否テスト",
+          "限定の固定資源で個別管理が簡潔"
+        ],
+        [
+          "外部／未使用分析",
+          "設定漏れ・余分な権限を検出",
+          "信頼範囲・対象・観察期間に依存",
+          "定期レビュー・理由の記録",
+          "即時の予防制御だけが要件"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/10/cognito-direct-s3.svg",
+      "alt": "アプリがCognitoユーザープールでログインし、トークンをIDプール経由で一時認証情報に交換する。アプリは自分に許されたS3の接頭辞だけへ要求する。",
+      "caption": "アプリ用のトークンをAWS API用の一時認証情報に交換します。S3の利用者別の権限はロールで制限します。",
+      "section": 4
+    },
+    {
+      "src": "diagrams/10/pod-target-role.svg",
+      "alt": "EKSのアカウントAにあるPodのサービスアカウントと同じアカウントの起点IAMロールを関連付け、アカウントBのターゲットロールを引き受けてBの資源に接続する。",
+      "caption": "Pod Identityのターゲットロールを使う例。起点ロールの関連付け、対象ロールの信頼、利用先の権限は別に管理します。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式試験ガイド：分野2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "2.1"
+    },
+    {
+      "title": "IAM ポリシーの評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "アカウント間のポリシー評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAM 権限境界",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "AWS Organizations RCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-13",
+      "task": "2.3.4"
+    },
+    {
+      "title": "STS AssumeRoleと連鎖時の期限",
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "外部事業者への委任と外部ID",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAM OIDCプロバイダー",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "STS Web IDフェデレーション",
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "IAM Identity Center：外部IdP",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "SCIMで社員・グループを同期",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "IAM Identity Centerの許可セット",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "CognitoユーザープールとIDプール",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "Cognito IDプールのIAMロール条件",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/iam-roles.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "S3署名付きURL",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "EKS Pod Identity",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "Pod Identityのターゲットロール",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-assign-target-role.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "Pod IdentityのIAM信頼ポリシー",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "IAM Roles Anywhere",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+      "checked": "2026-12-13",
+      "task": "2.1.5"
+    },
+    {
+      "title": "IAM Roles Anywhereの信頼",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html",
+      "checked": "2026-12-13",
+      "task": "2.1.5"
+    },
+    {
+      "title": "IAM ABACとタグ",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAMのグローバル条件キー",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAM Access Analyzerの分析タイプ",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "IAM Access Analyzer：外部アクセス分析",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-create-external.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
