@@ -1,0 +1,338 @@
+{
+  "id": "37",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "37-01",
+      "stem": "物流会社の拠点システムは RabbitMQ の AMQP 0-9-1 で出荷通知を送る。送信側を改修できないが、AWS 側の新しい在庫サービスは別の JSON 形式を要求し、必須項目の欠落した通知を登録してはいけない。ブローカーは管理型で運用し、再試行される通知があっても同じ出荷を二重登録しない。どれが適切か。",
+      "options": [
+        "通知の送信先を直接 SQS に変え、既存の AMQP クライアントが同じプロトコルのまま JSON を送れるようにする。",
+        "Amazon MQ for RabbitMQ で受け、Lambda で形式を変換・検証して、出荷 ID で重複を防いだうえで登録する。",
+        "REST API Gateway のマッピングテンプレートだけを入口にし、既存の AMQP クライアントのメッセージもそこで変換する。",
+        "Amazon MQ for RabbitMQ の交換機から新サービスへ同じ JSON を送信し、必須項目や重複は別途確認しない。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "SQS の API は RabbitMQ の AMQP 0-9-1 と互換ではない。送信側を変えない条件を満たさない。",
+        "MQ が既存の送信方式を維持する。Lambda 側が項目対応と業務上の検証を実施し、同じ通知を再試行しても登録の副作用は一度に抑える。 必須項目を欠く通知は登録せず、調査できるよう分けて記録する。",
+        "REST API のテンプレートは HTTP の要求に対する変換で、RabbitMQ のメッセージ受信口ではない。",
+        "送信経路は維持できるが、ブローカーのルーティング設定は JSON の変換・検証や登録の一意性を保証しない。"
+      ],
+      "en": {
+        "stem": "A logistics site publishes shipment notices over RabbitMQ AMQP 0-9-1. The producer cannot change, but the new inventory service in AWS expects a different JSON format and must reject notices missing mandatory fields. Keep the broker managed and prevent duplicate registrations when messages are retried. Which design fits?",
+        "options": [
+          "Point the producer directly at SQS and use the existing AMQP client and protocol to send its JSON.",
+          "Accept through Amazon MQ for RabbitMQ, then transform and validate in Lambda and register using a deduplicating shipment ID.",
+          "Replace the entry point with REST API Gateway mapping templates to translate messages from the existing AMQP clients.",
+          "Route the unchanged JSON through an Amazon MQ RabbitMQ exchange to the new service without separate validation or deduplication."
+        ],
+        "rationales": [
+          "The SQS API does not implement RabbitMQ AMQP 0-9-1. The producer would have to change.",
+          "MQ preserves the producer protocol. Lambda validates the mapped business fields, and idempotency prevents a retried notice from repeating the registration. Record invalid messages separately without registering a shipment.",
+          "REST mapping templates transform HTTP requests; they do not serve as an AMQP broker endpoint.",
+          "This preserves AMQP, but broker routing does not transform and validate JSON and cannot guarantee idempotent registration."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon MQ for RabbitMQ",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/working-with-rabbitmq.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda with Amazon MQ",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "REST API data transformations",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-02",
+      "stem": "部品会社は取引先の SFTP サーバーから毎晩受注ファイルを取り込みたい。取引先は今のサーバーを維持し、AWS へは送信しない。AWS 側から取得して非公開 S3 に保存し、利用者の認証情報と接続先サーバーの本人確認用鍵を管理できるようにする。常設サーバーで転送スクリプトは運用しない。どれが適切か。",
+      "options": [
+        "Transfer Family の SFTP サーバーを AWS に立て、取引先から S3 に直接ファイルを送ってもらう。",
+        "S3 バケットの署名付き URL を発行し、その URL を取引先の SFTP サーバーの接続先として指定する。",
+        "EC2 に SFTP クライアントと定期処理を置き、サーバー鍵と接続用秘密をディスクに直接保存して実行する。",
+        "SFTP コネクタで相手側から取得し、Secrets Manager の認証情報と信頼済みホスト鍵を使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "AWS 側が受け取る方式はあるが、取引先が AWS へ送信しない条件に反する。",
+        "S3 の署名付き URL は S3 API 用で、相手サーバーに SFTP で接続してファイルを取得しない。",
+        "転送はできるが、常設ホストとスクリプトを管理しないという要件に反する。",
+        "AWS 側から SFTP を開始し、コネクタのロールで S3 と秘密情報の必要範囲にアクセスする。ホスト鍵は相手サーバーの確認に使う。"
+      ],
+      "en": {
+        "stem": "A parts distributor must pull order files each night from a partner's SFTP server. The partner keeps its server and will not push files to AWS. AWS must retrieve the files to private S3 and manage both client credentials and the trusted server identity, without a persistent host running file-transfer scripts. Which design fits?",
+        "options": [
+          "Create a Transfer Family SFTP server in AWS and have the partner upload files to it.",
+          "Generate a presigned S3 URL and use it as the connection endpoint for the partner's SFTP server.",
+          "Keep an EC2 SFTP client and scheduled script, storing the remote host key and client credentials directly on disk.",
+          "Use a Transfer Family SFTP connector to retrieve files, with Secrets Manager credentials and known trusted host keys."
+        ],
+        "rationales": [
+          "This supports inbound uploads, but the partner will not push files to AWS.",
+          "A presigned URL authorizes an S3 API request; it cannot retrieve files from a remote SFTP service.",
+          "It can pull files but requires the persistent host and script the company wants to avoid.",
+          "The connector initiates outbound SFTP and uses scoped permissions to reach S3 and Secrets Manager. The host key verifies the remote server."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Transfer Family SFTP connectors",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-sftp-connectors.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SFTP connector credentials",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-connector-secret-procedure.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-03",
+      "stem": "映像会社は、一度限りの AWS 移行で大容量データを S3 へ送る。社内の回線を使う転送は測定上期限に間に合わない。承認済みの AWS 高速転送施設へ暗号化したストレージを持ち込める担当者がおり、施設で使う機器・ネットワークと所要時間は事前確認済みである。AWS に機器の輸送・取り込み作業は依頼しない。どの二つか。",
+      "options": [
+        "AWS Data Transfer Terminal の対応施設を予約し、担当者が承認済みのストレージと接続機器を持ち込む。",
+        "社内回線のまま DataSync を実行し、測定済みの物理帯域を DataSync が拡張して期限に間に合わせると見込む。",
+        "施設を予約したらデータ入りの機器だけを施設に送り、AWS の担当者に S3 への取り込みを依頼する。",
+        "施設で手元の機器を転送用ネットワークに接続し、承認済みの認証とツールで S3 へアップロードして検証する。",
+        "社内から S3 マルチパートアップロードだけに変更し、回線速度の測定にかかわらず期限内に完了すると判断する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "予約場所に担当者が来訪して、高速な転送用接続を利用する。機器の配送と取り込みを任せる方式ではない。",
+        "DataSync は転送を管理できるが、既存の回線帯域を増やすものではない。",
+        "Data Transfer Terminal は利用者が機器を持ち込み、転送を管理する方式。引渡しで転送を委託するサービスではない。",
+        "施設は高速な接続を提供し、認証・転送と件数や内容の確認は利用者が行う。",
+        "並列転送が役立つことはあるが、測定済み回線自体が不足する条件を無視できない。"
+      ],
+      "en": {
+        "stem": "A media company needs a one-time transfer of a large dataset to S3. Tests show the corporate link cannot meet the deadline. Staff may bring encrypted storage to an approved AWS high-speed transfer facility, with compatible gear and duration already verified. The company will not ship devices to AWS for import. Which two actions fit?",
+        "options": [
+          "Reserve an eligible AWS Data Transfer Terminal location and bring the approved storage and connection equipment.",
+          "Run DataSync over the corporate link and expect it to enlarge the measured physical bandwidth enough to meet the deadline.",
+          "Reserve the facility, ship only the loaded equipment, and ask AWS staff to import the data into S3.",
+          "Connect at the facility and use authorized tools and credentials to transfer and verify the S3 objects.",
+          "Switch to multipart upload over the corporate link and assume it will complete on time regardless of measured throughput."
+        ],
+        "rationales": [
+          "Staff use a high-speed connection at the reserved facility rather than shipping equipment for an import service.",
+          "DataSync can manage transfers but cannot increase the capacity of the existing link.",
+          "The customer brings the equipment and manages the transfer. Reserving the facility is not a managed device-import request.",
+          "The facility provides high-speed connectivity. The customer manages credentials, uploads, and verification.",
+          "Multipart upload can help utilization, but does not remove the demonstrated capacity limit."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Data Transfer Terminal?",
+          "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Data Transfer Terminal technical requirements",
+          "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/tech-requirements.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-04",
+      "stem": "イベント会社は都市部の会場から近い場所で対話型映像の EC2 処理を行いたい。親リージョンだけでは応答時間が目標を超えたが、その都市の対応する AWS 拠点では負荷試験に合格した。会場には機器を取り付ける設備がなく、アーカイブは親リージョンに置いてよい。既存の親リージョン VPC とつなぎ、AWS 設備内で計算場所だけを近づけるにはどれか。",
+      "options": [
+        "会場に AWS Outposts を設置し、会場内のローカルネットワークに EC2 を直接接続する。",
+        "親リージョンの VPC だけを使い、中継で Global Accelerator を利用すれば計算自体も都市まで移るとみなす。",
+        "AWS Local Zones の対応都市に親リージョン VPC のサブネットを作成し、対応する EC2 を配置する。",
+        "ECS Anywhere の登録だけで、AWS が会場近くに新しいサーバーを割り当ててホストを管理するとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "設備を自社拠点に設置する手段だが、この会場では設置できない。",
+        "ルーティング改善と実行場所の移動は別。Global Accelerator は既存の EC2 処理を都市へ移さない。",
+        "Local Zone は AWS が運用する都市近接の設備で、親リージョンの VPC を拡張して利用する。必要な機能・型の提供は場所ごとに確認する。",
+        "ECS Anywhere は利用者が用意したホストで ECS タスクを管理する選択肢。都市近くの AWS ハードウェアを新規に割り当てない。"
+      ],
+      "en": {
+        "stem": "An events company runs interactive video processing on EC2 and needs compute near a city venue. Tests from the parent Region missed the latency target, while a supported AWS location in the city passed. The venue cannot host AWS hardware, and archives can remain in the parent Region. Which design keeps its parent VPC connection and moves only compute closer within AWS facilities?",
+        "options": [
+          "Install AWS Outposts at the venue and connect EC2 to the local site network.",
+          "Keep compute in the parent VPC and assume Global Accelerator moves application processing to the city.",
+          "Create a parent-VPC subnet in the supported AWS Local Zone and deploy compatible EC2 instances there.",
+          "Use ECS Anywhere registration and expect AWS to provide and manage new servers near the venue."
+        ],
+        "rationales": [
+          "This brings hardware to the customer's site, which the venue cannot accommodate.",
+          "Traffic acceleration does not move the EC2 workload to the city.",
+          "A Local Zone extends the parent VPC into AWS-operated infrastructure near the city. Verify local instance types and capabilities.",
+          "ECS Anywhere manages tasks on customer-provided hosts; it does not allocate nearby AWS hardware."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Local Zones?",
+          "url": "https://docs.aws.amazon.com/local-zones/latest/ug/what-is-aws-local-zones.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Outposts?",
+          "url": "https://docs.aws.amazon.com/outposts/latest/userguide/what-is-outposts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-05",
+      "stem": "工場では社内 VMware 環境で Kubernetes の API と既存マニフェストを使い続けたい。工場と AWS の回線が落ちても、工場内からクラスターの管理 API を操作できることが必須である。新しい AWS ハードウェアは置けず、管理面も工場内に置く。クラスターの更新や運用を自社が引き受けてよい場合、どれが適切か。",
+      "options": [
+        "対応する自社 VMware 環境に EKS Anywhere を構築し、クラスターの管理面とワーカーを工場に置く。",
+        "Amazon EKS のコントロールプレーンは AWS に置き、Hybrid Nodes でワーカーだけを工場に登録する。",
+        "ECS Anywhere に既存 VM を登録し、同じ Kubernetes マニフェストを ECS へ変更なしで適用する。",
+        "AWS Outposts の Amazon EKS ローカルクラスターを使い、既存 VMware に AWS の Outposts サーバーを追加する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "利用者の設備で Kubernetes クラスターを運用し、クラスター維持を自社で行う。AWS 管理のクラウド側コントロールプレーンには依存しない。",
+        "ワーカーの配置は適切でも管理 API の提供元がクラウド側に残るため、回線喪失時のローカル管理要件を満たさない。",
+        "ECS と Kubernetes は別のオーケストレーション API を使う。既存マニフェストをそのまま移せない。",
+        "ローカルクラスターの設計は可能だが、新しい AWS ハードウェアを導入できない要件に合わない。"
+      ],
+      "en": {
+        "stem": "A factory needs to keep its Kubernetes API and existing manifests on its own VMware environment. Operators must continue using the cluster management API locally if the AWS link fails. No AWS hardware can be installed, and the control plane must remain on site. The factory accepts responsibility for cluster upgrades and operations. Which design fits?",
+        "options": [
+          "Use EKS Anywhere on the supported VMware environment with the control plane and worker nodes at the factory.",
+          "Use an AWS-hosted Amazon EKS control plane with Hybrid Nodes at the factory.",
+          "Register the existing VMs with ECS Anywhere and apply the unchanged Kubernetes manifests to ECS.",
+          "Use an Amazon EKS local cluster on AWS Outposts and add AWS Outposts hardware to the VMware site."
+        ],
+        "rationales": [
+          "Run Kubernetes on customer infrastructure and own its operations without relying on an AWS-hosted control plane.",
+          "Workers are local, but the control plane remains reachable only through the cloud connection.",
+          "ECS and Kubernetes have different orchestration APIs. Existing Kubernetes manifests do not apply unchanged to ECS.",
+          "A local cluster is possible with Outposts, but this design requires AWS hardware that the site cannot install."
+        ]
+      },
+      "task": "1.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS deployment options",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-deployment-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS Anywhere VMware",
+          "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/vsphere/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-06",
+      "stem": "在庫会社は Oracle から Aurora PostgreSQL への移行を計画している。既存ストアド処理の一部は変換支援ツールで移せない可能性があり、切替後は新システムだけが注文を受け付ける。前のシステムに戻す場合でも、新側が成功応答した注文は失ってはいけない。逆向きのデータ同期はまだ検証していない。どの二つか。",
+      "options": [
+        "DataSync で Oracle のデータファイルを PostgreSQL にコピーし、プロシージャやテーブル定義はファイル取得時に自動で変換する。",
+        "AWS SCT などでスキーマと変換不能な処理を評価・修正し、DMS で必要なデータの初期移行と変更複製を計画する。",
+        "前方の DMS 複製があれば、切り戻し時に接続先を Oracle へ変えるだけで Aurora が受けた注文も元へ届くと考える。",
+        "切替後も両方のアプリへ無条件に書き込みを許可し、最終的に件数が同じになれば競合も解消したとみなす。",
+        "新側の注文を保つ逆同期または検証済みの照合・再適用手順を試し、旧側の書き込み再開前に反映完了を確かめる。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "DataSync はファイル等の転送用で、Oracle のファイルを PostgreSQL の内部形式や処理言語に変換しない。",
+        "変換できない DB コードを別に検証する。データの複製を行うだけでは、アプリに必要なプロシージャの互換性は成立しない。",
+        "前方の複製は逆向きの注文同期ではない。接続先だけ戻すと新側にだけある注文を見失う。",
+        "件数が同じでも注文内容が一致するとは限らない。未検証の並行書き込みは競合や重複を招く。",
+        "新側の書き込み停止と変更保持の境界を決め、戻すときに旧側が追いついたことを確認する。無損失の手段がなければ安全な切り戻しとはみなさない。"
+      ],
+      "en": {
+        "stem": "An inventory company plans to move from Oracle to Aurora PostgreSQL. Some stored procedures may not translate automatically. After cutover only the new system takes orders, and any rollback must preserve all orders acknowledged by the new system. Reverse synchronization has not yet been validated. Which two actions should the company take?",
+        "options": [
+          "Use DataSync to copy Oracle data files to PostgreSQL and assume the transfer converts procedures and table definitions.",
+          "Assess and remediate schemas with AWS SCT or similar, then plan the initial data load and CDC in AWS DMS.",
+          "Rely on forward DMS replication and switch connections to Oracle on rollback, assuming Aurora writes will flow back automatically.",
+          "Keep both applications writable after cutover and infer conflicts are resolved if record counts eventually agree.",
+          "Rehearse reverse sync or reconciliation and replay, and verify the old system is current before reopening writes."
+        ],
+        "rationales": [
+          "DataSync transfers files; it does not convert Oracle database files or procedures into PostgreSQL format.",
+          "Handle incompatible database code separately. Replicating rows does not establish compatibility for required stored procedures.",
+          "A one-way replication task does not return orders written on Aurora to Oracle. Switching connections alone can lose those orders.",
+          "Matching counts do not establish identical records. Unvalidated concurrent writes can cause conflicts or duplication.",
+          "Define when new writes stop and how they are captured. Verify that the original system has caught up before rollback; without a verified path, rollback is not lossless."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Convert source schema with AWS SCT",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_GettingStarted.SCT.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS ongoing replication",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS migration cutover planning",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/best-practices-migration-cutover/cutover-stage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
