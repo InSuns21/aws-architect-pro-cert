@@ -105,6 +105,68 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-03",
+      "task": "1.1",
+      "stem": "映像制作会社は Amazon ECR の非公開リポジトリを二つ使う。本番用は障害時に戻せるよう、ECS で稼働中のイメージと承認済みの復元候補の両方を保持する。検証用はタグを付けない使い捨てイメージだけで、登録から14日経ったら自動で整理してよい。本番では一度登録した後に判明した OS とプログラミング言語の依存パッケージの脆弱性も、必要な監視期間中に検知したい。独自の定期処理を増やさずに満たせる変更を二つ選べ。",
+      "options": [
+        "ECR の基本スキャンを本番リポジトリで登録時に実行し、新しく公表された脆弱性はその結果が自然に更新されるのを待つ。",
+        "Amazon Inspector を使う ECR 拡張スキャンを有効にする。本番リポジトリは継続スキャン対象にし、必要な再スキャン期間を設定する。",
+        "ECR 拡張スキャンを本番リポジトリで登録時のみ実行する。検出結果の更新通知を受信すれば、未再スキャンのイメージも自動的に検査される。",
+        "両方のリポジトリで登録から14日経ったイメージを削除する。現在 ECS が使うイメージと復元候補は ECR が自動的に除外する。",
+        "検証用リポジトリだけに、登録から14日を超えたタグなしイメージを期限切れにするライフサイクルルールを設定する。プレビューで対象を確かめてから有効にする。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "登録時の基本スキャンは登録後に新しく判明した脆弱性を継続監視する方式ではなく、言語の依存パッケージも要件に含まれる。",
+        "拡張スキャンは Inspector と連携し、OSと言語のパッケージを検査できる。本番を継続スキャン対象に指定し、カバーすべき期間を設定する。",
+        "通知は検出結果の変化を知らせる手段であり、登録時のみというスキャン頻度を継続スキャンに変えない。",
+        "ライフサイクルルールは条件に一致するイメージを選ぶ。単純な経過日数の条件では、現在使っているものや復元用イメージが残ることを保証できない。",
+        "検証用だけで登録からの日数とタグなしを条件にすれば、本番の候補を巻き込まない。プレビューで期限切れ対象の範囲を確認できる。"
+      ],
+      "en": {
+        "stem": "A media production company uses two Amazon ECR private repositories. The production repository must retain both the images running on ECS and approved rollback images. The testing repository contains only disposable untagged images that can be removed automatically after 14 days. During a required monitoring period, production must detect operating system and programming language dependency vulnerabilities disclosed after an image was first pushed. Which TWO changes meet these requirements without adding custom scheduled jobs?",
+        "options": [
+          "Configure basic scanning on push for production and rely on existing scan results to update automatically when new vulnerabilities are published.",
+          "Enable ECR enhanced scanning with Amazon Inspector, configure continuous scanning for the production repository, and set the required rescan period.",
+          "Configure ECR enhanced scanning on push only for the production repository. Subscribe to finding-update notifications to scan images that have not been rescanned.",
+          "Delete images older than 14 days in both repositories. Rely on ECR to automatically exclude any image running on ECS and any rollback image.",
+          "For the testing repository only, configure a lifecycle rule that expires untagged images more than 14 days after push. Preview the affected images before applying the rule."
+        ],
+        "rationales": [
+          "Basic scan on push does not continuously monitor vulnerabilities disclosed after push, and the company also requires programming language package coverage.",
+          "Enhanced scanning integrates with Inspector to scan OS and language packages. Select continuous scanning for production and configure the required monitoring period.",
+          "Notifications report changes to findings; subscribing does not change a scan-on-push configuration to continuous scanning.",
+          "Lifecycle rules select matching images. A simple age rule does not guarantee preservation of running or rollback images.",
+          "Scoping the age and untagged criteria to the testing repository avoids affecting production rollback candidates. A preview confirms which images would expire."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1 — Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Enhanced scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-enhanced.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Lifecycle policies",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR — Basic scanning",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
