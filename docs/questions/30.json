@@ -1,0 +1,353 @@
+{
+  "id": "30",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "30-01",
+      "stem": "部品メーカーは、既存の Kinesis Data Streams へ検査結果を送信している。異常があるレコードだけを選び、既存の Lambda 関数で担当工場の情報を付け、既存の SQS キューへ送る。ストリームやキューは置き換えず、独自の読み取りループや配信コードは増やさない。最も運用負荷が小さい構成はどれか。",
+      "options": [
+        "Kinesis の Lambda イベントソースマッピングを設定し、関数に異常抽出と SQS への送信処理を追加する。",
+        "EventBridge Pipes で Kinesis を入力とし、異常を抽出して Lambda で情報を追加し、SQS を出力にする。",
+        "既定の EventBridge イベントバスに Kinesis をイベントソースとして直接登録し、同じイベントを Lambda と SQS に振り分ける。",
+        "ECS の常時稼働タスクが Kinesis を読み、異常を選別して Lambda を呼び、SQS に処理結果を書き込む。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "マネージドな読み取りは使えるが、既存 Lambda に配信や追加の処理を実装・保守する必要がある。",
+        "Pipes が読み取り、フィルター、情報追加の呼び出し、配信を仲介する。Lambda は既存の情報追加に専念できる。",
+        "バスのルールを作るだけでは Kinesis のレコードを読み取らない。さらに二つのターゲットへの配信は、Lambda で加工した結果を SQS に渡す直列処理ではない。",
+        "要件に沿った処理は書けるが、読み取りタスクの再起動、再試行、スケーリングを自分で運用することになる。"
+      ],
+      "en": {
+        "stem": "A manufacturer sends inspection results to an existing Kinesis data stream. Only failed inspection records should be selected, enriched with factory details by an existing Lambda function, and sent to an existing SQS queue. The stream and queue must remain, and the company wants no new consumer loop or delivery code. Which design minimizes operational overhead?",
+        "options": [
+          "Use a Kinesis event source mapping for Lambda and add filtering and SQS publishing logic to the function.",
+          "Configure EventBridge Pipes from Kinesis, filter failed inspections, enrich with Lambda, and target SQS.",
+          "Register Kinesis as a direct source on the default EventBridge event bus and send the same event to Lambda and SQS.",
+          "Run a long-lived ECS task that reads Kinesis, selects failed records, calls Lambda, and writes results to SQS."
+        ],
+        "rationales": [
+          "Managed consumption is available, but the existing function would need additional processing and delivery code.",
+          "Pipes coordinates consumption, filtering, enrichment, and delivery. Lambda can remain responsible only for enrichment.",
+          "An event bus rule does not read the Kinesis stream by itself. Sending the same event to two targets also does not pass enriched Lambda output to SQS.",
+          "It can implement the flow, but adds custom consumption and management of task restarts, retries, and scaling."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Kinesis source for EventBridge Pipes",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-kinesis.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Event filtering",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-event-filtering.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enrichment",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/pipes-enrichment.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Pipes targets",
+          "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-event-target.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-02",
+      "stem": "受付システムの DynamoDB テーブルは、安定した性能とリージョン内の可用性を維持する必要がある。処理時刻は読めないが、需要は過去に対応済みのピークの範囲に収まる。オンデマンドと、性能要件を満たすプロビジョンドの両方を負荷試験済みで、社内見積もりはそれぞれ月 95 ドル、月 220 ドル。テーブルを増やさず、最小費用を選ぶにはどれか。",
+      "options": [
+        "プロビジョンド容量の自動スケーリングを採用し、負荷試験で合格した設定で月 220 ドルを支払う。",
+        "オンデマンドのリージョン外レプリカを追加して、通常の読み書きを複数リージョンに分散する。",
+        "必要なピーク性能より低い固定プロビジョンド容量を設定し、超えたリクエストをクライアントが再試行する。",
+        "現在のテーブルをオンデマンド容量モードで運用し、負荷試験済みの範囲で使う。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "性能要件は満たすが、同じ可用性で要件を満たすオンデマンドの方が安い。",
+        "この要件はリージョン内の可用性で満たせる。テーブルの追加と複製による費用は不要。",
+        "費用が下がる場合があっても、ピーク時の性能要件を満たした構成ではない。",
+        "両モードで性能要件を満たす前提では、容量の予約を前提としない見積もりの月 95 ドルが、月 220 ドルより安い。"
+      ],
+      "en": {
+        "stem": "A DynamoDB table must maintain predictable performance and in-Region availability. Request timing is unpredictable, but load stays within a previously served peak. Tests show that both on-demand and suitably provisioned capacity meet performance targets. The internal estimates are $95 and $220 per month respectively. Which design is least expensive without adding tables?",
+        "options": [
+          "Use provisioned capacity with auto scaling and pay the estimated $220 per month for the tested configuration.",
+          "Add an on-demand replica in another Region and distribute ordinary reads and writes across Regions.",
+          "Set fixed provisioned capacity below the required peak and have clients retry throttled requests.",
+          "Use on-demand capacity on the existing table within its tested load envelope."
+        ],
+        "rationales": [
+          "It meets performance requirements, but the tested on-demand option provides the required availability at lower cost.",
+          "The requirement is in-Region availability. An extra replica and replication costs are unnecessary.",
+          "Even if cheaper, this is not a configuration that satisfies the peak performance requirement.",
+          "With both modes validated at the required performance, the $95 monthly on-demand estimate is lower than the $220 provisioned estimate."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB on-demand capacity mode",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB table capacity cost optimization",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CostOptimization_TableCapacityMode.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-03",
+      "stem": "企業は AWS Organizations のメンバーアカウントで、顧客データをカスタマーマネージド KMS キーで暗号化している。通常運用ロールに後から強い IAM 許可が付いても、保護対象のキーを無効化・削除予約できないようにしたい。一方、承認手順を踏む専用ロールだけは必要に応じて操作でき、アプリの暗号化・復号も維持する。どの二つか。",
+      "options": [
+        "保護対象キーの無効化と削除予約を拒否する SCP を適用し、専用ロールの ARN だけを拒否の例外にする。",
+        "通常ロールの IAM ポリシーから削除関係の許可を外し、キーが無効化されたときだけ監査通知を送る。",
+        "保護対象キーについて、すべてのロールの KMS 操作を SCP で拒否し、専用ロールに強い IAM 許可を付ける。",
+        "承認済みロールに対象キーの管理操作を許可し、アプリには利用に必要な暗号操作だけをキーポリシーなどで許可する。",
+        "専用ロールのみが KMS の自動ローテーション設定を変更できるようにし、キーの無効化や削除予約の許可は維持する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "SCP はメンバーアカウントの許可の上限を設定する。通常ロールに後から管理ポリシーを付けても明示的な拒否は上書きできない。",
+        "別のポリシーで後から許可が付けば操作を防げない。通知は操作後であり、禁止の代わりにならない。",
+        "明示的拒否は IAM 許可で打ち消せない。アプリの暗号化・復号まで止まり、専用ロールも操作できない。",
+        "SCP の例外だけでは操作を許可したことにはならない。キーポリシーで直接許可するか、IAM による許可が有効な形を用いる。",
+        "ローテーションの制御はキーの無効化や削除予約を禁止するものではない。"
+      ],
+      "en": {
+        "stem": "A company encrypts customer data with a customer managed KMS key in an Organizations member account. Even if an operator later receives broad IAM permissions, routine operators must not disable or schedule deletion of the protected key. A dedicated approval-controlled role must retain those actions when needed, and the application must still encrypt and decrypt. Which two actions meet the requirements?",
+        "options": [
+          "Apply an SCP denying disablement and scheduled deletion for the protected key, except for the dedicated role ARN.",
+          "Remove deletion-related allows from routine IAM policies and send an audit alert when the key is disabled.",
+          "Use an SCP to deny all KMS actions on the key for every role, and give the dedicated role broad IAM permissions.",
+          "Grant the dedicated role approved management actions and the application only needed cryptographic actions.",
+          "Allow only the dedicated role to manage automatic KMS rotation, leaving disable and deletion permissions unchanged."
+        ],
+        "rationales": [
+          "An SCP sets a permissions ceiling for member accounts. A later admin policy on a routine role cannot override the explicit deny.",
+          "An additional policy could grant the actions later. Alerts occur after the action and do not prevent it.",
+          "An IAM allow cannot override the explicit deny. Both application cryptography and approved recovery operations would be blocked.",
+          "An exception to an SCP deny is not a grant. Authorize actions in the key policy or through IAM when the key policy enables that method.",
+          "Controlling rotation does not prevent disablement or scheduled deletion."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SCP examples",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Control access to key deletion",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys-adding-permission.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS principal ARN condition",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-04",
+      "stem": "病院のオンプレミスネットワークは Site-to-Site VPN で VPC に接続済みで、業務アプリへのプライベート IP 通信は通っている。DNS 名はその VPC に関連付けた Route 53 プライベートホストゾーンだけで管理する。病院側 DNS からそのドメインだけを名前解決し、DNS サーバーを新たに自分で運用しない。どれが適切か。",
+      "options": [
+        "Route 53 Resolver のアウトバウンドエンドポイントを作り、病院側 DNS から AWS ドメインの問い合わせを受け付ける。",
+        "病院側 DNS で AWS ドメインを VPC 内蔵 DNS の予約アドレスへ転送し、VPN にそのアドレスの経路を追加する。",
+        "VPC の異なる AZ に Resolver インバウンドエンドポイントの IP を配置し、病院側で対象ドメインをそこへ条件付き転送する。",
+        "プライベートホストゾーンと同じ名前で公開ホストゾーンを作成し、公開 DNS にプライベート IP を書く。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "アウトバウンドは AWS 内から外部 DNS に転送する方向。病院から AWS 向きの問い合わせの受け口にはならない。",
+        "VPC 内蔵リゾルバーをオンプレミスから予約アドレスに直接指定する方法は使えない。インバウンドエンドポイントの IP を使う。",
+        "VPN で届くインバウンド IP で問い合わせを受け、VPC に関連付いたプライベートホストゾーンで解決できる。許可された送信元の DNS 通信を受け付ける。",
+        "名前の管理元を複製して公開するため内部専用の条件を破り、二重管理にもなる。"
+      ],
+      "en": {
+        "stem": "A hospital has Site-to-Site VPN to a VPC and can already reach application private IPs. DNS names are maintained only in a Route 53 private hosted zone associated with that VPC. The hospital DNS servers must resolve only that domain through AWS, without adding self-managed DNS servers. Which design fits?",
+        "options": [
+          "Create a Route 53 Resolver outbound endpoint and point hospital DNS queries for the AWS domain at it.",
+          "Forward the AWS domain to the VPC's built-in DNS reserved address and add a route to it across the VPN.",
+          "Use a multi-AZ Resolver inbound endpoint and configure conditional forwarding for the designated domain.",
+          "Create a public zone with the same name and publish the application private IPs in public DNS."
+        ],
+        "rationales": [
+          "Outbound endpoints forward from AWS to external DNS servers. They are not listeners for on-premises queries to AWS.",
+          "The built-in Resolver address cannot be targeted directly from on premises. Use the inbound endpoint IP addresses instead.",
+          "The inbound IPs are reachable over VPN and can resolve names from the associated private hosted zone. Permit DNS traffic from the approved sources.",
+          "It duplicates the source of truth and exposes internal records publicly, contrary to the private zone requirement."
+        ]
+      },
+      "task": "1.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Forwarding inbound DNS queries",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Resolver best practices",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-resolver-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-05",
+      "stem": "卸売会社は倉庫の PostgreSQL を RDS for PostgreSQL に移す。DB が大きく、最終切り替えで許される書き込み停止は10分である。最終更新まで取りこぼさないようにし、事前に所要時間を検証したい。接続に必要なネットワークと、エンジン版が変更データの複製に対応することは確認済み。どれが適切か。",
+      "options": [
+        "DMS で全件と変更を事前に複製し、ソースの書き込み停止後、反映完了を待って接続を変更する。",
+        "事前の検証は行うが、切り替え開始時に初めてソースを停止し、全データをエクスポートして RDS に取り込む。",
+        "前日に DB を全件コピーし、切り替え時はソースの書き込みを止めて、コピー以降の変更を再送せず接続だけを変更する。",
+        "AWS DMS の変更複製を継続しながら先に利用者を RDS に切り替え、元 DB の書き込みは移行完了後まで継続させる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "全件コピーを停止時間の外で済ませ、最後の更新の反映を確認してから切り替える。スキーマやシーケンスなど対象外の差分と所要時間は事前に検証する。",
+        "全件転送を10分枠に含める必要があり、短い停止時間の制約に適さない。",
+        "切り替えは早くても、コピー後から停止までのコミットが移行先に届かない。",
+        "片方向の変更複製だけでは二つの書き込み先を同期できない。最終コミットが届く境界を確認できず、競合も起こり得る。"
+      ],
+      "en": {
+        "stem": "A wholesaler is migrating an on-premises PostgreSQL database to RDS for PostgreSQL. The database is large and writes may stop for at most 10 minutes at cutover. The team must capture changes through the final write and verify timing before migration. Network access is ready and the engine versions support change replication. Which plan fits?",
+        "options": [
+          "Use DMS for full load and CDC, then stop source writes, catch up the target, and switch connections.",
+          "Rehearse the process, but stop the source and perform a full export and import only when cutover begins.",
+          "Take a full copy the previous day, stop source writes at cutover, and switch connections without replaying changes since the copy.",
+          "Keep AWS DMS change replication running, switch users to RDS first, and keep the original database writable until migration finishes."
+        ],
+        "rationales": [
+          "Move the full load outside the outage window and verify the last change before switching. Rehearse timing and address differences such as schema objects and sequences as needed.",
+          "This puts the entire large transfer inside the ten-minute window, which is incompatible with the short outage design.",
+          "The switch may be fast, but commits between the copy and the write stop are lost from the target.",
+          "One-way change replication does not synchronize two writable systems. This lacks a verified final-write boundary and can create conflicts."
+        ]
+      },
+      "task": "4.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS ongoing replication",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS DMS best practices",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_BestPractices.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "30-06",
+      "stem": "機器メーカーの二つの AI 案件を設計する。保守マニュアルの質問アプリは改訂した文書を取り込み、モデルを再学習せず回答の参照元を返す。既存の画像分類器は独自の推論コードとライブラリを含むコンテナを変更せず、リアルタイム API で利用する。AWS のホスティング用ヘルスチェックと推論リクエストの仕様を満たすことは確認済みである。どの二つを組み合わせるか。",
+      "options": [
+        "マニュアルを Amazon Bedrock Knowledge Bases に同期し、検索結果を使う回答生成と出典表示を実装する。",
+        "文書改訂のたびに Bedrock の基盤モデルを追加学習し、回答には学習した資料名をモデルに出力させる。",
+        "画像分類コンテナを Bedrock の Custom Model Import に登録し、Bedrock の推論 API でそのコンテナを起動する。",
+        "画像分類器の独自コンテナを変更せず、SageMaker AI のリアルタイムエンドポイントにデプロイする。",
+        "Bedrock Guardrails にマニュアルを登録して知識の参照元とし、画像分類器のエンドポイントも Guardrails でホストする。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "文書の索引を更新して、質問時に関連箇所を参照する。`RetrieveAndGenerate` などで出典を返せ、文書改訂のたびモデルを再学習しなくてよい。",
+        "繰り返しの再学習が条件に反し、モデルが資料名を出しただけでは、その回答の出典箇所を確認できるとは限らない。",
+        "Custom Model Import は対応する形式・構造のモデルを取り込む機能で、任意の推論コンテナを変更せずに起動する機能ではない。",
+        "既存コンテナは SageMaker の推論用インターフェイスを満たすため、独自のコードやライブラリを保ったまま提供できる。",
+        "Guardrails は入出力の安全性を制御する機能で、文書の検索も分類モデルのホスティングも提供しない。"
+      ],
+      "en": {
+        "stem": "An equipment manufacturer has two AI projects. A maintenance-manual assistant must ingest revised documents and provide references with its answers without retraining a model. An existing image classifier must serve real-time requests using its unchanged container with custom inference code and libraries. The container already meets AWS hosting requirements for health checks and inference requests. Which two choices fit?",
+        "options": [
+          "Sync manuals to Amazon Bedrock Knowledge Bases and return answers grounded in retrieved passages with citations.",
+          "Fine-tune a Bedrock foundation model after each manual revision and prompt it to output the name of a training document.",
+          "Register the image classifier container with Bedrock Custom Model Import and start that container through its inference API.",
+          "Deploy the image classifier unchanged as a custom container on a SageMaker AI real-time endpoint.",
+          "Register manuals with Bedrock Guardrails as source material and host the image classifier endpoint in Guardrails."
+        ],
+        "rationales": [
+          "Refresh the document index and retrieve relevant passages at request time. `RetrieveAndGenerate` can return citations without retraining after document updates.",
+          "Repeated retraining violates the requirement, and a generated document name is not necessarily verifiable evidence for the answer.",
+          "Custom Model Import imports supported model architectures and artifacts; it does not run arbitrary inference containers unchanged.",
+          "The container already meets SageMaker's inference contract, so the team can deploy it while preserving custom code and libraries.",
+          "Guardrails control input and output safety; they are neither a document retrieval service nor a classifier host."
+        ]
+      },
+      "task": "1.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 1.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock Knowledge Bases retrieval",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-how-retrieval.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Sync Knowledge Bases data",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Custom Model Import",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker custom inference containers",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/your-algorithms-inference-main.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
