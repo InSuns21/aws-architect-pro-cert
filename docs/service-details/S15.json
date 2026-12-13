@@ -1,0 +1,465 @@
+{
+  "id": "S15",
+  "status": "complete",
+  "overview": "AWS Lambdaは、APIの呼び出しやデータの到着をきっかけに、サーバーを管理せずコードを実行するサービスです。本編は従来のLambdaに当たるEvent Functionsの設計と障害対応を扱います。",
+  "understanding": [
+    "Event Functionsはイベントを受けてハンドラーを実行する。起動時に実行環境を初期化し、実行環境の再利用を前提にせず進捗は外部に保存する。",
+    "同期・直接非同期・イベントソースマッピングで再試行と失敗隔離を担う主体が異なる。AWSは基盤、利用者は業務コード・権限・監視・再処理を担う。"
+  ],
+  "memorization": [
+    "予約済み同時実行（Reserved concurrency）：関数専用の同時実行枠の確保であり、同時に上限。初期化済み環境は用意しない。設定そのものに追加料金は不要。",
+    "プロビジョンド同時実行（Provisioned concurrency）：公開バージョンまたはエイリアス（公開版を指す名前）に、初期化済み環境を有料で用意。超過分は同時実行枠が残っていれば通常実行に回る。",
+    "SQS入力の最大同時実行数：ESMごとの上限。複数キューを同じ関数に接続したら、全キューの上限合計を関数の予約枠以下にする。同期呼び出しなども同じ関数にあるならその余裕を残す。",
+    "ESMの専用読み取り枠（Provisioned mode）：キューを確認する担当（Poller）の最小・最大数を設定する。関数環境の事前初期化ではない。SQSのESMでは最大同時実行数設定と併用できない。",
+    "必要な同時実行数：平均の概算は、1秒あたりの呼び出し回数×平均実行秒数。200回/秒×0.25秒なら平均50。突発負荷・別関数の枠・下流の上限は別途評価。",
+    "現在の実行時間上限：2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのESMは15分）。Web FunctionsのHTTPは最大15分で別枠。",
+    "SQSの可視性タイムアウト：受信したメッセージを他の受信から一時的に隠す期間。AWSは関数タイムアウトの6倍以上を推奨。まとめ待ち時間も設定する場合はその時間を足す。",
+    "SQSの部分失敗応答：ReportBatchItemFailuresを有効にし、失敗した項目IDを返す。例外で終了すると全件失敗。FIFOは失敗時に止め、失敗分と未処理分を返して順序を守る。"
+  ],
+  "comparisons": [
+    "AWS Fargate：常時稼働するコンテナ、1回が長いバッチ、実行環境の自由度が必要。 タスクのCPU・メモリなどの稼働量に課金。イメージ、タスクやサービスの運用が必要。",
+    "AWS Step Functions：複数処理の分岐・進捗・待機・再試行を可視化し、処理を別サービスに委ねる。 料金の単位はStandardとExpressで異なる。業務コードは関数などの実行先が持つ。コードで複数段階を定義し途中状態を保存するLambda Durable Functionsも比較する。",
+    "Amazon EC2：OS・ネットワーク・常駐処理まで制御したい。 起動中の費用、容量計画やパッチ管理を担う。単発イベント処理だけなら管理が増えやすい。"
+  ],
+  "cases": [
+    "注文受付と在庫更新：API Gatewayから受付Lambdaを呼びSQSで仕事を受理。作業Lambdaで重複を防いで在庫更新し、滞留と再試行を監視する。",
+    "画像処理：S3イベントからLambdaを直接非同期で起動し、別バケットへ出力。限定した権限、重複・再帰の対策、失敗時の出力先を設ける。"
+  ],
+  "pitfalls": [
+    "予約済み同時実行を増やせばコールドスタートがなくなる。 → 実行枠だけを確保する。重要な公開版の応答遅延対策は初期化済み環境を購入する方式などと比較。",
+    "SQS連携でLambdaの非同期DLQを設定すれば十分。 → SQSからはESMが関数を同期呼び出しする。入力キューの再配信・DLQと、成功済み項目を繰り返さない応答を設計。",
+    "同じ外部処理は一度しか呼ばれない。 → イベントは重複することがある。冪等性（同じ業務入力を再処理しても結果を重ねない性質）を業務キーと外部システムの仕組みで確保。",
+    "関数をVPCのパブリックサブネットに付ければ、インターネットに出られる。 → VPC（AWS上の専用ネットワーク）に接続した関数にはパブリックIPv4が付かない。インターネット向けにはNAT（内部の通信を外へ出す仕組み）等、対応AWSサービスにはVPCエンドポイント（公開インターネットを通らない接続口）を検討。",
+    "同時実行枠を増やせばすべて解決する。 → 下流DBの接続数や取引先の受付上限を超えないようにする。要求数、実行時間、処理枠不足、滞留を分けて監視。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "関数が動く仕組みと責任分担",
+      "body": "Lambda Event Functionsは、Web APIへのリクエストやファイル作成をきっかけにコードを実行します。サーバーの用意はAWSに任せますが、コードの正しさと障害時の処理は利用者の責任です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "処理を追うための基本用語",
+          "rows": [
+            [
+              "用語",
+              "役割"
+            ],
+            [
+              "イベントとハンドラー（Handler）",
+              "イベントは入力データ。ハンドラーはその入力を受け取る関数の入口。画像作成なら入力はバケット名とオブジェクトの情報。"
+            ],
+            [
+              "実行環境（Execution environment）",
+              "コードを隔離して動かす場所。新しく作ると初期化を要する（コールドスタート）。次の呼び出しで再利用されることもある。"
+            ],
+            [
+              "呼び出し許可と実行ロール",
+              "誰が関数を呼べるかと、関数が何にアクセスできるかは別。S3からの直接呼び出しは関数側のリソースベースポリシー、関数のS3読取は実行ロールで許可する。"
+            ],
+            [
+              "ステートレス（Stateless）",
+              "前回と同じ実行環境を前提にしない。進捗・処理済みIDはDynamoDBなどに保存し、一時ファイルやメモリは再利用できる場合だけ使う。"
+            ],
+            [
+              "API・HTTP・キュー",
+              "APIはシステム間の呼び出し口、HTTPはWeb通信の方式、キューは仕事を一時保管する待ち行列。Amazon SQSは管理型のキューを提供する。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "運用上の分担",
+          "rows": [
+            [
+              "担当",
+              "管理すること"
+            ],
+            [
+              "AWS",
+              "実行基盤の用意と隔離、イベントに応じた実行環境の増減。"
+            ],
+            [
+              "利用者",
+              "コード・依存ライブラリ・対応ランタイムの選択と更新、最小権限、料金、監視、再処理の設計。VPC接続時は到達経路も管理。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Lambdaの種類",
+          "text": "このページの中心は従来のLambdaに当たるEvent Functionsです。Web FunctionsはHTTPアプリ向けの別タイプ、MicroVMsはより長く動くセッション向け。Managed InstancesはEvent Functionsの容量方式であり、別の呼び出し方式ではありません。"
+        }
+      ]
+    },
+    {
+      "key": "invocation",
+      "title": "呼び出し方式ごとの再試行",
+      "body": "同じLambda関数でも、どこで処理を待つかによって失敗を取り扱う担当が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "呼び出し元と失敗時の扱い",
+          "rows": [
+            [
+              "方式・例",
+              "実際の動き",
+              "再試行・隔離"
+            ],
+            [
+              "同期：API Gateway",
+              "呼び出し元が関数の応答を待つ。利用者向けAPIで結果を返せる。",
+              "Lambda自体は関数エラーを自動再実行しない。呼び出し元で再試行条件を決め、重複更新を防ぐ。"
+            ],
+            [
+              "直接の非同期：S3イベント通知",
+              "Lambdaが内部キューに受理してすぐ応答し、後で実行する。受理は業務完了を意味しない。",
+              "関数エラーは既定で追加2回。処理枠不足やサービス側エラーは既定で最大6時間再試行。失敗時の出力先や隔離キューを設定。"
+            ],
+            [
+              "読み取り型：SQS",
+              "イベントソースマッピング（Event Source Mapping, ESM）がキューを読み取り、複数件をまとめて関数を同期呼び出し。",
+              "未処理のメッセージは再び読める状態に戻る。繰り返し失敗したものは入力キューのDLQに隔離する。"
+            ],
+            [
+              "読み取り型：Kinesis / DynamoDB Streams",
+              "記録が並ぶストリームをESMが読み取る。シャードは順番を管理するストリームの分割単位。",
+              "失敗した分割の処理が詰まる。再試行回数・記録の経過時間・分割再試行・失敗時の出力先を要件に合わせる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "DLQ（Dead Letter Queue）",
+          "text": "再試行しても処理できないデータの隔離先。SQSの入力キューに設定するDLQと、直接非同期呼び出しでLambdaに設定するDLQは別です。直接非同期のDestination（結果の送信先）には元のイベントだけでなく呼び出し結果も含められます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚えるべき設定と数値",
+      "body": "同時実行枠、起動済みの実行環境、キューを読む能力は別物です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "4種類の設定",
+          "rows": [
+            [
+              "設定",
+              "作用と判断"
+            ],
+            [
+              "予約済み同時実行（Reserved concurrency）",
+              "関数専用の同時実行枠の確保であり、同時に上限。初期化済み環境は用意しない。設定そのものに追加料金は不要。"
+            ],
+            [
+              "プロビジョンド同時実行（Provisioned concurrency）",
+              "公開バージョンまたはエイリアス（公開版を指す名前）に、初期化済み環境を有料で用意。超過分は同時実行枠が残っていれば通常実行に回る。"
+            ],
+            [
+              "SQS入力の最大同時実行数",
+              "ESMごとの上限。複数キューを同じ関数に接続したら、全キューの上限合計を関数の予約枠以下にする。同期呼び出しなども同じ関数にあるならその余裕を残す。"
+            ],
+            [
+              "ESMの専用読み取り枠（Provisioned mode）",
+              "キューを確認する担当（Poller）の最小・最大数を設定する。関数環境の事前初期化ではない。SQSのESMでは最大同時実行数設定と併用できない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "設計問題で使う目安",
+          "rows": [
+            [
+              "項目",
+              "覚える点"
+            ],
+            [
+              "必要な同時実行数",
+              "平均の概算は、1秒あたりの呼び出し回数×平均実行秒数。200回/秒×0.25秒なら平均50。突発負荷・別関数の枠・下流の上限は別途評価。"
+            ],
+            [
+              "現在の実行時間上限",
+              "2026年11月からオンデマンドのEvent Functionsは1呼び出し最大30分。Managed Instancesの非同期・ESMは最大90分（Amazon MQ・DocumentDBのESMは15分）。Web FunctionsのHTTPは最大15分で別枠。"
+            ],
+            [
+              "SQSの可視性タイムアウト",
+              "受信したメッセージを他の受信から一時的に隠す期間。AWSは関数タイムアウトの6倍以上を推奨。まとめ待ち時間も設定する場合はその時間を足す。"
+            ],
+            [
+              "SQSの部分失敗応答",
+              "ReportBatchItemFailuresを有効にし、失敗した項目IDを返す。例外で終了すると全件失敗。FIFOは失敗時に止め、失敗分と未処理分を返して順序を守る。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "呼び出す側には別の締切がある",
+          "text": "関数を30分実行できても、例えばAPI Gateway HTTP APIは統合先を最大30秒しか待ちません。時間のかかる仕事は受付と結果取得を分けます。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ほかの実行方式との選び分け",
+      "body": "イベントでコードを一度動かしたいのか、処理の進捗を管理したいのか、長く動く実行基盤が必要かを先に切り分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件・制約・費用と運用",
+          "rows": [
+            [
+              "候補",
+              "採用する条件",
+              "費用・運用上の注意"
+            ],
+            [
+              "Lambda Event Functions",
+              "仕事がイベント単位で分離でき、起伏のある負荷を短時間で処理。",
+              "オンデマンドの主な費用はリクエストと実行時間・メモリ。DB接続数や重複、起動遅延は設計が必要。"
+            ],
+            [
+              "AWS Fargate",
+              "常時稼働するコンテナ、1回が長いバッチ、実行環境の自由度が必要。",
+              "タスクのCPU・メモリなどの稼働量に課金。イメージ、タスクやサービスの運用が必要。"
+            ],
+            [
+              "AWS Step Functions",
+              "複数処理の分岐・進捗・待機・再試行を可視化し、処理を別サービスに委ねる。",
+              "料金の単位はStandardとExpressで異なる。業務コードは関数などの実行先が持つ。コードで複数段階を定義し途中状態を保存するLambda Durable Functionsも比較する。"
+            ],
+            [
+              "Amazon EC2",
+              "OS・ネットワーク・常駐処理まで制御したい。",
+              "起動中の費用、容量計画やパッチ管理を担う。単発イベント処理だけなら管理が増えやすい。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：注文受付と在庫更新",
+      "body": "受付応答を長時間の在庫処理から切り離します。失敗を隔離したあとでも、同じ注文を安全に再処理できるようにします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "受付から在庫更新まで",
+          "ordered": true,
+          "items": [
+            "API Gatewayと受付用Lambdaは入力を検証し、SQSへの投入が成功してから受付済みを返す。処理結果は別の取得用APIで返す。",
+            "同じAWSリージョン（地理的なサービス提供範囲）のSQSを作業用Lambdaに接続。受付関数には送信権限だけ、作業関数には受信・削除・属性取得と必要な在庫更新権限を与える。",
+            "注文IDをキーに、DynamoDBの条件付き更新などで重複反映を防ぐ。外部決済を呼ぶ場合は相手にも同じ重複防止キーを渡し、応答消失時は結果を照合する。",
+            "入力側最大同時実行数で下流負荷を抑え、最古メッセージの経過時間と隔離キューを監視。再投入は失敗原因を直してから行う。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-images",
+      "title": "設計例2：画像の加工と保存",
+      "body": "S3の通知で加工を開始します。注文キューを自分で用意する例とは違い、Lambda側の非同期呼び出しで再試行を管理します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "入力・加工・出力を分ける手順",
+          "ordered": true,
+          "items": [
+            "入力バケットのイベント通知でLambdaに非同期で渡す。出力を別バケットに書き、同じ通知が繰り返し関数を呼ばないようにする。",
+            "関数側の呼び出し許可を入力バケット・アカウントに絞る。実行ロールは入力の読取と出力の書込みに絞り、暗号化キーが必要なら適切な権限を加える。",
+            "入力バケットのバージョニングを使う場合は、オブジェクトのバージョンIDなどで加工の重複を見分ける。CloudWatchで関数エラー、処理待ち時間、失敗時の出力先への配送失敗を監視する。",
+            "加工が1回の上限を超えるならFargate、複数工程の進捗や待機を扱うならStep Functionsなどを比較する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "設計問題で見抜く誤り",
+      "body": "「実行できる」と「期限内に、重複なく、結果まで届けられる」は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤答の見分け方",
+          "rows": [
+            [
+              "よくある誤答",
+              "正しい判断"
+            ],
+            [
+              "予約済み同時実行を増やせばコールドスタートがなくなる。",
+              "実行枠だけを確保する。重要な公開版の応答遅延対策は初期化済み環境を購入する方式などと比較。"
+            ],
+            [
+              "SQS連携でLambdaの非同期DLQを設定すれば十分。",
+              "SQSからはESMが関数を同期呼び出しする。入力キューの再配信・DLQと、成功済み項目を繰り返さない応答を設計。"
+            ],
+            [
+              "同じ外部処理は一度しか呼ばれない。",
+              "イベントは重複することがある。冪等性（同じ業務入力を再処理しても結果を重ねない性質）を業務キーと外部システムの仕組みで確保。"
+            ],
+            [
+              "関数をVPCのパブリックサブネットに付ければ、インターネットに出られる。",
+              "VPC（AWS上の専用ネットワーク）に接続した関数にはパブリックIPv4が付かない。インターネット向けにはNAT（内部の通信を外へ出す仕組み）等、対応AWSサービスにはVPCエンドポイント（公開インターネットを通らない接続口）を検討。"
+            ],
+            [
+              "同時実行枠を増やせばすべて解決する。",
+              "下流DBの接続数や取引先の受付上限を超えないようにする。要求数、実行時間、処理枠不足、滞留を分けて監視。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S15/order-worker.svg",
+      "alt": "同じリージョンでAPI Gatewayから受付Lambdaを同期で呼び、受付関数がSQSに注文を投入する。作業Lambdaの読み取り設定がキューを確認して関数へ渡し、在庫をDynamoDBに反映する。繰り返し失敗するメッセージはSQSの隔離キューへ移る。",
+      "caption": "受付の成功と業務の完了を分ける例。矢印は注文データの流れで、SQSからLambdaへの直接呼び出しではありません。",
+      "section": 5
+    }
+  ],
+  "sources": [
+    {
+      "title": "AWS SAP-C03の試験対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaの種類と適用分野",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "実行環境と初期化",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "呼び出し方式",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSサービスからの呼び出し方法と統合先の制約",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "非同期呼び出しの再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "非同期呼び出しの出力先とDLQ",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "イベントソースマッピング",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSの入力設定・権限・可視性タイムアウト",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSの拡張と最大同時実行数",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "SQSの部分失敗と再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Kinesisでの失敗処理",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-errors.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "予約済み同時実行の設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "プロビジョンド同時実行の設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "関数タイムアウトの現行値",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "オンデマンドEvent Functionsの最大30分への変更",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Web Functionsの発表とEvent Functionsの名称",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/aws-lambda-web-functions/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3イベント通知とループ警告",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3からLambdaを呼ぶ権限",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-s3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaの実行ロール",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPC接続とインターネットへの到達経路",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DynamoDBの条件付き更新",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaの料金",
+      "url": "https://aws.amazon.com/lambda/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Fargateの料金",
+      "url": "https://aws.amazon.com/fargate/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Step Functionsの料金",
+      "url": "https://aws.amazon.com/step-functions/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "サーバーレスサービスの選び方",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-serverless-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Lambdaの監視指標",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
