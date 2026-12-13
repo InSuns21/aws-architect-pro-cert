@@ -1,0 +1,348 @@
+{
+  "id": "33",
+  "status": "sample",
+  "questions": [
+    {
+      "id": "33-01",
+      "stem": "監査担当者は信頼済みの社内 ID プロバイダーでサインインし、入口の IAM ロールから別アカウントの監査ロールを引き受ける。CloudTrail で操作を元の従業員にひも付けたい。従業員 ID は信頼済みの属性から設定し、次のロールでも利用者が別の値に変更できないようにする。どれが適切か。",
+      "options": [
+        "各ロールのセッション名を従業員が入力し、次のロールも同じ表示名を使うよう作業手順で定める。",
+        "すべての社員で同じ `ExternalId` を設定し、それをロールの信頼ポリシーと監査ログの識別子に使う。",
+        "フェデレーションで社員 ID を `SourceIdentity` にし、ロール経路で `sts:SetSourceIdentity` を許可する。",
+        "最後の監査ロール ARN を CloudTrail で集計し、同じロールを使う全員の従業員 ID の代わりにする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "手順だけでは後続ロールで別の値を入れられる。元の認証属性を変更不可の形で引き継ぐ設定ではない。",
+        "`ExternalId` は外部の代理サービスなどとの信頼条件に使い、個々の操作者を後続の全 AWS API 操作で識別する属性ではない。",
+        "設定後の値はセッション中に変更できず、ロールを引き継いでも維持される。入口で正しい属性を必須にし、経路の信頼ポリシーと必要な権限を設定する。",
+        "共有ロールの ARN だけでは同じロールを引き受けた利用者を区別できない。"
+      ],
+      "en": {
+        "stem": "Auditors sign in through a trusted corporate identity provider, then assume a cross-account audit role from an entry IAM role. CloudTrail events must be attributable to the original employee. Set employee ID from a trusted attribute and prevent users from changing it when chaining roles. Which design fits?",
+        "options": [
+          "Have employees enter the role session name at each step and document that the same name should be reused.",
+          "Use one shared `ExternalId` for all employees in role trust policies and as the identifying value in audit logs.",
+          "Set the federated employee ID as `SourceIdentity` and allow `sts:SetSourceIdentity` along the role path.",
+          "Aggregate records by the final audit role ARN in CloudTrail and use that ARN as the employee identifier."
+        ],
+        "rationales": [
+          "A procedure does not stop someone from entering a different value in the next role. It does not carry an immutable authenticated attribute.",
+          "`ExternalId` conditions trust for scenarios such as third-party delegation. It is not a per-employee identifier for all subsequent API calls.",
+          "The value cannot be changed within the session and persists across role chaining. Require the trusted attribute at entry and configure the needed trust and caller permissions along the path.",
+          "The shared role ARN does not distinguish different employees using it."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Monitor assumed-role actions with source identity",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM and STS condition context keys",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-02",
+      "stem": "部品会社はオンプレミスの単一 Microsoft Active Directory ドメインで社員の認証を続ける。AWS の複数アカウントへのアクセスはグループ単位で管理したい。拠点から AWS へのプライベート接続はあり、追加ドメインや別の SAML プロバイダーは運用しない。どの設計が適切か。",
+      "options": [
+        "各 AWS アカウントに IAM ユーザーを作り、社員が Active Directory と同じグループ名・パスワードを設定する。",
+        "AD Connector を IAM Identity Center に接続し、AD グループへ許可セットを割り当てる。",
+        "AWS Managed Microsoft AD で新ドメインを作成し、社員を複製して IAM Identity Center の同期元を切り替える。",
+        "各アカウントで SAML プロバイダーを作成し、Active Directory がそのまま AWS に SAML を発行する設定にする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "別の資格情報を各アカウントに維持することになり、既存ディレクトリの認証やグループ管理を直接使わない。",
+        "AD Connector が既存 AD への要求を中継する。Identity Center は対象アカウントへのアクセス権をグループ単位で割り当てられる。 コネクターは組織の管理アカウント、または該当する委任管理アカウントに置く。",
+        "ディレクトリ統合には使えるが、この例は追加ドメインを運用しない条件がある。既存 AD へ中継すれば足りる。",
+        "通常の Active Directory がそのまま SAML の発行元になるわけではない。別のフェデレーション機能とアカウントごとの管理が必要になる。"
+      ],
+      "en": {
+        "stem": "A manufacturer will continue authenticating employees in its existing single on-premises Microsoft Active Directory domain. It wants group-based access to multiple AWS accounts. Private connectivity is already in place, and it does not want to operate an additional domain or SAML provider. Which design fits?",
+        "options": [
+          "Create IAM users in each AWS account and have employees use their Active Directory group names and passwords.",
+          "Use an AWS Directory Service AD Connector as the IAM Identity Center identity source and assign permission sets to AD groups.",
+          "Create a new AWS Managed Microsoft AD domain, duplicate employees, and make it the identity source for IAM Identity Center.",
+          "Create a SAML provider in each AWS account and configure Active Directory itself to issue AWS SAML assertions."
+        ],
+        "rationales": [
+          "This maintains separate credentials across accounts instead of using authentication and groups directly from Active Directory.",
+          "AD Connector redirects requests to existing AD. Identity Center assigns access to AWS accounts by group. Place the connector in the management or applicable delegated administrator account.",
+          "A managed directory can support integration, but this design adds a domain when proxying to existing AD is sufficient.",
+          "Active Directory itself does not become a SAML issuer by this configuration. An additional federation service and per-account setup would be needed."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Use Active Directory as an IAM Identity Center identity source",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/gs-ad.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AD Connector",
+          "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_ad_connector.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-03",
+      "stem": "契約書アプリでは Amazon Cognito ユーザープールが顧客を認証する。顧客企業ごとに契約書が分かれ、ログインしただけでは別企業の契約書を読めないようにする。契約ごとの権限は中央で管理し、バックエンドの各更新や照会で認可を判定したい。どの二つを組み合わせるか。",
+      "options": [
+        "Cognito ユーザープールを Verified Permissions の ID ソースに設定し、対象アプリクライアントのトークンに絞る。",
+        "Cognito でユーザーを認証し、トークンが有効期限内ならすべての契約書に対する照会・更新を許可する。",
+        "認可条件は画面のボタンの表示にだけ適用し、バックエンドは契約書 ID が要求に含まれていれば処理する。",
+        "Cognito ID プールから全利用者に共通の IAM ロールを発行し、契約アプリの全 API に同じ許可を与える。",
+        "各操作のトークン・契約書を Verified Permissions に渡し、Cedar で許された場合だけ実行する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "ユーザープールによる認証結果を認可サービスへ渡し、意図しないアプリ向けのトークンを受け入れないようにする。",
+        "認証できたことは、各契約書へのアクセスが許可されたことを意味しない。企業をまたいだアクセスを防げない。",
+        "画面は操作を案内するだけで、サーバーが認可しなければ API の直接呼び出しを防げない。",
+        "一時的な AWS 資格情報を渡せても、この案の共通ロールは契約書ごとの利用者の権限を区別しない。",
+        "`IsAuthorizedWithToken` を使い、信頼できる契約書 ID や企業属性で判定する。失敗や拒否は許可と扱わない。"
+      ],
+      "en": {
+        "stem": "A contract application authenticates customers with an Amazon Cognito user pool. Contracts belong to separate customer companies, so being signed in must not grant access to another company's contracts. The team wants centrally managed contract permissions and an authorization decision on each backend read or update. Which two actions should be combined?",
+        "options": [
+          "Configure the Cognito user pool as a Verified Permissions identity source and validate tokens for the intended app client.",
+          "Authenticate users in Cognito and allow reads and updates on every contract when the token is not expired.",
+          "Use authorization rules only to hide buttons and allow backend requests whenever a contract ID is present.",
+          "Issue one shared IAM role to all users through a Cognito identity pool and grant it the same access to all contract APIs.",
+          "Send the token, action, and contract to Verified Permissions and execute only upon Cedar authorization."
+        ],
+        "rationales": [
+          "Use the user pool's authenticated identity for authorization and avoid accepting tokens issued for an unintended app client.",
+          "Successful authentication does not imply access to every contract. This fails to enforce tenant separation.",
+          "Hiding controls is only a user-interface aid. It does not prevent direct API calls without backend authorization.",
+          "Temporary AWS credentials are possible, but a common role with shared permissions does not distinguish users' access to individual contracts.",
+          "Use `IsAuthorizedWithToken` with trusted contract identity and tenant attributes. Treat errors and denials as non-permissions."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito identity sources",
+          "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/identity-sources-cognito.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cognito client and audience validation",
+          "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/cognito-validation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IsAuthorizedWithToken",
+          "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/apireference/API_IsAuthorizedWithToken.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-04",
+      "stem": "法務の社内 Web アプリは VPC 内の非公開 ALB の後ろにある。在宅の担当者には VPN なしでこのアプリだけを使わせ、社員 ID と会社管理端末の条件を両方確認したい。接続先の VPC 全体は開放せず、ALB も公開しない。どの構成か。",
+      "options": [
+        "ALB をインターネット向けに置き換え、認証のない Web アプリへの到達を接続元 IP の一覧で制限する。",
+        "AWS Client VPN で各担当者の端末へ VPC の経路を配り、アプリのアクセス権は VPN 接続だけで判定する。",
+        "非公開 ALB に Verified Access エンドポイントを接続し、社員 ID と端末条件の両方を確認する。",
+        "AWS PrivateLink の利用許可を担当部署の AWS アカウントへ付け、利用者や端末についてはエンドポイントの接続だけを信頼する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "IP だけでは社員の ID と端末状態を判定しない。ALB を公開しない条件にも反する。",
+        "VPN を使わない条件を満たさず、アプリへの要求ごとに社員と端末の条件を評価する構成ではない。",
+        "アプリ単位の入口で利用者と端末条件を評価する。ALB は Verified Access 側の経路だけを受け付けるよう設定し、迂回を避ける。",
+        "PrivateLink はサービスへの閉域経路を作るが、それだけで社員 ID や管理端末の状態を評価しない。"
+      ],
+      "en": {
+        "stem": "An internal legal web app sits behind a private ALB in a VPC. Remote staff need access to this app without a VPN, subject to both employee identity and a managed-device condition. The company will not expose the whole VPC or turn the ALB public. Which design meets the requirements?",
+        "options": [
+          "Replace the ALB with an internet-facing one and restrict unauthenticated application access to listed client IPs.",
+          "Use AWS Client VPN to distribute VPC routes and rely on VPN attachment alone as the application access decision.",
+          "Create an AWS Verified Access endpoint for the private ALB and require both employee identity and device trust in policy.",
+          "Share an AWS PrivateLink service with the department's AWS account and trust endpoint connectivity as verification of users and devices."
+        ],
+        "rationales": [
+          "An IP allowlist does not verify user identity or device posture and would make the ALB public.",
+          "This violates the no-VPN requirement and does not evaluate employee and device conditions for each application request.",
+          "The application-specific entry evaluates identity and device conditions. Restrict the ALB to the Verified Access path to avoid bypassing the control.",
+          "PrivateLink provides private service connectivity, but connectivity alone does not evaluate employee identity or device posture."
+        ]
+      },
+      "task": "2.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Verified Access?",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Verified Access trust providers",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/trust-providers.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create a Verified Access load balancer endpoint",
+          "url": "https://docs.aws.amazon.com/verified-access/latest/ug/create-load-balancer-endpoint.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-05",
+      "stem": "金融アプリは `Encrypt`・`Decrypt` など AWS KMS API を組み込んでいる。新規の対称暗号キーは組織専用の AWS CloudHSM クラスター内で生成・保管する必要があり、アプリの API と既存の権限管理は維持したい。対応する構成はどれか。",
+      "options": [
+        "通常の KMS カスタマーマネージドキーを作り、HSM の専有性はキーのキーポリシーで指定する。",
+        "専用の CloudHSM を KMS のカスタムキーストアに接続し、そこで対称暗号用の KMS キーを作成する。",
+        "CloudHSM に PKCS #11 で直接接続し、既存の KMS API は同じエンドポイントで互換呼び出しを行う。",
+        "AWS Private CA で専用のプライベート認証局を作り、発行した証明書を KMS の対称暗号キーとして利用する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "キーポリシーは権限を制御する。通常の KMS キーを組織専用の CloudHSM クラスターに配置する設定ではない。",
+        "アプリは KMS API とキーポリシーを使い続け、鍵材は組織のクラスターで生成・保持される。クラスターの可用性や接続状態も設計に入れる。",
+        "CloudHSM のクライアント API は KMS API と互換ではない。直接利用に変えるならアプリ側の連携変更が必要。",
+        "Private CA は証明書を発行するサービス。証明書は KMS の対称暗号キーではなく、既存の `Encrypt`・`Decrypt` を置き換えない。"
+      ],
+      "en": {
+        "stem": "A finance application already uses AWS KMS APIs such as `Encrypt` and `Decrypt`. New symmetric key material must be generated and held in a dedicated AWS CloudHSM cluster, while the existing application API and permissions model are retained. Which design fits?",
+        "options": [
+          "Create a standard customer managed KMS key and configure dedicated HSM tenancy in its key policy.",
+          "Connect the dedicated CloudHSM cluster as a KMS custom key store and create a symmetric encryption key in it.",
+          "Connect to CloudHSM directly with PKCS #11 and continue sending the existing KMS API calls to the same endpoint.",
+          "Create a dedicated AWS Private CA and use its issued certificates as symmetric encryption keys for KMS."
+        ],
+        "rationales": [
+          "A key policy controls authorization. It does not move standard KMS key material into a dedicated CloudHSM cluster.",
+          "The application keeps KMS APIs and key policies while key material is generated and held in the company's cluster. Design for cluster availability and connectivity.",
+          "The CloudHSM client API is not a KMS API endpoint. Direct access would require changes to the application's integration.",
+          "Private CA issues certificates. A certificate is not a KMS symmetric encryption key and cannot replace the existing KMS operations."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS CloudHSM key stores",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create a key in a CloudHSM key store",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-cmk-keystore.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "What is AWS Private CA?",
+          "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "33-06",
+      "stem": "企業はメンバーアカウントで開発者にアプリ用 IAM ロールを作成させる。ロールにポリシーを追加しても運用側が認めた上限を超えてはならない。一方、承認済みのデータ出力ジョブは専用仲介サービスを通り、一回のセッションに出力先の範囲だけを許可する。該当する S3 権限は ID ベースのポリシーで付与する。どの二つか。",
+      "options": [
+        "開発者が作るロールに承認済みのアクセス許可境界を必須とし、開発者が境界を外したり書き換えたりできないようにする。",
+        "共有 S3 バケットに RCP を適用し、承認したアカウントのアクセスだけを許可して、開発者の IAM ロール作成は自由にする。",
+        "メンバーアカウント全体に出力操作を許可する SCP を追加し、IAM ロールの許可と実行ごとの範囲は自動で付与させる。",
+        "仲介サービスだけが出力ロールを引き受けられるよう信頼を制限し、`AssumeRole` に実行ごとのセッションポリシーを渡す。",
+        "すべての出力ジョブに同じアクセス許可境界を設定して、実行するたびに IAM 管理ポリシーの既定版を出力先に合わせて更新する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "アクセス許可境界はロールに付けた ID ポリシーの許可の上限を定める。作成・変更・削除に対する委任の条件も設定し、境界自体を保護する。",
+        "RCP は対応リソースへのアクセスに組織側の制約を設ける。今回必要な各 IAM ロールの ID ポリシー上限や個別セッション範囲の代わりではない。",
+        "SCP は権限の上限を設定するだけで、許可を付与しない。アカウント単位の許容範囲が実行ごとの出力先になるわけでもない。",
+        "セッションポリシーはロールの許可を拡張せず、両方で許される処理まで絞る。仲介経路に限定し、制約なしで直接引き受ける経路を残さない。",
+        "共有ポリシーの更新は個々のセッションに閉じない。並行する別ジョブへ影響し得るので、一時セッションごとの制約には向かない。"
+      ],
+      "en": {
+        "stem": "Developers in a member account must create application IAM roles without exceeding an operations-defined maximum, even if they add policies later. Approved data export jobs must assume a role through a trusted broker and get access only to the destination scope for that session. The relevant S3 permissions are identity-based. Which two actions should be combined?",
+        "options": [
+          "Require an approved permissions boundary on developer-created roles and prevent developers from removing or changing it.",
+          "Use an RCP on the shared S3 resources so only approved accounts can access them, and leave developer role creation unrestricted.",
+          "Add an SCP allowing export actions for the whole member account and rely on it to grant IAM role and per-run permissions automatically.",
+          "Trust only the broker to assume the export role and pass a per-run session policy to `AssumeRole`.",
+          "Set one common boundary for all jobs and update the shared IAM policy's default version for each run's destination."
+        ],
+        "rationales": [
+          "A boundary caps what identity policies can grant the role. Constrain delegated creation and changes, and protect the boundary itself.",
+          "An RCP places organizational constraints on access to supported resources. It does not replace a per-role identity permission limit or a per-session scope.",
+          "An SCP limits permissions; it does not grant them. An account-wide ceiling cannot represent the destination for each run.",
+          "The session policy intersects role permissions rather than expanding them. Broker-only trust prevents direct assumption without the intended scoping.",
+          "A shared policy change is not isolated to one session and can affect concurrent jobs. It is unsuitable for temporary per-run scoping."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM permissions boundaries",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM policy types and session policies",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Resource control policies",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
