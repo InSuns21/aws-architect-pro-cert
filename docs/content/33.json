@@ -1,0 +1,671 @@
+{
+  "id": "33",
+  "status": "complete",
+  "summary": "IAM、アプリ認証、認可、暗号を一つの設定で代用しないよう、本人確認・権限の発行・資源側の許可・暗号鍵と証明書を分けて学びます。注文と社内運用を例に、短期認証情報と組織の上限を設計します。",
+  "sections": [
+    {
+      "title": "1. IAMとSTS：ロールを引き受ける許可と、引受後の許可",
+      "body": "認証は誰かを確かめること、認可は何をできるかを決めることです。IAMはAWS操作の権限を管理し、AWS STSは有効期限のある認証情報を発行します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰が、どこで、何を決めるか",
+          "rows": [
+            [
+              "用語",
+              "役割"
+            ],
+            [
+              "プリンシパル（Principal、操作主体）",
+              "APIを呼ぶユーザーやロールのセッションなど。"
+            ],
+            [
+              "IAMロールと信頼ポリシー（Trust policy）",
+              "ロールは引き受けて使う権限の入れ物。信頼ポリシーは誰が、どの条件で引き受けられるかを決める。"
+            ],
+            [
+              "IDベース／リソースベースのポリシー",
+              "操作主体側に付ける許可と、S3バケットなどの資源側に付ける許可。対象と効果を分けて読む。"
+            ],
+            [
+              "STS（Security Token Service）とセッション",
+              "AssumeRoleなどで、特定の権限を持つ一時認証情報を発行する。発行された一連の作業権限をセッションとして扱う。"
+            ],
+            [
+              "外部ID（External ID）",
+              "代行業者が顧客を取り違えないため、顧客ごとに異なる値を引受条件にする。秘密鍵や権限付与の代わりではない。"
+            ],
+            [
+              "ABAC（Attribute-Based Access Control）",
+              "利用者の属性とリソースの属性を照合して許可。例：部署タグが一致する資源だけ操作。タグを付けたり変更したりできる主体も制限する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：別アカウントの運用バッチに請求一覧の読取だけ許す",
+          "ordered": true,
+          "items": [
+            "呼出元のIAM権限と、宛先ロールの信頼ポリシーを確認する。別アカウントのロール引受では、呼出元と引受先の両方の許可をそろえる。",
+            "引受後のロールは必要な読取操作と対象だけを許可する。対象バケットや暗号鍵に関連するポリシー、組織の制約も確認する。",
+            "外部事業者が複数顧客を代理するなら、引受元を特定し、顧客専用の外部IDを信頼条件として比較する。固定の長期アクセスキーは配らない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "明示的拒否と、許可がない状態は違う",
+          "text": "該当する明示的拒否（Deny）は許可より優先します。許可がない既定の拒否は、同一アカウントのリソースがどの主体へ直接許可したかなどで評価が変わります。第6節で上限の例外も確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "クロスアカウントロール＋STS",
+          "短期・限定のAWS操作",
+          "引受と操作の許可は別",
+          "信頼と監査ログ、期限を管理",
+          "利用者の一元サインインが主目的"
+        ],
+        [
+          "属性で絞るABAC",
+          "環境・部署が多く共通の許可規則を使う",
+          "タグを編集できる主体の分離",
+          "タグの付与・確認を自動化",
+          "固定の少数資源で属性管理が不要"
+        ]
+      ]
+    },
+    {
+      "title": "2. 人と社外ワークロードのフェデレーション",
+      "body": "フェデレーションは、既存の認証基盤で本人を確認し、別のサービスがその結果を信頼する方式です。人のログインと、外部サーバーの稼働時の身元を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "認証・認可・同期で使う規格",
+          "rows": [
+            [
+              "仕組み",
+              "何を伝えるか"
+            ],
+            [
+              "SAML 2.0",
+              "外部認証基盤からAWSへ、署名付きの認証結果などを渡す企業向け連携方式。IAM Identity Centerと外部IdPの連携で使う。"
+            ],
+            [
+              "OIDC（OpenID Connect）",
+              "OAuth 2.0に認証を追加した方式。IDトークンで誰が認証されたかを伝え、AWSのWeb ID連携などでも使う。"
+            ],
+            [
+              "SCIM（System for Cross-domain Identity Management）",
+              "外部IdPからユーザーやグループを同期する。サインイン時の認証プロトコルではない。"
+            ],
+            [
+              "IAM Identity Centerとアクセス許可セット",
+              "従業員の複数AWSアカウントへの入口。許可セットで操作権限を管理し、割り当て先アカウントに実体となるIAMロールを用意する。"
+            ],
+            [
+              "AWS Directory Service",
+              "AWS Managed Microsoft ADでAWS上に管理されたADを用意。AD Connectorは既存ADへ認証要求を中継する。両者とも従業員向けサインイン入口の役割そのものではない。"
+            ],
+            [
+              "IAM Roles Anywhere",
+              "AWS外のサーバー等がX.509証明書で身元を証明し、一時的なAWS認証情報を得る。発行元CAを信頼アンカーに設定し、利用可能なロールと証明書の範囲を絞る。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：社員と社内データ連携バッチを分ける",
+          "ordered": true,
+          "items": [
+            "社員は既存のIdP（Identity Provider、本人を確認する認証基盤）で多要素認証する。SAMLでIdentity Centerへ接続し、SCIMで部署や退職者のグループ反映を管理する。",
+            "開発グループには検証アカウントの許可セット、本番担当には別の最小権限を割り当てる。異動によるアクセスの剥奪が反映されるかを試す。",
+            "社内バッチには人用のアカウントを流用せず、Roles Anywhereと短期認証情報を使う。CA（Certificate Authority、証明書の発行元）・証明書失効とロール変更の手順を別に保つ。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "OIDC・OAuthとSAML／SCIMを置き換えない",
+          "text": "自社で外部IdPを使うIdentity Center連携では、ログインはSAML、利用者の同期はSCIMです。一方、アプリ利用者のOIDCやAPI利用範囲を指定するOAuth 2.0は用途が違います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Identity Center＋外部IdP",
+          "従業員の複数AWSアカウント運用",
+          "IdPと同期の運用が必要",
+          "グループ、許可セットと剥奪を確認",
+          "AWS外の無人処理用の身元が必要"
+        ],
+        [
+          "Roles Anywhere",
+          "社内・他クラウドの無人処理",
+          "信頼する証明書と秘密鍵の管理",
+          "失効、一時権限、監査",
+          "人のAWSログインの一元管理が必要"
+        ]
+      ]
+    },
+    {
+      "title": "3. CognitoとVerified Permissions：ログインと注文の操作許可",
+      "body": "アプリでは『この人がログイン済み』と『この注文を承認してよい』が別です。発行されたトークンと、操作対象ごとの認可判断を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "トークン・AWS認証情報・業務上の判断",
+          "rows": [
+            [
+              "仕組み",
+              "用途と境界"
+            ],
+            [
+              "Amazon Cognitoユーザープール",
+              "アプリ利用者を認証し、署名付きJWT（JSON Web Token）を発行。IDトークンは利用者情報、アクセストークンはAPI向けの利用許可範囲などを伝える。"
+            ],
+            [
+              "Amazon Cognito IDプール",
+              "信頼した認証結果を基に、利用者へ一時的なAWS認証情報を与える。S3などをクライアントから直接操作する必要がある場合の選択肢。"
+            ],
+            [
+              "OAuth 2.0のスコープ",
+              "APIをどの範囲で使えるかを表す。注文番号ごとの所有者や承認条件の判定とは別。"
+            ],
+            [
+              "Amazon Verified Permissions",
+              "Cedarという認可ポリシー言語で、誰が何をどの対象にできるかを判定する。JWTを使う判定も可能。API側は判定結果を実際に強制する。"
+            ],
+            [
+              "Amazon EKS Pod Identity",
+              "KubernetesのServiceAccount（アプリの実行身元）とIAMロールを関連付け、対応するPodへ一時AWS認証情報を渡す。顧客のログインではなくアプリ実行時の身元。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：顧客は自社の注文だけを確認でき、経理だけが承認できる",
+          "ordered": true,
+          "items": [
+            "クライアントはCognitoで認証し、APIにアクセストークンを提示する。API側で発行元・期限・署名・対象クライアントやスコープを検証する。",
+            "API側で信頼した顧客情報と注文のテナントを確認し、承認判断をVerified Permissionsに問い合わせる。ログイン済みという事実だけで他社の注文を許さない。",
+            "EKS上の注文APIからAWSの保存先を呼ぶロールは、顧客自身のロールと別にする。アプリがAWSの背後で処理を行うだけなら、顧客へ一時AWS認証情報を配らない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Cedarによる判断とIAMのAWS API許可は別",
+          "text": "Verified Permissionsが注文承認を許可しても、保存先に書き込むIAM権限は付与されません。逆も同様で、システムのS3権限は顧客の承認資格になりません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Cognito＋Verified Permissions",
+          "操作・対象・テナントの判定を共通化",
+          "APIで判定を強制し属性の出所を検証",
+          "規則のテストと監査を管理",
+          "数個の固定権限で共通化の需要がない"
+        ],
+        [
+          "Cognito IDプール",
+          "利用者が許されたAWS資源に直接接続",
+          "ロール付与と対象の正確な制限が必要",
+          "短期認証情報と失効を管理",
+          "クライアントをAWSへ直接接続させない"
+        ]
+      ]
+    },
+    {
+      "title": "4. Verified Accessとデータ境界：到達・データ操作・外部検査を分ける",
+      "body": "データ境界は、信頼する主体だけが、想定した経路から、許可した資源を使うようにする複数の制約です。一つのVPNや認証製品だけでは境界は完成しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "防ぐ対象の違い",
+          "rows": [
+            [
+              "仕組み",
+              "用途・注意"
+            ],
+            [
+              "AWS Verified Access",
+              "利用者の属性や端末状態など信頼情報を使い、アプリへのアクセスを評価する。広いネットワークを利用者へ開かず、対応する接続方式とアプリ単位で管理する。"
+            ],
+            [
+              "VPCエンドポイントポリシー",
+              "そのエンドポイントを通るAPI操作を絞る。IAMや資源側の許可を付け替えず、他の経路を使った要求もそれだけでは止めない。"
+            ],
+            [
+              "組織・資源側のポリシー",
+              "例：`aws:PrincipalOrgID`で組織の主体、`aws:SourceVpce`で想定するエンドポイントを条件にする。サービスによる代理呼び出しの条件は個別に確認する。"
+            ],
+            [
+              "IAM Access Analyzer",
+              "資源ポリシーなどの分析で、指定した信頼範囲外への許可可能性を発見する。実際の利用の証明や、リアルタイムの遮断ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：社外から管理画面は使えるが、機密バケットを任意経路から読ませない",
+          "ordered": true,
+          "items": [
+            "Verified Accessで管理画面への到達を利用者と端末の条件で制御する。アプリ自身の業務上の権限は残す。",
+            "アプリのS3操作を許可された経路へ寄せ、エンドポイントポリシーとバケット側の条件を組み合わせる。バックアップやAWSサービスが呼ぶ正規経路を確認し、必要最小限の例外だけ実証する。",
+            "Access Analyzerで想定外の共有を見つけ、CloudTrailの対象データイベントも使って実際の操作を確認する。外部からの想定外アクセスを拒否する試験と正規流入の試験を両方行う。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Verified AccessとVerified Permissionsは別製品",
+          "text": "前者はアプリへ入れるか、後者はアプリ内の『どの注文へ何をしてよいか』を判定します。どちらも、S3の資源ポリシーや外部共有検査を代替しません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Verified Access",
+          "利用者・端末でアプリ入口を制御",
+          "対応するアプリ接続方式を確認",
+          "信頼情報と運用例外を確認",
+          "主な課題がクラウド資源の外部共有"
+        ],
+        [
+          "データ境界＋Access Analyzer",
+          "データAPIの経路・信頼範囲と共有を確認",
+          "サービス連携の例外を検証",
+          "予防・検出・実行ログを別管理",
+          "人のアプリ到達だけを制御したい"
+        ]
+      ]
+    },
+    {
+      "title": "5. KMS・CloudHSM・Private CA：保存・通信・専用機器を分ける",
+      "body": "保存時暗号化は保存したデータを守り、TLSは通信と相手の確認を守ります。HSMは暗号鍵と演算を保護するハードウェア、CAは証明書を発行する主体です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "暗号鍵・証明書・運用の選択",
+          "rows": [
+            [
+              "仕組み",
+              "役割と制約"
+            ],
+            [
+              "AWS KMSのカスタマーマネージドキー",
+              "鍵ポリシー、許可、対象サービスを利用者が管理する。対応するAWS生成の対称暗号鍵では自動ローテーションを設定でき、暗号化済みデータは自動で作り直さない。"
+            ],
+            [
+              "エンベロープ暗号化（Envelope encryption）",
+              "データはデータ鍵で暗号化し、その鍵をKMS鍵で保護する。保存時は暗号文と暗号化済みデータ鍵を保持する。"
+            ],
+            [
+              "AWS CloudHSM",
+              "専用のHSMをプロビジョニングして鍵や暗号処理を管理。専用機器や鍵の直接管理が必要な規制要件で検討し、複数AZ・バックアップ・利用者管理の責任も持つ。"
+            ],
+            [
+              "ACM（AWS Certificate Manager）",
+              "対応ロードバランサー等にTLS証明書を配置・更新する運用を簡略化。TLS 1.3の利用は入口と通信先の対応・選択したTLSポリシーを確認する。"
+            ],
+            [
+              "AWS Private CA",
+              "組織内のCAを構築して社内向け証明書を発行。接続する側に信頼するCAを配布し、発行・失効とアクセスの権限を管理する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：顧客資料の保存時暗号化と、社内APIの相互認証",
+          "ordered": true,
+          "items": [
+            "保存先にカスタマーマネージドKMS鍵を使い、鍵ポリシーで管理者とデータ使用者の権限を分ける。ローテーション設定を確認し、古いデータを引き続き復号できるか試す。",
+            "内部APIはPrivate CAから証明書を発行し、クライアントが信頼するCAを設定する。相互TLS（mTLS、双方が証明書を提示する方式）が必要なら、通信先とクライアント双方の設定を確認する。",
+            "鍵を専用機器に保持して運用することが規制上も明記されているならCloudHSMを候補にする。KMSの設定名だけで専用機器の要件を満たしたと判断しない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "鍵素材の入替えと、既存暗号文の再暗号化は別",
+          "text": "AWS生成の対称鍵の自動ローテーションでは同じKMSキーのまま素材を更新し、古い素材は既存データの復号に使えます。非対称鍵や外部素材などは対応が異なるので、要求する鍵種別の方法を確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "KMS管理型",
+          "AWSサービス統合と管理された暗号鍵",
+          "鍵ポリシーと鍵種別を選ぶ",
+          "ローテーションと復号試験",
+          "専用機器と直接操作を要求"
+        ],
+        [
+          "CloudHSM",
+          "専用HSMと暗号処理の制御",
+          "機器・鍵・利用者を管理",
+          "複数AZとバックアップ、費用",
+          "マネージドのKMSだけで要件充足"
+        ],
+        [
+          "Private CA＋TLS",
+          "組織内の通信相手を証明書で確認",
+          "信頼するCA配布、更新・失効",
+          "証明書の寿命とTLS方針を管理",
+          "保存時暗号化だけが要件"
+        ]
+      ]
+    },
+    {
+      "title": "6. SCP・RCP・権限境界・セッション：どこに上限を置くか",
+      "body": "上限のポリシーと、操作を実際に許可するポリシーは別です。上限を付ける対象が組織内の主体、組織内の資源、個々のIAM主体、今のセッションのどれかを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "上限のかかり方",
+          "rows": [
+            [
+              "仕組み",
+              "対象と注意"
+            ],
+            [
+              "SCP（Service Control Policy）",
+              "AWS Organizationsのメンバーアカウントの対象プリンシパルが使える操作の上限。管理アカウントには効かない。外部主体を制限する資源側の仕組みではない。"
+            ],
+            [
+              "RCP（Resource Control Policy）",
+              "メンバーアカウント内の対応資源へのアクセス上限。外部アカウントの主体からのアクセスにも適用し得る。管理アカウントの資源と非対応サービスには効かない。"
+            ],
+            [
+              "許可の境界（Permissions boundary）",
+              "IAMユーザー・ロールがIDベースのポリシーから得られる上限。開発者にロール作成を委任しても上限を残せる。"
+            ],
+            [
+              "セッションポリシー",
+              "そのSTSセッションでロールの許可をさらに絞る。基礎となるロールにない権限を追加しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：組織内の開発委任と外部共有の予防",
+          "ordered": true,
+          "items": [
+            "組織にSCPで禁止操作を設定し、個々のロール作成を委任する際は許可の境界を必須にする。実行担当には作業対象を限定したセッションを発行する。",
+            "資源への外部アクセスには、対応サービスでRCPを検討する。適用対象と例外を確認してから、サービス連携の正規利用と外部の拒否を別に試す。",
+            "アクセスが通らない場合、明示的拒否、必要なAllow、上限の適用範囲を確認する。SCP・RCPの追加だけでアクセスを付与しない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "許可の境界とセッションだけを最後の防壁にしない",
+          "text": "同一アカウントのリソースベースポリシーが特定のロールセッションARNへ直接付与する場合、許可の境界やセッションポリシーの暗黙的拒否に制限されないことがあります。明示的な拒否は優先するので、付与先の種類を確認し、必要なら資源・組織側の条件も設計します。"
+        },
+        {
+          "type": "note",
+          "title": "試験ガイドとの対応",
+          "text": "2.1.1は標準フェデレーション、2.1.2はアプリ認証・認可とPodの身元、2.1.3は最小権限・短期権限、2.1.4はデータ境界・外部アクセス分析、2.1.5はAWS外ワークロードの身元です。2.2.1は保存時暗号化とローテーション、2.2.2はTLSと証明書、2.2.3は専用HSM。SCP/RCPの節は2.3.4の基礎も補います。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "使う条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "SCP＋RCP",
+          "組織の主体と対応資源の両方を制約",
+          "管理アカウント・対象外サービスに注意",
+          "影響の段階展開と例外試験",
+          "所属組織の外の個別ロールだけを絞りたい"
+        ],
+        [
+          "許可の境界＋セッションポリシー",
+          "委任作成や作業単位の権限を絞る",
+          "リソース側の直接付与と実際の主体を確認",
+          "委任ロールと一時権限を監査",
+          "外部主体による組織資源のブロックが主目的"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/33/workforce-federation.svg",
+      "alt": "企業の認証基盤からSAMLでIAM Identity Centerに従業員を認証連携し、SCIMでユーザーとグループを同期する。許可セットと割り当てから対象AWSアカウントのIAMロールへアクセスする。",
+      "caption": "従業員のサインイン（SAML）とユーザー・グループの同期（SCIM）は別経路。割り当てた権限で対象AWSアカウントを操作します。",
+      "section": 2
+    },
+    {
+      "src": "diagrams/33/application-auth.svg",
+      "alt": "顧客はAmazon Cognitoで認証する。アクセストークンをAPI Gatewayに提示し、業務APIがAmazon Verified Permissionsの判断を使って注文操作を許可または拒否する。",
+      "caption": "認証で発行されるトークンと、特定注文への操作を許可する認可判定を分ける。業務APIが判定結果を強制します。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 公式試験ガイド：分野2",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-13",
+      "task": "全域"
+    },
+    {
+      "title": "IAMの許可評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAMのクロスアカウント評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "STS AssumeRole",
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAM 外部ID",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAMの属性ベースのアクセス制御",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "IAM OIDCプロバイダー",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "IAM Identity Centerと外部IdP",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "IAM Identity CenterのSCIM同期",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "アクセス許可セット",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "AWS Directory Serviceの選択肢",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+      "checked": "2026-12-13",
+      "task": "2.1.1"
+    },
+    {
+      "title": "IAM Roles Anywhere",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+      "checked": "2026-12-13",
+      "task": "2.1.5"
+    },
+    {
+      "title": "IAM Roles Anywhereの信頼モデル",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html",
+      "checked": "2026-12-13",
+      "task": "2.1.5"
+    },
+    {
+      "title": "CognitoユーザープールとIDプール",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "Cognito JWTの検証",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "Verified Permissionsの用途",
+      "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "EKS Pod Identity",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-13",
+      "task": "2.1.2"
+    },
+    {
+      "title": "AWS Verified Access",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "VPCエンドポイントポリシー",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "AWS IAM：データ境界",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "IAM Access Analyzerの外部アクセス分析",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+      "checked": "2026-12-13",
+      "task": "2.1.4"
+    },
+    {
+      "title": "AWS KMSの鍵ポリシー",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "AWS KMS：エンベロープ暗号化",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "AWS KMSのキーローテーション",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+      "checked": "2026-12-13",
+      "task": "2.2.1"
+    },
+    {
+      "title": "AWS Certificate Manager",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "ALBのTLSセキュリティポリシー",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "AWS Private CA",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWelcome.html",
+      "checked": "2026-12-13",
+      "task": "2.2.2"
+    },
+    {
+      "title": "AWS CloudHSM",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+      "checked": "2026-12-13",
+      "task": "2.2.3"
+    },
+    {
+      "title": "IAMの許可の境界",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+      "checked": "2026-12-13",
+      "task": "2.1.3"
+    },
+    {
+      "title": "AWS Organizations：SCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-13",
+      "task": "2.3.4"
+    },
+    {
+      "title": "AWS Organizations：RCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-13",
+      "task": "2.3.4"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
