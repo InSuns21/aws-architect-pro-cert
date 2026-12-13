@@ -1,0 +1,310 @@
+{
+  "id": "S74",
+  "status": "complete",
+  "overview": "AWS Cost Categoriesは、AWS料金の明細を部門・製品・共通費など組織独自の区分へ分類する機能。資源を変更したり、AWSの請求額を書き換えたりはしない。",
+  "understanding": [
+    "AWS Cost Categoriesは、AWS料金の明細を部門・製品・共通費など組織独自の区分へ分類する機能。資源を変更したり、AWSの請求額を書き換えたりはしない。",
+    "タグはリソースに付ける目印、コストカテゴリはそのタグやアカウント・サービスなどを照合して請求明細に付ける分類。",
+    "費用を見せるだけのshowback、実際に部門へ振り替えるchargeback、AWSからの請求は別。分割配賦の結果を社内台帳へ再現するなら出力経路を別に設計する。"
+  ],
+  "memorization": [
+    "一つのカテゴリの中では上からルールを見て最初の一致が採用される。共通費など例外を、部門全体を拾う広いルールの前に置く。",
+    "対象タグはコスト配分タグとして有効化。資源に付けるだけでは請求側に表示されない。タグのない明細に備えて他の条件や既定値も決める。",
+    "継承ルールはアカウントやタグの対応する値をカテゴリ値として生成する。たとえばTeamタグのVideoとSalesを値として使う。未一致時の既定値は別の設定。",
+    "月途中の変更は既定でその月の1日から反映。作成・変更からCost Explorerや明細出力等への反映には最大24時間かかる場合がある。",
+    "分割配賦（split charges）は固定比率、対象の元コストに応じた比例、均等割りを選ぶ。元にした値を別の規則の配賦先にはできない。",
+    "カテゴリの1値を配賦元にできるのは1回。配賦先には複数の規則から指定できる。分割規則はカテゴリ当たり10件まで。",
+    "分割配賦の結果はカテゴリ詳細ページと、そこからダウンロードするCSVに表示。カテゴリそのものを参照できるCost ExplorerやCUR/Data Exportsと、分割後の値が出る場所は異なる。",
+    "管理アカウントまたは単独アカウントがカテゴリを管理。請求移転で請求元（bill source）の立場から操作する場合、分割配賦機能は利用できない。"
+  ],
+  "comparisons": [
+    "コスト配分タグ：個々の資源に所有者や環境などの属性を付ける。カテゴリは明細・アカウント等も使って同じ分類を作る。両者を併用できる。",
+    "AWS Data ExportsのCUR 2.0：明細とカテゴリを出力し、Athenaなどで自社の時間や比率で振り分ける。実績単位に従う振替表や再計算には分類の出力と別の配賦計算が必要。",
+    "AWS Billing Conductor：請求グループに異なる参考用単価や調整を適用する。社内参照・計算用の料金であり、実際のAWS請求には影響しない。"
+  ],
+  "cases": [
+    "動画・営業・共通費：同じアカウントで利用する業務の明細を、先に共通費、次にTeamのタグ、アカウント、最後に未分類を示す値の順で分類。",
+    "共有監視を部門へ配賦：1万単位に対し、固定40/60なら4千/6千、均等なら5千ずつ、元コストが8万対2万の比例なら8千/2千。利用時間に基づく社内振替や履歴照合は明細を使った別計算。"
+  ],
+  "pitfalls": [
+    "リソースをタグ付けしただけでは請求側に出ない。コスト配分タグの有効化と、集計対象期間を確認。",
+    "タグ有効化を過去にさかのぼっても、その期間に存在しなかったタグ値までは補えない。",
+    "同じカテゴリのルールは全部加算されない。複数に一致する行は先に当たるルール、複数の観点は別カテゴリ。",
+    "分割配賦結果はAWSからの請求やCUR・Cost Explorerを書き換えない。",
+    "Cost Categoriesの分割配賦と、ECS/EKS等のコンテナ利用を明細へ出す分割コスト配分データは別。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "明細の区分けと社内での振り替えを分ける",
+      "body": "AWS Cost Categoriesは、AWS料金の明細を部門・製品・共通費など組織独自の区分へ分類する機能。資源を変更したり、AWSの請求額を書き換えたりはしない。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "初出の用語",
+          "items": [
+            "コスト配分タグ：AWSリソースの属性を請求明細で使えるようにした目印。",
+            "showback（費用の見える化）：部門別に使った金額を示す。chargeback（社内振替）：社内の負担額として記録する。",
+            "CUR 2.0：AWS Data Exportsで出力できる費用と利用量の明細。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "table",
+          "title": "設計を始める順番",
+          "rows": [
+            [
+              "先に決めること",
+              "具体的な判断"
+            ],
+            [
+              "明細の所有者",
+              "単独の部門費、共有費、まだ振り分けられない行の入れ物を分ける。"
+            ],
+            [
+              "ルールと例外",
+              "共有費など上位に置く条件を決め、部門タグとアカウント名の両方に一致する行で試す。"
+            ],
+            [
+              "出力の用途",
+              "部門別の表示で足りるか、業務独自の比率で振り替え、監査で再計算したいかを先に決める。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "覚える仕様：ルール順、タグ、分割の制約",
+      "body": "分類した値と、共有費を後から振り分けた結果は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計問題で見抜く条件",
+          "rows": [
+            [
+              "機能",
+              "条件と限界"
+            ],
+            [
+              "評価順",
+              "一つのカテゴリの中では上からルールを見て最初の一致が採用される。共通費など例外を、部門全体を拾う広いルールの前に置く。"
+            ],
+            [
+              "有効化",
+              "対象タグはコスト配分タグとして有効化。資源に付けるだけでは請求側に表示されない。タグのない明細に備えて他の条件や既定値も決める。"
+            ],
+            [
+              "継承／既定値",
+              "継承ルールはアカウントやタグの対応する値をカテゴリ値として生成する。たとえばTeamタグのVideoとSalesを値として使う。未一致時の既定値は別の設定。"
+            ],
+            [
+              "反映日",
+              "月途中の変更は既定でその月の1日から反映。作成・変更からCost Explorerや明細出力等への反映には最大24時間かかる場合がある。"
+            ],
+            [
+              "割り方",
+              "分割配賦（split charges）は固定比率、対象の元コストに応じた比例、均等割りを選ぶ。元にした値を別の規則の配賦先にはできない。"
+            ],
+            [
+              "配賦元・配賦先",
+              "カテゴリの1値を配賦元にできるのは1回。配賦先には複数の規則から指定できる。分割規則はカテゴリ当たり10件まで。"
+            ],
+            [
+              "結果の表示範囲",
+              "分割配賦の結果はカテゴリ詳細ページと、そこからダウンロードするCSVに表示。カテゴリそのものを参照できるCost ExplorerやCUR/Data Exportsと、分割後の値が出る場所は異なる。"
+            ],
+            [
+              "管理範囲",
+              "管理アカウントまたは単独アカウントがカテゴリを管理。請求移転で請求元（bill source）の立場から操作する場合、分割配賦機能は利用できない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "タグ、集計、参考請求の役割を比べる",
+      "body": "元のAWS料金は変えない前提で、どこまでを自動化するかを決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "使い分け",
+          "rows": [
+            [
+              "案",
+              "どんな要求に向くか",
+              "運用上の条件"
+            ],
+            [
+              "コスト配分タグ＋Cost Categories",
+              "同じアカウント内の資源を部門別に表示し、タグで拾えない明細も分類する。",
+              "タグ有効化、優先順位、タグ・分類の欠けた行の検出。タグ値の統一。"
+            ],
+            [
+              "Data Exports＋社内配賦",
+              "利用時間や契約比率で振替。元明細、適用ルール、計算結果を別々に保存したい。",
+              "明細の保管とクエリ実行、集計した期間・端数処理を記録。"
+            ],
+            [
+              "Billing Conductor",
+              "請求グループごとに異なる参考料金表や調整行を作りたい。",
+              "グループと料金の定義を保守。AWSに支払う請求やタグの代替ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "コンテナの分割コスト配分データとは別",
+          "text": "ECS/EKS等で共有計算資源の費用をタスクやPodごとに配分した明細が必要なら、AWS Data Exportsの分割コスト配分データを確認します。Cost Categoriesでの表示用の分割配賦とは別機能です。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：同じアカウントの分類と共有監視の費用",
+      "body": "月次の説明だけでなく、後から同じ数字を再現できるかを試します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "事業部が同じ本番アカウントを利用",
+          "items": [
+            "共有基盤のアカウント等を最初に共通費へ。次に有効化済みTeamタグで動画・営業へ分類し、残りを未割当として見えるよう既定値を指定。",
+            "広いアカウント分類でタグ付きの明細を先に取らない。代表的な明細で順番を試し、分類結果の合計と同じ基準の元集計を比較。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "共通費1万単位を、動画／営業に割る例",
+          "rows": [
+            [
+              "社内ルール",
+              "動画",
+              "営業"
+            ],
+            [
+              "固定40%／60%",
+              "4,000",
+              "6,000"
+            ],
+            [
+              "均等",
+              "5,000",
+              "5,000"
+            ],
+            [
+              "元コスト8万／2万に比例",
+              "8,000",
+              "2,000"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "利用時間で社内に振り替える",
+          "items": [
+            "固定・比例・均等で社内契約を表せるなら、カテゴリ詳細ページまたはそこから出力したCSVの結果で説明する案を比較。",
+            "部門別の計測した利用時間を使って、同じ月の振替を後日再計算する必要があれば、元明細をData Exportsへ出し、利用量表と結合して別途計算する。",
+            "分類した時点と配賦ルールの版、元の総額、端数と未割当を残す。振替表の合計を元の請求と同じ指標で検算する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同しやすい五つの境界",
+      "body": "タグ付け、請求側の分類、分割計算、振替、AWS請求を区別します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤答になりやすい前提",
+          "items": [
+            "リソースをタグ付けしただけでは請求側に出ない。コスト配分タグの有効化と、集計対象期間を確認。",
+            "タグ有効化を過去にさかのぼっても、その期間に存在しなかったタグ値までは補えない。",
+            "同じカテゴリのルールは全部加算されない。複数に一致する行は先に当たるルール、複数の観点は別カテゴリ。",
+            "分割配賦結果はAWSからの請求やCUR・Cost Explorerを書き換えない。",
+            "Cost Categoriesの分割配賦と、ECS/EKS等のコンテナ利用を明細へ出す分割コスト配分データは別。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S74/cost-category-output.svg",
+      "alt": "請求明細にタグやアカウントなどのルールでカテゴリ値を付ける。Cost ExplorerとData Exportsは分類までを参照し、標準の分割配賦結果はカテゴリ詳細ページと、そのCSVで確認する。",
+      "caption": "分類した元明細と、詳細ページとそのCSVに出る分割配賦の値を分けます。",
+      "section": 1
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式ガイド：分野3・3.3.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Cost Categoriesの概要・継承・既定値・反映",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ルールを作る",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/create-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "カテゴリの変更と有効開始月",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/edit-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "分割配賦の方式と表示範囲",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "カテゴリのクォータ",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-limits.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コスト配分タグの有効化",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コスト配分タグを過去に適用",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-allocation-backfill.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "コストカテゴリのルール定義",
+      "url": "https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_CostCategoryRule.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "CUR 2.0：Cost Categoriesの列",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/cost-categories-columns.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Data Exportsの作成",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "分割コスト配分データ",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Billing Conductorの参考請求",
+      "url": "https://docs.aws.amazon.com/billingconductor/latest/userguide/understanding-proforma.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
