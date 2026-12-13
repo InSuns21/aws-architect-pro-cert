@@ -847,40 +847,40 @@
     {
       "id": "A2-51",
       "task": "4.1",
-      "stem": "小売業がオンプレミスの Oracle から Aurora PostgreSQL に移行する。スキーマと処理の変換は完了し、移行用のアクセス権や変更ログも準備した。移行中に旧DBへの更新を続けるが、切替時だけ短時間停止できる。移行先のデータを比較確認してから切り替え、停止直前の更新まで取り込むには、どの二つが必要か。",
+      "stem": "文書管理会社が、主キーのあるOracleの表をAWS DMSでAurora PostgreSQLへ移す。文書本体は大きなバイナリ列（BLOB）にあり、移行前に最大サイズを確定できない。途中で切り捨ててはならず、移行後には列の全データを比較する。対応バージョンと検証用の権限を準備済みで、移行時間は伸ばせる。正しい設定を二つ選べ。",
       "options": [
-        "AWS DMSの全件ロードと継続レプリケーションを組み合わせ、切替前に検証を実行する。",
-        "Oracleの物理バックアップを用意し、Aurora PostgreSQLのスナップショットから復元する。",
-        "切替の数日前に全件ロードだけ実施し、残りの更新は切替後に新しいDBで受け付ける。",
-        "旧DBの書き込みを停止し、移行先の変更適用が追いついたことを確認してから接続先を変更する。",
-        "旧DBへの書き込みを続けながら両DBへ接続を送り、複製の遅延は切替後に比較する。"
+        "移行タスクではフルLOBモードを使い、事前に指定した最大サイズで列値を切り捨てない。",
+        "制限付きLOBモードで過去の平均サイズを最大値に設定し、大きいデータは分割して自動移行させる。",
+        "LOBの移行を設定せず、テーブルの行数が一致したことで全列の移行を確認する。",
+        "データ検証を有効にし、LOBを除外せず部分検証のサイズを0にしてデータ全体を比較する。",
+        "検証時に先頭の一定バイトだけを比較し、残りの一致は行数から判断する。"
       ],
       "correct": [
         0,
         3
       ],
       "rationales": [
-        "全件ロードで初期データを、変更データキャプチャ（CDC）でその後の更新を反映する。DMSのデータ検証は移行元と移行先の対応するデータを比較する。",
-        "OracleとPostgreSQLの物理ファイルやスナップショットには互換性がなく、異種エンジンにそのまま復元できない。",
-        "初期ロードが終わった後の旧DBへの更新が移行されず、切替前の更新を失う。",
-        "書き込みを止めてから変更が適用済みであることを確認すれば、旧DBにだけ変更が残ったまま新DBへ接続を変えるのを防げる。",
-        "先に両方へ送ると新旧の書き込みが食い違う可能性がある。切替後の測定では切替時点の整合性を保証できない。"
+        "フルLOBモードは大きさで切り捨てない。列データを取り出すために移行時間が延びることがある。",
+        "制限付きLOBモードは最大値を超えると切り捨てる。設定した上限より大きな値を自動で完全に移行するわけではない。",
+        "行数では内容までの一致を確認できず、LOB自体が空の場合も検出できない。",
+        "`SkipLobColumns`を無効のまま、`ValidationPartialLobSize`を0にすると、検証対象からLOBを除外せず全体を比較する。",
+        "先頭部分だけが同じでも、その先が異なる、または切れている可能性がある。"
       ],
       "en": {
-        "stem": "A retailer is moving from on-premises Oracle to Aurora PostgreSQL. Schema and code conversion are complete, and migration permissions and change logs are ready. Writes to the source must continue during migration, aside from a brief pause at cutover. Which TWO actions validate the target data before cutover and capture changes up to that pause?",
+        "stem": "A document management company uses AWS DMS to migrate Oracle tables with primary keys to Aurora PostgreSQL. Documents are in binary large object (BLOB) columns whose maximum size cannot be established in advance. The migration may not truncate values and must compare the full column data afterward. Supported versions and validation permissions are ready, and migration time is flexible. Which TWO settings are appropriate?",
         "options": [
-          "Combine AWS DMS full load and ongoing replication, and run data validation before cutover.",
-          "Take a physical Oracle backup and restore it from an Aurora PostgreSQL snapshot.",
-          "Perform only a full load several days before cutover and accept new changes on the target after cutover.",
-          "Stop writes to the source, verify that the target has caught up applying changes, and then redirect connections.",
-          "Route connections to both databases while writes to the old database continue, and check replication lag after cutover."
+          "Use full LOB mode so column values are not truncated at a predefined maximum size.",
+          "Set the limited LOB size to the historical average and have DMS automatically split and migrate larger objects.",
+          "Do not configure LOB migration and use matching row counts as verification that every column migrated.",
+          "Enable data validation, do not skip LOBs, and set the partial validation size to zero to compare all data.",
+          "Compare only a prefix of the value during validation and infer that the rest matches from the row counts."
         ],
         "rationales": [
-          "Full load establishes the initial data; change data capture (CDC) applies subsequent updates. DMS data validation compares corresponding data at the source and target.",
-          "Oracle and PostgreSQL physical files and snapshots are incompatible; the backup cannot be directly restored to a different engine.",
-          "Source writes after the initial load would not be migrated, so changes before cutover would be lost.",
-          "Pausing writes and verifying that changes have applied avoids redirecting applications while some committed changes exist only on the source.",
-          "Sending writes to both systems too early risks divergence. Measurements after cutover do not establish consistency at the point of cutover."
+          "Full LOB mode does not truncate based on a configured size limit. Retrieving large values can make migration slower.",
+          "Limited LOB mode truncates values over its maximum; it does not automatically carry oversized values across intact.",
+          "Matching row counts cannot confirm data equality, and do not expose missing LOB contents.",
+          "Keep `SkipLobColumns` false and set `ValidationPartialLobSize` to zero so validation compares all LOB data.",
+          "Matching prefixes do not expose differences or truncation later in the values."
         ]
       },
       "sources": [
@@ -890,18 +890,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS DMS — Ongoing replication",
-          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "title": "DMSのLOBモード",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.LOBSupport.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS DMS — Data validation",
-          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "DMS での移行先の遅延の確認",
-          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Troubleshooting_Latency_Target.html",
+          "title": "DMSデータ検証設定",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.DataValidation.html",
           "checked": "2026-12-13"
         }
       ]
@@ -1439,40 +1434,40 @@
     {
       "id": "A2-38",
       "task": "2.5",
-      "stem": "設備購入エージェントは見積もりを確認して購買申請案を作るが、注文は承認者が許可した内容だけを発行する。承認されるまで最大2日待つことがあり、承認後に未確認の内容へ差し替えることも禁止する。承認がない場合に発注しない設計を二つ選べ。",
+      "stem": "購買エージェントはIAM認証を使うAgentCore Gateway経由で見積もりと注文ツールを呼ぶ。信頼済みの購買ロールからの少額注文だけを許可し、ポリシーを外したり記録だけの状態へ変えたりできるのは別の基盤運用者に限定する。モデルに自由文で指示するだけでなく、呼び出し時に制約を強制する対策を二つ選べ。",
       "options": [
-        "発注権限は承認後の処理に限り、発注前に注文案の版と承認記録を照合する。",
-        "モデルに発注権限を設定し、承認の記録がある場合にだけ実行するよう指示文に書く。",
-        "Expressで注文案を記録し、同じ実行が最大2日間、承認者の応答を待つようにする。",
-        "案の版を固定し、認証済み承認をStandardで待つ。却下・期限切れは発注しない。",
-        "承認は案件番号に対して保存し、発注時の金額と品目はモデルの最新提案で決める。"
+        "Policy in AgentCoreのCedarで注文ツール、呼び出し元、金額の引数を条件にし、強制モードで適用する。",
+        "購入上限をエージェントのシステム指示で説明し、ツールはどの認証済みロールからも呼べるようにする。",
+        "ポリシーを`LOG_ONLY`に設定し、拒否が記録された注文はその場でGatewayが停止するとみなす。",
+        "Gateway設定を変えられる`bedrock-agentcore:UpdateGateway`を信頼済み基盤運用者に限定する。",
+        "すべてのツール呼び出しを許可し、月末の監査で上限を超えた発注を探す。"
       ],
       "correct": [
         0,
         3
       ],
       "rationales": [
-        "発注の権限と照合をモデルの判断から分離し、未承認版への差し替えを防ぐ。",
-        "指示は実際の権限や実行順序を強制できない。直接呼び出しを許したままになる。",
-        "Express の実行時間と連携方式は、この長時間の承認待ちには適さない。",
-        "人の判定で処理を再開し、承認の対象と発注対象を同じ版に固定できる。",
-        "承認は提示された版に対して行うため、変更した案には再承認が必要。"
+        "Gatewayでツール呼び出しを評価する。Cedarでは呼び出し元と引数に条件を付けられ、`ENFORCE`では拒否が実際に作用する。",
+        "指示文はモデルの行動を促すだけで、呼び出し側や引数に対する強制境界ではない。",
+        "`LOG_ONLY`は評価結果を記録するだけで、実際の呼び出しを拒否しない。",
+        "更新権限があれば設定を`LOG_ONLY`に変えたり外したりできる。この権限を別の信頼済み運用者に制限する。",
+        "事後検出は、条件に違反した注文を発行前に止めない。"
       ],
       "en": {
-        "stem": "A procurement agent reviews quotes and prepares purchase requests, but orders may be placed only for exact content approved by a reviewer. Approval can take up to two days and the request must not be replaced with unreviewed content after approval. Which TWO design choices prevent unapproved orders?",
+        "stem": "A procurement agent calls quote and order tools through an IAM-authenticated AgentCore Gateway. Only an approved purchasing role may place orders below a specified amount. Only separate platform operators may remove the policy or change it to logging only. Which TWO actions enforce the constraints on actual tool calls rather than relying on model instructions?",
         "options": [
-          "Restrict ordering to the approved step and match the proposal version to the approval record.",
-          "Grant the model order permissions and tell it in its instructions to act only when an approval record exists.",
-          "Record the proposal in an Express workflow and have that same execution wait up to two days for a decision.",
-          "Fix the proposal version and await authenticated approval in Standard. Never order on rejection or timeout.",
-          "Store approval against a request ID and let the model's latest proposal provide the price and line items at checkout."
+          "Use Policy in AgentCore to constrain the order tool, caller and amount argument in Cedar, and apply it in enforcement mode.",
+          "Describe the limit in the agent's system instructions and let any authenticated role call the tool.",
+          "Use `LOG_ONLY` mode and assume Gateway stops order calls when a denial is logged.",
+          "Restrict `bedrock-agentcore:UpdateGateway`, which can change Gateway settings, to trusted platform operators.",
+          "Allow every tool call and inspect end-of-month audit logs for orders that exceeded the limit."
         ],
         "rationales": [
-          "Separating authorization and version verification from model reasoning prevents submission of an unreviewed version.",
-          "A prompt does not enforce authorization or execution order. Direct tool calls remain possible.",
-          "Express runtime and integration pattern limits do not support this long approval wait.",
-          "The workflow resumes upon the human decision and binds approval and purchasing to the same version.",
-          "Approval applies to the reviewed version. A changed request requires new approval."
+          "Gateway evaluates tool calls. Cedar conditions can constrain the caller and tool arguments, and `ENFORCE` makes denials effective.",
+          "Instructions guide the model, but they are not an authorization boundary for callers or arguments.",
+          "`LOG_ONLY` records decisions without preventing the calls.",
+          "This permission can switch the mode to `LOG_ONLY` or remove the policy. Restrict it to separate, trusted operators.",
+          "Retrospective detection cannot stop invalid orders before they are issued."
         ]
       },
       "sources": [
@@ -1482,13 +1477,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Step Functions — Workflow types",
-          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "title": "AgentCore ポリシーの条件",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-conditions.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "Step Functions — Integration patterns",
-          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "title": "AgentCore ポリシーの強制モードと更新権限",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-enforcement-modes.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2618,35 +2613,35 @@
     {
       "id": "A2-50",
       "task": "4.1",
-      "stem": "倉庫会社は閉鎖予定のデータセンターにある数十台の Windows と Linux の業務サーバーを移す。OS とアプリは大きく変えず、旧環境を稼働させたまま AWS 側で受入試験を行う。移行当日の停止を短くしたい。どの構成が適切か。",
+      "stem": "倉庫会社の移行元は対応バージョンのVMware vSphereで、一元管理するvCenterがある。変更凍結で各ゲストOSへソフトを追加できないが、vCenterに接続する移行用クライアントは導入できる。監査はスナップショット単位の複製を許容し、移行先はEC2で既存のOSとアプリを維持する。最も適切な方法はどれか。",
       "options": [
-        "AWS Transform MGNで連続複製し、隔離テスト起動と検証をしてから本番を切り替える。",
-        "DMSの変更データキャプチャでサーバーのOSボリュームとアプリファイルを移す。",
-        "元サーバーを停止してからEC2上でアプリを入れ直し、その環境で初めて受入試験を行う。",
-        "すべてのアプリをLambdaに移し、WindowsとLinuxの環境が不要になってから一斉に切り替える。"
+        "AWS Transform MGNのvCenterクライアントを導入し、対象VMに対してエージェントなしの複製を設定する。",
+        "AWS Transform MGNの複製エージェントを各VMに入れ、vCenterには接続せず継続複製する。",
+        "AWS DMSの変更データを取り込む構成にし、各VMの起動ディスクとアプリをまとめて移行する。",
+        "DataSyncでゲストOS上の共有フォルダーを同期し、そのデータだけで既存VMの起動環境を復元する。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "現在の OS とアプリを変えずに再配置する移行方式で、待機中に複製を進めた上でテスト起動と本番起動を分けられる。",
-        "DMS はデータベースデータの移行に使い、サーバーの OS 全体の移行ではない。",
-        "事前複製と動作確認ができず、停止時間が長くなりやすい。",
-        "全面再設計なので、OS とアプリを大きく変えず退出を優先する方針に反する。"
+        "vCenterクライアントで対応VMを見つけ、各ゲストのエージェントを必要としないスナップショット方式のサーバー移行を行える。",
+        "エージェント方式には各対象OSへのインストールが必要で、変更凍結に反する。",
+        "AWS DMSの変更取り込みは対応データベース向けで、VMの起動ディスクを複製しない。",
+        "ファイル転送だけではVMの起動ディスク・実行環境を再現しない。"
       ],
       "en": {
-        "stem": "A warehouse operator must exit a data center containing dozens of Windows and Linux application servers. It will keep the operating systems and application architecture, run acceptance tests in AWS while the old site remains live, and minimize cutover downtime. Which design fits?",
+        "stem": "The source environment uses supported VMware vSphere versions and is centrally managed by vCenter. A change freeze forbids installing software on each guest OS, but allows a migration client that connects to vCenter. Snapshot-based replication is acceptable, and EC2 must retain existing guest operating systems and applications. Which approach is appropriate?",
         "options": [
-          "Replicate continuously with AWS Transform MGN, test an isolated launch, and then cut over.",
-          "Use DMS change data capture to move server OS volumes and application files.",
-          "Stop the source servers, reinstall applications on EC2, and perform acceptance testing for the first time on that environment.",
-          "Move every application to Lambda and cut over together after the Windows and Linux environments are no longer needed."
+          "Install the AWS Transform MGN vCenter client and configure agentless replication for the selected VMs.",
+          "Install the AWS Transform MGN replication agent on each VM for continuous replication without connecting to vCenter.",
+          "Use AWS DMS change capture to migrate the boot disks and applications of the VMs together.",
+          "Synchronize each guest's shared folders with DataSync and use only that data to restore the existing boot environment."
         ],
         "rationales": [
-          "This rehosts the existing OS and application, separating isolated tests from cutover while pre-replication progresses.",
-          "DMS migrates database data rather than an entire server OS.",
-          "This lacks pre-replication and acceptance testing, extending downtime.",
-          "A complete redesign contradicts the plan to rehost before exiting the site."
+          "The vCenter client discovers supported VMs and enables snapshot-based migration without agents on individual guests.",
+          "Agent-based replication requires agents on target guests, violating the change freeze.",
+          "DMS change capture is for supported databases and does not replicate VM boot disks.",
+          "File transfer alone does not reproduce the VM boot disk and runtime environment."
         ]
       },
       "sources": [
@@ -2656,13 +2651,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Transform MGN — Quick start",
-          "url": "https://docs.aws.amazon.com/mgn/latest/ug/quick-start-guide-gs.html",
+          "title": "AWS Transform MGNのエージェントレス複製",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Transform MGN — Best practices",
-          "url": "https://docs.aws.amazon.com/mgn/latest/ug/best_practices_mgn.html",
+          "title": "vCenterクライアントの導入",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/agentless-mgn.html",
           "checked": "2026-12-13"
         }
       ]
@@ -2940,40 +2935,40 @@
     {
       "id": "A2-25",
       "task": "2.2",
-      "stem": "共通運用アカウントのタスクが、別アカウントにある Secrets Manager の一つのシークレットをロールを切り替えずに読み取る。現在は AWS 管理キー `aws/secretsmanager` で暗号化しており、シークレット値を別アカウントに複製してはならない。最小限の権限を構成するために必要な対応を二つ選べ。",
+      "stem": "同じAWSアカウントにある主リージョンにDB接続情報を置く。別リージョンの待機アプリは、主リージョンへのAPI接続が切れてもDBの接続文字列をSecrets Managerから取得したい。通常時は主リージョンだけでローテーションし、両方に同じ値を管理する。各リージョンの保存にはそのリージョンのカスタマー管理KMSキーを使う。対応を二つ選べ。",
       "options": [
-        "所有側のカスタマー管理KMSキーで暗号化し、キーポリシーで運用ロールの復号を許可する。",
-        "AWS管理キー`aws/secretsmanager`を維持し、そのキーポリシーに運用ロールを追加する。",
-        "運用ロールのIAMポリシーで`GetSecretValue`を許可し、所有側のリソースポリシーは追加しない。",
-        "運用アカウントで値を持つ別のシークレットを作り、運用ロールにその読み取りだけを許可する。",
-        "シークレット側で対象ロールを許可し、運用ロールにその読み取りと対象キーの復号を許可する。"
+        "主シークレットのレプリカを待機リージョンに作り、待機リージョンのKMSキーを指定する。",
+        "別名の独立したシークレットを待機側に作り、両リージョンで同じ時刻のローテーションを設定する。",
+        "待機アプリは主シークレットのARNで主リージョンのSecrets Manager APIを呼び続ける。",
+        "待機リージョンにレプリカを作るが、暗号化キーは主リージョンのKMSキーARNを直接指定する。",
+        "主側のローテーションを維持し、待機アプリには待機リージョンのレプリカを参照させる。"
       ],
       "correct": [
         0,
         4
       ],
       "rationales": [
-        "別アカウントから暗号化された値を読むには、対象キー側がロールの利用を許可できる必要がある。",
-        "AWS 管理キーをこの方式で別アカウントに開放できない。カスタマー管理キーが必要。",
-        "別アカウントでは、呼び出し側ポリシーだけで所有側のアクセス許可を置き換えられない。",
-        "複製を禁止する要件に反する。",
-        "シークレットと KMS の両方を、所有側のポリシーと呼び出し側権限で許可し、対象を一つのシークレットと鍵に限定できる。"
+        "レプリカを同じアカウントの待機リージョンに作成でき、暗号化キーはレプリカのリージョンに置く。",
+        "独立したシークレットは値を自動同期しない。同じ時刻に更新すると、むしろ接続情報の不一致を招き得る。",
+        "主リージョンのAPIに接続できない条件では、待機側は値を取得できない。",
+        "レプリカにはレプリカと同じリージョンにあるKMSキーが必要。マルチリージョンキーを使う場合でもローカル側のキーを指定する。",
+        "主シークレットをローテーションするとレプリカの値にも反映される。待機側はローカルのレプリカに読み取り権限を持つ構成にする。"
       ],
       "en": {
-        "stem": "A task in a shared operations account must read one Secrets Manager secret in another account without switching roles. The secret is encrypted with the AWS managed `aws/secretsmanager` key, and copying the value to another account is prohibited. Which TWO actions are needed for least-privilege access?",
+        "stem": "An account stores database connection information in its primary Region. A standby application in another Region must retrieve the connection string from Secrets Manager even if it cannot make API calls to the primary Region. Rotation remains in the primary Region in normal operation, with the same value maintained in both Regions. Use a customer managed KMS key in each Region for its local copy. Which TWO actions are appropriate?",
         "options": [
-          "Encrypt with a customer managed KMS key in the owner account and authorize the operations role to decrypt in the key policy.",
-          "Keep the AWS managed key `aws/secretsmanager` and add the operations role to that key policy.",
-          "Allow `GetSecretValue` in the operations role's IAM policy without adding a resource policy in the owner account.",
-          "Create another secret containing the value in the operations account and let the operations role read only its own copy.",
-          "Authorize the role in the secret policy and grant its IAM permissions to read that secret and decrypt with that key."
+          "Create a replica secret in the standby Region and select the standby Region's KMS key.",
+          "Create an independent renamed secret in standby and schedule rotation at the same time in both Regions.",
+          "Keep the standby application calling the primary Region's Secrets Manager API with the primary secret ARN.",
+          "Create a replica in standby but specify the ARN of the primary Region's KMS key directly for encryption.",
+          "Keep rotation on the primary and have the standby application read the replica from its own Region."
         ],
         "rationales": [
-          "Cross-account retrieval of the encrypted value requires the owning key to authorize the external role.",
-          "The AWS managed key cannot be opened for cross-account secret access in this way. A customer managed key is needed.",
-          "A caller-side policy cannot replace the owning account's grants for cross-account access.",
-          "This violates the restriction on copying the secret value.",
-          "Both secret access and decryption are authorized at the owner and caller, scoped to the specific secret and key."
+          "A replica can be created in the standby Region of the same account. The encryption key for it resides in that Region.",
+          "Independent secrets do not synchronize values automatically. Rotating at the same time can instead produce conflicting credentials.",
+          "The standby application cannot fetch values if the primary Secrets Manager API is unreachable.",
+          "The KMS key must be in the replica Region. Even with multi-Region keys, select the local related key.",
+          "Rotation on the primary updates its replicas. Grant the standby application permission to read the local replica."
         ]
       },
       "sources": [
@@ -2983,13 +2978,8 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Secrets Manager — Cross-account access",
-          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "KMS — Allowing users in other accounts",
-          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "title": "Secrets Managerのリージョン間レプリケーション",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html",
           "checked": "2026-12-13"
         }
       ]
@@ -3371,35 +3361,35 @@
     {
       "id": "A2-16",
       "task": "1.4",
-      "stem": "証券取引の集計会社は、二つのリージョンの Network Load Balancer で独自 TCP プロトコルを受ける。顧客の許可リストには固定の公開 IPv4 アドレスを登録する必要がある。リージョンに障害が発生した後の新規接続を別リージョンへ切り替える際、顧客のアドレス更新や DNS キャッシュの失効を待ちたくない。どの構成が最適か。",
+      "stem": "同じリージョンにある二つのALBをGlobal Acceleratorの標準アクセラレーターの同一エンドポイントグループに登録している。一方を新しい実装に入れ替えたので、両方が正常な間だけ、リージョン全体への配分と固定公開IPを維持したまま、新ALBの平常時の配分比を下げたい。どの設定を変えるか。",
       "options": [
-        "Route 53のDNS切替で二つのNLBを切り替え、TTLを短くしてキャッシュの影響を減らす。",
-        "標準のGlobal Acceleratorに両方のNLBを登録し、固定公開IPを顧客に渡す。",
-        "同じElastic IPを両リージョンのNLBに割り当て、障害が起きたら有効な方だけに使う。",
-        "CloudFrontに二つの配信元を設定し、既存クライアントが使う独自TCP通信を転送する。"
+        "そのリージョンのエンドポイントグループのトラフィックダイヤルを下げ、新ALBへの比率を調整する。",
+        "エンドポイントグループを維持し、新ALBのエンドポイントの重みを旧ALBより小さくする。",
+        "リスナーで送信元IPへの固定を有効にし、同じ利用者からの接続を新ALBへ低い割合で送る。",
+        "新ALBのDNS応答に短いTTLを設定し、旧ALBより新ALBの配分比を低くする。"
       ],
       "correct": [
         1
       ],
       "rationales": [
-        "DNS による切替では古い応答が有効な間は前の宛先を使う可能性がある。クライアントへ示す一組の固定アドレスを共通に保つ構成でもない。",
-        "公開 IP がリージョン別の接続先と分離される。正常性に基づく新規接続の切替はアクセラレーター側で行われ、DNS 応答の更新に依存しない。",
-        "Elastic IP はリージョンに属する。同じリージョンのアドレスを別リージョンの NLB に付け替えられない。",
-        "CloudFront の配信は HTTP 系を対象とし、汎用 TCP 接続をそのまま中継する仕組みではない。"
+        "トラフィックダイヤルが制御するのはエンドポイントグループへの配分。グループ内の二つのALBの比率は調整しない。",
+        "重みは同じグループ内の正常なエンドポイント間の配分に使う。実際の配分を確認する。",
+        "固定は同じ送信元からの接続を同じエンドポイントに送りやすくする。エンドポイント間の重み付けの代わりではない。",
+        "既存クライアントはアクセラレーターの固定IPを使用する。ALBのDNSのTTLではアクセラレーター内での配分を制御できない。"
       ],
       "en": {
-        "stem": "A securities analytics company receives a proprietary TCP protocol through Network Load Balancers in two Regions. Customers must allowlist fixed public IPv4 addresses. After a Regional failure, new connections should switch to the other Region without customer allowlist updates or waiting for DNS caches to expire. Which design is most appropriate?",
+        "stem": "A standard Global Accelerator uses two ALBs in one endpoint group in the same Region. One ALB now serves a new implementation. While both endpoints are healthy, reduce the new ALB's normal traffic share without changing the Region's overall traffic allocation or the static public IPs. Which setting should change?",
         "options": [
-          "Configure Route 53 DNS failover between the NLBs and use a low TTL to reduce caching effects.",
-          "Register both NLBs with a standard accelerator and give customers its static public IPs.",
-          "Attach the same Elastic IP to both Regions' NLBs and use it on only the active load balancer after a failure.",
-          "Configure two CloudFront origins and forward the custom TCP traffic from existing clients."
+          "Lower the traffic dial of the Region's endpoint group to reduce the share sent to the new ALB.",
+          "Keep the endpoint group and give the new ALB a lower endpoint weight than the old ALB.",
+          "Enable source-IP affinity on the listener and thereby give the new ALB a lower share of client connections.",
+          "Set a lower TTL on DNS responses for the new ALB to reduce its share relative to the old ALB."
         ],
         "rationales": [
-          "DNS-based failover can leave clients using cached answers. It also does not present one shared stable address pair.",
-          "Static client-facing addresses are separate from the Regional endpoints. The accelerator directs new connections based on health without requiring a different DNS answer.",
-          "An Elastic IP is Regional and cannot be reassigned to an NLB in another Region.",
-          "CloudFront distributes HTTP-based traffic; it is not a generic TCP proxy."
+          "The traffic dial controls the endpoint group's regional share, not the relative allocation to two ALBs within that group.",
+          "Weights adjust allocation among healthy endpoints in the group. Verify the observed distribution.",
+          "Affinity affects endpoint stickiness for a source. It does not set relative endpoint weights.",
+          "Clients use the accelerator's IPs. ALB DNS TTL does not determine allocation inside the accelerator."
         ]
       },
       "sources": [
@@ -3409,13 +3399,13 @@
           "checked": "2026-12-13"
         },
         {
-          "title": "Global Accelerator — How it works",
-          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+          "title": "Global Acceleratorのエンドポイントの重み",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "AWS Prescriptive Guidance — Global Accelerator routing",
-          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/ga-request-routing.html",
+          "title": "リージョン間配分のトラフィックダイヤル",
+          "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-traffic-dial.html",
           "checked": "2026-12-13"
         }
       ]
