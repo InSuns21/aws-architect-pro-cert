@@ -1,0 +1,384 @@
+{
+  "id": "37",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "37-F01",
+      "task": "1.3",
+      "serviceIds": [
+        "S73",
+        "S15"
+      ],
+      "prompt": "Amazon MQの通知をLambdaで業務用のJSONへ変換し、1バッチずつ登録する。7件を転記した後、残り1件のエラーを関数が返した。再試行では最後の失敗1件だけを受け取るか。",
+      "answer": "いいえ。Amazon MQ連携では、どれかの処理が失敗するとバッチ全体を再試行する。",
+      "distinction": "一部を登録できた後に残りが失敗することがある。同じ通知を再処理しても二重登録しないよう、業務キーなどで処理済みを判定する。",
+      "sources": [
+        {
+          "title": "LambdaとAmazon MQのバッチ再試行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F02",
+      "task": "1.3",
+      "serviceIds": [
+        "S73",
+        "S15"
+      ],
+      "prompt": "Lambda Event Function一般の最大実行時間は30分だが、Amazon MQのイベントソースマッピングで20分のタイムアウトを持つ関数を使いたい。この構成は対応するか。",
+      "answer": "対応しない。Amazon MQをイベントソースにするLambda関数の最大タイムアウトは14分。",
+      "distinction": "Lambda一般の関数上限と、イベント元が追加で課す上限は別。長い処理は別の処理段階に分けて構成する。",
+      "sources": [
+        {
+          "title": "Amazon MQをイベント元とするLambdaのタイムアウト上限",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F03",
+      "task": "4.1",
+      "serviceIds": [
+        "S73"
+      ],
+      "prompt": "自社RabbitMQの移行を検討する。メッセージ接続は互換だが、利用中の自社製RabbitMQプラグインを実行時に追加できることが必須。Amazon MQ for RabbitMQへそのまま移せるか。",
+      "answer": "そのままでは移せない。Amazon MQ for RabbitMQで使えるプラグインはAWSがサポートするものに限られる。",
+      "distinction": "プロトコル互換と、ブローカー内へ任意の拡張機能を入れられることは別。必要な機能を互換表と移行試験で確認する。",
+      "sources": [
+        {
+          "title": "Amazon MQ for RabbitMQがサポートするプラグイン",
+          "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-basic-elements-plugins.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F04",
+      "task": "1.3",
+      "serviceIds": [
+        "S92"
+      ],
+      "prompt": "AWS Transfer FamilyでSFTP利用者をサービス管理の方式で登録している。クライアントをFTPSに変える場合も、同じサービス管理の認証方式をそのまま使えるか。",
+      "answer": "使えない。サービス管理のユーザーはSFTPに対応し、FTPSには対応しない。",
+      "distinction": "保存先を同じS3にしても、使うプロトコルが変われば選べる認証方式が変わる。",
+      "sources": [
+        {
+          "title": "AWS Transfer Familyの各プロトコルと認証方式",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F05",
+      "task": "1.3",
+      "serviceIds": [
+        "S92",
+        "S05",
+        "S06"
+      ],
+      "prompt": "Transfer FamilyのSFTPコネクターで社内サーバーからファイルを取得する。サーバーにはDirect ConnectでつながるVPCからしか到達できず、公開経路は設けない。コネクターの外向き通信の種類には何を選ぶか。",
+      "answer": "VPC Latticeを選ぶ。コネクターからVPCの経路を使い、既存のDirect Connectなどを通して非公開のSFTPサーバーへ達する。",
+      "distinction": "既定のサービス管理方式はサービスの公開インターネット経路を利用する。AWS側から取りに行く機能と、その接続経路を分けて設計する。",
+      "sources": [
+        {
+          "title": "Transfer FamilyのSFTPコネクターの送信経路",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/configure-sftp-connector.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F06",
+      "task": "1.3",
+      "serviceIds": [
+        "S92",
+        "S24"
+      ],
+      "prompt": "Transfer Familyで、アップロードが途中で切れたファイルは隔離し、完全なファイルだけを下流へ渡したい。どちらのときも完了時のワークフロー1本で処理する必要があるか。",
+      "answer": "必要ない。正常完了用と部分アップロード用のワークフローを別に関連付けられる。",
+      "distinction": "部分アップロードの取り扱いは、完了したファイルの処理中に起きた例外の取り扱いと別。",
+      "sources": [
+        {
+          "title": "AWS Transfer Familyの完了時・部分アップロード時ワークフロー",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-workflows.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F07",
+      "task": "1.3",
+      "serviceIds": [
+        "S90"
+      ],
+      "prompt": "AWS Data Transfer Terminalへ持ち込む転送機器が、社内用のIPv4アドレスとDNSを固定設定したままになっている。施設の提供ネットワークにつなぐため、準備時に何を有効にするか。",
+      "answer": "DHCPによるアドレスの自動設定を有効にする。DNSサーバーもDHCPで割り当てられる。",
+      "distinction": "暗号化されたデータを持ち込めることと、転送機器が施設のネットワークに接続できることは別。",
+      "sources": [
+        {
+          "title": "AWS Data Transfer Terminalの接続要件",
+          "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/tech-requirements.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F08",
+      "task": "4.1",
+      "serviceIds": [
+        "S90",
+        "S24"
+      ],
+      "prompt": "Data Transfer Terminalの高速ポートを利用する。完了までの時間を見積もるとき、ポートの公称帯域だけでS3への実効転送速度を保証できるか。",
+      "answer": "保証できない。持ち込む機器や記憶装置、アップロード方法、宛先までの遅延などでも実効速度が変わる。",
+      "distinction": "ネットワークの最大速度と、読み出しからアップロード先まで通した実測速度は別。時間枠は実測を基に決める。",
+      "sources": [
+        {
+          "title": "AWS Data Transfer Terminalの実効速度の考え方",
+          "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/troubleshooting-connection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F09",
+      "task": "4.1",
+      "serviceIds": [
+        "S90"
+      ],
+      "prompt": "同じData Transfer Terminalの時間枠に、ネットワークポートを2本使ってデータを並行送信したい。同じ予約であれば、転送ポート料金は1本分の時間で見積もればよいか。",
+      "answer": "よくない。Data Transfer Terminalは、使用するポートごとの時間で課金する。",
+      "distinction": "予約枠の長さと、同時間帯に使用するポートの数は別。別途、送信先で発生するリクエストや保存の料金も確認する。",
+      "sources": [
+        {
+          "title": "AWS Data Transfer Terminalのポート時間料金",
+          "url": "https://aws.amazon.com/data-transfer-terminal/pricing/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F10",
+      "task": "1.3",
+      "serviceIds": [
+        "S90",
+        "S06"
+      ],
+      "prompt": "一度きりの大容量移行から方針が変わり、事業所からAWSへ毎晩のデータを回線で送る。担当者が記録媒体を運ぶ運用をやめ、継続的に専用接続を使いたい。Data Transfer TerminalとDirect Connectのどちらを検討するか。",
+      "answer": "Direct Connectを検討する。事業所とAWSの持続的な専用接続を用意するためのサービス。",
+      "distinction": "Data Transfer Terminalは媒体や機器を対応施設へ持ち込み、予約した時間に高帯域で転送する方式。",
+      "sources": [
+        {
+          "title": "Data Transfer TerminalとDirect Connectの使い分け",
+          "url": "https://aws.amazon.com/data-transfer-terminal/faqs/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F11",
+      "task": "1.3",
+      "serviceIds": [
+        "S80",
+        "S13"
+      ],
+      "prompt": "第2世代のAWS OutpostsラックでLocalBootを使い、ローカルディスクからEC2をすでに動かしている。親リージョンへのサービスリンクが切れた間、既存の処理が継続していれば、リージョンへ出した新規作成や構成変更も現地へ反映されるか。",
+      "answer": "反映されない。既存EC2のローカル処理と、親リージョンの管理機能による新規作成・構成変更は別で、後者の反映にはリンクの復旧が必要。",
+      "distinction": "LocalBootの条件を満たす既存インスタンスの継続は、あらゆるOutposts構成で新規起動を続けられるという意味ではない。",
+      "sources": [
+        {
+          "title": "AWS OutpostsのLocalBootと切断時の管理機能",
+          "url": "https://docs.aws.amazon.com/outposts/latest/network-userguide/workload-continuity.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F12",
+      "task": "1.3",
+      "serviceIds": [
+        "S80",
+        "S24"
+      ],
+      "prompt": "S3 on Outpostsのバケットに製造データを保存する。Outposts用の複製ルールを設定すれば、通常のリージョン内のS3バケットへも自動で複製できるか。",
+      "answer": "その方法では複製できない。S3 Replication on Outpostsの宛先はOutposts上のバケット。リージョンのS3へ移す場合は別の転送経路を選ぶ。",
+      "distinction": "Outposts間のオブジェクト複製と、Outpostsの外にデータを持ち出す明示的な転送は別。",
+      "sources": [
+        {
+          "title": "S3 on Outpostsの格納場所と複製先",
+          "url": "https://aws.amazon.com/s3/outposts/faqs/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F13",
+      "task": "1.3",
+      "serviceIds": [
+        "S79",
+        "S13",
+        "S01"
+      ],
+      "prompt": "Local Zone内のEC2に固定公開IPv4を付けたい。親リージョンの通常AZ向けのネットワーク境界グループで確保済みのElastic IPを、異なる境界グループに属するLocal Zoneへそのまま移せるか。",
+      "answer": "移せない。Elastic IPは対象Local Zoneのネットワーク境界グループ（そのIPを外へ広告する範囲）に合うものを使う。",
+      "distinction": "VPCを親リージョンとLocal Zoneで共有できることと、公開アドレスを共用できることは別。",
+      "sources": [
+        {
+          "title": "Local ZonesサブネットとElastic IPの境界グループ",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/local-zone.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F14",
+      "task": "1.3",
+      "serviceIds": [
+        "S112",
+        "S58"
+      ],
+      "prompt": "社内の仮想サーバーをECS Anywhereで外部インスタンスとして既存のECSクラスターに登録する。ECSのエージェントを開始するだけでよいか。",
+      "answer": "足りない。外部インスタンスをまずAWS Systems Managerのマネージドインスタンスとして登録する必要がある。",
+      "distinction": "Systems Managerへの登録は外部ホストを管理する前提。ECSへ登録してタスクを割り当てることとは別。",
+      "sources": [
+        {
+          "title": "ECS Anywhere外部インスタンスに必要なSystems Manager登録",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere-registration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F15",
+      "task": "1.3",
+      "serviceIds": [
+        "S112",
+        "S16"
+      ],
+      "prompt": "ECS on EC2でタスクごとにVPCのネットワークインターフェイスを持つ `awsvpc` を使うタスク定義がある。同じ定義をECS Anywhereの外部インスタンスへ移せるか。",
+      "answer": "そのままでは移せない。ECS Anywhereの外部インスタンスは `awsvpc` ネットワークモードに対応しない。",
+      "distinction": "同じECSの管理画面から扱えることと、オンプレミスでAWSのVPCネットワーク機能を引き継げることは別。",
+      "sources": [
+        {
+          "title": "ECS Anywhereで利用できないネットワークモード",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F16",
+      "task": "1.3",
+      "serviceIds": [
+        "S111"
+      ],
+      "prompt": "外部ネットワークから隔離した環境にEKS Anywhereを新規構築する。インターネットへ接続できないクラスターノードに、必要なコンテナイメージなどをどう届けるか。",
+      "answer": "接続できる場所で依存物を取得し、隔離環境内のローカルレジストリへ事前に取り込む。",
+      "distinction": "AWSリージョンとの常時接続が不要なことと、構築するためのソフトウェアを取得・用意しなくてよいことは別。",
+      "sources": [
+        {
+          "title": "EKS Anywhereの隔離環境でのローカルレジストリ",
+          "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/airgapped/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F17",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S91"
+      ],
+      "prompt": "スキーマ変換後に移行先DBの表や索引を手作業で整え、DMSで残りの行をフルロードする。移行先の既存行も表の定義も削除せず、追加する行は主キーが重ならない。対象表の事前処理にはどれを指定するか。",
+      "answer": "`DO_NOTHING` を指定して、既存のデータと表の定義をそのままにする。",
+      "distinction": "`TRUNCATE_BEFORE_LOAD` は表の定義を残しても既存行を消す。表の準備方式は変換担当と移行担当でそろえる。",
+      "sources": [
+        {
+          "title": "AWS DMSのフルロード時のターゲット表準備方式",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.FullLoad.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F18",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "prompt": "PostgreSQLを移行元にしたDMSの変更追跡で、別のタスクを、元タスクが最後に記録した追跡位置から始めたい。必要な変更ログは残っている。新しいタスクの開始位置には何を渡せるか。",
+      "answer": "元のDMSタスクのCDCリカバリーチェックポイントを指定できる。",
+      "distinction": "現在時刻を指定して始めると、保存位置から現在までの変更を飛ばす場合がある。チェックポイントと、必要な変更ログの保持は別に確認する。",
+      "sources": [
+        {
+          "title": "AWS DMSのCDC開始位置に使うリカバリーチェックポイント",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F19",
+      "task": "4.1",
+      "serviceIds": [
+        "S63",
+        "S24"
+      ],
+      "prompt": "同一AWSアカウント内の、同じパーティションに属する別リージョンのS3バケット間でAWS DataSyncを使う。S3同士でも自分でDataSyncエージェントをデプロイする必要があるか。",
+      "answer": "必要ない。同一アカウントの対応AWSストレージ間の転送では、対応リージョンをまたぐ場合もエージェントを必要としない。",
+      "distinction": "エージェントが不要でも、DataSyncに両側のストレージへアクセスする権限は必要。社内ファイルサーバーを含む転送とは前提が異なる。",
+      "sources": [
+        {
+          "title": "AWS DataSyncでエージェントが要らない転送",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/how-datasync-transfer-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F20",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "prompt": "AWS DMSを双方向で使い、同じ変更が逆方向へ繰り返し送られないようにループ防止を設定した。切替・切戻しの間に、両方のDBで同じ行を書き換えたときの競合もDMSが自動で解決するか。",
+      "answer": "解決しない。ループ防止は同じ変更の循環を防ぐ機能で、DMSを競合解決付きのマルチマスターDBにはしない。",
+      "distinction": "切替・切戻しでは、どちらが書き込むかを決める。複製ループの回避、競合の解決、失われていないことの確認は別。",
+      "sources": [
+        {
+          "title": "AWS DMS双方向複製のループ防止と制約",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "37-F21",
+      "task": "1.3",
+      "serviceIds": [
+        "S12",
+        "S15"
+      ],
+      "prompt": "API GatewayのREST APIと既存バックエンドで、JSONの項目名と構造を要求・応答の両方で固定的に変換する。DBの在庫と照合するような業務判断はバックエンドに残す。単純な本文変換もLambdaに書く必要があるか。",
+      "answer": "必要ない。REST APIの非プロキシ統合で、要求と応答それぞれのマッピングテンプレートを使って本文を変換できる。",
+      "distinction": "型や必須項目を確認する基本的な検証と、DBの状態や業務条件に基づく判定は別。後者はLambdaなどのバックエンドで実施し、単純な項目の対応だけをAPIの設定に置く。",
+      "sources": [
+        {
+          "title": "API Gateway REST APIの非プロキシ統合の本文変換",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "API Gateway REST APIの基本検証とバックエンドの役割",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
