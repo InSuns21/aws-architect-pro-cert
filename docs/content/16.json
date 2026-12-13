@@ -1,6 +1,6 @@
 {
   "id": "16",
-  "status": "sample",
+  "status": "complete",
   "summary": "EC2の料金割引、容量確保、Spotの再開を別の判断として整理。メトリクスと互換性を確認して資源を選び、FargateやAI推論で期限に合う費用削減を設計する。",
   "sections": [
     {
@@ -147,7 +147,7 @@
             ],
             [
               "メモリ",
-              "EC2の標準指標だけで使用率がそろうとは限らない。対応するCloudWatch Agent等でCompute Optimizerが利用できる形式の指標を送る。"
+              "EC2の既定の指標にはOS内部のメモリ使用率は含まれない。対応するCloudWatch Agent等でCompute Optimizerが利用できる形式の指標を送る。"
             ],
             [
               "ストレージ・通信・処理時間",
@@ -241,7 +241,7 @@
           "title": "不足時の動作を設計",
           "items": [
             "通常容量の基礎4タスクと追加分を分け、Spot枯渇時に基礎分だけでも期限を守れる設定を選ぶ。基礎数は配置方針で、AWS側で物理容量が予約されるわけではない。",
-            "Spot不足を通常のFARGATEに自動で振り替える機能だと考えない。必要なら通常容量側を別のスケーリング方針で増やす。停止シグナルを受けると新規受け取りを止め、未完分はキューから再処理できるようにする。",
+            "Spot不足を通常のFARGATEに自動で振り替える機能だと考えない。必要なら通常容量側を別のスケーリング方針で増やす。停止シグナルを受けると新規受け取りを止め、未完分はキューから再処理できるようにする。 例えばAmazon SQSでは完了後にメッセージを削除し、削除前に止まった仕事は可視性タイムアウト後に再取得する。",
             "Spotに割り当てた処理が中断しても二重書き込みにならないことを確認。中断不可なら全て通常容量で設計する。"
           ],
           "ordered": true
@@ -399,7 +399,7 @@
     },
     {
       "title": "Graviton移行計画",
-      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/go-to-graviton/welcome.html",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/optimize-costs-microsoft-workloads/net-graviton.html",
       "checked": "2026-12-13"
     },
     {
