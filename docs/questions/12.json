@@ -1,0 +1,343 @@
+{
+  "id": "12",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "12-01",
+      "stem": "製造会社は AWS Organizations 内に機密データ用の OU（アカウントのグループ）を作り、そのメンバーアカウントの S3 バケットを保護する。別組織のプリンシパル（操作の実行主体）にバケットポリシーが誤って読み取りを許可しても、組織の統制で拒否したい。必要な AWS サービス連携の例外は個別に維持する。バケットごとの修正に頼らない方法はどれか。",
+      "options": [
+        "機密 OU の SCP に、メンバーアカウントの利用者が S3 を読める条件を追加する。",
+        "アカウントを機密 OU に移せば、OU の名前だけでバケットへの外部アクセスが拒否されるとみなす。",
+        "機密 OU にリソースコントロールポリシー（RCP）を適用し、保護対象の S3 への組織外主体の操作を明示的に拒否する。必要なサービス連携だけ、検証した条件で除外する。",
+        "機密 OU の管理者のアクセス許可セットで S3 読み取りを削除する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "SCP はその配下の実行主体の上限。外部組織の実行主体を、自社バケットの所有先 OU の SCP だけで制限することはできない。",
+        "OU は分類の単位であり、移すだけで期待するリソース側の拒否ができるわけではない。",
+        "RCP は対象のメンバーアカウントが所有する対応リソースに適用される。明示的拒否はバケットポリシー側に許可があっても優先する。RCP 自体は権限を付与しない。",
+        "内部管理者の権限だけが変わり、別組織の主体に対するバケットの許可を打ち消さない。"
+      ],
+      "en": {
+        "stem": "A manufacturer protects S3 buckets owned by its member accounts in a sensitive-data organizational unit (OU). The organization must deny reads by principals outside the organization even if an individual bucket policy mistakenly allows them. Retain narrowly approved exceptions for AWS service integrations. Which approach avoids relying on edits to each bucket policy?",
+        "options": [
+          "Add S3 read conditions for member-account users in an SCP on the sensitive OU.",
+          "Move the accounts into the sensitive OU and assume the OU label itself blocks external bucket access.",
+          "Apply a resource control policy (RCP) to the sensitive OU to deny the relevant S3 operations by external principals. Carve out only required service integrations using tested conditions.",
+          "Remove S3 read permission from the sensitive OU administrators' permission set."
+        ],
+        "rationales": [
+          "An SCP limits principals within its scope. Attaching it to the bucket owner's OU does not constrain principals outside the organization.",
+          "An OU is a grouping construct; moving an account by itself does not add the resource-side denial.",
+          "An RCP applies to supported resources owned by the member accounts in scope. Its explicit denial overrides a bucket allow and does not itself grant permission.",
+          "This changes internal administrator permissions, not an external principal's bucket authorization."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations resource control policies",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Organizations service control policies",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-02",
+      "stem": "メディア会社はすでに一つの AWS Organizations 組織を持つ。これを分割せず、対象アカウントに標準の統制を導入し、新しい事業アカウントも同じ手順で作る。既設アカウントには設定の差があるので、先に一つの OU で前提条件と影響を確認し、段階的に広げる。最も運用負荷の少ない構成はどれか。",
+      "options": [
+        "既存組織に AWS Control Tower のランディングゾーン（標準化したアカウント管理基盤）を設定する。前提条件を確認した対象 OU を順に登録して既存アカウントを管理下に置き、新設は Account Factory を使う。",
+        "新しい Organizations 組織を別に作り、管理できるようになったアカウントから移転する。",
+        "Control Tower は使わず、担当者が統制用のリソースを各アカウントに手作業で作る。",
+        "ランディングゾーンだけを作り、既存アカウントの登録や統制の適用結果は確認しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "同じ組織の中で統制の導入と新規の標準化を進められる。既存アカウントの構成と登録結果、管理対象リージョンでの影響を確認する。",
+        "既存組織を分割・移転しない条件に反する。",
+        "導入すること自体はできるが、標準化した登録や新規アカウント作成の運用負荷が増える。",
+        "共通基盤の作成と各アカウントが必要な統制を受けることは別。事前確認と段階展開も満たさない。"
+      ],
+      "en": {
+        "stem": "A media company already has one AWS Organizations organization. Keep it intact, introduce standard governance in target accounts, and provision new business accounts consistently. Existing accounts differ in configuration, so validate prerequisites in one pilot OU before expanding. Which design minimizes ongoing operations?",
+        "options": [
+          "Set up an AWS Control Tower landing zone in the existing organization. Check prerequisites, register target OUs in stages to bring existing accounts under governance, and provision new accounts through Account Factory.",
+          "Create a second organization and transfer accounts as they become ready.",
+          "Do not use Control Tower; manually configure governance resources in each account.",
+          "Create only the landing zone and do not verify existing account enrollment or control coverage."
+        ],
+        "rationales": [
+          "This introduces governed enrollment and standardized provisioning without replacing the organization. Verify prerequisites, enrollment results, and effects in governed Regions.",
+          "This moves accounts out of the existing organization contrary to the requirement.",
+          "Manual deployment increases operational work for onboarding and new account provisioning.",
+          "Landing-zone setup does not prove the target accounts received governance. This misses the pilot and staged rollout."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Plan your Control Tower landing zone",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/planning-your-deployment.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Register existing OUs",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/importing-existing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enrolling existing accounts",
+          "url": "https://docs.aws.amazon.com/controltower/latest/userguide/enroll-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-03",
+      "stem": "ネットワークチームが AWS Organizations 内で VPC を持つ。製品チームは、同じ組織の自分たちの AWS アカウントに属する EC2 やデータベースを、中央 VPC のプライベートサブネットに作りたい。ルート表はネットワークチームが維持し、製品チームが共有 VPC の他チームの処理を管理しないようにする。要件を満たす二つの設定はどれか。",
+      "options": [
+        "中央アカウントに各製品の EC2 をすべて作り、全製品チームに共通の管理者ロールを渡す。",
+        "AWS RAM で Organizations との共有を有効にし、VPC を所有するアカウントから対象のプライベートサブネットを承認済みの参加アカウントへ共有する。",
+        "AWS RAM の代わりに VPC ピアリングを設定し、別アカウントが相手 VPC のサブネット内に直接リソースを作る。",
+        "各参加アカウントに中央 VPC のルート表を編集する権限を付け、製品ごとに経路を管理させる。",
+        "製品ごとに自分のアカウントの専用ロールでリソースを管理し、中央側がルート表などの共有ネットワーク設定を維持する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "製品チームの所有が分かれず、他のチームも管理できる強い権限を渡してしまう。",
+        "サブネットを共有すると、参加者は自分のアカウントのリソースをその中に作れる。VPC 自体の所有者は変わらない。",
+        "ピアリングは別 VPC とのネットワーク接続であり、相手のサブネットを配置先として共有しない。",
+        "ルート表を中央で維持する条件に反する。VPC 共有の参加者権限だけでは VPC 所有者のルート表を編集できない。",
+        "共有は配置場所への参加を許す。製品の IAM や所有権は別管理であり、他チームへの管理権限は自動で得ない。"
+      ],
+      "en": {
+        "stem": "A network team owns a VPC in AWS Organizations. Product teams in the organization must deploy EC2 instances and databases into the central VPC's private subnets while owning their workloads in their own accounts. The network team retains route-table control, and product teams must not administer other teams' resources. Which TWO actions meet the requirements?",
+        "options": [
+          "Deploy all workloads in the network account and share one administrator role among product teams.",
+          "Enable sharing with Organizations in AWS RAM and share the designated private subnets from the VPC owner with approved participant accounts.",
+          "Use VPC peering instead of AWS RAM and create participant workloads directly in the peer's subnet.",
+          "Give each participant authority over the central VPC route tables.",
+          "Use separate workload administration roles in the product accounts and keep shared routing under the VPC owner's control."
+        ],
+        "rationales": [
+          "This loses separate workload ownership and grants cross-team administration.",
+          "Sharing lets participants deploy their own resources in the subnets without transferring VPC ownership.",
+          "Peering provides connectivity, not the ability to deploy into a peer's subnet.",
+          "This violates central route control. VPC sharing does not grant participants authority over owner route tables.",
+          "Subnet sharing authorizes placement. Workload authorization and ownership remain separately controlled; cross-team admin is not implied."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "VPC subnet sharing",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS RAM sharing within Organizations",
+          "url": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-04",
+      "stem": "教育機関は、組織アカウントで誰が管理操作を行ったかを長期保管したい。同時に複数リージョンの構成と規則違反の結果を、監査アカウントから一覧で参照したい。AWS Config の記録と規則は対象アカウント・リージョンに設定済み。ログの独自収集処理を追加せず、二種類の証跡を扱う構成はどれか。",
+      "options": [
+        "AWS Config の組織アグリゲーターだけを設定し、管理 API の実行主体と時刻の完全な監査ログにする。",
+        "CloudTrail の組織証跡だけを作り、Config ルールの判定結果も同じ証跡から自動取得する。",
+        "各リージョンの CloudTrail イベント履歴を、必要になるたび手でエクスポートする。Config は各アカウントで個別に確認する。",
+        "CloudTrail のマルチリージョン組織証跡を作り、監査用 S3 に管理イベントを配信する。監査側では AWS Config の組織アグリゲーターで対象リージョンの設定・準拠結果をまとめる。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "Config の集約は構成や準拠結果の参照用。CloudTrail の管理イベントの代わりではない。",
+        "CloudTrail は API 操作などを記録する。複数アカウントの現在の構成や規則判定の表示機能ではない。",
+        "継続保管と監査アカウントの一覧を満たさず、手作業も増える。",
+        "操作の履歴と、リソースがどんな構成で規則に合うかは別の証拠。Config の集約は読み取り用であり、元アカウントの記録やルール配備は別管理。"
+      ],
+      "en": {
+        "stem": "An education group needs long-term records of who performed AWS management operations across its organization, and a central audit view of resource configurations and compliance findings across Regions. AWS Config recording and rules are already in place in the relevant accounts and Regions. Which design handles both evidence types without custom collection?",
+        "options": [
+          "Use only an organization AWS Config aggregator as the full audit log for caller identities and management API request times.",
+          "Create only a CloudTrail organization trail and expect it to aggregate Config rule evaluations automatically.",
+          "Manually export Regional CloudTrail event history when needed and check Config separately in each account.",
+          "Use a multi-Region CloudTrail organization trail to deliver management events to the audit S3 archive. Use an AWS Config organization aggregator for configuration and compliance data across Regions."
+        ],
+        "rationales": [
+          "Config aggregation provides configuration and compliance visibility, not a substitute for CloudTrail management event logs.",
+          "CloudTrail records activity. It does not provide Config's aggregated resource configuration and rule compliance views.",
+          "This lacks continuous archive collection and a central compliance view.",
+          "Activity history and configuration/compliance evidence are different. The Config aggregate is read-only; deploy recorders and rules separately in source accounts."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudTrail organization trails",
+          "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Config multi-account and multi-Region aggregation",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-05",
+      "stem": "通販グループは複数アカウントで、異常な AWS API 利用の兆候と、EC2 上のソフトウェアの既知の脆弱性を区別して検出したい。各検出結果をセキュリティ専用アカウントで優先順位付けする。自社で分析エンジンや脆弱性の一覧を維持しない。どの構成が最適か。",
+      "options": [
+        "AWS Config の集約機能だけで API の脅威を検出し、EC2 パッケージ内のすべての脆弱性も調べる。",
+        "対応するアカウント・リージョンで GuardDuty と Amazon Inspector を組織管理する。GuardDuty を脅威検出、Inspector を脆弱性評価に使い、Security Hub で検出結果を中央側に集約する。",
+        "Inspector で API 行動の異常検知をし、GuardDuty でインストール済みパッケージの脆弱性一覧を作る。",
+        "Security Hub だけを新規アカウントで有効にし、GuardDuty と Inspector は全て無効のままにする。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "Config はリソース構成と準拠性を扱う。脅威検出やパッケージの脆弱性スキャンの代わりではない。",
+        "観測する対象が異なる二つのサービスを使い、中央ではそれぞれの検出結果を扱う。Security Hub が検出元のサービスを不要にするわけではない。",
+        "各サービスの役割が逆。脅威の兆候は GuardDuty、既知の脆弱性は Inspector の担当。",
+        "集約先だけでは、今回求める脅威検出と脆弱性検出のデータは生成されない。"
+      ],
+      "en": {
+        "stem": "A retailer wants to distinguish suspicious AWS API activity from known software vulnerabilities on EC2 across accounts. Prioritize findings in a security account without operating detection engines or maintaining vulnerability databases. Which design is BEST?",
+        "options": [
+          "Use only AWS Config aggregation to detect API threats and scan EC2 software packages for all vulnerabilities.",
+          "Manage GuardDuty and Amazon Inspector across the relevant organization accounts and Regions. Use GuardDuty for threat detection and Inspector for vulnerability assessment, and aggregate findings with Security Hub.",
+          "Use Inspector for unusual API behavior and GuardDuty to inventory installed package vulnerabilities.",
+          "Enable only Security Hub and leave GuardDuty and Inspector disabled everywhere."
+        ],
+        "rationales": [
+          "Config covers configurations and compliance. It does not replace threat detection and vulnerability scanning.",
+          "The detectors address distinct problems; the central hub receives their findings. Security Hub is not a replacement for enabling the source detectors.",
+          "The service responsibilities are reversed: GuardDuty identifies threat signals, and Inspector identifies known vulnerabilities.",
+          "A central hub alone does not generate the required source threat and vulnerability findings."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Hub findings inputs",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Hub coverage dashboard",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/dashboard-v2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "GuardDuty Security Hub CSPM integration",
+          "url": "https://docs.aws.amazon.com/guardduty/latest/ug/securityhub-integration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "12-06",
+      "stem": "決済会社のセキュリティチームは、既に Amazon Security Lake に複数アカウントのログを収集している。監査チームの別アカウントに、承認済みのログ種別を管理された共有として SQL で検索させる。別途、Security Hub CSPM の承認済み種類の重大な検出結果から、担当者が判断するための案件を自動起票する。同じ検出結果の更新が再通知されても案件を重複させない。必要な二つの施策はどれか。",
+      "options": [
+        "Security Lake で対象ログ種別だけを選んだクエリ用サブスクライバーを監査アカウントに設定する。共有された Lake Formation の表を Athena で検索する。",
+        "監査アカウントに Security Lake の全バケットを直接読む権限を与え、閲覧するログ種別は担当者に任せる。",
+        "Security Lake にログを置いた時点で、案件が自動的に起票されるとみなす。",
+        "Security Hub CSPM の検出通知を EventBridge のルールで重大度と承認済みの種類に絞る。案件作成に限った権限の処理先へ渡し、検出元と検出 ID の組合せで重複を防ぐ。",
+        "Security Hub の全イベントを無条件で案件化し、イベントの配信 ID を案件 ID とする。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "データの利用者（サブスクライバー）を、必要な情報源と検索用途に絞れる。S3 バケット全体を監査側に公開する必要はない。",
+        "承認したログ種別だけに限るという権限上の要件を満たさない。",
+        "Security Lake はデータの収集・検索を扱う。Security Hub の検出を振り分け、別システムに案件を起票する処理は別に必要。",
+        "ルールで動かす範囲を制限し、処理先が同じ検出の再通知を既存案件として扱う。調査案件の起票と AWS リソースの自動変更も区別できる。",
+        "対象の種類と重大度を限定しない。検出結果が更新され、別のイベントとして届けば案件が重複する。"
+      ],
+      "en": {
+        "stem": "A payments company already ingests multi-account security logs into Amazon Security Lake. Give a separate audit account managed SQL query access to approved log sources. Independently, automatically create a triage case from approved types of high-severity Security Hub CSPM findings. Updates to an existing finding must not create duplicate cases. Which TWO actions are required?",
+        "options": [
+          "Create a Security Lake query-access subscriber for the audit account and only the approved sources. Query the shared Lake Formation tables using Athena.",
+          "Give the audit account direct read access to all Security Lake buckets and let operators select which sources to read.",
+          "Assume that ingesting logs into Security Lake automatically creates triage cases.",
+          "Filter Security Hub CSPM finding events in EventBridge by severity and approved type. Target a handler with only case-creation permissions and deduplicate by finding source and finding ID.",
+          "Create a case for every Security Hub event and use the delivery event ID as the case ID."
+        ],
+        "rationales": [
+          "Query access can be scoped to required sources without granting the audit account unrestricted bucket reads.",
+          "This does not enforce the approved-source boundary.",
+          "Security Lake collects queryable data; it does not automatically route Security Hub findings into a case system.",
+          "The event rule limits scope. The target treats repeated notifications for the same finding as the same case. Case creation is separate from automatically changing AWS resources.",
+          "This misses both filters. Different delivery events for updates to one finding can create duplicate cases."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 2.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Lake query subscribers",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-query-access.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Lake subscriber setup",
+          "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/create-query-subscriber-procedures.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Security Hub CSPM EventBridge automation",
+          "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-cloudwatch-events.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
