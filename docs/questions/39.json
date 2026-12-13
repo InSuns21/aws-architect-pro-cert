@@ -1,0 +1,343 @@
+{
+  "id": "39",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "39-01",
+      "stem": "ある工場では、画像判定用の Linux EC2 12 台を同じインスタンスタイプで 1 年間、指定のアベイラビリティーゾーン（AZ）で常時稼働させる。古いインスタンスを終了してから 1 台ずつ入れ替える場合も、同じ AZ で 12 台分の容量を確保したい。対象 AZ で購入できることは確認済みで、別々の購入や予約を管理せずに割引と容量確保を両立させたい。どの方法が最適か。",
+      "options": [
+        "同じ属性のリージョン指定 Reserved Instances を 12 台分購入し、起動テンプレートで対象 AZ のサブネットを指定する。",
+        "対象 AZ とインスタンス属性が一致するゾーン指定 Reserved Instances を 12 台分購入する。",
+        "対象インスタンスファミリーの EC2 Instance Savings Plan を購入し、起動テンプレートで対象 AZ を選ぶ。",
+        "対象 AZ にオンデマンド容量予約を 12 台分作成し、各インスタンスの起動から予約を使用する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "リージョン指定の RI で割引は得られるが、空き容量は確保されない。サブネットを指定しても容量予約にはならない。",
+        "ゾーン指定の RI は対応する利用分を割り引き、その AZ に指定のインスタンス容量を確保する。",
+        "Savings Plans は対象使用量の料金を割り引くが、容量は確保しない。",
+        "指定 AZ の容量は確保できるが、容量予約だけでは 1 年利用に対する割引は得られない。"
+      ],
+      "en": {
+        "stem": "A factory will run 12 Linux EC2 instances of the same type continuously for one year in a specified Availability Zone (AZ). It must keep capacity for 12 instances in that AZ during replacement, terminating each old instance before launching its replacement. The factory has confirmed that purchases are available in the target AZ. It wants both a discount and capacity without managing separate purchases or reservations. Which approach best meets these requirements?",
+        "options": [
+          "Buy 12 matching Regional Reserved Instances and configure the launch template to select a subnet in the target AZ.",
+          "Buy 12 Zonal Reserved Instances matching the target AZ and instance attributes.",
+          "Buy an EC2 Instance Savings Plan for the instance family and select the target AZ in the launch template.",
+          "Create an On-Demand Capacity Reservation for 12 instances in the target AZ and use it for each instance launch."
+        ],
+        "rationales": [
+          "Regional RIs provide a discount without reserving available capacity. Selecting a subnet does not reserve capacity.",
+          "Zonal RIs discount matching usage and reserve capacity for the specified instances in that AZ.",
+          "Savings Plans discount eligible usage but do not reserve capacity.",
+          "This reserves capacity in the AZ, but the reservation alone does not provide a one-year usage discount."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Regional and zonal Reserved Instances",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 On-Demand Capacity Reservations",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-02",
+      "stem": "複数チームの Amazon ECS タスクが、同じ EC2 インスタンスで動作している。経理は AWS が計算するタスク別の CPU・メモリ配分に沿ってホスト料金を各チームに割り当て、配分前のホスト総額も照合したい。各タスクのチームタグはコスト配分用に有効化済み。独自に使用量を収集する仕組みは増やさない。どの方法が最適か。",
+      "options": [
+        "EC2 ホストのチームタグをコスト配分タグとして有効化し、CUR 2.0 のインスタンス明細をタグごとに集計する。",
+        "Cost Categories でチーム別の区分を作り、共有ホスト費を登録済みタスク数に比例して振り分ける。",
+        "分割コスト配分データを有効にして CUR 2.0 に出力する。タスクのコスト配分タグで分割明細を集計し、元のホスト明細と分けて照合する。",
+        "EC2 の Cost Explorer リソース別使用量を取得し、稼働タスクのチームタグでインスタンス時間を集計する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "同じホストで異なるチームが動く場合、ホストのタグだけではタスク別の使用量を識別できない。",
+        "タスク数は各タスクの CPU・メモリ配分ではない。ホスト明細からタスク単位の明細も作成されない。",
+        "分割機能は共有ホストの元明細を残し、タスク別の配分明細を追加する。チーム集計に元明細まで加えると二重計上になる。",
+        "インスタンス時間の集計からは、同じ時間帯のタスク別 CPU・メモリ配分は得られない。"
+      ],
+      "en": {
+        "stem": "Amazon ECS tasks from several teams run on the same EC2 instances. Finance wants to allocate host charges to teams based on AWS-calculated CPU and memory allocation per task and reconcile the original host total. Each task has a team tag that is already active for cost allocation. The company does not want to build its own usage collector. Which approach best meets these requirements?",
+        "options": [
+          "Activate the EC2 hosts’ team tag for cost allocation and group the CUR 2.0 instance line items by that tag.",
+          "Define team categories in Cost Categories and distribute shared host costs in proportion to the number of registered tasks.",
+          "Enable split cost allocation data and include it in a CUR 2.0 export. Aggregate the split line items by task cost allocation tag and reconcile against the original host line items separately.",
+          "Retrieve per-resource EC2 usage in Cost Explorer and aggregate instance hours by the team tags of running tasks."
+        ],
+        "rationales": [
+          "A host tag does not distinguish the usage of tasks from separate teams sharing that host.",
+          "Task count is not each task’s CPU and memory allocation. This also does not produce task-level line items from the host line items.",
+          "The split feature keeps the original shared host line item and adds task allocation line items. Adding both to team totals would double-count costs.",
+          "Aggregating instance hours does not provide CPU and memory allocation per task for tasks running concurrently."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Understanding split cost allocation data",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Enabling split cost allocation data",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/enabling-split-cost-allocation-data.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-03",
+      "stem": "開発部門は、専用 AWS アカウントで初めて使うサービスを翌日に公開する。経理は初週から、請求データに反映された月間累計が承認済みの額に達したら通知してほしい。運用担当は、履歴が貯まった後は、月間累計が承認額以下でも新サービスの通常水準から外れた支出を検知したい。自動停止は不要で、請求データ反映までの遅れは許容できる。どの 2 つを組み合わせるか。",
+      "options": [
+        "専用アカウントに対する AWS Budgets の月次コスト予算を作成し、実績額のしきい値で経理へ通知する。",
+        "専用アカウントの予測コスト通知だけを使い、予測が承認額に達したときに経理へ通知する。",
+        "Cost Anomaly Detection の許容額を月の承認額に設定し、初週の経理通知をこれだけでまかなう。",
+        "新サービスを含む Cost Anomaly Detection モニターと通知先を設定し、使用履歴が貯まった後の通常と異なる費用を運用担当に知らせる。",
+        "新サービスの月次コスト予算を追加し、現在の承認額を変えずに同額の固定しきい値を運用担当へ通知する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "処理済みの実績と承認額を比較するため、新サービスの履歴を待たずに使える。",
+        "予測額と月間累計の実績額は異なる。履歴にも依存するため、初週からの実績通知を置き換えられない。",
+        "異常通知のしきい値は異常の影響額に対する条件で、予算到達額ではない。新サービスは履歴も必要になる。",
+        "新サービスで異常を検知するには少なくとも 10 日分の利用履歴が必要。履歴が貯まれば、月間予算への到達とは別の判断ができる。",
+        "固定額との比較では、承認額より小さくても過去の利用に比べて珍しい増加は分からない。"
+      ],
+      "en": {
+        "stem": "An engineering department is launching a service it has never used in a dedicated AWS account tomorrow. Finance wants a notification starting in the first week when the month-to-date amount in processed billing data reaches its approved amount. After history accumulates, operations also wants to detect spending on the new service outside its usual pattern, even when the monthly total remains below the approved amount. No automatic shutdown is needed, and billing data latency is acceptable. Which two actions should the company take?",
+        "options": [
+          "Create a monthly AWS Budgets cost budget for the dedicated account and notify Finance at an actual-spend threshold.",
+          "Use only a forecast cost alert for the dedicated account and notify Finance when the forecast reaches the approved amount.",
+          "Set a Cost Anomaly Detection threshold equal to the monthly approved amount and use it alone for Finance alerts in the first week.",
+          "Configure a Cost Anomaly Detection monitor covering the new service and an alert subscription to notify Operations of unusual spending after usage history accumulates.",
+          "Add a monthly cost budget for the new service and notify Operations at a fixed threshold equal to the existing approved amount."
+        ],
+        "rationales": [
+          "It compares processed actual spend against the approved amount without waiting for a baseline for the new service.",
+          "Forecast spend is not actual month-to-date spend. Forecasts also depend on history, so they do not replace first-week actual-spend alerts.",
+          "An anomaly alert threshold applies to anomaly impact, not to reaching a budget. A new service also requires usage history.",
+          "Detecting anomalies for a new service requires at least 10 days of usage history. Once there is a baseline, it can identify anomalies separately from reaching the monthly budget.",
+          "A fixed threshold does not detect increases that are unusual relative to historical usage but remain below the approved amount."
+        ]
+      },
+      "task": "3.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Detecting unusual spend with AWS Cost Anomaly Detection",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Managing your costs with AWS Budgets",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-04",
+      "stem": "ある事業者は、複数の AZ にあるプライベートサブネットで EC2 バッチを実行し、インターネット上の外部 API に IPv4 で接続している。今は各 AZ のパブリックサブネットにゾーン NAT ゲートウェイを置く。稼働する AZ が変わっても、バッチの送信経路の設定は共通にし、定常時は同じ AZ の NAT を通してゾーン間転送を避けたい。追加直後は一時的なゾーン間転送を許容する。どの設計が最適か。",
+      "options": [
+        "1 つの既存ゾーン NAT ゲートウェイを残し、全バッチ用サブネットのデフォルトルートをその ID に統一する。",
+        "全 AZ のバッチ用サブネットで、外部 API 宛ての通信を同じインターネットゲートウェイに直接送り、EC2 のプライベート IPv4 を維持する。",
+        "各 AZ にゾーン NAT を自動作成し、バッチ用サブネットのデフォルトルートを各 AZ の NAT ID に設定する。",
+        "自動モードの Regional NAT Gateway を作成し、全バッチ用サブネットのデフォルトルートから同じゲートウェイ ID を参照する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "設定は共通化できるが、その NAT のない AZ からは定常時もゾーンをまたぐ。",
+        "インターネットゲートウェイへのルートだけでは、プライベート IPv4 の EC2 にインターネットへの送信元変換は提供されない。",
+        "定常時は同じ AZ を使えるが、AZ 別のゲートウェイと経路設定は依然必要であり、送信経路を同じ設定に保てない。",
+        "利用を検出した AZ に自動展開し、展開後は通常同じ AZ で処理する。展開完了までは既存 AZ を経由し得る。"
+      ],
+      "en": {
+        "stem": "A company runs EC2 batch jobs in private subnets across multiple AZs and uses IPv4 to call external internet APIs. Today it hosts a zonal NAT gateway in a public subnet in each AZ. It wants a common outbound route configuration even as active AZs change and wants traffic to use NAT in the same AZ during steady-state operation to avoid cross-zone transfer. Temporary cross-zone transfer immediately after adding an AZ is acceptable. Which design best meets these requirements?",
+        "options": [
+          "Keep one existing zonal NAT gateway and point the default routes for all batch subnets to its ID.",
+          "Send external API traffic from all batch subnets directly to the same internet gateway and keep private IPv4 addresses on the EC2 instances.",
+          "Automate creation of zonal NAT gateways and configure batch subnet default routes with the NAT ID for each AZ.",
+          "Create a Regional NAT Gateway in automatic mode and use its single ID in the default routes of all batch subnets."
+        ],
+        "rationales": [
+          "This standardizes the route, but workloads in other AZs continue to cross zones during steady state.",
+          "An internet gateway route alone does not provide outbound address translation for EC2 instances with private IPv4 addresses.",
+          "Steady-state traffic stays in its AZ, but the design still requires per-AZ gateways and route targets rather than one common route configuration.",
+          "The gateway automatically expands to AZs where it detects workloads and provides steady-state zonal affinity after expansion. Until then, traffic can traverse an existing AZ."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Regional NAT gateways for automatic multi-AZ expansion",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Connect your VPC to the internet using an internet gateway",
+          "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-05",
+      "stem": "ある会社は Aurora Serverless v2 の稼働容量と、移行先 DynamoDB のオンデマンド読み書きで、今後 1 年間の対象利用料の下限を見積もった。移行時期は未確定で、各サービスの利用割合は大きく変わる。DB 容量の設定を変えず、その下限に近い支出を割り引きたい。S3 に置く監査データの費用は別枠で予算化する。どの購入が適切か。",
+      "options": [
+        "現在と移行後の対象利用額の低い方を目安に Database Savings Plan を購入し、S3 保管料は対象外とする。",
+        "移行後の DynamoDB の読み書きにリザーブドキャパシティーを購入し、オンデマンドモードのまま現在の Aurora 容量にも適用する。",
+        "Compute Savings Plans で常時発生する料金をカバーし、移行に合わせて Aurora 容量から DynamoDB の読み書きへ適用先を変える。",
+        "S3 の保管と AWS データ転送費をコミットメントの基準にし、余った Database Savings Plan の適用枠を DB 使用料へ回す。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "対応する Aurora 容量と DynamoDB スループットの利用に、サービスが変わってもコミットメントが適用される。S3 保管は対象外。",
+        "DynamoDB のリザーブドキャパシティーは対応するプロビジョンドの読み書き容量の割引で、Aurora に移せずオンデマンドモードにも適用できない。",
+        "Compute Savings Plans は対象の EC2、Fargate、Lambda に適用され、題意の DB 利用は対象ではない。",
+        "S3 保管やデータ転送を対象利用に数えられない。対象外の費用を基準にすると使い切れないコミットメントを買いかねない。"
+      ],
+      "en": {
+        "stem": "A company has estimated the minimum eligible spend over the coming year for Aurora Serverless v2 capacity and DynamoDB on-demand reads and writes at the migration destination. The migration date is uncertain, and the usage mix will change substantially. The company wants to discount the spend close to that floor without changing database capacity settings. It budgets separately for audit data stored in S3. Which purchase is appropriate?",
+        "options": [
+          "Buy a Database Savings Plan based on the lower eligible spend across the current and post-migration states, and exclude S3 storage charges.",
+          "Buy reserved capacity for future DynamoDB reads and writes and apply it to current Aurora capacity while keeping DynamoDB in on-demand mode.",
+          "Cover continuous spend with a Compute Savings Plan, shifting coverage from Aurora capacity to DynamoDB reads and writes during migration.",
+          "Size a Database Savings Plan commitment based on S3 storage and AWS data transfer charges, and use remaining coverage for database usage."
+        ],
+        "rationales": [
+          "The commitment applies to eligible Aurora capacity and DynamoDB throughput even as the service changes. S3 storage is not eligible.",
+          "DynamoDB reserved capacity discounts eligible provisioned read and write capacity. It does not transfer to Aurora or apply in on-demand mode.",
+          "Compute Savings Plans cover eligible EC2, Fargate, and Lambda usage, not the database usage in this scenario.",
+          "S3 storage and data transfer are not eligible usage. Sizing against those charges can leave the company with an unused commitment."
+        ]
+      },
+      "task": "3.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Database Savings Plan pricing",
+          "url": "https://aws.amazon.com/savingsplans/database-pricing/",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Savings Plans types",
+          "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB provisioned capacity pricing",
+          "url": "https://aws.amazon.com/dynamodb/pricing/provisioned/",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "39-06",
+      "stem": "あるチームは Amazon Data Lifecycle Manager（DLM）で EBS のスナップショットを取る。四半期末の監査コピーは 2 年保存し、復元を数日待てる。フルコピーの容量と復元費用を含めても、監査分はアーカイブの方が安いと試算済み。別に、訓練で指定 AZ に作る最新バックアップからの復元ボリュームは、作成直後から全ブロックを通常性能で読みたい。準備時間は確保でき、訓練外の継続料金を抑えたい。どの 2 つを組み合わせるか。",
+      "options": [
+        "監査用コピーも訓練用コピーも標準層に残し、読み取りの少ない時期はすべてのコピーを同じ DLM 保持スケジュールで扱う。",
+        "監査コピー向けの四半期 DLM スケジュールを分け、アーカイブ層で長期保持する。迅速に使う訓練用スナップショットは標準層に置く。",
+        "監査コピーと最新の訓練用コピーをともにアーカイブし、アーカイブ層にあるまま訓練 AZ で高速スナップショット復元を有効にする。",
+        "訓練直前に標準層のスナップショットから通常の EBS ボリュームを作り、作成直後に IOPS を十分高く設定する。",
+        "訓練用の標準層スナップショットと訓練 AZ に限り高速スナップショット復元を事前に有効にし、使用可能を確認してからボリュームを作る。終了後に無効化する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "訓練の取得速度は保てるが、待てる監査コピーでも、安いと確認済みのアーカイブが使われない。",
+        "アーカイブはフルコピーだが、このケースでは復元時間と費用が許容範囲。90 日の最小保管期間も満たせる。",
+        "アーカイブ中のスナップショットには高速スナップショット復元を使えず、先に標準層への復元が必要。",
+        "プロビジョンド IOPS を上げても、復元直後のブロックは自動的には初期化されない。初回読み取りの遅延を解消できない。",
+        "作成直後から初期化済みのボリュームを得られる。対象スナップショット・AZ と有効時間を絞ると不要な継続料金を減らせる。"
+      ],
+      "en": {
+        "stem": "A team uses Amazon Data Lifecycle Manager (DLM) to take EBS snapshots. It retains quarter-end audit copies for two years and can wait several days to restore them. Its estimate shows archiving is cheaper for those copies even after full-copy storage and retrieval charges. Separately, in a drill in a specified AZ, volumes created from a recent backup must offer normal read performance across all blocks from creation. The drill has preparation time, and the team wants to minimize ongoing charges outside drills. Which two actions should it take?",
+        "options": [
+          "Keep both audit and drill copies in the standard tier and use the same DLM retention schedule for all copies during low-read periods.",
+          "Use a separate quarterly DLM schedule to retain audit copies in the archive tier long term. Keep drill snapshots that require rapid access in the standard tier.",
+          "Archive both audit copies and the latest drill copy, then enable fast snapshot restore (FSR) in the drill AZ while the snapshot is still archived.",
+          "Just before each drill, create an ordinary EBS volume from the standard-tier snapshot and configure high provisioned IOPS as soon as it is created.",
+          "Enable FSR in advance only for the standard-tier drill snapshot and drill AZ. Verify that it is ready before creating the volume and disable it afterward."
+        ],
+        "rationales": [
+          "This keeps drill snapshots readily accessible, but leaves the audit copies in the standard tier despite a verified cheaper option.",
+          "Archive stores full copies, but the scenario allows the retrieval time and covers its cost trade-off. The two-year retention meets the 90-day minimum.",
+          "FSR is unavailable for an archived snapshot until the snapshot is restored to the standard tier.",
+          "Higher provisioned IOPS does not initialize restored blocks and therefore does not remove first-read latency.",
+          "It creates a fully initialized volume. Limiting snapshot, AZ, and time enabled reduces unnecessary ongoing charges."
+        ]
+      },
+      "task": "3.4",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 3.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DLM custom EBS snapshot policies",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-ami-policy.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Pricing and billing for archiving EBS snapshots",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-pricing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EBS fast snapshot restore",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Considerations for archiving snapshots",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
