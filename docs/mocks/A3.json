@@ -2911,6 +2911,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-13",
+      "task": "1.4",
+      "stem": "物流会社はAWS Direct Connectのトランジット仮想インターフェイス経由で、同じDirect Connectゲートウェイに関連付けた二つのTransit Gatewayへ接続する。社内ルーターへは地域Aの4個のVPCを包含する一つのCIDRと、地域B用の重複しない一つのCIDRだけをBGPで広告する。地域Aの特定VPCには社内から到達できる必要がある。仮想インターフェイスやIP割り当ては変えない。何を設定するか。",
+      "options": [
+        "各関連付けの許可プレフィックスに地域ごとの集約CIDRを指定する。Transit Gatewayのルート表では宛先VPCと社内への経路を維持する。",
+        "各関連付けの許可プレフィックスに地域ごとの集約CIDRを指定する。広告された範囲内は自動で到達できるとしてTransit GatewayのVPC経路を取り除く。",
+        "地域ごとにVPCのCIDRを許可プレフィックスへ列挙する。Transit Gatewayのルート表に集約経路を追加してBGPの広告を一つにまとめる。",
+        "両関連付けに全VPCを含む同じ集約CIDRを指定する。Transit Gatewayのルート表で地域ごとに宛先を識別する。"
+      ],
+      "rationales": [
+        "Transit Gateway関連付けでは、許可プレフィックスに指定した経路そのものがBGPで広告される。実際の転送と戻りはTransit GatewayとVPCの適切な経路で成立する。",
+        "広告は到達性そのものを作らない。Transit Gatewayで宛先VPCへの経路を除くと、社内から通信が届かない場合がある。",
+        "社内への広告はTransit Gatewayルート表の集約ではなく、Direct Connectゲートウェイ側の関連付けで指定したプレフィックスに基づく。",
+        "同じDirect Connectゲートウェイでは、異なるTransit Gateway関連付けの許可プレフィックスを重複させられない。"
+      ],
+      "correct": [
+        0
+      ],
+      "en": {
+        "stem": "A logistics company connects through an AWS Direct Connect transit virtual interface to two Transit Gateways associated with the same Direct Connect gateway. Its on-premises routers must receive only one aggregated CIDR covering Region A's four VPCs, and another nonoverlapping CIDR for Region B, over BGP. The on-premises network must reach a specific VPC in Region A. Keep the virtual interface and existing address allocations. How should routing be configured?",
+        "options": [
+          "Set a separate regional aggregate as the allowed prefix on each association. Retain destination VPC and on-premises routes in the Transit Gateway routing design.",
+          "Set a separate regional aggregate as the allowed prefix on each association. Remove Transit Gateway VPC routes because the advertised range makes them reachable automatically.",
+          "List all individual VPC CIDRs as allowed prefixes for each Region. Add an aggregate to the Transit Gateway route table to summarize BGP advertisements.",
+          "Set the same aggregate covering all VPCs on both associations. Distinguish the regional destinations in the Transit Gateway route tables."
+        ],
+        "rationales": [
+          "For Transit Gateway associations, the specified allowed prefixes are the routes advertised over BGP. Forward and return traffic still require correct Transit Gateway and VPC routing.",
+          "An advertisement does not create downstream reachability. Removing Transit Gateway routes to the destination VPC can break the actual traffic path.",
+          "On-premises advertisements reflect the prefixes specified on the Direct Connect gateway association; they do not summarize Transit Gateway route table entries.",
+          "Accepted prefix ranges cannot overlap across Transit Gateway associations on the same Direct Connect gateway."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Direct Connectゲートウェイの許可プレフィックスの広告と制約",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/allowed-to-prefixes.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transit GatewayとDirect Connectゲートウェイの関連付け",
+          "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-transit-gateways.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
