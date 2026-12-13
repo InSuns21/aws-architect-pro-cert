@@ -1867,6 +1867,204 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "B-39",
+      "task": "3.1",
+      "stem": "製造業の月次締めは、指定したアベイラビリティーゾーンの低遅延なデータ処理装置の近くに、特定型の EC2 を20台、必ず起動できる必要がある。計算期間外は同じ型の予約を上限まで開放したい。年単位の約束はできず、利用していない確保枠にも料金が発生することは受け入れられる。最も適切なのはどれか。",
+      "options": [
+        "リージョン範囲の Reserved Instances だけを購入し、指定 AZ の容量確保として使う。",
+        "指定 AZ・型・プラットフォームなどを指定した EC2 On-Demand Capacity Reservation を確保し、締め処理のインスタンスをその予約へ合わせる。",
+        "Spot で価格とキャパシティーの配分を設定し、締め期間中20台の確保を保証する。",
+        "Compute Savings Plans だけを購入し、対象 AZ で必ず20台を起動できるとみなす。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "リージョン RI は特定 AZ の容量確保ではなく、期間の契約も必要。",
+        "容量の確保と単価の割引を分けて考える。未使用枠にも料金がかかり得るので、処理期間外は予約を維持しない運用を検討する。",
+        "Spot は余剰容量に依存し、中断され得るため厳格な確保条件に合わない。",
+        "利用料金の割引は、指定 AZ の物理的な起動枠の確保ではない。"
+      ],
+      "en": {
+        "stem": "A manufacturer's month-end run must be able to launch 20 instances of a specific EC2 type in the designated Availability Zone close to low-latency data equipment. It wants to release the reservation outside the processing window. It cannot make a year-long commitment and accepts charges for unused reserved capacity. Which choice is MOST appropriate?",
+        "options": [
+          "Purchase only Regional Reserved Instances and use them to reserve capacity in the designated AZ.",
+          "Obtain EC2 On-Demand Capacity Reservations matching the AZ, instance type, and platform, and match the month-end instances to the reservations.",
+          "Use a price-and-capacity-based allocation for Spot and treat it as a guarantee for 20 instances during the run.",
+          "Buy Compute Savings Plans only and assume this guarantees 20 launches in the designated AZ."
+        ],
+        "rationales": [
+          "Regional RIs do not reserve specific AZ capacity and require a term commitment.",
+          "Capacity guarantees are distinct from discounts. Unused capacity can be billed, so use an operating plan that does not keep it unnecessarily outside the processing window.",
+          "Spot depends on spare capacity and can be interrupted.",
+          "Usage discounts do not reserve physical launch capacity in a particular AZ."
+        ]
+      },
+      "sources": [
+        {
+          "title": "EC2 On-Demand Capacity Reservations",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "容量予約の課金",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-40",
+      "task": "3.1",
+      "stem": "計算量の大きい動画メタデータ解析をオンデマンドの AWS Lambda Event Function で行う。現在は低いメモリ設定で CPU が制約になり、処理が長引く。メモリ不足は起きていない。経営側は応答時間を短くしつつ、一回の実行にかかる費用も減らしたい。二つの行動はどれか。",
+      "options": [
+        "予約済み同時実行数を増やすだけで、一回の実行に使える CPU の配分を増やす。",
+        "代表的な入力に対して複数のメモリ設定を試し、実行時間の短縮と割り当てメモリの増加の両方を測定する。",
+        "メモリ使用率が低いので、CPU には影響しないと仮定してメモリを最小まで下げる。",
+        "CPU だけを固定する設定を変え、メモリはそのままにする。",
+        "同じアーキテクチャなどの条件をそろえ、課金実行時間と割り当てメモリから実行当たりの料金を比較し、遅延目標も満たす設定を選ぶ。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "同時実行の枠は並列に実行できる件数を制御し、単体実行環境の CPU を増やさない。",
+        "CPU は設定メモリに比例するため、割り当て量を増やして時間が短縮される可能性を測る。",
+        "メモリ不足がなくても、メモリ削減によって CPU が減り、処理時間が悪化し得る。",
+        "オンデマンド Event Function の CPU は設定メモリに比例し、独立の CPU 設定で指定する方式ではない。",
+        "単位時間当たりの費用が上がっても、実行時間の短縮幅によって総額が減ることがある。"
+      ],
+      "en": {
+        "stem": "A CPU-bound on-demand AWS Lambda Event Function analyzes video metadata. Its low memory setting yields long execution times, but it does not run out of memory. The business needs lower latency and lower cost per invocation. Which TWO actions should the team take?",
+        "options": [
+          "Increase reserved concurrency only to give each individual invocation more CPU.",
+          "Test representative inputs at several memory settings and measure both the runtime reduction and allocated memory increase.",
+          "Because memory use is low, set memory to its minimum and assume CPU is unaffected.",
+          "Change the independently configured CPU setting while leaving memory unchanged.",
+          "With the same architecture and other conditions, compare price per invocation using billed duration and allocated memory, selecting a configuration that also meets latency targets."
+        ],
+        "rationales": [
+          "The concurrency limit governs how many invocations run in parallel, not an invocation's CPU allocation.",
+          "CPU scales with configured memory, so measure whether extra allocation shortens execution.",
+          "Even if memory is not exhausted, a reduction can lower CPU capacity and slow processing.",
+          "On-demand Event Functions allocate CPU in proportion to memory rather than by a separate CPU setting.",
+          "A higher cost per unit of time can be offset by enough reduction in billed duration."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Lambda メモリ設定と CPU",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda Compute Optimizer の推奨",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-lambda-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-41",
+      "task": "3.1",
+      "stem": "翻訳会社が x86 の EC2 フリートを AWS Graviton に変えて費用を抑えたい。AWS Compute Optimizer の費用見積もりでは削減が期待できるが、一部の処理はネイティブライブラリとベンダー配布のバイナリを利用する。標準の処理時間を悪化させず、差し戻せるようにする二つの対策はどれか。",
+      "options": [
+        "同等の入力で小さな Graviton フリートへ段階的に切り替え、一件あたりの費用・処理時間を測定し、問題があれば従来フリートに戻す。",
+        "x86 用 AMI のまま全台のインスタンスタイプだけを Graviton に変える。",
+        "Compute Optimizer の移行の手間と性能リスクも確認し、移行候補について OS・バイナリ・ライブラリの arm64 対応を検証する。",
+        "高い割引率の長期契約を購入してから、互換性の検証対象を選ぶ。",
+        "CPU 利用率の割合だけが同じなら、処理時間も一件当たりの費用も同じだと見なす。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "同じジョブで価格性能を評価し、互換性や性能の問題を限定できる。",
+        "命令セットが異なるため、対応した AMI と依存関係の確認が必要。",
+        "推奨は検討材料であり、ライブラリの対応やアプリの動作を保証しない。",
+        "契約を先に確定しても互換性は確保できず、失敗時の費用リスクを増やす。",
+        "プロセッサ性能や持続時間、単価を測定しないと単位処理当たりの比較ができない。"
+      ],
+      "en": {
+        "stem": "A translation company wants to lower EC2 fleet costs by migrating from x86 to AWS Graviton. AWS Compute Optimizer estimates savings, but some jobs depend on native libraries and vendor binaries. Preserve typical processing time and keep rollback possible. Which TWO actions are appropriate?",
+        "options": [
+          "Gradually send equivalent jobs to a small Graviton fleet, measure unit cost and processing time, and switch back to the old fleet if needed.",
+          "Leave the x86 AMI unchanged and change only the instance type on every node.",
+          "Review Compute Optimizer migration effort and performance risk, and check arm64 support for the OS, binaries, and libraries of candidate workloads.",
+          "Buy the highest-discount long-term commitment before choosing and testing workloads.",
+          "Assume equal CPU utilization percentage proves equal processing time and cost per job."
+        ],
+        "rationales": [
+          "Testing the same jobs measures price/performance and limits the blast radius if compatibility or performance issues arise.",
+          "The instruction sets differ, so a compatible AMI and application dependencies are necessary.",
+          "Recommendations inform the decision but do not guarantee application or library compatibility.",
+          "Buying first does not improve compatibility and increases financial exposure if migration fails.",
+          "Comparison requires actual throughput, duration, and pricing, not utilization percentage alone."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Compute Optimizer の EC2 推奨",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Compute Optimizer の Graviton 推奨",
+          "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/graviton-recommendations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-42",
+      "task": "3.2",
+      "stem": "報道機関が、世界各地の拠点から一つのリージョンの S3 バケットへ大容量の映像を送る。遠隔地だけアップロードの遅さが業務を止めている。バケットの保管場所は変えず、速度が改善する経路だけに追加料金を許容する。どの対応が適切か。",
+      "options": [
+        "既存の通常エンドポイントだけを使い続け、機能を有効にしただけで全アップロードが加速経路へ移行すると仮定する。",
+        "新規メディアを S3 Glacier Deep Archive に入れれば、クライアントと S3 の間のインターネットの伝送が速くなると見なす。",
+        "全拠点を最寄りリージョンの新規バケットに強制し、元バケットを廃止する。",
+        "S3 Transfer Acceleration を有効にし、代表経路で通常と高速化エンドポイントを同等のアップロードで比較する。費用に見合う遠隔クライアントだけを高速化エンドポイントへ設定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "クライアントが対応する加速エンドポイントを選ぶ必要がある。",
+        "保存階層はアップロード元からの長距離通信経路を加速しない。",
+        "元バケットの保管場所を維持する条件に反する。",
+        "エッジまでの経路を使い、その後は AWS ネットワークから対象バケットへ送る。アプリで経路を選べば効果と料金を分けて判断できる。"
+      ],
+      "en": {
+        "stem": "A broadcaster uploads large videos from worldwide offices to an S3 bucket in one Region. Slow uploads from remote offices alone disrupt operations. Keep the bucket location unchanged and accept extra cost only for routes that improve. Which approach is appropriate?",
+        "options": [
+          "Continue using only the standard endpoint and assume enabling acceleration automatically moves all uploads to the accelerated path.",
+          "Store new media in S3 Glacier Deep Archive and assume that this accelerates client-to-S3 internet transfers.",
+          "Force every office to use a new bucket in the nearest Region and retire the original bucket.",
+          "Enable S3 Transfer Acceleration and compare equivalent uploads on standard and accelerated endpoints for representative routes. Configure only remote clients with worthwhile improvements to use the accelerated endpoint."
+        ],
+        "rationales": [
+          "Clients must select the acceleration endpoint.",
+          "Storage class does not accelerate a long-distance upload network path.",
+          "This violates the requirement to retain the original bucket location.",
+          "The accelerated path uses the edge and AWS network to reach the same bucket. Client-side endpoint selection lets the team evaluate price and benefit by route."
+        ]
+      },
+      "sources": [
+        {
+          "title": "S3 Transfer Acceleration の設定と比較",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration-examples.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Transfer Acceleration のエンドポイント",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration-getting-started.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
