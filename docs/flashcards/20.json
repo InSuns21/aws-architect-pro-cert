@@ -1,0 +1,355 @@
+{
+  "id": "20",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "20-F01",
+      "prompt": "すでにVMware上で動く仮想マシンを、その仮想化基盤を変えずに、互換性のあるクラウド上のVMware基盤へ移す。7Rs（移行の7方式）ではRelocateとRehostのどちらか。",
+      "answer": "Relocate（基盤ごとの移設）。既存の仮想化基盤を保ったまま移す。",
+      "distinction": "VMwareを残さずEC2へサーバーのOSとアプリを移すRehost（リホスト）とは、維持する層が違う。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS の移行方式 7Rs",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F02",
+      "prompt": "社内運用の経費申請ソフトを別ベンダーのSaaS（サービスとして提供されるアプリ）へ買い替える。現行製品をクラウドに持っていかない場合は、RepurchaseとReplatformのどちらか。",
+      "answer": "Repurchase（買い替え）。同じ業務を別の製品・サービスへ移す。",
+      "distinction": "Replatformは既存アプリを基本的に残し、実行環境を変えてクラウドに合わせる。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS の移行方式 7Rs",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F03",
+      "prompt": "AWS TransformでVMware移行を計画する。同時に移す必要があるアプリをひとまとめにした移行グループをいくつか作った。複数のグループを同じ時期に移す計画単位は何か。",
+      "answer": "移行ウェーブ。複数の移行グループをまとめ、優先度や実施時期を決める単位。",
+      "distinction": "個別の移行グループは分けて移しにくい依存関係を表す。ウェーブはグループをどの順番に移すかの計画を表す。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62",
+        "S101"
+      ],
+      "sources": [
+        {
+          "title": "AWS Transform の移行グループとウェーブ",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-vmware-review-groupings-and-waves.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F04",
+      "prompt": "VMwareの仮想マシン内へAWS Replication Agentをインストールできない。AWS Transform MGNのvCenter向けエージェントレス方式は、どの単位で変更をAWSへ送るか。",
+      "answer": "VMwareのスナップショットを定期的に取得し、2回目以降は変更があったブロックを送る。",
+      "distinction": "ゲストOSへエージェントを入れる方式では、定期的なスナップショットを待たず、ブロックの変更を継続的に複製する。",
+      "task": "4.1",
+      "serviceIds": [
+        "S101",
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "MGN のエージェントレス複製",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F05",
+      "prompt": "AWS Transform MGNで切替用EC2を起動した後、誤って元サーバーに新規データを書き込んだ。MGNの複製がまだ動いていれば、その書き込みは起動済みの切替用EC2にも直接反映されるか。",
+      "answer": "反映されない。元サーバーの新規変更は複製用の中継領域へ送られ、起動済みの切替用EC2には送られない。",
+      "distinction": "複製が続くことと、切替起動済みのサーバーが元サーバーの最新状態に追随することは別。",
+      "task": "4.1",
+      "serviceIds": [
+        "S101",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "MGN で切替用インスタンスを起動した後の複製先",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/launch-cutover.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F06",
+      "prompt": "切替用のEC2で動作確認を終え、AWS Transform MGNで切替完了を確定する。確定後も元サーバーから中継領域への複製は続くか。",
+      "answer": "続かない。切替完了の確定で複製は停止し、複製に使ったAWSリソースは終了される。",
+      "distinction": "試験や切替用インスタンスの起動と異なり、確定は複製用データを破棄する段階。確認が済む前に確定しない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S101",
+        "S13"
+      ],
+      "sources": [
+        {
+          "title": "MGN の切替完了を確定したときの処理",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/finalizing-cutover-2.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F07",
+      "prompt": "AWS DMSのCDC（更新を追いかけて反映する処理）で、CDCLatencySourceはほぼ0だがCDCLatencyTargetが大きい。まず送信元の変更の取得と、宛先への反映のどちらを調べるか。",
+      "answer": "宛先への反映側を先に調べる。取り込みは追いついていても、ターゲットへの適用に時間がかかっている可能性が高い。",
+      "distinction": "CDCLatencySourceも大きいときは、送信元からの変更取得の遅れを先に切り分ける。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "sources": [
+        {
+          "title": "AWS DMS の CDC レイテンシーの切り分け",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Troubleshooting_Latency_Troubleshooting.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F08",
+      "prompt": "PostgreSQLを移行元にしたDMSの変更追跡を長時間止めた。DMS用の論理レプリケーションスロット（読み取り位置の記録）は残している。移行元のディスクが増え続けるとしたら、何を確認するか。",
+      "answer": "DMSが読み進めていないため、スロットが未取得のWAL（変更ログ）を保持し続けていないか確認する。",
+      "distinction": "DMSタスクが止まっていることは、PostgreSQLが古い変更ログをすぐ捨てられることを意味しない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "DMS の PostgreSQL 移行元とレプリケーションスロット",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.PostgreSQL.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F09",
+      "prompt": "DMSのフルロードで、ほとんどのLOB（画像や長文の列）は小さいが、一部に大きい値がある。両端点はFull LOB modeに対応している。小さい値は行と同時に移し、大きい値を切り捨てない方式はどれか。",
+      "answer": "Inline LOB mode。指定サイズより小さい値は行と同時に転送し、それより大きい値にはFull LOB modeを使う。",
+      "distinction": "Limited LOB modeの上限は切り捨ての境界。InlineLobMaxSizeは転送方式を切り替える境界で、切り捨ての上限ではない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "sources": [
+        {
+          "title": "DMS のインライン LOB とサイズ上限",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.LOBSupport.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F10",
+      "prompt": "DMSの行単位のデータ検証を使う。主キーも一意索引もないテーブルを、単に同じ行数であることを理由に行単位で自動照合できるか。",
+      "answer": "できない。DMSのデータ検証には主キーまたは一意索引が必要。",
+      "distinction": "同じ行数であることは、元と先で個々の行の内容が一致することを保証しない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61"
+      ],
+      "sources": [
+        {
+          "title": "AWS DMS データ検証の前提",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F11",
+      "prompt": "DMS Schema ConversionでOracleからPostgreSQL向けの定義を変換した。変換結果が表示された時点で、移行先DBに表や関数は作成済みか。",
+      "answer": "作成済みではない。変換したコードを移行先へ適用する操作が別に必要。",
+      "distinction": "変換結果をファイルとして保存できることと、ターゲット上でDDL（表や関数を作る命令）が実行されたことは別。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S91"
+      ],
+      "sources": [
+        {
+          "title": "DMS Schema Conversion のコード保存と適用",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-save-apply.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F12",
+      "prompt": "DMS Schema Conversionで、移行先に同等の機能がない移行元DBの組み込み関数を使うコードがある。変換済みコードが補助関数を参照している場合、移行先に何を追加するか。",
+      "answer": "機能を補うための拡張パックを移行先へ適用する。",
+      "distinction": "拡張パックですべての移行元機能を再現できるわけではない。自動で対応できない箇所は個別に修正する。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S91"
+      ],
+      "sources": [
+        {
+          "title": "DMS Schema Conversion の拡張パック",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/extension-pack.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F13",
+      "prompt": "DMS Schema Conversionで取り込んだOracleの表定義を元のDBで修正した。次の変換で新しい列を取り込む前に、DMSプロジェクト上で何を行うか。",
+      "answer": "移行元のスキーマを更新（Refresh）して、新しいメタデータを取り込む。",
+      "distinction": "DMSのCDCでレコードの変更を追う処理は、変換プロジェクトが使うスキーマの表示を自動更新する仕組みではない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S91"
+      ],
+      "sources": [
+        {
+          "title": "DMS Schema Conversion のスキーマ更新",
+          "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-refresh.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F14",
+      "prompt": "ALBの重み付き転送で新版と旧版に振り分ける。新版のターゲットグループに正常なターゲットがなくなったら、新版向けの重み分は自動で旧版に切り替わるか。",
+      "answer": "切り替わらない。重み付き転送のグループに正常なターゲットがなくても、ALBは別のグループに自動で振り替えない。",
+      "distinction": "重みは通常時に振り分ける比率。異常時に旧版へ戻すには、重みを変更するなどの切戻し手順が別に必要。",
+      "task": "4.1",
+      "serviceIds": [
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "ALB の重み付き転送と異常時の動作",
+          "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F15",
+      "prompt": "Route 53の重み付きレコードを2つ作り、両方にヘルスチェックを設定した。新版の重みは0、旧版は正。旧版が異常になっても、正常な新版は絶対に選ばれないか。",
+      "answer": "選ばれ得る。正の重みを持つレコードがすべて異常なら、Route 53は重み0のレコードも候補にする。",
+      "distinction": "通常時の配信比率0と、障害時も含めて候補から完全に外すことは別。",
+      "task": "4.1",
+      "serviceIds": [
+        "S08"
+      ],
+      "sources": [
+        {
+          "title": "Route 53 の重み 0 と正常性チェック",
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F16",
+      "prompt": "旧版と新版が別々のDBを使う。切替後に新版DBだけが確定済みの注文を受け取った。トラフィックを旧版へ戻すだけで、不足する注文を旧版DBからも参照できるようになるか。",
+      "answer": "ならない。切戻し前に新版で確定した更新を旧環境に引き継ぐ方法が必要。",
+      "distinction": "入口の切戻しと、データの整合性を保つ切戻しは別。逆方向の変更反映や差分の突合などを事前に設計する。",
+      "task": "4.1",
+      "serviceIds": [
+        "S61",
+        "S11"
+      ],
+      "sources": [
+        {
+          "title": "切戻しにおけるデータの保持",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/best-practices-migration-cutover/cutover-stage.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F17",
+      "prompt": "z/OSのCOBOLアプリをAWS Transformで刷新する。夜間処理で実行するプログラムや順番を定めたJCL（ジョブ制御言語）は、COBOLのプログラムと合わせて刷新の対象にできるか。",
+      "answer": "できる。AWS Transformのメインフレーム刷新では、対応するCOBOLアプリとそのJCLを扱える。",
+      "distinction": "分析対象になることは、変換後のジョブ順序や再実行時の挙動が無検証で同じになることを意味しない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS Transform のメインフレーム刷新の対応要素",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F18",
+      "prompt": "AWS Transformで.NETアプリを新しい.NETへ変換した。プロジェクトのビルドが成功すれば、Linuxへ移した後の外部ライブラリや業務機能もそのまま動くとみなせるか。",
+      "answer": "みなせない。対象OS・実行環境で依存関係を確かめ、機能・統合テストを行う。",
+      "distinction": "コンパイルの成功は構文や型の整合を示すが、OS依存APIの挙動や業務結果まで検証しない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS Transform での .NET のテストと検証",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/dotnet-testing-and-validation.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F19",
+      "prompt": "AWS TransformでVMware移行の計画を作成済みだが、新たに監視データを取り込んだ結果、以前は見えなかった依存関係が見つかった。最初の計画を固定する必要があるか。",
+      "answer": "ない。新しい依存関係が見つかると、影響を受けるグループを見直す候補をAWS Transformが示せる。",
+      "distinction": "初回の資産調査だけでは依存が見えない場合がある。関連サーバーを別々に移せるかは、新しい計画を確認してから判断する。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS Transform の VMware 移行計画の更新",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-vmware-review-groupings-and-waves.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "20-F20",
+      "prompt": "大きなメインフレームアプリを、一括変換するのでなく業務機能の境界に沿って複数の単位に分けたい。AWS Transformのどの段階がこれを助けるか。",
+      "answer": "アプリの分割（decomposition）。依存を分析し、分けて刷新する候補を作る。",
+      "distinction": "コードの言語を変える処理は、アプリをどこで分割するかの判断の代わりにはならない。",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "sources": [
+        {
+          "title": "AWS Transform のメインフレームアプリの分割",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
