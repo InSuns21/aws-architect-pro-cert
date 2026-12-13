@@ -72,9 +72,11 @@
     }
     return { correct, total: paper.questions.length, domains };
   }
-  // Production loading accepts only completed, full-length papers. Small papers are tested in Node.
+  // Only the explicitly published A2 review edition can be attempted before completion.
+  const isPublicReview = (p, id) => id === 'A2' && p?.id === id && p.status === 'sample' && p.publicReview === true;
+  const a2Label = p => isPublicReview(p, 'A2') ? '模試 A（改訂レビュー版）' : '模試 A（改訂版）';
   function usablePaper(p, id) {
-    if (!p || p.id !== id || p.status !== 'complete' || !Array.isArray(p.questions) || p.questions.length !== 75) return false;
+    if (!p || p.id !== id || (p.status !== 'complete' && !isPublicReview(p, id)) || !Array.isArray(p.questions) || p.questions.length !== 75) return false;
     const ids = new Set();
     return p.questions.every(q => {
       if (!q || typeof q.id !== 'string' || !q.id.startsWith(id + '-') || ids.has(q.id)
@@ -122,7 +124,7 @@
     if (!papers.has(id)) papers.set(id, fetch('mocks/' + id + '.json')
       .then(async r => r.status === 404 ? null
         : r.ok ? await r.json() : Promise.reject(new Error('fetch')))
-      .then(p => p === null || p.status === 'sample' ? {paper: null, error: false}
+      .then(p => p === null || (p.status === 'sample' && !isPublicReview(p, id)) ? {paper: null, error: false}
         : usablePaper(p, id) ? {paper: p, error: false} : {paper: null, error: true})
       .catch(() => ({paper: null, error: true})));
     return papers.get(id);
@@ -182,7 +184,7 @@
         if (!paper || h !== activeHash || !ul.isConnected) return;
         legacy.textContent = '模試 A（初版）';
         const fresh = document.createElement('li');
-        link(fresh,'模試 A（改訂版）','#mock-A2');
+        link(fresh,a2Label(paper),'#mock-A2');
         ul.prepend(fresh);
       });
       return;
@@ -194,7 +196,7 @@
         if (!paper || h !== activeHash || !back.isConnected) return;
         top.textContent = '模試 A（初版）';
         const alternate = document.createElement('p');
-        link(alternate,'模試 A（改訂版）','#mock-A2');
+        link(alternate,a2Label(paper),'#mock-A2');
         back.after(alternate);
       });
     }
@@ -202,6 +204,7 @@
     const {paper, error} = await getPaper(id);
     if (h !== activeHash || !pending.isConnected) return;
     pending.remove();
+    if (id === 'A2' && paper) top.textContent = a2Label(paper);
     if (!paper) {
       make(panel,'p', error ? '模試を読み込めませんでした。' : '準備中', {role:'status'});
       if (error) button(panel,'再読み込み',() => { papers.delete(id); render(h); });

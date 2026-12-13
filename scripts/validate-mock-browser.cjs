@@ -113,11 +113,22 @@ const makeFixture = () => ({
     await desktop.locator('#mock input').first().check();
     assert(await desktop.locator('#mock input').first().isChecked());
     console.log('desktop: direct entry from Day 27 and usable in-memory operation with storage failure passed');
-    for (const width of [360,1280]) {
+    const unpublished = await browser.newPage({viewport:{width:360,height:850}});
+    const hidden = makeFixture();
+    hidden.id = 'A2'; hidden.status = 'sample';
+    for (const q of hidden.questions) q.id = q.id.replace(/^A-/, 'A2-');
+    await unpublished.route('**/mocks/A2.json',r=>r.fulfill({json:hidden}));
+    await unpublished.goto(base+'#mock-A2');
+    await unpublished.locator('#mock').getByText('準備中',{exact:true}).waitFor();
+    assert.equal(await unpublished.locator('#mock').getByRole('button',{name:'開始',exact:true}).count(),0);
+    await unpublished.close();
+    for (const width of [360,1280]) for (const reviewing of [false,true]) {
       const versionPage = await browser.newPage({viewport:{width,height:850}});
       const before = makeFixture();
       const edited = structuredClone(before);
       edited.id = 'A2';
+      if (reviewing) Object.assign(edited,{status:'sample',publicReview:true});
+      const editionLabel = reviewing ? '模試 A（改訂レビュー版）' : '模試 A（改訂版）';
       for (const q of edited.questions) q.id = q.id.replace(/^A-/, 'A2-');
       edited.questions[0].stem += ' 改訂版';
       const oldKey = 'sap03-mock-v1-A', newKey = 'sap03-mock-v1-A2';
@@ -131,7 +142,7 @@ const makeFixture = () => ({
       await clickVersion('開始');
       await mock.locator('input').nth(1).check();
       const saved = await versionPage.evaluate(k=>localStorage.getItem(k),oldKey);
-      await mock.getByRole('link',{name:'模試 A（改訂版）',exact:true}).click();
+      await mock.getByRole('link',{name:editionLabel,exact:true}).click();
       await clickVersion('開始');
       assert.equal(await mock.locator('input:checked').count(),0);
       await mock.locator('input').nth(2).check();
@@ -147,7 +158,7 @@ const makeFixture = () => ({
       await clickVersion('提出'); await clickVersion('提出を確定');
       await mock.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
       await versionPage.goto(base+'#mock-A2');
-      await mock.getByRole('heading',{name:'模試 A（改訂版）',exact:true}).waitFor();
+      await mock.getByRole('heading',{name:editionLabel,exact:true}).waitFor();
       await mock.locator('input').nth(2).waitFor();
       assert(await mock.locator('input').nth(2).isChecked());
       await versionPage.goto(base+'#mock-A');
