@@ -989,6 +989,308 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A-20",
+      "task": "2.1",
+      "stem": "製造グループは外部の従業員 ID 基盤を維持したまま、複数 AWS アカウントへのログインを一元化したい。アカウント割り当てに使う従業員グループは復職・異動に合わせて自動同期し、CLI では短期の認証情報を使う。必要な対応を二つ選べ。",
+      "options": [
+        "外部 ID 基盤と IAM Identity Center のサインインを SAML 2.0 で連携する。",
+        "SAML だけを設定し、IAM Identity Center が利用者・グループの一覧を外部基盤に照会するのを待つ。",
+        "SCIM で利用者・グループを同期し、IAM Identity Center の許可セットをアカウントごとに割り当てる。",
+        "IAM ユーザーを各アカウントに作り、従業員ごとに同じ長期アクセスキーを配る。",
+        "外部 ID 基盤を廃止し、Amazon Cognito ユーザープールだけで従業員の AWS アカウント権限を管理する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "外部基盤で本人を認証し、AWS アクセスポータルを使う。認証情報は長期 IAM キーに切り替える必要がない。",
+        "SAML の認証連携は、利用者やグループの自動登録・同期の代替にならない。",
+        "SCIM が ID 情報を同期し、許可セットが AWS アカウントで利用できる操作を決める。CLI は割り当てを使った短期セッションを取得できる。",
+        "人の登録と権限を一元管理できず、短期認証の要件にも反する。",
+        "外部基盤を維持する要件に反し、Cognito ユーザープールはアプリの利用者認証に使う。"
+      ],
+      "en": {
+        "stem": "A manufacturer wants centralized sign-in to multiple AWS accounts while retaining its external workforce identity provider. Employee groups used for account assignments must sync automatically as people return or change teams. CLI users must use short-lived credentials. Which TWO actions meet the requirements?",
+        "options": [
+          "Federate sign-in between the external identity provider and IAM Identity Center using SAML 2.0.",
+          "Set up only SAML and rely on IAM Identity Center to query the identity provider for a list of users and groups.",
+          "Use SCIM to synchronize users and groups, then assign IAM Identity Center permission sets to the accounts.",
+          "Create IAM users in each account and distribute long-lived access keys to each employee.",
+          "Replace the external identity provider and manage employee AWS account access only with an Amazon Cognito user pool."
+        ],
+        "rationales": [
+          "The external provider authenticates employees for the AWS access portal without requiring long-lived IAM keys.",
+          "SAML federation does not itself provision or synchronize users and groups.",
+          "SCIM synchronizes identity data; permission sets define authorized AWS account access, including temporary CLI sessions.",
+          "This does not centralize workforce management and violates the temporary-credential requirement.",
+          "This replaces the required provider. A Cognito user pool is for application user authentication."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Center — External identity providers",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Identity Center — Permission sets",
+          "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-21",
+      "task": "2.1",
+      "stem": "複数の顧客を扱う費用監査ベンダーに、自社 AWS アカウントの利用状況を読み取らせたい。ベンダーの処理は AWS 上で動き、顧客は監査対象のロールの識別子を登録できる。別の顧客が自社のロール識別子を入力してもベンダーが誤って自社の権限を使わず、長期キーは配らない。どの設計が適切か。",
+      "options": [
+        "自社内の読み取り IAM ユーザーのアクセスキーを作り、ベンダーと共有して定期更新する。",
+        "監査ロールでベンダーの AWS プリンシパルを信頼するだけにし、ロールの識別子は発見されない前提にする。",
+        "読み取り専用の監査ロールでベンダーの指定プリンシパルを信頼し、ベンダーが顧客ごとに一意に割り当てた外部 ID を信頼ポリシーの条件にする。",
+        "全顧客で同じ外部 ID を使い、全社共通の値が一致することだけを確認する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "更新しても長期キーであり、セッション単位のアクセスにできない。",
+        "ベンダーを信頼するだけでは、別顧客の登録が起点でも同じベンダーが対象ロールを引き受けられる。",
+        "外部 ID を顧客にひも付けることで、ベンダーが別顧客を代理して誤ってロールを引き受けることを防ぐ。STS の認証情報は短期で発行される。",
+        "顧客間で共有すると識別ができず、別の顧客による代理アクセスを防げない。"
+      ],
+      "en": {
+        "stem": "A cost-audit vendor serves many customers and needs to read usage in your AWS account. Its service runs in AWS and lets customers register target role identifiers. If another customer enters your role identifier, the vendor must not accidentally use your permissions. No long-term keys may be issued. Which design is appropriate?",
+        "options": [
+          "Share a read-only IAM user's access keys with the vendor and rotate them periodically.",
+          "Trust only the vendor's AWS principal in the audit role, treating the role identifier as unguessable.",
+          "Trust the designated vendor principal in a read-only audit role and require the vendor-assigned unique per-customer external ID in the role trust policy.",
+          "Use one shared external ID for every customer and check only that it matches."
+        ],
+        "rationales": [
+          "Rotation does not make these long-term keys temporary sessions.",
+          "Trusting the vendor alone does not distinguish which customer caused it to assume the role.",
+          "The external ID binds role assumption to the vendor's customer context and prevents confused-deputy access. STS issues temporary credentials.",
+          "A shared ID cannot distinguish customers and does not address the confused deputy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM — Third-party account access",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-22",
+      "task": "2.1",
+      "stem": "AWS 外の研究装置が、同じチームの S3 バケットに検査結果を送る。各装置は社内認証局が発行した証明書と秘密鍵を持つ。人はログインせず、既存の証明書を使って一時的な AWS 認証情報を取得したい。検査用の書き込み以外は許可しない。どの方式が最も適切か。",
+      "options": [
+        "装置に EC2 用のインスタンスプロファイルを割り当てる。",
+        "IAM Roles Anywhere に社内認証局を信頼の起点として登録する。証明書を制限する信頼条件と S3 書き込みだけの IAM ロールを使い、装置から短期セッションを取得する。",
+        "S3 バケットの暗号化を KMS に変更すれば、装置は証明書だけを提示して S3 の書き込み API を利用できる。",
+        "IAM Identity Center の従業員用ログインで装置を登録し、人の対話ログインで毎日更新する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "EC2 ではない装置は EC2 のインスタンスプロファイルを直接使えない。",
+        "既存の X.509 証明書で装置を認証して、最小権限のロールによる短期認証情報を取得できる。",
+        "保存時暗号化は、S3 API を呼び出す認証情報・書き込み許可の代わりにはならない。",
+        "人手を使わない既存証明書によるワークロード認証の条件に合わない。"
+      ],
+      "en": {
+        "stem": "Instruments outside AWS upload inspection results to the team's S3 bucket. Each instrument has a certificate and private key issued by the company's certificate authority. There is no human login. The company wants temporary AWS credentials using its existing certificates and no permissions beyond uploading inspection results. Which approach is most appropriate?",
+        "options": [
+          "Attach an EC2 instance profile to each instrument.",
+          "Register the company CA as an IAM Roles Anywhere trust anchor. Use scoped certificate trust conditions and a write-only S3 role, and obtain temporary sessions from the instruments.",
+          "Move the bucket to KMS encryption and have instruments present only their certificates to the S3 write API.",
+          "Enroll the instruments with workforce IAM Identity Center sign-in and renew access daily through an interactive login."
+        ],
+        "rationales": [
+          "The instruments are not EC2 instances, so an EC2 instance profile cannot be attached to them.",
+          "X.509 certificate authentication exchanges the instrument's identity for temporary least-privilege role credentials.",
+          "Encryption at rest does not issue credentials or authorize S3 API writes.",
+          "Interactive workforce sign-in does not meet unattended certificate-based workload authentication."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM Roles Anywhere — Introduction",
+          "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-23",
+      "task": "2.1",
+      "stem": "同じ EKS クラスターの Linux EC2 ノード上に、請求処理と公開サイトの二つのアプリがある。請求の Pod（コンテナを置く単位）だけが S3 の請求書を読み取る。Identity 管理部門の方針でクラスターごとに IAM の OIDC プロバイダーを作れず、アプリにアクセスキーも置けない。ノードの認証情報へのアクセスは制限できる。どうすべきか。",
+      "options": [
+        "請求用 S3 権限をノードロールに足し、二つのアプリの Pod は同じノードの認証情報を使う。",
+        "請求用のアクセスキーを Kubernetes の Secret に置き、請求 Pod に読み込ませる。",
+        "IRSA（サービスアカウントの IAM ロール）を使い、クラスターの OIDC プロバイダーを IAM に登録する。",
+        "EKS Pod Identity Agent を用意し、請求用の Kubernetes サービスアカウントだけに S3 読み取りロールを関連付ける。ノードの認証情報には引き続きアクセスを制限する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ノード単位の権限になるため、請求の Pod だけへの許可にならない。",
+        "アプリに長期アクセスキーを置かない要件に反する。",
+        "Pod ごとの制御はできるが、クラスターごとの IAM OIDC プロバイダーを作れない条件に反する。",
+        "Pod Identity はクラスターごとの IAM OIDC プロバイダーを使わない。指定されたサービスアカウントに IAM ロールの短期認証情報を渡せる。"
+      ],
+      "en": {
+        "stem": "Billing and a public website run as applications on Linux EC2 nodes in the same EKS cluster. Only billing pods may read invoices in S3. Identity policy prohibits an IAM OIDC provider per cluster and prohibits access keys in applications. Access to node credentials can be restricted. What should the team do?",
+        "options": [
+          "Add billing S3 access to the node role and have both workloads use node credentials.",
+          "Place billing access keys in a Kubernetes Secret and inject them into billing pods.",
+          "Use IAM roles for service accounts (IRSA) and register the cluster's OIDC provider in IAM.",
+          "Deploy the EKS Pod Identity Agent and associate the S3 read role only with the billing Kubernetes service account. Maintain restrictions on node credentials."
+        ],
+        "rationales": [
+          "This grants at node scope rather than restricting access to billing pods.",
+          "This violates the prohibition on storing access keys for applications.",
+          "This can scope credentials to pods but requires the prohibited per-cluster IAM OIDC provider.",
+          "Pod Identity does not require a per-cluster IAM OIDC provider. It supplies temporary IAM role credentials to the associated service account."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS — Pod Identity",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-24",
+      "task": "2.2",
+      "stem": "資料保管システムは、AWS KMS が鍵材料を生成した対称のカスタマー管理キーを使う。監査基準は鍵材料を定期更新しつつ、参照するキー ARN と既存の暗号化ファイルを変えずに復号できることを求める。アプリを変更せず対応できる方式はどれか。",
+      "options": [
+        "既存の KMS キーで自動ローテーションを有効にする。",
+        "定期的に新しい KMS キーを作り、同じエイリアスに付け替えて即座に元キーを削除する。",
+        "1回だけオンデマンドの鍵更新を行い、以後自動で定期更新されるとみなす。",
+        "KMS で自動ローテーションを有効にし、更新後は過去の鍵材料が破棄されて復号できないことを確認する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "鍵材料が更新されても論理キーと ARN は同じ。復号時は KMS が暗号化時の鍵材料を選ぶ。既存オブジェクトは自動再暗号化されない。",
+        "エイリアスを維持してもキー ARN は異なる。旧キーを削除すると、その鍵を必要とする既存データを復号できない。",
+        "オンデマンド実行だけで自動更新の設定が有効になるわけではない。",
+        "KMS は過去の鍵材料を保持して適切な世代を使う。既存データを復号不能にするのは要件にも反する。"
+      ],
+      "en": {
+        "stem": "An archive uses a symmetric customer managed KMS key whose key material was generated by AWS KMS. Audit policy requires rotating the key material periodically while keeping the referenced key ARN and preserving access to existing encrypted files. Which approach needs no application change?",
+        "options": [
+          "Enable automatic rotation on the existing KMS key.",
+          "Create a new key periodically, point the same alias to it, and immediately delete the original key.",
+          "Rotate the key once on demand and rely on later rotations to occur automatically.",
+          "Enable KMS automatic rotation and verify that old key material is discarded and prevents decryption."
+        ],
+        "rationales": [
+          "The logical key and ARN stay the same while key material rotates. KMS selects the original material for decryption; existing objects are not re-encrypted automatically.",
+          "An alias does not preserve the key ARN. Deleting the original key removes the ability to decrypt ciphertext requiring it.",
+          "One on-demand rotation does not enable recurring automatic rotation.",
+          "KMS retains older key material and uses the relevant version. Making existing data unreadable would also violate the requirement."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Rotate keys",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A-25",
+      "task": "2.2",
+      "stem": "共通運用アカウントのタスクが、別アカウントにある Secrets Manager の一つのシークレットをロールを切り替えずに読み取る。現在は AWS 管理キー `aws/secretsmanager` で暗号化しており、シークレット値を別アカウントに複製してはならない。最小限の権限を構成するために必要な対応を二つ選べ。",
+      "options": [
+        "`aws/secretsmanager` を維持し、その AWS 管理キーのキーポリシーを書き換える。",
+        "所有アカウントでカスタマー管理 KMS キーを使って対象シークレットを暗号化し、そのキーポリシーで運用ロールに必要な復号を許可する。",
+        "運用ロールに `secretsmanager:GetSecretValue` だけを付ければ、所有側のシークレットポリシーと鍵の許可は不要になる。",
+        "値を運用アカウントにコピーし、コピーしたシークレットだけに読み取りを許可する。",
+        "シークレットのリソースポリシーで対象ロールからの読み取りを許可し、運用ロール側にも対象シークレットの読み取りと対象キーの復号に限った IAM 権限を付ける。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "AWS 管理キーをこの方式で別アカウントに開放できない。カスタマー管理キーが必要。",
+        "別アカウントから暗号化された値を読むには、対象キー側がロールの利用を許可できる必要がある。",
+        "別アカウントでは、呼び出し側ポリシーだけで所有側のアクセス許可を置き換えられない。",
+        "複製を禁止する要件に反する。",
+        "シークレットと KMS の両方を、所有側のポリシーと呼び出し側権限で許可し、対象を一つのシークレットと鍵に限定できる。"
+      ],
+      "en": {
+        "stem": "A task in a shared operations account must read one Secrets Manager secret in another account without switching roles. The secret is encrypted with the AWS managed `aws/secretsmanager` key, and copying the value to another account is prohibited. Which TWO actions are needed for least-privilege access?",
+        "options": [
+          "Keep `aws/secretsmanager` and edit that AWS managed key's key policy.",
+          "Encrypt the secret with a customer managed KMS key in the owning account and permit the operations role to decrypt in the key policy.",
+          "Give the operations role only `secretsmanager:GetSecretValue` and omit the secret-side and key-side permissions.",
+          "Copy the value into an operations-account secret and grant access only to the copy.",
+          "Grant read access for the operations role in the secret resource policy and add an identity policy to the role scoped to reading the secret and decrypting with the key."
+        ],
+        "rationales": [
+          "The AWS managed key cannot be opened for cross-account secret access in this way. A customer managed key is needed.",
+          "Cross-account retrieval of the encrypted value requires the owning key to authorize the external role.",
+          "A caller-side policy cannot replace the owning account's grants for cross-account access.",
+          "This violates the restriction on copying the secret value.",
+          "Both secret access and decryption are authorized at the owner and caller, scoped to the specific secret and key."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Secrets Manager — Cross-account access",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Allowing users in other accounts",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }

@@ -26,3 +26,6 @@
 
 ### A-17〜19
 - Domain 1の19問完成（当ドメインの択一13・複数6）。DAXの強整合性、Lake Formationの列権限とクエリ側リンク、Aurora Global Databaseの読み取り構成を日英・公式資料で照合。残り56問、次はTask 2.1。
+
+### A-20〜25
+- 25/75。Task 2.1の4問とTask 2.2の2問を追加。SAML/SCIM、顧客別外部ID、Roles Anywhere、EKS Pod Identity、KMSローテーション、別アカウントのSecrets Manager。一次資料で仕様を照合し、日英と全肢理由を確認。次はTask 2.2の残り2問。
