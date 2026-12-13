@@ -3045,6 +3045,50 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-53",
+      "task": "4.1",
+      "stem": "電子書籍会社は別リージョンのS3読取り用バケットへ移行する。大半を事前コピーしたが、最終切り替え前には前回までにコピーされたオブジェクトも含め、全対象を移行元と照合する必要がある。両バケットは検証機能に対応する同じ種類の汎用バケットで、検証中は書き込みを停止できる。通信量は抑えたいので、変更のないオブジェクトは再送しない。切り替え判定をどのように行うか。",
+      "options": [
+        "DataSyncのEnhancedモードで差分を転送し、今回転送したオブジェクトだけを照合する。成功を切り替え条件にする。",
+        "DataSyncのBasicモードで差分を転送し、今回転送したオブジェクトだけを照合する。成功を切り替え条件にする。",
+        "書き込みを止めてDataSyncのBasicモードで差分を転送し、全対象を検証する。照合完了後に切り替える。",
+        "書き込みを止めてDataSyncのBasicモードで全対象を再送し、全対象を検証する。照合完了後に切り替える。"
+      ],
+      "rationales": [
+        "Enhancedモードは転送したデータを検証する。以前転送して今回変更がない範囲を含めた全体照合を満たさない。",
+        "Basicモードを選ぶだけでは足りず、転送したオブジェクトだけを検証する設定では既存の事前コピーを検証しない。",
+        "Basicモードで転送と全体検証の範囲を分ける。差分のみ転送し、`POINT_IN_TIME_CONSISTENT` で一時点の全対象を照合する。",
+        "全体照合はできるが、変化のないオブジェクトも再送し、通信量の制約を満たさない。"
+      ],
+      "correct": [
+        2
+      ],
+      "en": {
+        "stem": "An ebook company is cutting over reads to an S3 bucket in another Region. Most data was pre-copied, but before cutover it must reconcile all in-scope objects, including those already copied, against the source. Both buckets are general purpose buckets of a class supported by verification. The team can freeze writes during reconciliation. To limit traffic, do not retransmit unchanged objects. How should the team decide when to cut over?",
+        "options": [
+          "Transfer differences in DataSync Enhanced mode and verify only the objects in this transfer. Cut over on success.",
+          "Transfer differences in DataSync Basic mode and verify only the objects in this transfer. Cut over on success.",
+          "Freeze writes and transfer differences in DataSync Basic mode. Verify the entire scope and cut over once reconciliation completes.",
+          "Freeze writes and retransmit all objects in DataSync Basic mode. Verify the entire scope and cut over once reconciliation completes."
+        ],
+        "rationales": [
+          "Enhanced mode verifies data transferred in the run. This omits previously copied objects which are unchanged this time."
+        ]
+      },
+      "sources": [
+        {
+          "title": "DataSyncの検証範囲とタスクモードの対応",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DataSyncの差分転送と検証の仕組み",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/how-datasync-transfer-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
