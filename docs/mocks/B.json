@@ -646,12 +646,12 @@
     {
       "id": "B-14",
       "task": "1.4",
-      "stem": "規制対象の取引APIを2リージョンに置き、平常時は主系だけに DNS がトラフィックを向ける。障害時も後続データの昇格承認が済むまで、自動の正常性判定だけで待機系へは切り替えない。手動切替で両方を誤って停止状態にする操作も防ぎたい。既存のクライアントは Route 53 の名前と DNS の有効期間に従う。二つの対策はどれか。",
+      "stem": "自治体の読み取り専用の災害情報 API は二つのリージョンにあり、更新元は別システムである。通常は主系を使用するが、サービスを停止せずに計画的な保守で待機系へ切り替えたい。DNS の手動編集に頼らず、当番担当者が二系統を誤って同時にオフにする操作を防ぐ。HTTP 正常性による自動切替は不要で、クライアントは既存の Route 53 名と DNS の有効期間に従う。二つの対策はどれか。",
       "options": [
         "両系を同時にオフにしない安全ルールを設け、災害時は承認後に ARC クラスターのデータ処理用 API に切替を要求する。",
         "災害発生後に ARC クラスターから作り始め、DNS の有効期間を無視して全クライアントを即時切替する。",
         "主系と待機系を Route 53 の同一比重の加重レコードにし、通常も両方へ送る。",
-        "主系の HTTP ヘルスチェックだけで Route 53 の自動フェイルオーバーを行い、データ昇格前でも待機系へ送る。",
+        "主系の HTTP ヘルスチェックだけで Route 53 の自動切替を行い、担当者による経路の操作は用意しない。",
         "Amazon Application Recovery Controller（ARC）のルーティング制御と、Route 53 の対応するヘルスチェックに結び付けたレコードを事前に作る。"
       ],
       "correct": [
@@ -662,23 +662,23 @@
         "ARC は安全ルールで意図しない状態変更を抑えられる。切替は準備済みのクラスターの API で実行し、DNS のキャッシュが残る時間も見込む。",
         "災害時には事前構成したデータ処理用 API を使用する。DNS キャッシュの有効期間を無効化する仕組みでもない。",
         "平常時は主系だけへ送る要件に反する。",
-        "データ昇格の確認前に送るおそれがあり、運用承認の条件を満たさない。",
+        "自動判定だけでは、当番担当者が計画時点を指定して切り替える目的に合わない。",
         "ルーティング制御の状態を専用のヘルスチェックに反映させれば、DNS側の宛先判断を運用上の承認と連携できる。"
       ],
       "en": {
-        "stem": "A regulated transaction API runs in two Regions, with DNS directing traffic only to the primary during normal operations. In an outage it must not shift solely on automatic health detection before operators authorize promoting downstream data. Prevent an operator from accidentally turning both sides off. Clients honor the Route 53 hostname and DNS TTL. Which TWO steps meet these requirements?",
+        "stem": "A municipality has a read-only disaster information API in two Regions, with updates originating from a different system. It normally serves traffic from the primary and needs a planned switch to standby for maintenance without a service outage. Avoid manual DNS record editing and prevent operators from inadvertently turning both paths off. Automatic HTTP health-based failover is not needed. Clients honor the existing Route 53 name and DNS TTL. Which TWO actions meet these requirements?",
         "options": [
           "Add a safety rule to prevent both sides from being off, and after approval, request failover via the ARC cluster data-plane API.",
           "Create the ARC cluster during the incident and bypass DNS TTL to switch every client immediately.",
           "Use equal-weight Route 53 records so both Regions receive traffic during normal operation.",
-          "Use only an HTTP health check on the primary to fail over automatically, even if downstream data promotion is pending.",
+          "Use only an HTTP health check to fail over automatically and provide no operator-controlled routing switch.",
           "Preconfigure Amazon Application Recovery Controller (ARC) routing controls and DNS records linked to their corresponding Route 53 health checks."
         ],
         "rationales": [
           "Safety rules guard against unintended state changes. Use a preconfigured cluster's data API and account for cached DNS records.",
           "Use a preconfigured data plane during incidents. It does not bypass existing DNS cache TTLs.",
           "Equal weighting violates the requirement to send normal traffic only to the primary.",
-          "Traffic might reach the standby before data promotion, contrary to the approval requirement.",
+          "Health-based switching alone does not let operators schedule the planned route change.",
           "Routing control states drive the dedicated health checks so DNS routing can follow the operator approval workflow."
         ]
       },
@@ -698,51 +698,51 @@
     {
       "id": "B-15",
       "task": "1.4",
-      "stem": "製薬会社が同一リージョンの Amazon EC2 アプリから Amazon S3 へのデータ転送で NAT ゲートウェイ費用を減らしたい。EC2 は単一 VPC にあり、指定の S3 バケットを同じリージョンに新設する。このバケットのオブジェクト操作は対象 VPC の指定エンドポイント経由のみにしたい。管理作業やAWSサービスからの例外アクセスは不要である。二つの変更はどれか。",
+      "stem": "映像資料の管理会社が、既存の S3 バケットを Amazon VPC の EC2 と、専用線でその VPC に接続したオンプレミスの処理装置の両方から使う。EC2 は現在 S3 ゲートウェイエンドポイントを利用し、追加の時間・処理量課金を避けたい。新しい処理装置にもパブリックインターネットを通らない経路が必要だが、両方で通常の S3 リージョン名を変えずに使う。二つの変更はどれか。",
       "options": [
-        "バケットポリシーで、指定した aws:SourceVpce に一致しない対象オブジェクト操作を明示的に拒否する。",
-        "EC2 のIAMポリシーにバケットへのアクセスを許可するだけで、既存の許可を持つ別経路の主体を遮断する。",
-        "S3 のゲートウェイエンドポイントを同じVPCとリージョンに作り、EC2 のサブネットで使うルート表と関連付ける。",
-        "バケットの DNS 名を NAT ゲートウェイのプライベートIPに向ければ、エンドポイント経由として認識されると見なす。",
-        "別VPCのS3ゲートウェイエンドポイントをピア接続経由で利用する。"
+        "オンプレミスのアプリから専用線経由で、既存ゲートウェイエンドポイントをそのまま使う。",
+        "S3 インターフェイスエンドポイントでインバウンド Resolver 経由だけのプライベート DNS を選ぶ。オンプレミスの DNS をインバウンド側へ転送し、EC2 のゲートウェイ経路を維持する。",
+        "オンプレミスの DNS に AWS 側のアウトバウンド Resolver エンドポイントのIPを登録して、オンプレミスからの問い合わせを受信させる。",
+        "インターフェイスエンドポイントを作成し、インバウンド限定にせずプライベート DNS を有効にして EC2 の名前解決もそちらに切り替える。",
+        "オンプレミスから VPC 内の同一リージョンの S3 インターフェイスエンドポイントへ接続できるようにする。"
       ],
       "correct": [
-        0,
-        2
+        1,
+        4
       ],
       "rationales": [
-        "バケット側で経路の条件を強制する明示的な拒否を用いれば、別の許可があっても条件外の要求は失敗する。対象経路がない管理画面からの操作にも影響するので、要件を確認して適用する。",
-        "呼び出し元に許可を与える設定は、バケットへ別の許可された主体が到達する経路を禁止しない。",
-        "VPC の経路に追加された S3 宛てルートで、同じリージョンの S3 トラフィックを NAT なしで送れる。",
-        "NAT ゲートウェイは VPC エンドポイントではなく、経路を変えたとS3に認識させることはできない。",
-        "S3 ゲートウェイエンドポイントはピア接続先の VPC から使えない。"
+        "ゲートウェイ型は専用線などの向こう側にあるオンプレミス資源から使用できない。",
+        "社内 DNS の問い合わせにはインターフェイスエンドポイントの名前解決を適用し、VPC内のEC2はゲートウェイ経路を使う。両者が標準の名前を維持できる。",
+        "オンプレミスから AWS の Resolver へ入る問い合わせはインバウンドエンドポイントで受ける。アウトバウンドは反対方向。",
+        "VPC 内の EC2 も有料のインターフェイスエンドポイントを使うことになり、現在のゲートウェイ経路の費用条件と合わない。",
+        "インターフェイスエンドポイントは VPC 内のプライベートアドレスで待ち受けるため、専用線などで接続された社内から届く経路を設計できる。"
       ],
       "en": {
-        "stem": "A pharmaceutical company wants to reduce NAT gateway charges for traffic from Amazon EC2 to Amazon S3. The instances are in one VPC, and the designated S3 bucket is new and in the same Region. Object operations on that bucket must come through one specified VPC endpoint; administrative or AWS service exceptions are not needed. Which TWO changes meet these requirements?",
+        "stem": "A media archive uses an existing S3 bucket from both EC2 in a VPC and an on-premises processor connected to that VPC through a dedicated link. EC2 currently uses an S3 gateway endpoint and should avoid additional hourly and processing charges. The on-premises processor also must avoid the public internet. Both clients must keep using the standard Regional S3 hostname. Which TWO changes are appropriate?",
         "options": [
-          "Use a bucket policy to explicitly deny the specified object operations when aws:SourceVpce is not the designated endpoint.",
-          "Grant the EC2 IAM role access to the bucket and rely on this alone to block already-authorized callers using other routes.",
-          "Create an S3 gateway endpoint in the same VPC and Region, and associate it with the route tables used by the instance subnets.",
-          "Point the bucket DNS name at the private IP of the NAT gateway and assume S3 treats the request as coming through a VPC endpoint.",
-          "Use a gateway endpoint in another VPC through VPC peering."
+          "Use the existing gateway endpoint directly across the dedicated link from on premises.",
+          "Enable private DNS only for inbound Resolver queries on the S3 interface endpoint. Forward on-premises DNS to the inbound endpoint and keep the gateway path for EC2.",
+          "Configure on-premises DNS to send its queries to the AWS outbound Resolver endpoint.",
+          "Enable unrestricted private DNS on the interface endpoint so EC2 DNS also resolves to that endpoint.",
+          "Make a same-Region S3 interface endpoint in the VPC reachable from on premises."
         ],
         "rationales": [
-          "A bucket-side explicit deny blocks nonmatching paths even when another policy grants access. It can also affect console requests outside the endpoint, so validate the intended scope.",
-          "An identity allow does not stop another authorized caller from reaching the bucket through a different path.",
-          "The route added for same-Region S3 traffic lets the instances bypass NAT.",
-          "A NAT gateway is not a VPC endpoint and cannot tag a request as such.",
-          "A gateway endpoint cannot be extended to a peered VPC."
+          "Gateway endpoints cannot be used by on-premises resources on the far side of Direct Connect or a similar link.",
+          "Queries entering from on premises resolve to interface endpoints, while VPC EC2 traffic can stay on the gateway path. Both use the standard hostname.",
+          "On-premises queries enter AWS through the inbound Resolver endpoint. Outbound endpoints are for the reverse direction.",
+          "EC2 would also use the charged interface endpoint rather than the existing gateway path.",
+          "An interface endpoint listens on private VPC addresses that can be reached over a configured dedicated network link."
         ]
       },
       "sources": [
         {
-          "title": "S3 ゲートウェイエンドポイント",
-          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+          "title": "S3 PrivateLink インターフェイスエンドポイント",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "S3 バケットポリシーの経路条件",
-          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
+          "title": "S3 ゲートウェイとインターフェイスの DNS",
+          "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
           "checked": "2026-12-13"
         }
       ]
