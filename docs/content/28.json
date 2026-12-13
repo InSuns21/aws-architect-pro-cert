@@ -1,0 +1,390 @@
+{
+  "id": "28",
+  "status": "complete",
+  "summary": "接続範囲、権限、ボトルネック、総費用、復旧、AIの六つの迷いやすい境界を、条件が一つ変わったときの選び直しで復習する。",
+  "sections": [
+    {
+      "title": "1. 接続先は単一APIか、ネットワーク全体か（1.4）",
+      "body": "例：二つのVPCは同じIPv4アドレス範囲を使用。片側のアプリだけが別VPCのTCP APIへ私設接続したい。CIDR（IPアドレス範囲）が重なることと、どの範囲に接続したいかを別々に読む。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "単一のAPIならAWS PrivateLink。提供側は対応するロードバランサーでエンドポイントサービスを公開し、利用側は自分のVPCのインターフェイスエンドポイントに接続する。両VPCの全経路を交換しない。",
+            "別部門同士で多方向の接続が必要になれば、ルーティングを比較する。VPCピアリングは重複CIDRを接続できない。Transit Gatewayの1:1 NATは、重複するアドレスを別の範囲に対応付けて接続する選択肢だが、通常のVPC接続だけで解決する仕様ではない。",
+            "PrivateLinkでも提供側の許可・接続承諾方針、利用側の接続ルール、名前解決を確認する。非公開の接続は、API自体の認証や権限を省いてよいという意味ではない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "誤答の見抜き方",
+          "text": "接続先が一つならVPC全体を結ぶ理由はない。個々のIPへの双方向接続が必要な案を、公開したサービスへの接続で置き換えられるとは限らない。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "PrivateLink",
+          "決めたAPIだけ私設接続、CIDR重複",
+          "提供側・利用側の設定とサービス認証が必要",
+          "エンドポイントと転送費・可用性を設計",
+          "複数方向の全資源の経路が必要"
+        ],
+        [
+          "接続基盤と経路／変換",
+          "複数ネットワークを双方向接続",
+          "重複時はアドレス設計や対応変換が必要",
+          "ルート・障害範囲・費用を管理",
+          "単一APIを限定して公開したい"
+        ]
+      ]
+    },
+    {
+      "title": "2. S3のアップロード許可とKMSの鍵利用（2.1・2.2）",
+      "body": "例：別アカウントの処理ロールが監査用のS3汎用バケットに書き込む。監査アカウントの鍵で暗号化し、誰が何をできるかを判定する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "異なる三つの許可",
+          "rows": [
+            [
+              "判定",
+              "設計"
+            ],
+            [
+              "S3の書込み",
+              "別アカウントの指定ロールと必要なプレフィックス（オブジェクト名の先頭部分）をバケット側と呼び出し側で許可する。公開許可は不要。"
+            ],
+            [
+              "KMSの暗号利用",
+              "SSE-KMS（AWS KMSの鍵でサーバー側暗号化）では、対象の顧客管理キーを指定し、鍵ポリシーとロール側IAMを組み合わせる。通常のPutObjectには kms:GenerateDataKey、マルチパートのアップロードには kms:Decrypt も必要。"
+            ],
+            [
+              "オブジェクト所有権",
+              "Bucket owner enforcedでACL（個別のオブジェクトなどに設定する許可リスト）を無効化し、バケット所有側がオブジェクトを所有する。アクセス許可やKMS鍵の権限は別に設定。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "アップロードのみ・読み取りのみ・マルチパートの三条件を分けて試す。暗号化が必要だからといって呼び出し側へ全操作を許可しない。",
+            "監査側の指定キーを使わせるなら、鍵の完全なARN（資源の一意な識別子）と想定外の暗号方式／鍵を拒否する条件を確認する。デフォルト暗号化と、異なるキーの指定を拒否することは別。",
+            "同一アカウントへ変われば別アカウントの信頼条件は減るが、S3アクセスとKMS利用を別々に確認することは変わらない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "3. DBとストレージ：先に詰まるものを特定（1.5・3.4）",
+      "body": "例：注文をキューから処理するAWS Lambdaは、Amazon RDS for PostgreSQLのCPUを使い切る前にDB接続上限に達する。CPUやストレージだけを大きくしても解決しない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "症状と制約",
+          "rows": [
+            [
+              "症状",
+              "判断"
+            ],
+            [
+              "短い処理が多数の接続を開く",
+              "RDS Proxyで接続をまとめて再利用する。トランザクションやセッション状態により接続が固定され、共有が効きにくい場合も負荷試験する。"
+            ],
+            [
+              "毎秒の入力が短時間だけ急増",
+              "Amazon SQSを待機場所とし、対象イベントソースの最大同時実行数で下流への圧力を抑える。設定方法が異なるイベントソースのプロビジョンドモードと混同しない。"
+            ],
+            [
+              "同じ要求で大量の読み取りI/O",
+              "ストレージの入出力量・遅延を測る。読み取り主体ならキャッシュや読み取りレプリカを比較するが、書込み接続の並列増大には直接効かない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "キューで待てるなら、DBが安全に処理できる同時性を測り上限を設定。エラー、滞留時間、重複処理の安全性、接続数を見る。RDS ProxyだけでDBの限界がなくなるとは考えない。",
+            "同時実行の予約値とイベントソースの上限は役割が異なる。関数の制限も含めて適合させ、意図しない制限超過を測る。",
+            "リアルタイムで必ず返す要件に変わればキュー待ちは不適合。接続再利用を保ったうえで、DBと下流サービスの処理容量を先に確かめる。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "4. 費用が逆転する条件：単価より荷物の経路と回数（3.1・3.2）",
+      "body": "例：別リージョンの計算処理が、同じ更新されない大きなS3ファイル群を繰り返し読む。読むたびに遠くへ取りに行くか、一度複製して近くから読むかを月額全体で比べる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "含める項目",
+          "rows": [
+            [
+              "項目",
+              "比較方法"
+            ],
+            [
+              "遠隔読み取り",
+              "リージョン間転送、要求、必要に応じ取り出しの料金を回数込みで見積もる。"
+            ],
+            [
+              "ローカルの複製",
+              "複製転送、宛先保管、要求、鍵の使用等を含める。既存オブジェクトの初回移行も別途見積もる。"
+            ],
+            [
+              "コンピュート購入",
+              "台数・時間当たりの使用に対する割引は、地域間転送や保管の最適化とは別。キャパシティを予約する狙いとも違う。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "仮に遠隔読み取り月40万円・ローカル複製込み月13万円なら、読み始めまで複製完了を待てる限り後者が候補。既存オブジェクトは通常の複製ルール設定だけで自動移動しないため、S3 Batch Replication等を計画する。",
+            "読取回数が減り両方を保管する期間が伸びるなら逆転する。最新の変更を即時に見る条件に変われば、非同期の複製先だけを参照する案は再検討する。",
+            "S3レプリケーションの前提（バージョニングや権限・対象リージョン）、更新の頻度、確認済み複製状態を判断条件に含める。"
+          ],
+          "ordered": true
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "遠隔で読む",
+          "少量・低頻度、原本の更新をすぐ読む",
+          "経路の遅延・毎回の転送料",
+          "コピーの保管費は不要",
+          "大容量の同じデータを繰返し読む"
+        ],
+        [
+          "S3別リージョン複製",
+          "変更が少なく、その場所で繰返し読む",
+          "非同期、既存データの複製工程が必要",
+          "両側の保管・転送・要求を計上",
+          "直後に複製先の最新状態が必須"
+        ]
+      ]
+    },
+    {
+      "title": "5. 一度の移行と恒常的な災害復旧を分ける（4.1・4.2）",
+      "body": "例：工場アプリをAWSへ移す計画が、普段は工場で継続し、障害時だけAWSで起動する方針に変わった。同期するという共通点だけでサービスを選ばない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "判断の軸",
+          "rows": [
+            [
+              "用語",
+              "意味"
+            ],
+            [
+              "AWS Transform MGN",
+              "既存サーバーを試験し、切替・確定してクラウドへ移す用途。旧称Application Migration Service。"
+            ],
+            [
+              "AWS Elastic Disaster Recovery（DRS）",
+              "ディスク変更を継続複製し、復旧時や演習時にクラウドで起動する用途。通常時は対象の本番相当の計算環境を常に起動しない。"
+            ],
+            [
+              "RPO／RTO",
+              "RPOは失ってよいデータの時間幅。RTOは業務再開までに許される時間。目標値と演習で測った実績を区別する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "終了する拠点から一回移すならMGN。残る拠点の恒常的な備えならDRSを比較し、隔離した演習環境で業務の再開ができることを試す。復旧後に元へ戻る条件も先に決める。",
+            "長時間停止を許容し、履歴データだけを戻せばよい条件なら、バックアップから復元する方式も比較する。逆に即時切替が必要なら常時の冗長環境などを検討する。",
+            "複製には不正変更も入り得る。サーバーの継続複製と、改変を抑えた過去版のバックアップを別に計画する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "title": "6. AIの容量、データ所在、測り方を分ける（1.2・2.4・3.1・5.4）",
+      "body": "例：ある文書処理は単一リージョン内でのみ推論できる。繁忙時の上限に達する一方、遅くなった理由が容量拒否か処理時間かを区別したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "症状と選択基準",
+          "rows": [
+            [
+              "要件",
+              "判断"
+            ],
+            [
+              "単一リージョンで推論",
+              "呼び出し先だけでなく、選んだモデル・推論モードの実行先を確認する。クロスリージョン推論プロファイルを指定すると別リージョンで実行し得る。"
+            ],
+            [
+              "計算量を先に確保",
+              "対応するモデル・リージョンのProvisioned Throughput（事前確保する処理容量）を検討し、入力・出力の量とピーク実績を測る。対応や契約・割当を確認。"
+            ],
+            [
+              "制限超過と遅延を区別",
+              "bedrock-runtimeではInvocationThrottles（容量・制限による失敗）とInvocationLatency（処理時間）を分ける。アプリ側では成功率、再試行、応答分布も確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "条件を変えて見直す",
+          "items": [
+            "同じリージョン内で早く返す必要があるなら、対象モデルで利用可能な容量を選び、投入量やタイムアウトを制御する。リージョンを増やすだけで契約要件を満たすとは考えない。",
+            "処理が翌朝まででよければ対応するバッチを比較する。共通の入力を効率化するキャッシュは容量の保証と違い、回答を共有できるとも限らない。",
+            "C03で増えたAI・監視項目は、利用制約、運用上の目標、異常時の振る舞いを組み合わせて復習する。サイトの練習問題や模試は弱点を探す教材で、本試験と同じ難易度・配点・結果を保証しない。"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/28/api-not-network.svg",
+      "alt": "同じIPv4 CIDRの二つのVPC間を、利用アプリからPrivateLinkのエンドポイント、提供側NLB経由で対象TCP APIに限定接続する。",
+      "caption": "CIDRが同じでも、一つの提供サービスへ接続するならVPC全体の経路は共有しない。",
+      "section": 1
+    },
+    {
+      "src": "diagrams/28/protect-writer.svg",
+      "alt": "Amazon SQSで注文を待たせ、Lambdaイベントソースの同時性を絞り、RDS ProxyでPostgreSQLへの接続を再利用する。",
+      "caption": "キューは待機、同時性制限は流量、Proxyは接続の再利用を担う。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式ガイド",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "C02/C03差分",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-comparison.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "VPCピアリングの条件",
+      "url": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "PrivateLinkサービス公開",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "TGW 1:1 NAT",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3のSSE-KMS",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3オブジェクト所有権",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "KMS別アカウント鍵アクセス",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Proxy",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RDS Proxy接続固定",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "LambdaとSQSのスケーリング",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3レプリケーション",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "S3既存データの一括複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plansの種別",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Transform MGN",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Elastic Disaster Recovery",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "DRS復旧演習",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/recovery-plans-executing.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock容量確保",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrock推論の地理範囲",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "bedrock-runtime推論指標",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockのバッチ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockの入力キャッシュ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
