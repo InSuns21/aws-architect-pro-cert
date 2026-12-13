@@ -1,0 +1,579 @@
+{
+  "id": "35",
+  "status": "complete",
+  "summary": "文書、分散キー、関係、時刻、メモリ、検索の六つを比べ、読み書きのパターン・整合性・拡張の要件に合うデータ基盤を選びます。",
+  "sections": [
+    {
+      "title": "1. DocumentDB：MongoDB互換の範囲を確認する",
+      "body": "ドキュメント型DBは関連する項目を文書として格納し、文書のフィールドを条件に検索します。Amazon DocumentDBはMongoDBのAPIに対応する別エンジンであり、MongoDBの内部実装をそのまま動かすサービスではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "項目",
+              "選定時に確かめること"
+            ],
+            [
+              "データと問い合わせ",
+              "JSONに近い文書で属性が異なる商品などを扱う。フィールド索引や集約演算子の対応、実行計画を実データで確認する。"
+            ],
+            [
+              "互換性とエンジンの版",
+              "DocumentDBは複数世代のMongoDB APIに対応するが、演算子、管理機能、クラスタ種別ごとに差がある。MongoDBの説明を無条件に転用しない。"
+            ],
+            [
+              "読み取りと書き込み",
+              "通常時のプライマリの読み取りは強い整合性、レプリカの読み取りは結果整合性。書いた直後の値が必要な処理をレプリカに無条件に流さない。"
+            ],
+            [
+              "書き込み再試行",
+              "エンジン8.0.2以降で対象のretryable writesをサポート。以前の版で有効にすると失敗する。運用の再送すべてが自動で安全になる機能ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "検索項目が商品分類ごとに異なる業務",
+          "items": [
+            "現行ドライバが実際に使う問い合わせ、索引、管理機能、再試行の挙動を洗い出し、選んだDocumentDBの版と構成で検証する。",
+            "変更後すぐ表示する処理はプライマリへ、古い値が短時間見えてもよい閲覧はレプリカ利用を比較する。移行の切替前後で変更件数、整合性、切戻しを確認する。",
+            "互換性が満たせなければ、既存MongoDBを運用する方法やアプリ修正を比較する。性能と更新制約を比較してから変更する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "互換とは、既存アプリが無変更で動く約束ではない",
+          "text": "同じ問い合わせでも実行計画が異なります。代表的な集約や索引を比べ、切替時に旧データの欠落や二重書き込みがないことを確認します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "DocumentDB",
+          "文書モデルと対応済みのAPIを使う",
+          "互換の範囲、読み先とエンジンの版に依存",
+          "AWS管理と問い合わせ再検証",
+          "特定の未対応操作を変更できない"
+        ],
+        [
+          "現行MongoDBを維持",
+          "特定版や機能の継続が必須",
+          "運用方式に応じて保守責任が残る",
+          "バックアップ・更新・運用の比較",
+          "現行運用の縮小を最優先し対応が検証済み"
+        ]
+      ]
+    },
+    {
+      "title": "2. Keyspaces：Cassandra互換と分散キー",
+      "body": "Amazon KeyspacesはCassandraの問い合わせ言語CQLに対応するマネージドDBです。パーティションキーでデータを分け、クラスタリング列で同じ区画内の並びを定めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "項目",
+              "設計上の確認"
+            ],
+            [
+              "アクセスパターン",
+              "読みたい条件からキーを決める。キーの偏りで一部に負荷が集中しないよう、時間帯や分散用の値を組み合わせる。"
+            ],
+            [
+              "読み書きの整合性",
+              "書き込みはLOCAL_QUORUM。読み取りはONE・LOCAL_ONE・LOCAL_QUORUMに対応し、直前の成功書き込みを反映する必要があればLOCAL_QUORUMを選ぶ。"
+            ],
+            [
+              "CQL互換の範囲",
+              "既存の対応CQLは再利用を検討できる。CREATE MATERIALIZED VIEWなど未対応操作を確認する。IF条件を用いる軽量トランザクションは対応範囲と消費容量を調べる。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "多数のセンサーの直近履歴を端末別に読む",
+          "items": [
+            "頻繁に使う問い合わせを先に列挙し、端末と時間範囲で直接取り出せるキーにする。単一の超高負荷端末が特定区画を圧迫しないか試す。",
+            "書込直後に状態判断する要求だけ整合性を上げ、多少の遅れを許す一覧では別の読み方を比較する。条件書込みの成否と容量も測る。",
+            "トランザクションや任意の結合が重要ならRDSやAuroraを比較する。多数端末の長期集計はRedshiftなどに分け、業務DBに全件集計を集中させない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "管理サービスがホットキーを自動で解消するとは限らない",
+          "text": "利用量に応じて拡張できても、偏ったキーのアクセスが同じ割合で分散されるわけではありません。キー単位の負荷とアプリ側の問い合わせを検証します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Keyspaces",
+          "CQLを維持し、キーに沿って大量に読む",
+          "CQL全機能ではなく、キー設計が大切",
+          "対象読み取り整合性と消費量を調整",
+          "互換外の機能を外せない"
+        ],
+        [
+          "DynamoDBなどへの再設計",
+          "CQLを維持する必要がなくキー中心",
+          "APIとデータモデルを移し替える",
+          "改修・移行と運用の費用を比較",
+          "既存CQLが契約上の必須要件"
+        ]
+      ]
+    },
+    {
+      "title": "3. Neptune：関係をたどるアクセスパターン",
+      "body": "グラフでは人・製品・組織などを頂点、関係を辺として表します。注文をキーで取る処理とは違い、人から所属や取引先を複数段たどる問い合わせで比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "方式",
+              "用途と制約"
+            ],
+            [
+              "プロパティグラフ",
+              "頂点や辺に属性を持たせる。Neptune DatabaseではGremlinとopenCypherを使える。選んだ言語の対応機能を確認する。"
+            ],
+            [
+              "RDFグラフ",
+              "主語・述語・目的語の三つ組で事実を表す。Neptune DatabaseではSPARQLを使用する。プロパティグラフの言語と入れ替えるものではない。"
+            ],
+            [
+              "Neptune Analytics",
+              "大規模なグラフアルゴリズムなどの分析用。Neptune Databaseのオンライン書き込み・問い合わせと同じ方式で置き換えない。"
+            ],
+            [
+              "読みと書き",
+              "Neptune Databaseの書込先と読み取りレプリカを分ける。多段探索の範囲やハブとなる頂点の関係数が性能を左右する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "不正調査で端末・口座・共有連絡先の関連を調べる",
+          "items": [
+            "最も多い問い合わせが関係を何段もたどるなら、頂点・辺・属性を選び、深さと探索範囲を制約する。",
+            "担当者が一件ずつ検索するDBと、夜間にコミュニティを検出する分析の処理量・鮮度を分けて候補を比較する。",
+            "所属組織のID取得だけのような定型検索が主なら、既存のリレーショナルDBやキー型DBで必要なレイテンシを満たせないか先に測る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "グラフなら何段でも低遅延とは限らない",
+          "text": "多数の辺を持つ頂点を無条件に起点にすると、探索対象は増えます。許容する深さ・返却上限・時間範囲で検証してから選びます。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Neptune Database",
+          "関係を反復してたどりオンライン更新",
+          "探索範囲、言語と読み書きの制約",
+          "データモデルとクエリの測定",
+          "主に単一キーで取得する"
+        ],
+        [
+          "Neptune Analytics",
+          "多数の関係を分析、アルゴリズム実行",
+          "分析用データの投入と鮮度が必要",
+          "実行容量・更新頻度・成果の保存",
+          "同じデータへ逐次トランザクションだけ"
+        ]
+      ]
+    },
+    {
+      "title": "4. Timestream：時系列の設計と利用資格",
+      "body": "時系列データは時刻と値を持つ測定の集合です。例えば装置IDを条件に直近の温度を集計し、古い測定をいつ圧縮・削除するかを決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "製品・用語",
+              "選定の条件"
+            ],
+            [
+              "取り込みと保持",
+              "遅れて届く測定、短期間のダッシュボード、長期保管の読み方を先に決める。装置IDなど値の種類が多いタグはデータ量と検索に影響する。"
+            ],
+            [
+              "Timestream for LiveAnalytics",
+              "2025年6月20日に新規顧客向けアクセス停止。利用中のアクティブな支払アカウントは継続利用・配下追加が可能。全面終了ではない。"
+            ],
+            [
+              "Timestream for InfluxDB",
+              "新規導入で比較する管理型時系列サービス。LiveAnalyticsのAPIやクエリがそのまま動くとは限らない。v3はCoreとEnterpriseの機能差、SQLとInfluxQLの比較が必要。"
+            ],
+            [
+              "古い履歴の保存",
+              "生データを分析用に長く保つが即時検索は不要なら、Amazon S3と分析経路を別に持つ。オンライン検索と保管を同じ製品だけで解決しない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "新規の設備監視と既存の稼働環境を分ける",
+          "items": [
+            "新規契約ではLiveAnalyticsを前提にせず、InfluxDBのクライアント接続、データモデル、集計、保持期間、復旧要件を実測する。",
+            "既存LiveAnalyticsでは運用条件のまま継続できるか確認する。移行する場合、書込みとクエリを変換し、時刻・欠損値・集計値を照合して切り替える。",
+            "最近の対話的な集計と、数年後に稀に見る監査履歴は別に評価する。保持先ごとに費用・権限・削除ルールを設計する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "同じTimestream名は同じAPIを意味しない",
+          "text": "試験では新規か既存か、現場では支払アカウントの利用資格と具体的なエンジンを確認します。公開済み時点の仕様は受験前に確認し直します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Timestream for InfluxDB",
+          "新規設備の時系列、対応クエリを検証できる",
+          "版ごとに機能・長期性能の違い",
+          "データモデル、移行、容量、監視",
+          "既存APIを変更できない"
+        ],
+        [
+          "既存LiveAnalyticsを継続",
+          "既存の有効な利用資格がある",
+          "新規顧客の利用を想定できない",
+          "既存環境と将来の移行案を維持",
+          "新規顧客として構築"
+        ]
+      ]
+    },
+    {
+      "title": "5. MemoryDBとElastiCache：データを失った後の動きで選ぶ",
+      "body": "インメモリDBはメモリ中心で応答します。速さが同じでも、キャッシュは別の正本から作り直せる複製、正本は業務上の最新状態を保存する場所です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "方式",
+              "保存と復旧"
+            ],
+            [
+              "MemoryDB",
+              "ValkeyまたはRedis OSS互換で、分散トランザクションログにデータを耐久保存するDB。正本として使う場合に書込・復旧・複製構成を評価する。"
+            ],
+            [
+              "ElastiCacheをキャッシュとして使う",
+              "別のDBを正本にしてよく読む結果を格納する。TTL、更新後の失効、起動直後に全ての要求が正本へ集中する場合を設計する。"
+            ],
+            [
+              "ElastiCache for Valkeyの耐久性",
+              "対応ノード型・Valkey 9.0以降で耐久設定を使用できる。syncは応答前にMulti-AZログへ保存、asyncは先に応答する。対象構成と実効設定を確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "再構成できるカタログと、正本としての状態を分ける",
+          "items": [
+            "商品カタログの閲覧応答だけ改善するなら、正本を変更せずElastiCacheとTTLを組み合わせる。古い値が許されない書込後の読み方を設計する。",
+            "集計カウンター等の最近の書込みを正本として守るなら、MemoryDBや対応するElastiCache耐久構成を、書込応答、復旧上の損失、障害の範囲で比較する。",
+            "どの方式も、別リージョンの障害まで単独で守ることは前提にしない。必要な復旧時間や許容損失、障害試験、正本への負荷を明確にする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "サービス名だけで耐久性を決めない",
+          "text": "ElastiCacheを常に非耐久とする説明は現行仕様と合いません。一方、耐久モードを有効にしても、アプリの二重実行防止・履歴・災害復旧計画までは不要になりません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "ElastiCacheのキャッシュ",
+          "外部に正本、再生成できる",
+          "失効と正本への集中負荷",
+          "容量・TTL・再生成を監視",
+          "キャッシュだけが業務上の正本"
+        ],
+        [
+          "MemoryDBまたは対応耐久構成",
+          "メモリ速度で復旧に必要な状態を保持",
+          "応答条件・対象ノード・構成を確認",
+          "復旧訓練、応答時間と費用",
+          "通常DBで十分で速度要件なし"
+        ]
+      ]
+    },
+    {
+      "title": "6. OpenSearch：検索用索引と元データの境界",
+      "body": "Amazon OpenSearch Serviceは文書を索引化し、語句での検索、集計、ベクトルの類似検索を提供します。ベクトルは文書などの特徴を数値列で表したものです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と仕組み",
+          "rows": [
+            [
+              "検索方式",
+              "特徴と設計判断"
+            ],
+            [
+              "全文検索",
+              "語句や製品型番の一致を探す。言語に合う解析、同義語、フィールドの型を設計する。"
+            ],
+            [
+              "ベクトル検索",
+              "文書と問い合わせを対応する表現へ変換し、近い候補を探す。埋め込みの版、類似度、近似検索の漏れ、索引資源を測る。"
+            ],
+            [
+              "ハイブリッド検索",
+              "語句一致と意味の類似性を組み合わせる。評価例を作り、どちらの方法が特定の問い合わせに寄与したか確認する。"
+            ],
+            [
+              "正本と索引の反映差",
+              "変更が検索に見えるまで時間がかかる場合がある。削除の伝達、障害後の再構築、索引へのアクセス制約を運用する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "社内製品検索で型番、言い換え、部門制限を両立する",
+          "items": [
+            "監査上の正本をDBに置き、変更を検索索引へ渡す。反映の遅れや欠落を監視し、再投入の手順を用意する。",
+            "型番の一致には語句、言い換えにはベクトルの候補を比較する。例えば対象部門・公開状態を検索側で絞り、取り出した後まで閲覧権限を検証する。",
+            "検索専用ならプロビジョンドドメインとServerlessの適合・費用・機能差を比べる。キーや完全一致だけの要件なら正本の検索機能を先に測る。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "類似度が高いことは閲覧権限や正確性を意味しない",
+          "text": "顧客の識別子や閲覧範囲は明示的に扱います。DBの最終状態を確かめる処理は、検索結果をそのまま正本として使いません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "OpenSearch語句＋ベクトル",
+          "型番と意味の違う検索を両立",
+          "埋め込み・索引反映・検索権限",
+          "索引容量、品質計測、再構築",
+          "検索は完全一致だけ"
+        ],
+        [
+          "DBのキーアクセス",
+          "業務上の正本をキーで取得",
+          "自由文・近似検索には不足",
+          "別索引が不要で単純",
+          "意味検索と非定型集計が必須"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/35/neptune-shared-device.svg",
+      "alt": "Neptune Databaseで口座Aと口座Bの頂点がそれぞれ同じ端末Xの頂点を利用する辺を持つ。口座Aから端末Xを介して口座Bを調べる。",
+      "caption": "共有端末を介して二段たどる例です。探索期間と深さを制限します。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/35/opensearch-source-index.svg",
+      "alt": "業務データの正本DynamoDBから変更が取り込まれてOpenSearchの検索索引に反映される。検索アプリは索引を検索し、必要に応じてDynamoDBで最新データを確認する。",
+      "caption": "変更の取り込みは瞬時ではありません。検索結果と、正本で確定した現在状態を区別します。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "公式試験ガイド：分野1、スキル1.5.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "DocumentDB：MongoDBとの差",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "DocumentDB：構成と版の機能差",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/docdb-engine-version-supportability.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "DocumentDB：読み取りの整合性",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/how-it-works.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "DocumentDB：書込再試行の対応",
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/retryable-writes.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Keyspaces：CQLの対応状況",
+      "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/cassandra-apis.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Keyspaces：対応する整合性",
+      "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/consistency.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Keyspaces：条件付き更新の消費容量",
+      "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/lightweight_transactions.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Neptune Database：データモデルと機能",
+      "url": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Neptune：DatabaseとAnalyticsの使い分け",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/neptune-analytics-vs-neptune-database.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Timestream：LiveAnalyticsの利用資格",
+      "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Timestream：InfluxDB 3のCoreとEnterprise",
+      "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/core-and-enterprise-versions.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Timestream：InfluxDB 3の問い合わせ",
+      "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/querying-data-from-influxdb-3.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "MemoryDB：複製と耐久性",
+      "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/replication.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "ElastiCache：Valkey耐久性",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "ElastiCache：耐久設定と実効状態",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Configuring.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "ElastiCache：耐久設定の対象",
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "OpenSearch Service：ベクトル検索",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/vector-search.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "OpenSearch Serverless：ベクトル検索コレクション",
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-vector-search.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "DynamoDBとOpenSearch Ingestionの連携",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/OpenSearchIngestionForDynamoDB.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Amazon RDS：リレーショナルDBの基本",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Amazon Aurora：MySQL/PostgreSQL互換DBの基本",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    },
+    {
+      "title": "Amazon Redshift：データウェアハウスを用いた分析",
+      "url": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
+      "checked": "2026-12-13",
+      "task": "1.5"
+    }
+  ]
+}
