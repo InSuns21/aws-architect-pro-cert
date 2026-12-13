@@ -1,0 +1,502 @@
+{
+  "id": "S39",
+  "status": "complete",
+  "overview": "Amazon Bedrockは基盤モデルを使うアプリを構築するための管理型サービスです。推論、文書検索、入力・出力の検査、外部操作の権限、地域・保持の制約を別々に設計します。",
+  "understanding": [
+    "対応する基盤モデルを呼び出し、必要に応じモデルの外にある社内文書を探して生成の根拠にする。文章生成とデータベースや操作の権限は分ける。",
+    "閉域接続、推論される場所、データ保持、利用者側ログは別設定。それぞれを要件に照合する。"
+  ],
+  "memorization": [
+    "Knowledge Bases：資料を取り込み、文章を小分けにして埋め込み検索できるようにする。Retrieveは検索のみ、RetrieveAndGenerateは検索と回答生成をまとめる。 ベクトル保存先もAWSが管理するタイプと、利用者が対応する保存先を指定するタイプがある。",
+    "検索結果の絞り込み：部門や文書種別などの付帯情報（メタデータ）で検索範囲を限定する。対応するManaged Knowledge Baseの接続先では文書ごとの読み取り権限を検索時に絞る機能もあるが、検索主体や対象データの設定を検証する。",
+    "Guardrails：入力・生成結果を検査する設定。禁止話題、機微な情報、根拠との関連などを扱う。検索で取り出した元の参照文書のアクセス権を代行しない。",
+    "根拠との照合（Contextual grounding）：参照文に回答の根拠があるかを検査する補助。正しさを完全には保証しない。Standard段階では、対応するガードレール用の地域振り分け設定が必要。",
+    "エージェントとAgentCore：エージェントは複数の作業を進めるアプリ。AgentCoreにはアプリの実行や外部機能への接続・権限を管理する機能がある。更新や送信などはサーバー側の権限・承認を通す。",
+    "Bedrock Agents Classic：従来の管理型機能。2026-07-30から新規顧客向けの受付を終了し、既存利用者向け。新規開発ではAgentCore等を比較する。",
+    "単一リージョンのオンデマンド：使った分を支払い、対応モデルを一つの地域で呼び出す。負荷が変動し、地域を厳格に限定したい場合の候補。",
+    "Geographicクロスリージョン推論：地理的な範囲を指定した推論プロファイル（振り分けルール）で、対象地域内の複数リージョンへ処理を振り分ける。APACだから日本国内だけ、とは限らない。",
+    "Globalクロスリージョン推論：対応する商用リージョンの広い範囲へ振り分ける。範囲が変わり得るので、国内・地理範囲の固定要件に向かない。",
+    "Provisioned Throughput：対応モデルの一定の処理能力を確保する。費用の固定部分が増える。クロスリージョン用の推論プロファイルとは別の選択。",
+    "バッチ推論：対応モデルで急がない大量処理をまとめる。対話用途の応答速度を保証する仕組みではない。",
+    "通信：対応するVPCエンドポイント（公開網を通さずAWSに接続する口）を使用できる。ただし閉域接続を選んでも、推論の処理先はプロファイルで決まる。",
+    "Bedrock側の保持：対応APIでは、アカウント・プロジェクトとリージョンごとに保持設定を選べる。defaultはモデル条件に従い、noneはゼロ保持の条件。保持必須モデルはnoneでは拒否される。",
+    "Responses APIの保存フラグ：store=falseは後で自分が取得する応答の保存を抑える設定。単独では安全確認のための保持までゼロにできない。ゼロ保持が要件ならデータ保持モードとモデルを確認。",
+    "利用者側のログと文書：アプリ、モデル呼び出しログ、参照文書の保存先は別。各保存先でアクセスを制限し、必要に応じて暗号化・マスキング・保管期限を設定。",
+    "IAMとデータアクセス：モデル実行の許可、Knowledge Baseの参照先の役割、ユーザーが文書を読めるかは別々に制御。部門をまたぐ検索結果で漏れがないか確認。"
+  ],
+  "comparisons": [
+    "Amazon SageMaker AI：学習や配信の細かな設定、独自の学習コードやモデル環境を管理する。 使う計算資源や停止しない推論環境等の費用。学習からモデル・計算基盤の選択、配布、監視を設計。",
+    "Step Functions / Lambda：決められたルールと手順で実行・再試行・分岐を行う。 実行・計算量等の費用。生成を必要とする手順だけBedrockを呼び出し、承認や更新結果は決められた処理で確定できる。",
+    "既存データベース・検索：確実な絞り込みや、元データ・文書を返せば十分。 検索・保管機能の維持費。生成を省けるなら誤った文章と推論費用を増やさない。"
+  ],
+  "cases": [
+    "社内規程の検索前に利用者認可を適用。許可文書を根拠として渡し、出力検査、引用先の読み取り権限、根拠がない場合の扱いを定義する。",
+    "処理地域と保持条件を決め、単一リージョンまたは全候補が許可されたGeographic推論を選択。負荷増加時も許可された範囲を逸脱させない。"
+  ],
+  "pitfalls": [
+    "社内の規則が変わるたびにモデルを再学習する。 → 最新文書に基づく回答なら、まずRAGのデータと索引を更新する。",
+    "Guardrailsを有効にすると他部門の文書を検索しない。 → 文書アクセスと生成の検査は別。検索前の認可をアプリとデータ側で設計。",
+    "私設ネットワークから呼ぶので推論は必ず同じリージョンで実行される。 → 接続経路と処理場所は別。推論プロファイルの宛先を検証。",
+    "store=falseならモデルによる保持が絶対にない。 → 保持モード・モデル・利用者のログを確認する。保持必須モデルへの要求はnoneでは拒否される。",
+    "基盤モデルの応答を信じて、そのまま業務処理を更新する。 → 決まった業務条件と利用者権限を通常のコードで再確認し、影響が大きい操作は承認を通す。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "基盤モデルに何を任せるか",
+      "body": "Amazon Bedrockは、クラウド上で基盤モデルを呼び出し、生成AIをアプリに組み込むための管理型サービスです。特定のモデルや、学習用の計算基盤そのものではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に覚える用語",
+          "rows": [
+            [
+              "用語",
+              "意味と例"
+            ],
+            [
+              "基盤モデル（Foundation Model、FM）",
+              "大量のデータで事前学習された汎用モデル。用途に応じ、文章を生成するもの、画像を扱うもの、検索用の数値を作るものなどを選ぶ。"
+            ],
+            [
+              "推論（Inference）とプロンプト",
+              "推論は学習済みモデルを使って答えを得る処理。プロンプトは質問・指示や参照文など、モデルへ渡す入力。"
+            ],
+            [
+              "トークン（Token）",
+              "モデルが数える文字列の小さな単位。入力と出力で料金や処理枠が分かれる場合がある。日本語の文字数と同じではない。"
+            ],
+            [
+              "埋め込みとベクトル検索",
+              "埋め込みは文章を数値列に変換したもの。ベクトル検索は質問に意味の近い文章を数値の近さで探す。"
+            ],
+            [
+              "RAG（検索拡張生成）",
+              "質問に関係する文書を先に探し、回答時の根拠としてモデルに渡す方法。社内規程が変われば文書索引を更新し、モデル本体を再学習する必要はない。"
+            ],
+            [
+              "AWSと利用者の分担",
+              "AWSは推論基盤と設定した管理機能を運用。利用者はモデル・データ・アクセス権・回答品質・費用・監視と、アプリが副作用を起こす条件を決める。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "事実を決まった条件で検索するだけなら",
+          "text": "金額・在庫・権限の確認は、まずデータベースや業務API（システム間の呼び出し口）で確実に判断します。自然言語の説明に生成が必要かを分けます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Knowledge Bases・Guardrails・AgentCore",
+      "body": "検索、生成内容の検査、外部操作は別の仕事です。どの段階で使うかを説明できるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "機能と制約",
+          "rows": [
+            [
+              "機能",
+              "覚えどころ"
+            ],
+            [
+              "Knowledge Bases",
+              "資料を取り込み、文章を小分けにして埋め込み検索できるようにする。Retrieveは検索のみ、RetrieveAndGenerateは検索と回答生成をまとめる。 ベクトル保存先もAWSが管理するタイプと、利用者が対応する保存先を指定するタイプがある。"
+            ],
+            [
+              "検索結果の絞り込み",
+              "部門や文書種別などの付帯情報（メタデータ）で検索範囲を限定する。対応するManaged Knowledge Baseの接続先では文書ごとの読み取り権限を検索時に絞る機能もあるが、検索主体や対象データの設定を検証する。"
+            ],
+            [
+              "Guardrails",
+              "入力・生成結果を検査する設定。禁止話題、機微な情報、根拠との関連などを扱う。検索で取り出した元の参照文書のアクセス権を代行しない。"
+            ],
+            [
+              "根拠との照合（Contextual grounding）",
+              "参照文に回答の根拠があるかを検査する補助。正しさを完全には保証しない。Standard段階では、対応するガードレール用の地域振り分け設定が必要。"
+            ],
+            [
+              "エージェントとAgentCore",
+              "エージェントは複数の作業を進めるアプリ。AgentCoreにはアプリの実行や外部機能への接続・権限を管理する機能がある。更新や送信などはサーバー側の権限・承認を通す。"
+            ],
+            [
+              "Bedrock Agents Classic",
+              "従来の管理型機能。2026-07-30から新規顧客向けの受付を終了し、既存利用者向け。新規開発ではAgentCore等を比較する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "検索・要約・操作を全部まとめない",
+          "text": "元文書を見せてよいかは検索前に決めます。拒否する内容はGuardrails、操作してよいかは権限・業務承認で判断します。"
+        }
+      ]
+    },
+    {
+      "key": "capacity",
+      "title": "推論の量と地理的な範囲を決める",
+      "body": "推論を呼び出す接続口の地域と、実際に処理する地域は一致するとは限りません。まずデータを処理できる場所を確定します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "容量と制約",
+          "rows": [
+            [
+              "方式",
+              "条件・判断"
+            ],
+            [
+              "単一リージョンのオンデマンド",
+              "使った分を支払い、対応モデルを一つの地域で呼び出す。負荷が変動し、地域を厳格に限定したい場合の候補。"
+            ],
+            [
+              "Geographicクロスリージョン推論",
+              "地理的な範囲を指定した推論プロファイル（振り分けルール）で、対象地域内の複数リージョンへ処理を振り分ける。APACだから日本国内だけ、とは限らない。"
+            ],
+            [
+              "Globalクロスリージョン推論",
+              "対応する商用リージョンの広い範囲へ振り分ける。範囲が変わり得るので、国内・地理範囲の固定要件に向かない。"
+            ],
+            [
+              "Provisioned Throughput",
+              "対応モデルの一定の処理能力を確保する。費用の固定部分が増える。クロスリージョン用の推論プロファイルとは別の選択。"
+            ],
+            [
+              "バッチ推論",
+              "対応モデルで急がない大量処理をまとめる。対話用途の応答速度を保証する仕組みではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "権限で勝手に行き先を減らさない",
+          "text": "Geographicでは出発元と全候補リージョンで必要な推論操作を許可します。SCP（組織の許可上限）で候補の一部を明示拒否する場合、残りに自動で絞られると考えず、プロファイルの成立条件に合わせます。Globalでは指定リージョンが unspecified として評価される仕組みも確認します。"
+        }
+      ]
+    },
+    {
+      "key": "data-security",
+      "title": "入力・出力が残る場所を確認する",
+      "body": "暗号化、閉域通信、処理場所、保存期間はそれぞれ異なる要件です。社内情報を扱う前に、利用経路とモデルの条件を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を制御するか",
+          "rows": [
+            [
+              "要件",
+              "対策と限界"
+            ],
+            [
+              "通信",
+              "対応するVPCエンドポイント（公開網を通さずAWSに接続する口）を使用できる。ただし閉域接続を選んでも、推論の処理先はプロファイルで決まる。"
+            ],
+            [
+              "Bedrock側の保持",
+              "対応APIでは、アカウント・プロジェクトとリージョンごとに保持設定を選べる。defaultはモデル条件に従い、noneはゼロ保持の条件。保持必須モデルはnoneでは拒否される。"
+            ],
+            [
+              "Responses APIの保存フラグ",
+              "store=falseは後で自分が取得する応答の保存を抑える設定。単独では安全確認のための保持までゼロにできない。ゼロ保持が要件ならデータ保持モードとモデルを確認。"
+            ],
+            [
+              "利用者側のログと文書",
+              "アプリ、モデル呼び出しログ、参照文書の保存先は別。各保存先でアクセスを制限し、必要に応じて暗号化・マスキング・保管期限を設定。"
+            ],
+            [
+              "IAMとデータアクセス",
+              "モデル実行の許可、Knowledge Baseの参照先の役割、ユーザーが文書を読めるかは別々に制御。部門をまたぐ検索結果で漏れがないか確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "APIの機能差にも注意",
+          "text": "Bedrockの呼び出し口にはbedrock-runtimeとbedrock-mantleなどがあり、利用できるAPI・モデル・機能は異なります。Guardrailsや地理的な推論を設計するときは、採用する接続口の対応表を確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "学習・生成・確定した処理を切り分ける",
+      "body": "基盤モデルを使って文章を生成したいのか、独自モデルを運用したいのか、決まった手順を実行したいのかを見ます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "サービス選択",
+          "rows": [
+            [
+              "候補",
+              "適する要件",
+              "費用・運用負荷"
+            ],
+            [
+              "Amazon Bedrock",
+              "基盤モデルを迅速に呼び出し、検索や検査を組み合わせる。",
+              "モデルの推論、検索用の保存先・埋め込み、検査などを見積もる。モデルの利用条件に従う。"
+            ],
+            [
+              "Amazon SageMaker AI",
+              "学習や配信の細かな設定、独自の学習コードやモデル環境を管理する。",
+              "使う計算資源や停止しない推論環境等の費用。学習からモデル・計算基盤の選択、配布、監視を設計。"
+            ],
+            [
+              "Step Functions / Lambda",
+              "決められたルールと手順で実行・再試行・分岐を行う。",
+              "実行・計算量等の費用。生成を必要とする手順だけBedrockを呼び出し、承認や更新結果は決められた処理で確定できる。"
+            ],
+            [
+              "既存データベース・検索",
+              "確実な絞り込みや、元データ・文書を返せば十分。",
+              "検索・保管機能の維持費。生成を省けるなら誤った文章と推論費用を増やさない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例1：部署ごとの社内規程を根拠に答える",
+      "body": "検索から回答までを分けると、文書の漏えいと、規程にない答えを作る問題を別々に対策できます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "検索・生成と検証の順番",
+          "ordered": true,
+          "items": [
+            "S3などに権限別の資料を保管し、更新時に索引を同期する。ユーザーの所属をサーバー側で確定し、部署別データ集合や検索条件を強制する。",
+            "取得した文書が許可範囲であることを確認してから、質問と一緒に生成モデルへ渡す。根拠不足や改訂版が取得できないときは、断定せず問い合わせ先を示す。",
+            "入力と回答にGuardrails等の設定を適用し、回答に根拠の参照先を付ける。参照先自体にも利用者の読み取り権限を適用する。",
+            "許可された資料と拒否すべき資料を使って権限・回答品質をテスト。検索件数と出力長を調整し、機微な内容を不要なログに残さない。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases-burst",
+      "title": "設計例2：繁忙期も処理地域を限定する",
+      "body": "最大の能力ではなく、許される場所で安定して動くことが優先です。業務の応答期限によって処理待ちを許すかを選びます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "地域・負荷・失敗時の対応を決める",
+          "ordered": true,
+          "items": [
+            "情報を扱える国・地域と許容する保持条件を確定。採用するモデル、推論、ガードレール、文書保存・ログの各行き先を確認する。",
+            "候補リージョンをすべて許可できるGeographicプロファイルなら負荷の分散を検討。日本国内の一地域に固定するならGlobalやAPACを安易に使わず、同地域の対応モデル・容量を選ぶ。",
+            "トークン数・応答時間・処理枠不足を測る。待てる処理はキューや対応するバッチ処理へ、対話は短い再試行と明示的な待機・縮退にする。",
+            "突発負荷で失敗した際も、別地域への切替でデータ境界を破らない。処理能力が不足した場合は許容された容量やモデルを比較する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で見抜く誤答",
+      "body": "管理型サービスでも、認可・ログ・保持や回答品質が自動的に要件を満たすわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "よくある誤り",
+              "正しい判断"
+            ],
+            [
+              "社内の規則が変わるたびにモデルを再学習する。",
+              "最新文書に基づく回答なら、まずRAGのデータと索引を更新する。"
+            ],
+            [
+              "Guardrailsを有効にすると他部門の文書を検索しない。",
+              "文書アクセスと生成の検査は別。検索前の認可をアプリとデータ側で設計。"
+            ],
+            [
+              "私設ネットワークから呼ぶので推論は必ず同じリージョンで実行される。",
+              "接続経路と処理場所は別。推論プロファイルの宛先を検証。"
+            ],
+            [
+              "store=falseならモデルによる保持が絶対にない。",
+              "保持モード・モデル・利用者のログを確認する。保持必須モデルへの要求はnoneでは拒否される。"
+            ],
+            [
+              "基盤モデルの応答を信じて、そのまま業務処理を更新する。",
+              "決まった業務条件と利用者権限を通常のコードで再確認し、影響が大きい操作は承認を通す。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S39/authorized-rag.svg",
+      "alt": "利用者の権限をアプリで確認してから、Bedrock Knowledge Basesで許可文書だけを検索する。S3の規程文書は事前に同期して索引化する。根拠付きの回答を生成し、出力を検査して、引用とともに返す。",
+      "caption": "文書への認可は検索前。Guardrailsは入力や出力の検査を補助する構成で、文書権限の代わりではありません。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockの役割",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "基盤モデルの対応機能・リージョン",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/foundation-models-reference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデル利用条件と権限",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Knowledge Basesの仕組みと種類",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Knowledge Basesの検索",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-how-retrieval.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Retrieveの検索絞り込み",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "検索と生成、Guardrailsの適用範囲",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Knowledge BaseのIAM権限",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-prereq-permissions-general.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Guardrailsの動作",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-how.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Guardrailsの根拠照合",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "根拠照合Standard段階（2026-10-20）",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/bedrock-guardrails-grounding-standard/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ガードレール用地域プロファイル",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Agents Classicの提供変更",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-classic-maintenance-mode.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AgentCoreの安全な実行と権限",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-security-best-practices.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデル推論の接続口と対応機能",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "クロスリージョン推論の全体像",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "地域限定のクロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "グローバルなクロスリージョン推論",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "推論プロファイルの対応リージョンと権限",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Provisioned Throughput",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "処理能力・費用選択",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/capacity-limits-cost-optimization.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "処理能力を確保する設計",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Bedrockのデータ保持モードとモデル",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "閉域接続",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "モデルの呼び出しログ",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "生成AIの処理場所と権限境界",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-generative-ai/account-and-trust-boundaries.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWSの生成AIサービス選択",
+      "url": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon Bedrockの料金",
+      "url": "https://aws.amazon.com/bedrock/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon SageMaker AIの料金",
+      "url": "https://aws.amazon.com/sagemaker/ai/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Step Functionsの料金",
+      "url": "https://aws.amazon.com/step-functions/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons（2026-07-31版）",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ]
+}
