@@ -14,7 +14,7 @@
       "sources": [
         {
           "title": "Cost Explorer の時間別の粒度",
-          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-hourly-granularity.html",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-services-hourly.html",
           "checked": "2026-12-13"
         }
       ]
@@ -39,7 +39,7 @@
     },
     {
       "id": "18-F03",
-      "prompt": "年払いで先払いしたEC2のリザーブドインスタンスの費用を、支払った月に全額寄せず利用期間の月ごとに比較したい。Cost Explorerでどの費用の表示を使うか。",
+      "prompt": "1年契約で全額を前払いしたEC2のリザーブドインスタンスの費用を、支払った月に全額寄せず利用期間の月ごとに比較したい。Cost Explorerでどの費用の表示を使うか。",
       "answer": "償却費用（Amortized cost）。先払いと定期料金を利用期間へ割り振った見方で比較する。",
       "distinction": "請求月の実額を確認したい場合は、償却後の値でその月の支払いを置き換えない。",
       "task": "3.3",
@@ -144,19 +144,20 @@
     },
     {
       "id": "18-F09",
-      "prompt": "AWS Budgetsのアクションを作る。メンバーアカウント内の担当者が、所属アカウントだけを対象に、組織のSCP（アカウントに適用する権限上限）を自分で付ける構成にできるか。",
-      "answer": "できない。SCPを適用する予算アクションはOrganizationsの管理アカウントから設定する。",
-      "distinction": "メンバーアカウントから自アカウント内のIAMポリシーを使う予算アクションとは権限範囲が違う。",
+      "prompt": "Organizationsの管理アカウントで、AWS BudgetsのAI予算に「Bedrockリクエストをブロック」を設定した。メンバーを制限するSCP（権限の上限）が働くと、管理アカウント自身の新規Bedrock呼び出しも止まるか。",
+      "answer": "止まらない。このアクションで作るSCPは管理アカウント自身には適用されない。",
+      "distinction": "管理アカウントの費用が予算に含まれることと、アクションが管理アカウント自身の呼び出しを止めることは別。",
       "task": "3.3",
       "serviceIds": [
         "S67",
         "S52",
-        "S42"
+        "S42",
+        "S39"
       ],
       "sources": [
         {
-          "title": "予算アクションの設定と対象アカウント",
-          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+          "title": "AI予算によるBedrockのブロックと管理アカウント",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-block-bedrock.html",
           "checked": "2026-12-13"
         }
       ]
@@ -175,7 +176,7 @@
       "sources": [
         {
           "title": "予算アクションで EC2 を停止する場合の注意",
-          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+          "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html",
           "checked": "2026-12-13"
         }
       ]
@@ -253,9 +254,9 @@
     },
     {
       "id": "18-F15",
-      "prompt": "独立していたAWSアカウントが既存のOrganizations組織へ加入した。管理アカウントは、加入前にメンバーが単独で使った月の費用もCost Explorerで自動的に確認できるか。",
-      "answer": "できない。管理アカウントで確認できるのは、対象アカウントがその組織のメンバーだった期間の費用。",
-      "distinction": "加入後の照会範囲を増やしても、別の請求主体だった時期の履歴が新しい組織に移るわけではない。",
+      "prompt": "独立していたAWSアカウントが既存のOrganizations組織へ加入した。そのアカウントから加入前に単独で利用した月の費用をCost Explorerで引き続き確認できるか。",
+      "answer": "できない。加入後、メンバーになったアカウントでは独立していた期間の費用と使用量の情報へアクセスできなくなる。",
+      "distinction": "現在のアカウントIDが同じでも、別の請求主体だった時期のCost Explorer履歴は引き継がれない。",
       "task": "3.3",
       "serviceIds": [
         "S52",
