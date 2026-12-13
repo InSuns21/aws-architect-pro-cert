@@ -1,0 +1,384 @@
+{
+  "id": "05",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "05-F01",
+      "prompt": "Bedrock Knowledge Bases（生成前に根拠文書を探す仕組み）が、同じアカウントの非公開S3文書を取り込む。S3の読み取り権限は誰に付けるか。",
+      "answer": "ナレッジベースのサービスロール（Bedrockが取り込み時に引き受ける権限のまとまり）に付ける。",
+      "distinction": "検索画面の利用者にS3の読み取り権限を付けても、取り込みの権限は増えない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースのサービスロール",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F02",
+      "prompt": "1つのS3バケットに人事文書と公開用文書が入っている。Bedrockのナレッジベースには公開用文書だけを取り込ませたい。基準となる読み取り権限をどこで絞るか。",
+      "answer": "ナレッジベースのサービスロールのS3読み取り権限を、必要なバケットとプレフィックス（オブジェクト名の先頭部分）に限定する。",
+      "distinction": "取り込み先の画面で公開用フォルダを指定するだけでは、後でデータソースを設定し直す場合の権限の境界にはならない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースのサービスロール",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F03",
+      "prompt": "Bedrockのナレッジベースで、S3の一覧と読み取りの権限は揃っている。AWS KMSの顧客管理キーで暗号化した文書だけ読めない。サービスロールに必要な別の操作は何か。",
+      "answer": "対象のKMSキーでの復号（kms:Decrypt）。そのキーを利用できるようロールを許可する。",
+      "distinction": "s3:GetObject はファイル取得の権限であり、暗号化に使ったキーの復号権限を含まない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースのサービスロール",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-permissions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F04",
+      "prompt": "S3に接続したBedrockナレッジベースで、文書の差し替え後も検索結果に古い内容が出る。検索用データに更新を反映するには、何を実行するか。",
+      "answer": "データソースの同期（StartIngestionJob）を実行し、変更を検索用の索引へ反映させる。",
+      "distinction": "S3のファイルの変更と、それを検索するために作った索引の更新は別。生成モデルの再学習は不要。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースと S3 データの同期",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F05",
+      "prompt": "OpenSearch Serverlessを使うBedrockのベクトル型ナレッジベースで、品番の完全な表記と質問の意味の両方を検索に使いたい。本文を検索できる索引でどの検索方式を選ぶか。",
+      "answer": "ハイブリッド検索（HYBRID）。言葉が一致するかと、文章の意味が近いかを両方使う。",
+      "distinction": "意味の近さだけで探す SEMANTIC は、文字列としての品番を手がかりにする要件とは異なる。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S70"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースの検索・応答の設定",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F06",
+      "prompt": "Bedrockナレッジベースを検索する社内アプリで、回答に使う前に、検索で見つかった文書の抜粋だけを人が確認したい。何を呼ぶか。",
+      "answer": "Retrieve を呼ぶ。検索で得た根拠文書の抜粋を取得し、回答文は生成しない。",
+      "distinction": "ベクトル型ナレッジベースの RetrieveAndGenerate は、取得した文書を使った文章生成まで行う。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "ナレッジベースから関連文書を取得",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F07",
+      "prompt": "AgentCoreで作成済みのエージェントを実行したい。ツール一覧の提供ではなく、エージェント本体を動かす役割はどれか。",
+      "answer": "AgentCore Runtime。エージェントのコードを実行する。",
+      "distinction": "Gatewayはエージェントが呼び出す外部ツールをまとめる入口で、エージェント本体の実行基盤ではない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore Runtime の動作（microVM）",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-how-it-works.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Gateway の主要概念",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-core-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F08",
+      "prompt": "AgentCore RuntimeのmicroVM（分離された小さな仮想マシン）で会話を処理する。同じ進行中の会話として次のメッセージを処理するには、どの値を引き継ぐか。",
+      "answer": "同じ runtimeSessionId（会話の実行環境を識別する値）。別の会話には別の識別子を使う。",
+      "distinction": "セッションには終了期限がある。会話を永続化する保管先や利用者本人かどうかの確認の代わりではない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore Runtime のセッション分離",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F09",
+      "prompt": "AIエージェントが既存のLambda関数と社内REST APIを、同じMCP（エージェントが外部機能を呼び出す共通の接続方式）で使えるようにしたい。どのAgentCore機能でツールとして公開するか。",
+      "answer": "AgentCore Gatewayの接続先（target）として登録し、共通のMCPの入口で公開する。",
+      "distinction": "Runtimeにエージェントを配置しただけでは、既存の関数やAPIが自動でその入口に並ぶわけではない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S40",
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore Gateway の主要概念",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-core-concepts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F10",
+      "prompt": "エージェントからAgentCore Gatewayへの呼び出しは認証に通るが、GatewayからOAuthで保護された外部APIの呼び出しが失敗する。どちら側の認可設定を調べるか。",
+      "answer": "Gatewayから接続先への外向き認可（outbound authorization）。対象の接続先に合うOAuth認証情報の設定を調べる。",
+      "distinction": "内向き認可（inbound authorization）はGatewayの利用者を確認する。外部APIを使う権限は別。",
+      "task": "1.2",
+      "serviceIds": [
+        "S40"
+      ],
+      "sources": [
+        {
+          "title": "AgentCore Gateway の外向き認可",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-outbound-auth.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F11",
+      "prompt": "SageMaker AIに、一定量の対話型リクエストが常時届く。応答をすぐに返し、GPU（並列計算用の処理装置）も指定したい。どの推論方式を選ぶか。",
+      "answer": "リアルタイム推論。常設の接続先に要求を送り、選択したインスタンスで予測結果を同期的（応答を待つ方式）に返す。",
+      "distinction": "サーバーレス推論は断続的な負荷に合うが、GPUには対応しない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S41"
+      ],
+      "sources": [
+        {
+          "title": "SageMaker AI の推論方式",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker Serverless Inference",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F12",
+      "prompt": "SageMaker AIで、大きな入力が1件ずつ不定期に届き、処理結果は後で受け取ればよい。全入力がそろうまで待たず、到着の都度投入する方式は何か。",
+      "answer": "非同期推論。到着した要求をキュー（順番待ちの列）に入れ、処理後に結果を受け取る。",
+      "distinction": "Batch Transformは入力が事前にそろった一括処理。非同期推論は個別の要求を接続先へ到着の都度投入できる。",
+      "task": "1.2",
+      "serviceIds": [
+        "S41"
+      ],
+      "sources": [
+        {
+          "title": "SageMaker AI の推論方式",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI の非同期推論",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F13",
+      "prompt": "SageMaker AIでCPUモデルへの同期リクエストが時々しかない。処理環境の初期化で応答が遅れる場合も許容し、常設の計算機を避けたい。どの方式か。",
+      "answer": "オンデマンドのサーバーレス推論。常設インスタンスを選ばず、呼び出しに応じて処理環境を用意する。",
+      "distinction": "一定の低遅延が必須なら、初期化待ちの影響を評価し、リアルタイム推論なども比較する。",
+      "task": "1.2",
+      "serviceIds": [
+        "S41"
+      ],
+      "sources": [
+        {
+          "title": "SageMaker Serverless Inference",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F14",
+      "prompt": "同じ長い社内ガイドを毎回Bedrockの入力冒頭に添え、末尾の質問だけ変える。対応モデルで繰り返し部分の処理時間・入力費用を抑える機能は何か。",
+      "answer": "プロンプトキャッシュ。入力先頭の共通部分を再利用する。",
+      "distinction": "生成された回答をそのまま返す保存機能ではない。同じ先頭部分でも、モデルの対応条件や有効期限に従う。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock のプロンプトキャッシュ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F15",
+      "prompt": "Bedrockで夜間に説明文を生成する。各リクエストの処理時間に余裕があり、Standardより推論費用を抑えたい。対応モデルならどのサービス階層を検討するか。",
+      "answer": "Flex。完了時間に余裕のある処理向けに、推論費用を抑える選択肢。",
+      "distinction": "Priorityは応答速度を優先する階層。Flexはモデルの回答品質を下げる設定ではなく、処理のサービス階層。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock 推論のサービス階層",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F16",
+      "prompt": "社内FAQ向けに複数のBedrockモデルを比較する。一般的な質問だけでなく、実際に利用者がする質問への正確さで選びたい。モデル評価には何を用意するか。",
+      "answer": "業務を代表する同じ質問セットと、必要に応じて正解例を用意する。各モデルを同じ条件で比較する。",
+      "distinction": "一般の性能順位や価格だけでは、社内の質問に正しく答えられるかを判断できない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "モデル評価向けの入力データセット",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-evaluation-prompt-datasets.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F17",
+      "prompt": "アカウントAのマネージドナレッジベースで、アカウントBのS3文書を取り込む。AのサービスロールのIAMポリシーに加え、S3側のどの設定が必要か。",
+      "answer": "Bのバケットポリシーで、Aのナレッジベースのサービスロールに必要な読み取りを許可する。",
+      "distinction": "異なるアカウントのS3に対し、A側だけで権限を付けても許可は成立しない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "マネージドナレッジベースの S3 データソース",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-ds-s3.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F18",
+      "prompt": "アカウントAのマネージドナレッジベースを、Bのアプリが自分のIAMロールで直接 Retrieve する。A側では、どのポリシーでBのロールを許可するか。",
+      "answer": "ナレッジベース自体のリソースポリシー（資源に付ける許可設定）で許可する。",
+      "distinction": "S3のバケットポリシーは元文書の取得用。この直接の共有方法はマネージド型で使え、ベクトル型では使えない。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "マネージドナレッジベースのリソースポリシー",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F19",
+      "prompt": "契約要件は「Bedrockの推論処理は指定のAWSリージョン1つだけ」。対応する複数リージョンに推論を振り分ける、地域指定の推論プロファイルで満たせるか。",
+      "answer": "満たせない。同じ地理的範囲でも複数のAWSリージョンで処理し得るため、指定リージョンでのリージョン内推論を選ぶ。",
+      "distinction": "地理的範囲（例: EU）を守る要件と、単一リージョンに留める要件は異なる。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock モデルのリージョン提供と処理範囲",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock の地域指定クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "05-F20",
+      "prompt": "Bedrockの地域指定クロスリージョン推論を使う。AWS OrganizationsのSCP（メンバーアカウントの権限上限）で、プロファイルの候補リージョンを1つ拒否し、例外はない。他の候補に処理を回せば成功するか。",
+      "answer": "成功しない。推論要求の認可では候補リージョンすべてが評価され、拒否があるとそのプロファイルで実行できない。",
+      "distinction": "呼び出し元リージョンが許可されているだけでは足りない。候補と組織の制約を両立できなければ、別のプロファイルやリージョン内推論を選ぶ。",
+      "task": "1.2",
+      "serviceIds": [
+        "S39",
+        "S52"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock の地域指定クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
