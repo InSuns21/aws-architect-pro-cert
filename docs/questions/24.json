@@ -1,0 +1,328 @@
+{
+  "id": "24",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "24-01",
+      "stem": "企業は CI/CD 用アカウントの AWS CodePipeline が作った成果物を、プロダクションアカウントにある配備操作で利用する。S3 の成果物置き場を公開せず、運用者の長期キーも使いたくない。配備先の権限と成果物の復号を最小限にする設計はどれか。",
+      "options": [
+        "本番アカウントの IAM ユーザーに配備権限を付け、その長期アクセスキーを CodePipeline の環境設定に保存する。成果物は S3 から取得する。",
+        "本番の専用アクションロールを使い、パイプラインの引き受けと成果物 S3・顧客管理キーへのアクセスを許可する。",
+        "配備先ロールと S3 の読み取りポリシーを設定するが、パイプライン成果物の暗号化には AWS 管理キーをそのまま使う。",
+        "CI/CD 側で S3 暗号化を解除し、本番から公開 URL を読ませてロールの引き受けも省く。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "所定の配備操作はでき得るが、長期キーを使わない条件に反する。",
+        "操作の権限、別アカウントの S3 と暗号化された成果物へのアクセスは別々に成立させる。元ロールにも対象ロールの引き受けを許可する。",
+        "別アカウントのロールが鍵を利用できるように顧客管理キーを使い、必要な権限を設定する。",
+        "公開によってアクセス範囲を広げ、アクションロールによる配備権限の限定も行わない。"
+      ],
+      "en": {
+        "stem": "A company's AWS CodePipeline in a tooling account creates an artifact for a deployment action in a production account. Keep the artifact bucket private and do not use long-lived operator credentials. Which design limits deployment privileges and artifact decryption?",
+        "options": [
+          "Create a production IAM user with deployment privileges, store its long-lived key in pipeline configuration, and fetch artifacts from S3.",
+          "Use a scoped production action role trusted by the pipeline, with access to its S3 artifacts and customer-managed KMS key.",
+          "Configure a production role and S3 read permission but retain the AWS managed key for artifact encryption.",
+          "Remove encryption from the artifact path, expose a public URL to production, and avoid assuming a role."
+        ],
+        "rationales": [
+          "It can support deployment but violates the no-long-lived-credentials requirement.",
+          "Action permissions, cross-account bucket access, and KMS access are separate. Also allow the source role to assume the action role.",
+          "A customer-managed key is needed to delegate the required cross-account key access.",
+          "Public access broadens the artifact boundary and does not provide scoped deployment authorization."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Cross-account CodePipeline actions",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-02",
+      "stem": "アプリのビルドチームは CodeBuild で単体試験とパッケージ作成を行う。次の承認済み配備段階にはこのビルドが成功した成果物だけ渡す。ビルドは依存パッケージ、ログ、成果物置き場にアクセスするが、本番の変更権限は持たない。安全な運用はどれか。",
+      "options": [
+        "配備用の本番ロールをビルドでも使い、失敗時は配備段階に前回の成果物を自動で渡す。",
+        "依存や成果物用の権限は CodeBuild に渡さず、各担当者の個人キーでビルド中に共有 S3 へアクセスする。",
+        "各ビルドでは同じ固定パスに上書きし、単体試験に失敗しても次の配備はその固定パスを見て続ける。",
+        "ビルドロールは依存・ログ・成果物だけに絞り、成功したビルド ID の成果物を別の配備ロールに渡す。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "ビルドが本番を変更でき、今回成功した成果物だけを渡す条件にも反する。",
+        "ビルドの権限を制御された実行ロールに集約できず、個人キーの漏えいや切れに依存する。",
+        "どのビルドで検証した結果かを追いにくく、失敗時に配備を止められない。",
+        "ビルド成功と成果物の版をひも付け、ビルド上で本番を変更できないようにする。必要なキーへの権限も最小限にする。"
+      ],
+      "en": {
+        "stem": "A CodeBuild project runs unit tests and packages a release. Pass only the output of a successful build to a later approved deployment stage. The build needs dependency, log, and artifact access but no production mutation privileges. Which design is BEST?",
+        "options": [
+          "Reuse the production deployment role for builds and pass the previous artifact automatically if a build fails.",
+          "Give CodeBuild no dependency or artifact permissions and inject individual credentials to reach a shared S3 bucket.",
+          "Overwrite one fixed release path and let deployment read it even after unit-test failure.",
+          "Limit build access to dependencies, logs, and artifacts, then pass successful outputs to a separate deployment role."
+        ],
+        "rationales": [
+          "The build can mutate production, and forwarding an old artifact violates the successful-current-build requirement.",
+          "This replaces controlled service-role access with personal credentials and associated leakage or expiry risk.",
+          "The artifact identity is ambiguous and a build failure does not stop deployment.",
+          "Bind successful tests to the artifact identity and keep production mutation out of the build. Scope any required key access."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeBuild service role and permissions",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/setting-up-service-role.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeBuild build specification",
+          "url": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-03",
+      "stem": "旅行会社は CodeDeploy でロードバランサー配下の EC2 サービスを更新する。今のインスタンスは変更せず、別のインスタンス群に新版を起動して、稼働中の接続先を移す前に検証したい。切替後もしばらく旧群を保持する。どの二つの設定を選ぶか。",
+      "options": [
+        "EC2 の Blue/Green 配備を選び、代替インスタンス群に新版を配置し、切替前の検証を入れる。",
+        "インプレース配備で旧群の半分ずつを書き換え、旧群と新品群を別々に用意したとみなす。",
+        "代替群へトラフィックを移した直後に旧群を終了し、監視期間が終わるまでは復旧手順を持たない。",
+        "新版を配置する前にロードバランサーから旧群の登録を全て外し、その後に切替機を検証する。",
+        "ロードバランサーで検証済みの代替群に切り替え、旧群の終了は定めた監視・復旧時間まで待つ。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "既存インスタンスに重ねて配備せず、新版を別に準備できる。負荷を切り替える手順と検証を分ける。",
+        "段階更新は可能だが、稼働中のインスタンスを書き換えずに別群へ作る条件に反する。",
+        "一時保持を求める条件に反する。失敗時に戻すのに再構築が必要になる。",
+        "既存接続先を移す前に新版を検証する条件に合わず、空白時間を作る。",
+        "切替と旧群の終了を分けられる。復元には世代互換のデータと戻し方の試験も必要。"
+      ],
+      "en": {
+        "stem": "A travel company updates a load-balanced EC2 service with CodeDeploy. Do not modify the original instances; start the new revision on replacement instances and test them before moving live traffic. Keep the original environment temporarily after cutover. Which TWO configurations should it use?",
+        "options": [
+          "Use EC2 blue/green deployment with a replacement instance group, and validate the new revision before rerouting traffic.",
+          "Use in-place deployment on successive halves of the old group and treat that as separate original and replacement fleets.",
+          "Terminate the original group immediately after switching traffic, and defer any recovery procedure until monitoring finishes.",
+          "Deregister all original instances from the load balancer before deploying and validating the replacement group.",
+          "Switch the load balancer to validated replacements and defer termination of the original instances for the recovery window."
+        ],
+        "rationales": [
+          "A replacement group allows advance validation without installing over the original environment.",
+          "Batches can limit impact, but this still modifies the original instances.",
+          "This removes the temporary fallback required by the scenario.",
+          "This removes serving capacity before the replacement is validated.",
+          "Traffic rerouting and original-instance termination can be separated. Recovery still requires compatible state and a tested rollback procedure."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy EC2 blue/green deployments",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Create an EC2 blue/green deployment group",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-groups-create-blue-green.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-04",
+      "stem": "決済通知の同期 Lambda を更新する。新版には少量の本番リクエストを一定期間送り、新版で問題が増えていないことを確認してから残りを一度に移す。新版の異常で全体エラー率が目立たない場合でも、しきい値を超えたら旧版へ自動復帰する。どの設定が最適か。",
+      "options": [
+        "全体エラー率の CloudWatch アラームだけを使い、少量トラフィックの間も新版の異常が全体の基準に達する前提にする。",
+        "リニア方式で同じ割合ずつ移し、しきい値を超えたら担当者が手でエイリアスを戻す。",
+        "CodeDeploy のカナリア方式を使い、新版の実行を区別するメトリクスの CloudWatch アラームで自動復帰を設定する。",
+        "全量を一度に移し、新版のメトリクスを見てから一定割合だけ旧版へ戻す。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "少量の新版トラフィックは全体集計で薄まり得る。新版に絞る要件を満たさない。",
+        "段階移行はできるが、少量を検証した後に残りを一度に移す方式と自動復帰を満たさない。",
+        "少量の試験期間と残りへの切替を作れる。実行バージョン別に観察し、検出に十分なリクエスト数・期間を選ぶ。",
+        "試験中から全員が新版を使うため、少量の利用者だけで確認する条件に反する。"
+      ],
+      "en": {
+        "stem": "A synchronous Lambda payment-notification function is being updated. Send a small initial share to the new version, wait to assess it, then move all remaining traffic at once. Roll back automatically if the new version crosses its error threshold even when errors are diluted in aggregate metrics. Which configuration is BEST?",
+        "options": [
+          "Use only an aggregate error alarm and assume new-version errors cross the aggregate threshold during the small initial shift.",
+          "Shift traffic in equal linear increments and have an operator manually restore the alias when a threshold is crossed.",
+          "Use CodeDeploy canary shifting with rollback triggered by a CloudWatch alarm for the new executed version.",
+          "Shift all traffic at once, then return only part to the old version if new-version metrics deteriorate."
+        ],
+        "rationales": [
+          "Errors in a small canary may be diluted in aggregate metrics. This does not reliably monitor the new version.",
+          "It provides gradual migration but not the requested two-step shift or automatic rollback.",
+          "A canary supports a trial followed by the remaining shift. Observe the executed version and choose a window with adequate request volume.",
+          "It exposes all requests before the required small-sample validation."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy traffic shift types",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda weighted alias and executed-version metrics",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CodeDeploy alarm and rollback options",
+          "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-groups-configure-advanced-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-05",
+      "stem": "Amazon EKS の API を更新する。新しい Pod（アプリの配置単位）は起動直後に設定を読み込み、準備が済むまでリクエストを受けてはいけない。実際に試験済みのコンテナイメージを使い、旧版を一度に全停止せず更新する。どの変更が最適か。",
+      "options": [
+        "試験済みダイジェストで Deployment をローリング更新し、準備確認を通った Pod だけに配信する。",
+        "可変の `latest` タグに新版を上書きし、全 Pod を再起動して同じイメージを取得することに任せる。",
+        "試験済みのダイジェストで固定するが、既存の全 Pod を先に終了してから新版をまとめて配置する。",
+        "ローリング更新で配置するが、コンテナプロセスが存在すれば準備済みとみなし、API の受付可否は調べない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "イメージ内容の特定と、配信開始の条件は別。ローリング更新の同時停止数を調整して旧版を残しながら入れ替える。",
+        "同じタグでも内容が変わり得るうえ、再起動直後の準備確認も段階移行もない。",
+        "成果物の特定はできるが、旧版を全停止しない要件を満たさない。",
+        "プロセスが動いても初期化が完了していない場合がある。利用者向けに配信する条件に適した確認が要る。"
+      ],
+      "en": {
+        "stem": "An Amazon EKS API is being updated. New pods load configuration on startup and must not receive requests until ready. Use exactly the tested image and avoid stopping all old instances together. Which change is BEST?",
+        "options": [
+          "Roll out the tested image digest and route requests only to pods passing readiness checks.",
+          "Overwrite the mutable latest tag and restart all pods, relying on them to receive the tested image and serve immediately.",
+          "Pin the tested image digest, but terminate all old pods before starting the replacement set.",
+          "Roll out gradually but use process existence as sufficient readiness instead of testing whether the API can serve."
+        ],
+        "rationales": [
+          "Image identity and ability to serve are distinct. Configure rollout availability so old capacity remains while new pods become ready.",
+          "A mutable tag is not proof of image identity, and this lacks readiness gating and controlled rollout.",
+          "This fixes artifact identity but loses the required capacity during the rollout.",
+          "A process can be running before application initialization completes. Readiness must reflect ability to serve."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon EKS safe deployment guidance",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/application.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Amazon ECR image tag mutability",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "24-06",
+      "stem": "EKS の本番は承認済みのパイプラインで作成・署名したコンテナイメージだけ使う。検証していない署名やタグの差し替えは、本番クラスタの受入時点で拒否したい。新版の運用に問題が出たら、検証済みの旧版へ戻す経路も維持する。必要な二つの対策はどれか。",
+      "options": [
+        "ECR のタグを上書き不可にし、正規のリポジトリだけを使う。クラスタの受入制御では署名の確認は行わない。",
+        "承認済みのイメージのダイジェストに署名する。EKS の受入制御で信頼する署名を検証し、未検証のイメージ指定を拒否する。",
+        "ビルド時に署名を保存するが、別の管理者が適用する本番定義には未署名タグも通す。",
+        "検証済みの旧ダイジェストと配布設定を残す。同じ署名検証を維持して切戻しとデータ互換性を試す。",
+        "切戻しでは一時的に署名検証を無効にし、最後に取得した `latest` タグへ戻す。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "タグの不変性は有用でも、そのイメージが正規の署名者から来たことは証明しない。",
+        "ダイジェストが実体を特定し、受入制御が承認された署名を確認する。署名は脆弱性検査の代わりではない。",
+        "ビルドだけでなく本番の入口での強制が必要。承認されていない経路が残る。",
+        "ロールバックに使う成果物を固定し、例外で未検証の内容を通さない。データ構造の変更がある場合は戻せる範囲を確かめる。",
+        "旧版が確認済みの実体とは限らず、復旧時に必要な本番入口の保護も解除してしまう。"
+      ],
+      "en": {
+        "stem": "Production EKS accepts only container images built and signed through an approved pipeline. At cluster admission, reject untrusted signatures and prevent tag substitution. Retain a rollback path to a verified prior release if the new release fails. Which TWO actions meet the requirements?",
+        "options": [
+          "Require the approved ECR repository and immutable tags but do not verify signatures at cluster admission.",
+          "Sign approved image digests and enforce trusted signature verification at EKS admission, denying unverified image references.",
+          "Store build signatures but allow unsigned tags in production manifests submitted by other administrators.",
+          "Keep the prior verified digest and deployment configuration, and test rollback and data compatibility under the same signature policy.",
+          "Disable signature verification during rollback and redeploy whatever the latest tag most recently pointed to."
+        ],
+        "rationales": [
+          "Immutable tags are useful but do not prove that a trusted signer authorized the image.",
+          "A digest identifies image content and admission verifies the authorized signature. Signing does not replace vulnerability scanning.",
+          "Signing at build does not enforce admission when other production paths accept unsigned images.",
+          "Pin and verify the rollback artifact without bypassing admission. Confirm that any state changes still allow rollback.",
+          "The mutable tag may not identify the known-good version, and bypassing admission violates policy during recovery."
+        ]
+      },
+      "task": "5.2",
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ECR image signing",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-signing.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EKS deployment-time signature verification",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/image-verification.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
