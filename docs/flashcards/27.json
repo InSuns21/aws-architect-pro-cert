@@ -1,0 +1,216 @@
+{
+  "id": "27",
+  "status": "sample",
+  "flashcards": [
+    {
+      "id": "27-F01",
+      "prompt": "API GatewayのHTTP APIが、VPCリンクを使って非公開のロードバランサーに接続している。呼び出し元もVPC内に限定したい。この構成だけでAPIの入口は非公開になっているか。",
+      "answer": "なっていない。VPCリンクで非公開にするのはAPIからバックエンドへの経路。入口まで非公開に限定するには、プライベートREST APIなどを選ぶ。",
+      "distinction": "バックエンドを公開しないことと、利用者がAPI Gatewayに到達できる経路を制限することは別。",
+      "task": "1.4",
+      "serviceIds": [
+        "S12",
+        "S05"
+      ],
+      "sources": [
+        {
+          "title": "API Gateway REST API と HTTP API の比較",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F02",
+      "prompt": "Step FunctionsでS3に置いた大量のCSVを1行ずつ処理する。一覧をすべて状態入力に渡すと256 KiBを超える。対応するDistributed Mapを使うとき、どうやって一覧を読み込むか。",
+      "answer": "S3のCSVを `ItemReader` に指定し、Distributed Mapにデータを直接読み込ませる。",
+      "distinction": "配列を状態入力として渡す前にS3へ置くだけではなく、MapがS3から読む設定を使う。親ワークフローはStandardが必要。",
+      "task": "1.1",
+      "serviceIds": [
+        "S23",
+        "S24"
+      ],
+      "sources": [
+        {
+          "title": "Distributed Map の大規模データ入力",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F03",
+      "prompt": "別アカウントのロールが、S3の汎用バケットに設定したアクセスポイント（経路ごとの権限を持つ入口）経由でオブジェクトを読む。アクセスポイントのポリシーだけで許可すれば、バケット側の許可は省けるか。",
+      "answer": "省けない。アクセスポイントを通る要求も、バケット側の許可が必要。バケットポリシーでアクセスポイントにアクセス制御を委ねる方法もある。",
+      "distinction": "アクセスポイントのポリシーは、同じバケットへ直接アクセスする要求の権限まで与えない。",
+      "task": "2.1",
+      "serviceIds": [
+        "S24",
+        "S42"
+      ],
+      "sources": [
+        {
+          "title": "S3 アクセスポイントとバケットの許可の関係",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F04",
+      "prompt": "アカウントAにあるSecrets Managerシークレットを、アカウントBのアプリロールがそのまま読み取る。AのAWS管理キー `aws/secretsmanager` で暗号化したまま許可を設定して足りるか。",
+      "answer": "足りない。他アカウントのロールから直接読むにはカスタマー管理KMSキーを使い、キー側でもBのロールを許可する。",
+      "distinction": "シークレットのリソースポリシーで許可しても、AWS管理キーの利用範囲が別アカウントへ広がるわけではない。",
+      "task": "2.2",
+      "serviceIds": [
+        "S47",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "Secrets Manager のクロスアカウントアクセスと暗号化",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F05",
+      "prompt": "DynamoDBのベーステーブルから、1回につき4 KB以内の1項目を読む。多少古い値でもよい場合、強い整合性の読み取りと比べて結果整合性の読み取りの必要容量はどれだけか。",
+      "answer": "半分。4 KB以内の結果整合性の読み取りは、強い整合性の読み取りの半分の容量で済む。",
+      "distinction": "更新直後の最新値が必須なら、容量を抑える目的だけで結果整合性を選ばない。",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDB の読み取り整合性と消費容量",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F06",
+      "prompt": "S3の既存バケットにKMS暗号化済みのオブジェクトが大量にある。KMSへの要求費を減らすS3 Bucket Keyをバケットで既定にしたら、既存オブジェクトにもその場で適用されるか。",
+      "answer": "適用されない。既定の変更は新規オブジェクト向けで、既存オブジェクトを切り替えるには対象をコピーし直すなどの操作が必要。",
+      "distinction": "バケットの今後の暗号化既定と、既に保存してあるオブジェクトの暗号化設定は別。",
+      "task": "3.4",
+      "serviceIds": [
+        "S24",
+        "S45"
+      ],
+      "sources": [
+        {
+          "title": "S3 Bucket Key の既定設定と既存オブジェクト",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/configuring-bucket-key.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F07",
+      "prompt": "移行の最終確認で、AWS DataSyncが今転送したファイルだけでなく、転送対象外だった既存ファイルも含めて移行元と移行先がそろったことを確認したい。Enhancedモードで `POINT_IN_TIME_CONSISTENT` を選べるか。",
+      "answer": "選べない。この全体検証の設定はEnhancedモード非対応。必要なら対象に対応するBasicモードなどを検討する。",
+      "distinction": "今回転送したものを検証する設定と、対象として指定した全データの整合を確認する設定は別。",
+      "task": "4.1",
+      "serviceIds": [
+        "S63"
+      ],
+      "sources": [
+        {
+          "title": "DataSync のデータ転送後の検証モード",
+          "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F08",
+      "prompt": "災害対応でAmazon RDSのクロスリージョン読み取りレプリカを昇格する。旧プライマリが復旧すれば、そのまま同じ複製関係に戻って読み取りレプリカに戻るか。",
+      "answer": "戻らない。昇格したレプリカは複製を停止して独立したDBインスタンスになる。",
+      "distinction": "元のリージョンへ戻すには、新たな複製・移行などを計画する。通常のMulti-AZ構成内で待機系へ自動切替する場合とは異なる。",
+      "task": "4.2",
+      "serviceIds": [
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "RDS 読み取りレプリカの昇格後の動作",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Promote.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F09",
+      "prompt": "CodePipelineをPARALLELモードにして、複数の実行を並行で進めている。このパイプラインに、ステージの失敗条件で以前のバージョンに戻す組み込みのステージロールバックを設定できるか。",
+      "answer": "設定できない。組み込みステージロールバックはPARALLELモードでは使えない。",
+      "distinction": "配備システム・アプリ側で用意した独立した復旧処理とは別。パイプラインの実行モードに応じて使える機能を確認する。",
+      "task": "5.2",
+      "serviceIds": [
+        "S60"
+      ],
+      "sources": [
+        {
+          "title": "CodePipeline の実行方式とステージロールバック",
+          "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/execution-modes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F10",
+      "prompt": "Systems Managerのメンテナンスウィンドウ（保守の実施時間枠）で、新規開始を止める時刻を設定した。既定動作のまま、その時刻より前から走っていたタスクは終了させられるか。",
+      "answer": "終了させられない。既定の `CONTINUE_TASK` では、すでに始まったタスクはその時刻を過ぎても実行を続ける。",
+      "distinction": "新しいタスクを開始しない境界と、すでに始まったタスクを中止する設定は別。",
+      "task": "5.4",
+      "serviceIds": [
+        "S58"
+      ],
+      "sources": [
+        {
+          "title": "Systems Manager の保守時間枠のカットオフ動作",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_RegisterTaskWithMaintenanceWindow.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F11",
+      "prompt": "Bedrock Guardrails（入力や出力を検査する機能）で、地域内のクロスリージョン検査を有効にした。規則の設定が主リージョンにだけ保存されているなら、検査対象のテキストも主リージョン外に出ないとみなせるか。",
+      "answer": "みなせない。規則の設定が主リージョンにあっても、検査対象の入力や出力は指定された地理範囲内の別リージョンへ送られ得る。",
+      "distinction": "規則を保存する場所と、規則を適用してデータを処理する場所は別。",
+      "task": "2.5",
+      "serviceIds": [
+        "S39",
+        "S115"
+      ],
+      "sources": [
+        {
+          "title": "Bedrock Guardrails のクロスリージョン検査",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "27-F12",
+      "prompt": "SageMakerの同期推論はまれだが、監査のため SageMakerの標準Data Captureで要求と応答を収集することが必須。負荷が小さいという理由だけでServerless Inferenceを選んでよいか。",
+      "answer": "選べない。Serverless Inferenceは標準のData Captureに非対応。必須機能に対応するリアルタイム推論などを検討する。",
+      "distinction": "低頻度の同期処理に向く料金方式でも、監査機能の有無という別の制約が残る。",
+      "task": "1.2",
+      "serviceIds": [
+        "S41"
+      ],
+      "sources": [
+        {
+          "title": "SageMaker Serverless Inference の対応外機能",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
