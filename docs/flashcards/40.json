@@ -1,0 +1,356 @@
+{
+  "id": "40",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "40-F01",
+      "task": "4.1",
+      "serviceIds": [
+        "S101"
+      ],
+      "prompt": "移行後のEC2で、起動テンプレートに明示した特定のインスタンスタイプを必ず使いたい。AWS Transform MGNのインスタンスタイプ自動最適化を有効のままにしてよいか。",
+      "answer": "無効にする。有効ならMGNが選んだタイプが起動テンプレートの指定に優先する。",
+      "distinction": "移行先の型を固定する場合と、ソースのCPU・RAM・ディスクに応じて自動選定する場合を分ける。",
+      "sources": [
+        {
+          "title": "MGNのインスタンスタイプ選定",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/right-sizing.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F02",
+      "task": "4.1",
+      "serviceIds": [
+        "S62",
+        "S101"
+      ],
+      "prompt": "AWS Transform MGNのアカウント既定の起動設定を変えた。すでに登録済みのサーバーの試験・切替先サブネットも自動で変わるか。",
+      "answer": "変わらない。既定は新規に追加するソースに適用される。既存分はサーバーごとの起動設定を更新する。",
+      "distinction": "アカウント既定は新規登録のひな型で、既存のテンプレートへの一括更新ではない。",
+      "sources": [
+        {
+          "title": "Transformの移行既定設定",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-vmware-ms-migration-defaults.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F03",
+      "task": "4.2",
+      "serviceIds": [
+        "S101",
+        "S58"
+      ],
+      "prompt": "AWS Transform MGNで試験起動後に自動点検したい。起動後アクションが有効でも、Systems Managerエージェントのインストールとアクション実行の許可を外せるか。",
+      "answer": "外せない。その設定を無効にするとMGNの起動後アクションが実行されない。",
+      "distinction": "EC2の起動成功は、Systems Managerによる起動後点検の成功を意味しない。",
+      "sources": [
+        {
+          "title": "MGNの起動後アクション",
+          "url": "https://docs.aws.amazon.com/mgn/latest/ug/source-post-launch-settings-actions.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F04",
+      "task": "4.3",
+      "serviceIds": [
+        "S100"
+      ],
+      "prompt": "AWS Elastic Disaster Recovery（DRS）でディスク破損がすでに複製された。復旧起動に使うのは常に最新のスナップショットか。",
+      "answer": "破損前の利用可能な時点を選ぶ。DRSでは復旧用インスタンスの起動時に復旧点を指定できる。",
+      "distinction": "複製の遅れが小さいことと、選んだ復旧点に破損がないことは別。",
+      "sources": [
+        {
+          "title": "DRSの復旧時点指定",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/failback-preparing-failover.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F05",
+      "task": "4.3",
+      "serviceIds": [
+        "S100"
+      ],
+      "prompt": "AWS Elastic Disaster Recovery（DRS）で本番切替前に訓練用EC2を起動する。元サーバーの継続複製を訓練中に停止する必要はあるか。",
+      "answer": "ない。DRSのドリル起動自体はソースの稼働や継続複製を中断しない。",
+      "distinction": "サービスが複製を止めないことと、訓練側から本番DBへ書き込まない設計は別。",
+      "sources": [
+        {
+          "title": "DRSの復旧訓練",
+          "url": "https://docs.aws.amazon.com/guidance/latest/deploying-cross-region-disaster-recovery-with-aws-elastic-disaster-recovery/recovery-planning.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F06",
+      "task": "4.2",
+      "serviceIds": [
+        "S100"
+      ],
+      "prompt": "AWS Elastic Disaster RecoveryのCopy Private IPを使う。試験用EC2を起動するサブネットのアドレス範囲に、元サーバーと同じIPが含まれていない場合でも使えるか。",
+      "answer": "使えない。EC2起動テンプレートのサブネットに元のIPが含まれ、割り当て可能であることを確認する。",
+      "distinction": "同じIPを要求する設定は、別のIP範囲に元IPを付けられる仕組みではない。",
+      "sources": [
+        {
+          "title": "DRSのコピー元プライベートIP要件",
+          "url": "https://docs.aws.amazon.com/drs/latest/userguide/launch-general-settings.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F07",
+      "task": "4.3",
+      "serviceIds": [
+        "S105",
+        "S08"
+      ],
+      "prompt": "Amazon Application Recovery Controllerのルーティング制御で、2リージョンの経路を同時にOffにできないようにする。どの安全ルールを選ぶか。",
+      "answer": "少なくとも1経路をOnにするアサーションルール（常に成立すべき条件）を使う。",
+      "distinction": "一括の許可・禁止用スイッチを設けるゲーティングルールとは役割が異なる。",
+      "sources": [
+        {
+          "title": "ARCルーティング制御の安全ルール",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.safety-rules.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F08",
+      "task": "4.3",
+      "serviceIds": [
+        "S105",
+        "S57"
+      ],
+      "prompt": "Amazon Application Recovery Controllerのゾーン自動シフトで、訓練中にアプリの異常が起きたら、訓練を止めてFAILEDと判定したい。どのアラームを使うか。",
+      "answer": "結果アラーム（Outcome alarm）。訓練中にALARMになると訓練を終了してFAILEDになる。",
+      "distinction": "ブロッキングアラームは訓練を始めない・続けないための条件で、失敗を判定する結果アラームとは別。",
+      "sources": [
+        {
+          "title": "ゾーン自動シフト訓練の結果",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.how-it-works.scheduled-practice-runs.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F09",
+      "task": "4.3",
+      "serviceIds": [
+        "S105",
+        "S57"
+      ],
+      "prompt": "Amazon Application Recovery Controllerのリージョンスイッチで、計画に設定した目標時間だけでなく、アプリの実際の復旧時間を計測したい。何を設定するか。",
+      "answer": "各リージョンでアプリの健全性を表すCloudWatchアラームを計画に登録する。",
+      "distinction": "設定した復旧時間目標は目安。アプリの回復を観測する信号が実績測定に必要。",
+      "sources": [
+        {
+          "title": "リージョンスイッチの実復旧時間",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch-plans.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F10",
+      "task": "4.3",
+      "serviceIds": [
+        "S105"
+      ],
+      "prompt": "Amazon Application Recovery Controllerのリージョンスイッチで、指定リージョンからトラフィックを退避させたい。APIの実行方向はactivateかdeactivateか。",
+      "answer": "deactivate。activateは指定したリージョンへトラフィックを切り替える方向。",
+      "distinction": "指定リージョンは常に移行先とは限らない。退避元と受入先を混同しない。",
+      "sources": [
+        {
+          "title": "リージョンスイッチ開始APIの実行方向",
+          "url": "https://docs.aws.amazon.com/arc-region-switch/latest/api/API_StartPlanExecution.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F11",
+      "task": "4.3",
+      "serviceIds": [
+        "S17",
+        "S65"
+      ],
+      "prompt": "Amazon EKSのAWS Backupで、PersistentVolumeClaim（永続ストレージの要求）を使ってアタッチしたAmazon S3も、対応するEKSアドオンのストレージドライバーを使っていれば対象にできるか。",
+      "answer": "できる。対応するドライバーでアタッチしたEBS・EFS・S3はEKSバックアップの永続ストレージ対象。",
+      "distinction": "コンテナが任意のAPIで参照するクラスター外のデータまでまとめて保護する機能ではない。",
+      "sources": [
+        {
+          "title": "AWS BackupのEKS永続ストレージ対象",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/eks-backups.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F12",
+      "task": "4.3",
+      "serviceIds": [
+        "S19",
+        "S17",
+        "S16"
+      ],
+      "prompt": "Amazon ECRのイメージを復旧リージョンに複製する。新規に自動作成される宛先リポジトリに、タグを上書き不可にする設定を付けるには何を使うか。",
+      "answer": "宛先レジストリで、複製による新規作成に適用するリポジトリ作成テンプレートを設定する。",
+      "distinction": "イメージを複製するルールだけでは、ソースのリポジトリ設定まで複製されるとは限らない。",
+      "sources": [
+        {
+          "title": "ECRリポジトリ作成テンプレート",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-creation-templates.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F13",
+      "task": "4.3",
+      "serviceIds": [
+        "S16",
+        "S47"
+      ],
+      "prompt": "復旧リージョンのECSサービスで、Secrets Managerの値を起動時に環境変数へ渡している。復旧先のシークレットを更新すれば既存タスクの変数も更新されるか。",
+      "answer": "されない。新しいタスクを起動するか、サービスの強制再デプロイで入れ替える。",
+      "distinction": "復旧先で値を更新できることと、その変更を起動済みのプロセスが読むことは別。",
+      "sources": [
+        {
+          "title": "ECSの環境変数で使うシークレットの更新",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F14",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "prompt": "旧アプリ内部のライブラリ呼び出しを段階的に置き換えたいが、外部の入口で呼び出しを振り分けられない。旧実装と新実装を切り替える境界をどこに置くか。",
+      "answer": "呼び出し元と対象実装の間に共通インターフェースを置く。Branch by Abstraction（共通インターフェースで旧新を切り替える方法）を使う。",
+      "distinction": "外部からの呼び出しを横取りできるときに使いやすいStrangler fig（段階置換）と、アプリ内の差し替えを分ける。",
+      "sources": [
+        {
+          "title": "モノリス分割におけるBranch by Abstraction",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-decomposing-monoliths/branch-by-abstraction.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F15",
+      "task": "4.1",
+      "serviceIds": [
+        "S62"
+      ],
+      "prompt": "段階刷新中、複数の旧モジュールが共有DBの表に直接アクセスし、スキーマ変更の影響先が不明。DBを分割する前に、まずどこへアクセスを集約するか。",
+      "answer": "対象表へのアクセスをDBラッパーサービス（表への操作をAPIとして提供する仲介サービス）へ集約する。",
+      "distinction": "先に物理分割するのではなく、読み書きの入口を特定し、依存の見える境界を作る。",
+      "sources": [
+        {
+          "title": "段階分割でのデータベースアクセス管理",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/database-decomposition/access.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F16",
+      "task": "4.2",
+      "serviceIds": [
+        "S62"
+      ],
+      "prompt": "AWS Transformでメインフレーム刷新のテスト計画を作った。抽出した業務ルールとテストケースの対応が確認できれば、実行用データとスクリプトもこの計画だけで揃うか。",
+      "answer": "揃わない。計画はテストケースの設計を支援するが、実行用データやスクリプトは別工程で用意する。",
+      "distinction": "テスト計画の出力と、実際の業務入力を使って旧・新の結果を比較する工程を分ける。",
+      "sources": [
+        {
+          "title": "Transformのメインフレーム刷新テスト計画",
+          "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe-workflow.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F17",
+      "task": "4.3",
+      "serviceIds": [
+        "S25"
+      ],
+      "prompt": "EBSスナップショットのコンプライアンスモードのロックで、設定変更を許す猶予期間が過ぎた。保護期限の延長と短縮のどちらができるか。",
+      "answer": "延長は可能。短縮、解除、モード変更はできない。",
+      "distinction": "『期限を短くできない』と『期限を一切変えられない』は別。AWS Backupの保管庫ロックではなくEBSスナップショット単位の制約。",
+      "sources": [
+        {
+          "title": "EBSスナップショットロック期限の変更",
+          "url": "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_LockSnapshot.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F18",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "prompt": "AWS Backupの定期復元テストで、直近のバックアップだけではなく、指定期間にある過去の復旧点も選びたい。どの選択方式を指定するか。",
+      "answer": "RANDOM_WITHIN_WINDOW。指定した保管庫・期間にある対象復旧点から無作為に1点を選ぶ。",
+      "distinction": "LATEST_WITHIN_WINDOWは対象期間内の最新を選ぶ。無作為は全世代の網羅を保証しない。",
+      "sources": [
+        {
+          "title": "AWS Backup復元テストの復旧点選択",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/APIReference/API_RestoreTestingRecoveryPointSelection.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F19",
+      "task": "4.3",
+      "serviceIds": [
+        "S66",
+        "S57"
+      ],
+      "prompt": "AWS Fault Injection Serviceの障害訓練で、実験開始前と終了後のメトリクスを同じ図で保存したい。停止条件のアラームだけで足りるか。",
+      "answer": "足りない。実験レポートにCloudWatchダッシュボードと開始前・終了後の時間幅を指定する。",
+      "distinction": "停止条件は許容範囲を超えた時の安全策。実験レポートは開始・終了時刻を表示したグラフを証跡に残す。",
+      "sources": [
+        {
+          "title": "FIS実験レポートのダッシュボード",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-report-configuration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "40-F20",
+      "task": "4.3",
+      "serviceIds": [
+        "S65"
+      ],
+      "prompt": "AWS Backupの復元テストで、RDSクラスターの復元先を業務ネットワークから隔離したい。復元設定を未指定にしても、AWS Backupが専用の隔離先を作るか。",
+      "answer": "作らない。既定のVPCなどに復元され得るため、復元パラメーターで隔離先のサブネットグループやセキュリティグループを指定する。",
+      "distinction": "テスト用クラスターの識別子が自動生成されても、ネットワーク隔離は自動ではない。",
+      "sources": [
+        {
+          "title": "AWS Backup復元テストの推定パラメーター",
+          "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing-inferred-metadata.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
