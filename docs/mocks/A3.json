@@ -1963,6 +1963,167 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A3-52",
+      "task": "4.1",
+      "stem": "法務部門は共有のS3バケットから、帳票の監査済み版だけを新アカウントの汎用バケットへ移行する。元バケットでは監査完了後も同じキーに修正が入ることがある。切替まで元アプリを停止できず、移行対象のキーと各版のIDは承認一覧に記録済みである。すべての対象ファイルは標準ストレージにあり、コピーが単一リクエストで扱える大きさで、権限も確認済み。コピー先の版IDが別でもよいが、承認を受けた内容だけを移し、個別の失敗を記録してから切り替える。どの手順が適切か。",
+      "options": [
+        "承認したキーだけでマニフェストを作る。Batch Operationsでコピーし、完了レポートの失敗分を確認する。",
+        "承認したキーと版IDを全行に含めてマニフェストを作る。Batch Operationsでコピーし、完了レポートで失敗を確認・再処理する。",
+        "分離先でバージョニングを有効にして、承認したキーを最新版としてコピーする。完了レポートで処理済みを確認する。",
+        "承認したキーと版IDを全行に入れる。Batch Operationsのジョブを作成した時点で切り替え、結果の確認は切替後に行う。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "版IDが無い行は最新版を対象にする。ジョブを作った時点で最新版を固定する機能ではなく、後の修正内容を移す可能性がある。",
+        "版IDを全行に指定すると対象の実体が固定される。完了レポートの個別結果を確認し、承認した版について失敗分を再処理してから切り替える。",
+        "コピー先でバージョニングしても、コピー元のどの版を取得するかは変化しない。",
+        "ジョブ作成は対象ごとの完了を保証しない。移行先が不完全なまま切り替える可能性がある。"
+      ],
+      "en": {
+        "stem": "Legal is moving only approved versions of reports from a shared versioned S3 bucket to a general purpose bucket in a new account. Editors may overwrite those keys after approval, and the source application cannot pause until cutover. The approval register records both object keys and their version IDs. All selected objects are in Standard storage, fit within single-copy limits, and copy permissions are ready. Destination version IDs may differ. Copy only approved content and record per-object errors before switching clients. Which workflow meets these requirements?",
+        "options": [
+          "Build a manifest with the approved keys only. Run Batch Operations Copy and inspect failures in the completion report.",
+          "Build a manifest with the approved keys and a version ID on every row. Run Batch Operations Copy and reconcile failures using its completion report.",
+          "Enable versioning at the destination and copy the latest source version of every approved key. Inspect the completion report.",
+          "Include the approved keys and version IDs on all manifest rows. Switch clients when the Batch Operations job is created and review results after cutover."
+        ],
+        "rationales": [
+          "Without version IDs, the job uses latest versions, not a snapshot taken when the job was created. Later edits could be copied.",
+          "A version ID per manifest row pins the content. Inspect per-object results and reprocess failures for the approved versions before switching.",
+          "Destination versioning has no effect on which source version is selected.",
+          "Creating a job is not evidence that each object copied successfully. The destination may still be incomplete at cutover."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Operations のマニフェストと版ID",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops-create-job.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "S3 Batch Operations Copyの仕様",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops-copy-object.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-58",
+      "task": "4.3",
+      "stem": "宿泊予約サイトは対応するApplication Load Balancerを三つのAZで運用し、残りのAZで需要に耐えられることを事前に検証した。Amazon Application Recovery Controllerのゾーン自動シフトを使う前に、本番で定期的な練習動作を行う。練習を始める前から注文失敗率が高い場合は試験そのものを抑止し、開始後に予約が基準を割った場合は練習を中止して不合格と記録したい。定例の練習に対してだけこの二つの制御を区別し、AWSが検出する実障害時の自動切替と混同しない。どの設定が適切か。",
+      "options": [
+        "事前の注文障害を検出するブロック用アラームと、試験時の予約の劣化を検出する結果判定用アラームを設定する。",
+        "事前の注文障害を検出する結果判定用アラームだけを設定し、同じ結果が試験前の開始も阻止するとみなす。",
+        "試験時の予約の劣化を検出するブロック用アラームだけを設定し、停止した全ケースを練習の不合格と記録する。",
+        "事前と試験中の指標をダッシュボードだけに置き、試験開始・停止・結果へのアラーム制御は設定しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ブロック用アラームは開始・継続を抑止でき、結果判定用アラームが試験中に鳴ると失敗として練習を終了する。",
+        "結果判定用アラームは試験のアプリケーション状態と合否を評価する。事前の稼働条件を抑止するブロック用の代わりではない。",
+        "ブロック用の制御と、試験中の悪化による不合格判定は同じではない。結果判定用アラームは少なくとも一つ必要。",
+        "監視表示だけでは開始を抑止せず、試験結果も決定しない。"
+      ],
+      "en": {
+        "stem": "A booking site uses a supported Application Load Balancer across three AZs and has validated capacity in the remaining AZs. Before relying on zonal autoshift in Application Recovery Controller, it wants regular practice runs in production. Elevated order failures before a trial must block it. If reservation health breaches its limit after a trial starts, stop the trial and record a failed outcome. These controls apply to practice runs rather than AWS-detected impairment responses. Which configuration meets these requirements?",
+        "options": [
+          "Configure a blocking alarm for pre-existing order failures and an outcome alarm for booking deterioration during the trial.",
+          "Configure only an outcome alarm for pre-existing failures and expect it to prevent all practice starts.",
+          "Configure only a blocking alarm for booking deterioration and record every blocked run as a failed trial.",
+          "Put the two metrics on a dashboard but configure no alarms to control practice run start, stop, or outcome."
+        ],
+        "rationales": [
+          "A blocking alarm can prevent a run from starting or continuing. An outcome alarm during the trial can stop it with a failed outcome.",
+          "An outcome alarm evaluates application health and trial outcome. It is not the pre-run blocking control.",
+          "Blocking a run is not the same as failing it for observed trial degradation. At least one outcome alarm is also required.",
+          "A dashboard does not block a run or determine its result."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第4領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ARCの練習で使う2種類のアラーム",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.how-it-works.alarms.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "ゾーン自動シフトと練習動作",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.how-it-works.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A3-75",
+      "task": "5.4",
+      "stem": "航空部品の検査ワーカーはオンデマンドEC2のAuto Scalingグループで動き、キューから項目を読み取る。計画的な台数削減では、その対象ワーカーに新規の項目を受け取らせず、進行中の検査について外部ストアに進捗を残してから停止する。停止期限までに終わらないときは別ワーカーが最後に保存した時点から再開できる。停止待ちを無制限に伸ばしたくない。突然の障害やSpot中断では停止前の猶予を保証しない前提で、計画縮小で必要な二つの手順はどれか。",
+      "options": [
+        "終了時ライフサイクルフックで停止前に待機させ、対象ワーカーに新規処理の停止と進捗保存を始めさせる。",
+        "起動時ライフサイクルフックだけを設定し、終了が発生するたびに同じフックが再実行されるとみなす。",
+        "待機期限内で進捗を保存してからフックを完了し、期限を超えたときは外部の保存状態から再開する。",
+        "フックの待機中は進捗をメモリだけに残し、期限経過後の同じEC2の復帰を前提にする。",
+        "ライフサイクルフックを設定せず、時間の長いジョブが処理中でも最小台数を下げて継続時間を制御する。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "終了時フックは計画的な終了で一時待機させる。待機中に処理する内容はワーカー側で定義する。",
+        "起動時の待機と終了時の待機は異なる状態。起動フックはこの終了手順に使えない。",
+        "外部ストアへの更新を確認し、終了処理を完了させる。待ち時間やハートビートには上限があるため、期限後も外部の進捗から再開できるようにする。",
+        "停止したインスタンスのメモリは別のワーカーから参照できない。復帰する保証もない。",
+        "最小台数は終了前に作業を続ける時間を保証せず、選ばれたワーカーの新規受付を止める機能でもない。"
+      ],
+      "en": {
+        "stem": "Aircraft-parts inspection workers run in an On-Demand EC2 Auto Scaling group and consume jobs from a queue. During planned scale-in, the selected worker must stop accepting new jobs and persist progress for its current job to an external store before it terminates. If the job cannot finish before the stop deadline, another worker can resume from the most recent saved state. The team does not want to wait indefinitely. The design does not assume a grace period for sudden failures or Spot interruptions. Which TWO steps implement the planned scale-in behavior?",
+        "options": [
+          "Use a termination lifecycle hook to wait before planned termination and have the selected worker stop intake and start persisting progress.",
+          "Configure only a launch lifecycle hook and rely on it to run again whenever an instance is being terminated.",
+          "Persist progress and complete the lifecycle action within its bounds. If the deadline expires, resume from external state.",
+          "Keep progress in local process memory during the wait and expect the same EC2 instance to resume after expiration.",
+          "Use no lifecycle hook. Lower minimum capacity while long jobs are running to control how long the workers stay available."
+        ],
+        "rationales": [
+          "A termination hook introduces a wait for planned termination. The worker performs the appropriate actions during that wait.",
+          "Launch and termination holds happen in different lifecycle states. A launch hook does not implement the termination sequence.",
+          "Verify external persistence before completing termination. Hook waits and heartbeats are bounded, so another worker must be able to use the persisted progress after the deadline.",
+          "Another worker cannot recover state held only in the terminating instance's memory, and the same instance is not guaranteed to return.",
+          "Minimum capacity neither guarantees a pre-termination interval nor tells the selected worker to stop accepting work."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03第5領域",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "EC2 Auto Scaling終了時の処理",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/gracefully-handle-instance-termination.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Auto Scalingのライフサイクルフック",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
