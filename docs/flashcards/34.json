@@ -1,0 +1,351 @@
+{
+  "id": "34",
+  "status": "complete",
+  "flashcards": [
+    {
+      "id": "34-F01",
+      "task": "3.4",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "元のデータから再生成できない保存資料をS3に置く。めったに読まないが、1つのAZが失われても資料を取り出せる必要がある。保管料を下げるためS3 One Zone-IAを選んでよいか。",
+      "answer": "選ばない。One Zone-IAは1つのAZだけにデータを保存するため、AZ喪失に耐える要件にはS3 Standard-IAなどの複数AZ型を使う。",
+      "distinction": "読む頻度と守る障害の範囲は別。作り直せる複製なら、要件次第でOne Zone-IAを選べる。",
+      "sources": [
+        {
+          "title": "S3 One Zone-IAと複数AZの保管クラス",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F02",
+      "task": "1.5",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "S3でBucket owner enforced（バケット所有者を全オブジェクト所有者にする設定）を使う。別アカウントから書き込む古いクライアントが、公開読み取りのオブジェクトACLを付ける。このACLを付けたアップロードは受け付けられるか。",
+      "answer": "受け付けられない。この設定はACLを無効にし、書き込みはACL指定なし、または `bucket-owner-full-control` の指定だけを受け付ける。",
+      "distinction": "書き込みが許可されていることと、書き込み時に任意のACLを付けられることは別。アクセス許可はポリシーで管理する。",
+      "sources": [
+        {
+          "title": "S3 Object OwnershipでACLを無効にした場合の書き込み",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F03",
+      "task": "1.5",
+      "serviceIds": [
+        "S24"
+      ],
+      "prompt": "版管理を有効にしたS3バケットで、削除マーカーの複製を有効にした。元バケットのライフサイクルによる有効期限で削除マーカーが作られると、それも複製先へ送られるか。",
+      "answer": "送られない。S3ライフサイクルによって作られた削除マーカーは複製の対象外。",
+      "distinction": "利用者の削除操作に伴うマーカーの複製と、自動失効で付くマーカーの扱いは別。宛先で必要な保持期間は宛先側でも設計する。",
+      "sources": [
+        {
+          "title": "S3のライフサイクルによる削除マーカーと複製",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/delete-marker-replication.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F04",
+      "task": "1.5",
+      "serviceIds": [
+        "S25",
+        "S13"
+      ],
+      "prompt": "稼働中のEC2からEBSスナップショットを作る。データベースがメモリに保持し、まだボリュームに書き出していないデータもスナップショットに入るか。",
+      "answer": "入らない。EBSスナップショットはボリュームへ書き込まれた内容を保存し、アプリやOSに残るキャッシュは含まない。",
+      "distinction": "動作中に保存できることと、アプリが整合した状態で復元できることは別。必要に応じ、書き込みを止めて保存するなどの調整をする。",
+      "sources": [
+        {
+          "title": "作成したEBSスナップショットに含まれるデータ",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F05",
+      "task": "1.5",
+      "serviceIds": [
+        "S26"
+      ],
+      "prompt": "EFSのアクセスポイント（ファイル共有のアプリ別入口）に、Linuxで使うユーザーIDとグループIDを指定して強制した。この入口を使うと、ファイル操作にクライアントから送ったIDと入口に設定したIDのどちらが使われるか。",
+      "answer": "入口に設定したIDが使われる。EFSはその入口を通る操作でクライアントのユーザー・グループIDを置き換える。",
+      "distinction": "これはファイルの所有者や許可を評価するユーザーIDの設定であり、IAMで入口をマウントできるかの判定とは別。",
+      "sources": [
+        {
+          "title": "EFSアクセスポイントでのユーザーID強制",
+          "url": "https://docs.aws.amazon.com/efs/latest/ug/enforce-identity-access-points.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F06",
+      "task": "1.5",
+      "serviceIds": [
+        "S27"
+      ],
+      "prompt": "FSx for Windows File Serverでファイルを誤って上書きしたとき、利用者が同じ共有から以前の版を選び、そのファイルだけをすぐ戻せるようにしたい。事前にどの機能を構成するか。",
+      "answer": "Windowsのシャドウコピーを構成する。利用者は共有から過去のファイルやフォルダーを復元できる。",
+      "distinction": "シャドウコピーは同じファイルシステム上の機能。ファイルシステム自体を失う場合に備えた独立バックアップの代わりにはならない。",
+      "sources": [
+        {
+          "title": "FSx for Windows File Serverのシャドウコピー",
+          "url": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F07",
+      "task": "1.5",
+      "serviceIds": [
+        "S29"
+      ],
+      "prompt": "Auroraで読み取りエンドポイントに接続した1本のDB接続を使い回し、SQLを何百回も発行する。Auroraは各SQLを別の読み取りレプリカへ均等に振り分けるか。",
+      "answer": "振り分けない。読み取りエンドポイントは新しい接続を振り分け、同じ接続の中のSQLごとには振り分けない。",
+      "distinction": "レプリカを増やしただけでは、少数の長い接続が占める負荷は均等にならない。接続プールの使い方も確認する。",
+      "sources": [
+        {
+          "title": "Amazon Auroraの読み取りエンドポイントと接続の分散",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F08",
+      "task": "1.5",
+      "serviceIds": [
+        "S29"
+      ],
+      "prompt": "Auroraのレポート用カスタムエンドポイントで、集計専用のレプリカだけを固定の一覧で指定した。後から同じ種類のレプリカをクラスターへ加えれば、その接続先にも自動で入るか。",
+      "answer": "入らない。固定のメンバー一覧を使うカスタムエンドポイントには、新設インスタンスを明示的に追加する。",
+      "distinction": "除外一覧方式では、エンドポイントの種別に合っていて除外されていない新規インスタンスが自動で含まれる。",
+      "sources": [
+        {
+          "title": "Amazon Auroraのカスタムエンドポイントの対象一覧",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Custom.Considerations.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F09",
+      "task": "1.5",
+      "serviceIds": [
+        "S28"
+      ],
+      "prompt": "開発用Amazon RDSのDBインスタンスは、バックアップの保持期間を0日にしている。このインスタンスから読み取りレプリカを作るには、読み取り先の設定だけ行えばよいか。",
+      "answer": "足りない。元のDBインスタンスで保持期間を0より大きく設定して、自動バックアップを有効にする必要がある。",
+      "distinction": "読み取りレプリカで読み取り負荷を分離する設計でも、複製元には別途前提条件がある。",
+      "sources": [
+        {
+          "title": "Amazon RDS読み取りレプリカの複製元の前提",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.Create.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F10",
+      "task": "1.5",
+      "serviceIds": [
+        "S28"
+      ],
+      "prompt": "Amazon RDSのDBインスタンスに独自のパラメータグループを使っていた。設定を指定せずそのスナップショットから別のDBインスタンスを復元すると、独自のパラメータグループも自動で付くか。",
+      "answer": "付かない。別のグループを選ばなければ、復元先には既定のDBパラメータグループが関連付けられる。",
+      "distinction": "データの復元と、元のDB設定を再現することは別。用途に合う設定を復元手順に含める。",
+      "sources": [
+        {
+          "title": "Amazon RDSスナップショット復元時のパラメータグループ",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F11",
+      "task": "3.4",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBのQueryで、同じキー条件で読み取った注文の9割を `FilterExpression` で除外した。結果が1割になれば、読み取り容量の消費も1割に減るか。",
+      "answer": "減らない。フィルターは読み取り後に結果を絞るので、同じキー条件なら読み取り容量は変わらない。",
+      "distinction": "読み取り自体を減らすには、キー条件や索引の設計で候補を絞る。返却結果の絞り込みとは別。",
+      "sources": [
+        {
+          "title": "DynamoDB Queryのフィルターと読み取り容量",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.FilterExpression.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F12",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "稼働中のDynamoDBテーブルに、元と同じ振り分けキー（パーティションキー）と、別の並べ替えキー（ソートキー）で検索するローカルセカンダリインデックス（LSI）を追加したい。テーブル作成後でも追加できるか。",
+      "answer": "追加できない。LSIはテーブル作成時にだけ定義できる。",
+      "distinction": "グローバルセカンダリインデックス（GSI）は作成後に追加できるが、同じ整合性や容量の条件になるわけではない。",
+      "sources": [
+        {
+          "title": "DynamoDBのセカンダリインデックスを追加できる時点",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F13",
+      "task": "1.5",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBの一つのリージョンで、在庫残数と確保数を別の項目に保存し、同じ取引で同時に更新する。別の読み取り処理でも、更新の前後をまたいだ組み合わせを返さないために何でまとめて読むか。",
+      "answer": "`TransactGetItems` で関連項目を一緒に読む。項目一つずつではなく、対象項目を同じ取引として取得する。",
+      "distinction": "`BatchGetItem` は呼び出し回数をまとめる仕組みで、個々の読み取りを強い整合性にしても複数項目を一つの取引としては読まない。",
+      "sources": [
+        {
+          "title": "DynamoDBトランザクションと複数項目の一括取得",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F14",
+      "task": "1.5",
+      "serviceIds": [
+        "S83"
+      ],
+      "prompt": "単一リージョンのMemoryDBで、書き込みの完了を受け取った直後に最新値を確認する。読み取りレプリカなら、書き込み先と同じ最新値が必ず見えるか。",
+      "answer": "必ずではない。強い整合性が必要な読み取りはプライマリノードへ送る。",
+      "distinction": "書き込みを耐久化した時点と、読み取りレプリカにその変更が見える時点は別。",
+      "sources": [
+        {
+          "title": "Amazon MemoryDBのプライマリとレプリカの整合性",
+          "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F15",
+      "task": "1.5",
+      "serviceIds": [
+        "S31"
+      ],
+      "prompt": "Valkeyを使うアプリをElastiCache Serverlessへ移す。既存クライアントは暗号化しない接続しかできない。サーバーレス側で転送時暗号化を無効にして、クライアントを変えずにつなげるか。",
+      "answer": "つなげない。ElastiCache ServerlessのValkeyは転送時暗号化が有効で、クライアントがTLSに対応する必要がある。",
+      "distinction": "同じValkeyコマンドを使えることと、接続の保護方式に対応することは別。",
+      "sources": [
+        {
+          "title": "Amazon ElastiCache Serverlessの転送時暗号化",
+          "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F16",
+      "task": "1.5",
+      "serviceIds": [
+        "S30",
+        "S107"
+      ],
+      "prompt": "DAXの有効期限付きの項目キャッシュに商品Aの情報が保存されている。夜間処理がDAXを通さずDynamoDBへ直接書き込んだ。DAXの項目キャッシュも直ちに新しい値になるか。",
+      "answer": "ならない。DynamoDBへ直接書くとDAXの項目キャッシュは更新されず、期限切れまで古い値を返し得る。",
+      "distinction": "DAX経由の書き込みで項目キャッシュを更新する動作と、DAXを通らない書き込みは別。検索結果を保存するクエリキャッシュの扱いとも区別する。",
+      "sources": [
+        {
+          "title": "DAXを通らない書き込みと項目キャッシュ",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F17",
+      "task": "3.4",
+      "serviceIds": [
+        "S25",
+        "S99"
+      ],
+      "prompt": "Amazon Data Lifecycle Managerで、アーカイブを使わずEBSスナップショットを作成・保存していた。対象のライフサイクルポリシーを削除すれば、そのポリシーで過去に作ったスナップショットも自動で消えるか。",
+      "answer": "消えない。ポリシーを削除しても、それまでに作った標準階層のスナップショットが一斉に削除されることはない。",
+      "distinction": "管理設定を削除することと、保存されたスナップショットの削除は別。残すべきものを確認してから不要分を管理する。",
+      "sources": [
+        {
+          "title": "Amazon Data Lifecycle Managerのポリシー削除時の扱い",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/delete.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F18",
+      "task": "1.5",
+      "serviceIds": [
+        "S25",
+        "S99"
+      ],
+      "prompt": "Amazon Data Lifecycle Managerで、EBSを保存する前に処理を一時停止するスクリプトを設定した。スクリプトが失敗し、アプリの状態を保証しない通常のスナップショットへ切り替える設定も無効。今回の実行でスナップショットは作成されるか。",
+      "answer": "作成されない。事前スクリプトの失敗時に通常のスナップショットへ切り替えない設定では、その回の作成を行わない。",
+      "distinction": "実行スケジュールに到達しても復旧ポイントがあるとは限らない。作成の成功とアプリ整合性の結果を監視する。",
+      "sources": [
+        {
+          "title": "Data Lifecycle Managerのアプリ整合性スナップショットと失敗時動作",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/automate-app-consistent-backups.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F19",
+      "task": "3.4",
+      "serviceIds": [
+        "S25",
+        "S99"
+      ],
+      "prompt": "Amazon Data Lifecycle Managerのデフォルトポリシーで、EBSを3日間隔で保存する。対象ボリュームには昨日のスナップショットがある。今回も既存の作成時刻に関係なく無条件で新規作成するか。",
+      "answer": "しない。デフォルトポリシーは、直近のスナップショットが指定の間隔より古い場合に作成する。",
+      "distinction": "日付だけで無条件に走らせる操作ではない。頻度と過去分を残す期間は異なる設定。",
+      "sources": [
+        {
+          "title": "Data Lifecycle Managerのデフォルトポリシーと作成間隔",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/default-policies.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "34-F20",
+      "task": "1.5",
+      "serviceIds": [
+        "S25"
+      ],
+      "prompt": "EBSのスナップショットで高速スナップショット復元を有効にした。災害復旧先へそのスナップショットをコピーしたら、コピー側にも高速復元の有効化は自動で引き継がれるか。",
+      "answer": "引き継がれない。必要なら、コピーしたスナップショットと復元先のAZの組み合わせで有効にする。",
+      "distinction": "データをコピーできたことと、ボリュームが最初の読み取りから十分な性能を出す準備ができたことは別。",
+      "sources": [
+        {
+          "title": "EBSスナップショットのコピーと高速復元設定",
+          "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-copy-snapshot.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
