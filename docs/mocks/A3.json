@@ -2071,56 +2071,47 @@
     {
       "id": "A3-75",
       "task": "5.4",
-      "stem": "航空部品の検査ワーカーはオンデマンドEC2のAuto Scalingグループで動き、キューから項目を読み取る。計画的な台数削減では、その対象ワーカーに新規の項目を受け取らせず、進行中の検査について外部ストアに進捗を残してから停止する。停止期限までに終わらないときは別ワーカーが最後に保存した時点から再開できる。停止待ちを無制限に伸ばしたくない。突然の障害やSpot中断では停止前の猶予を保証しない前提で、計画縮小で必要な二つの手順はどれか。",
+      "stem": "保守チームが、42台のEC2インスタンスの設定をSystems Manager Automationで変更する。変更を続行してよいのは、直前の1台が成功した場合だけ。最初の失敗が返った後は残りの未実行機へ操作を送らず、修正後に対象を選び直す。正常に完了した設定を一括で元に戻す要件はない。カスタムの配信制御を作らずに条件を満たす設定を2つ選べ。",
       "options": [
-        "終了時ライフサイクルフックで停止前に待機させ、対象ワーカーに新規処理の停止と進捗保存を始めさせる。",
-        "起動時ライフサイクルフックだけを設定し、終了が発生するたびに同じフックが再実行されるとみなす。",
-        "待機期限内で進捗を保存してからフックを完了し、期限を超えたときは外部の保存状態から再開する。",
-        "フックの待機中は進捗をメモリだけに残し、期限経過後の同じEC2の復帰を前提にする。",
-        "ライフサイクルフックを設定せず、時間の長いジョブが処理中でも最小台数を下げて継続時間を制御する。"
+        "同時実行数 `MaxConcurrency` を `1` に設定する。",
+        "同時実行数 `MaxConcurrency` を `5` に設定する。",
+        "エラーしきい値 `MaxErrors` を絶対数の `0` に設定する。",
+        "エラーしきい値 `MaxErrors` を絶対数の `1` に設定する。",
+        "一斉実行した後、最後の状態を集め、失敗を確認して未実行機のタグを外す。"
       ],
       "correct": [
         0,
         2
       ],
       "rationales": [
-        "終了時フックは計画的な終了で一時待機させる。待機中に処理する内容はワーカー側で定義する。",
-        "起動時の待機と終了時の待機は異なる状態。起動フックはこの終了手順に使えない。",
-        "外部ストアへの更新を確認し、終了処理を完了させる。待ち時間やハートビートには上限があるため、期限後も外部の進捗から再開できるようにする。",
-        "停止したインスタンスのメモリは別のワーカーから参照できない。復帰する保証もない。",
-        "最小台数は終了前に作業を続ける時間を保証せず、選ばれたワーカーの新規受付を止める機能でもない。"
+        "1台ずつ実行するため、前の処理の成功・失敗を受け取る前に別の操作は開始しない。",
+        "失敗が判明したときに複数台がすでに実行中になり得る。それらはエラーしきい値に達しても自動的に止まらない。",
+        "絶対数0は最初の失敗後に追加送信を停止する設定。停止は成功済み変更の取り消しを意味しない。",
+        "絶対数1では一つ目の失敗を許容し、最初の失敗で止める条件に反する。",
+        "一斉に配信した後からタグを外しても、既に送信された操作を事前に止める仕組みにはならない。"
       ],
       "en": {
-        "stem": "Aircraft-parts inspection workers run in an On-Demand EC2 Auto Scaling group and consume jobs from a queue. During planned scale-in, the selected worker must stop accepting new jobs and persist progress for its current job to an external store before it terminates. If the job cannot finish before the stop deadline, another worker can resume from the most recent saved state. The team does not want to wait indefinitely. The design does not assume a grace period for sudden failures or Spot interruptions. Which TWO steps implement the planned scale-in behavior?",
+        "stem": "An operations team changes settings on 42 EC2 instances with Systems Manager Automation. Start another target only after the previous one succeeds. After the first failure is returned, send no changes to remaining targets and select them again after remediation. The team does not need a mass rollback of successful changes. Which two native controls meet these requirements?",
         "options": [
-          "Use a termination lifecycle hook to wait before planned termination and have the selected worker stop intake and start persisting progress.",
-          "Configure only a launch lifecycle hook and rely on it to run again whenever an instance is being terminated.",
-          "Persist progress and complete the lifecycle action within its bounds. If the deadline expires, resume from external state.",
-          "Keep progress in local process memory during the wait and expect the same EC2 instance to resume after expiration.",
-          "Use no lifecycle hook. Lower minimum capacity while long jobs are running to control how long the workers stay available."
+          "Set MaxConcurrency to 1.",
+          "Set MaxConcurrency to 5.",
+          "Set the absolute MaxErrors value to 0.",
+          "Set the absolute MaxErrors value to 1.",
+          "Dispatch the runbook to the entire fleet, collect final statuses, and untag unprocessed targets when a failure is detected."
         ],
         "rationales": [
-          "A termination hook introduces a wait for planned termination. The worker performs the appropriate actions during that wait.",
-          "Launch and termination holds happen in different lifecycle states. A launch hook does not implement the termination sequence.",
-          "Verify external persistence before completing termination. Hook waits and heartbeats are bounded, so another worker must be able to use the persisted progress after the deadline.",
-          "Another worker cannot recover state held only in the terminating instance's memory, and the same instance is not guaranteed to return.",
-          "Minimum capacity neither guarantees a pre-termination interval nor tells the selected worker to stop accepting work."
+          "Running one target at a time prevents another operation from starting before the prior result arrives."
         ]
       },
       "sources": [
         {
-          "title": "SAP-C03第5領域",
-          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "title": "Systems Manager Automationの同時実行、失敗しきい値",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "EC2 Auto Scaling終了時の処理",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/gracefully-handle-instance-termination.html",
-          "checked": "2026-12-13"
-        },
-        {
-          "title": "Auto Scalingのライフサイクルフック",
-          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html",
+          "title": "対象を指定するAutomationとrate controls",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale.html",
           "checked": "2026-12-13"
         }
       ]
