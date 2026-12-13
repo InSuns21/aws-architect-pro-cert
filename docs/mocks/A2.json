@@ -2936,6 +2936,276 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "A2-25",
+      "task": "2.2",
+      "stem": "共通運用アカウントのタスクが、別アカウントにある Secrets Manager の一つのシークレットをロールを切り替えずに読み取る。現在は AWS 管理キー `aws/secretsmanager` で暗号化しており、シークレット値を別アカウントに複製してはならない。最小限の権限を構成するために必要な対応を二つ選べ。",
+      "options": [
+        "所有側のカスタマー管理KMSキーで暗号化し、キーポリシーで運用ロールの復号を許可する。",
+        "AWS管理キー`aws/secretsmanager`を維持し、そのキーポリシーに運用ロールを追加する。",
+        "運用ロールのIAMポリシーで`GetSecretValue`を許可し、所有側のリソースポリシーは追加しない。",
+        "運用アカウントで値を持つ別のシークレットを作り、運用ロールにその読み取りだけを許可する。",
+        "シークレット側で対象ロールを許可し、運用ロールにその読み取りと対象キーの復号を許可する。"
+      ],
+      "correct": [
+        0,
+        4
+      ],
+      "rationales": [
+        "別アカウントから暗号化された値を読むには、対象キー側がロールの利用を許可できる必要がある。",
+        "AWS 管理キーをこの方式で別アカウントに開放できない。カスタマー管理キーが必要。",
+        "別アカウントでは、呼び出し側ポリシーだけで所有側のアクセス許可を置き換えられない。",
+        "複製を禁止する要件に反する。",
+        "シークレットと KMS の両方を、所有側のポリシーと呼び出し側権限で許可し、対象を一つのシークレットと鍵に限定できる。"
+      ],
+      "en": {
+        "stem": "A task in a shared operations account must read one Secrets Manager secret in another account without switching roles. The secret is encrypted with the AWS managed `aws/secretsmanager` key, and copying the value to another account is prohibited. Which TWO actions are needed for least-privilege access?",
+        "options": [
+          "Encrypt with a customer managed KMS key in the owner account and authorize the operations role to decrypt in the key policy.",
+          "Keep the AWS managed key `aws/secretsmanager` and add the operations role to that key policy.",
+          "Allow `GetSecretValue` in the operations role's IAM policy without adding a resource policy in the owner account.",
+          "Create another secret containing the value in the operations account and let the operations role read only its own copy.",
+          "Authorize the role in the secret policy and grant its IAM permissions to read that secret and decrypt with that key."
+        ],
+        "rationales": [
+          "Cross-account retrieval of the encrypted value requires the owning key to authorize the external role.",
+          "The AWS managed key cannot be opened for cross-account secret access in this way. A customer managed key is needed.",
+          "A caller-side policy cannot replace the owning account's grants for cross-account access.",
+          "This violates the restriction on copying the secret value.",
+          "Both secret access and decryption are authorized at the owner and caller, scoped to the specific secret and key."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Secrets Manager — Cross-account access",
+          "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KMS — Allowing users in other accounts",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-01",
+      "task": "1.1",
+      "stem": "海洋観測チームは S3 に置いた大きな CSV の各行について、独立した検査処理を並行実行する。CSV は状態の入力に全体を載せられない。下流の台帳 API に同時要求が集中しないよう、並行実行の上限を指定する。各行の処理を親とは別の実行履歴で調べ、自前でタスク分割を管理しない構成はどれか。",
+      "options": [
+        "親の状態入力にCSVを展開し、インラインMapで子ワークフロー別の実行履歴を使う。",
+        "Expressを親にし、分散MapでS3のCSVを読み込んで子の同時実行数を制限する。",
+        "Standardを親にし、分散MapでS3のCSVを読み、同時実行数を制限して子の履歴を使う。",
+        "S3オブジェクト通知でCSVの行ごとにイベントを受け、各行をイベントの処理履歴で追う。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "入力の大きさに関する条件を満たさず、インライン Map の処理履歴は親の履歴に含まれる。",
+        "分散 Map の親は Standard を使う。子のワークフロー種別を選べることと混同しない。",
+        "分散 Map は S3 上の大きな入力から子実行を開始できる。子と親の履歴を分離し、並行実行の上限を設けられる。",
+        "S3 の通知はオブジェクト操作のイベントであり、CSV の中の行を分割して送らない。"
+      ],
+      "en": {
+        "stem": "An ocean observation team runs an independent validation workflow for each row of a large CSV file in S3. The CSV is too large to include entirely in the state input. Concurrent work must be capped to protect a downstream register API. Operators need separate execution histories for individual rows without maintaining a custom work distributor. Which design fits?",
+        "options": [
+          "Expand the CSV in the parent's state input and use separate child-workflow histories with Inline Map.",
+          "Use an Express parent and have Distributed Map read the CSV from S3 and limit child concurrency.",
+          "Use a Standard parent. Read S3 CSV with Distributed Map, limit concurrency, and use child-workflow histories.",
+          "Use an S3 object notification for each CSV row and track each row in event processing history."
+        ],
+        "rationales": [
+          "The input would be too large, and Inline Map iteration events are part of the parent's execution history.",
+          "A Distributed Map needs a Standard parent. The child workflow type is a separate choice.",
+          "Distributed Map reads large S3 inputs and creates child execution histories separately from the parent. It can bound concurrency.",
+          "S3 notifications describe object activity, not a parsed event for each row."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Distributed Map",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions — Workflow types",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-21",
+      "task": "2.1",
+      "stem": "複数の顧客を扱う費用監査ベンダーに、自社 AWS アカウントの利用状況を読み取らせたい。ベンダーの処理は AWS 上で動き、顧客は監査対象のロールの識別子を登録できる。別の顧客が自社のロール識別子を入力してもベンダーが誤って自社の権限を使わず、長期キーは配らない。どの設計が適切か。",
+      "options": [
+        "監査ロールでベンダーを信頼し、ベンダーが顧客ごとに割り当てたExternalIdを信頼条件にする。",
+        "監査ロールでベンダーを信頼し、ロールARNの非公開を顧客の分離に使う。",
+        "読み取り専用のIAMユーザーを作り、ベンダーが利用するアクセスキーを自社で定期更新する。",
+        "監査ロールでベンダーを信頼し、ベンダーが全顧客に共通で割り当てたExternalIdを条件にする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "外部 ID を顧客にひも付けることで、ベンダーが別顧客を代理して誤ってロールを引き受けることを防ぐ。STS の認証情報は短期で発行される。",
+        "ベンダーを信頼するだけでは、別顧客の登録が起点でも同じベンダーが対象ロールを引き受けられる。",
+        "更新しても長期キーであり、セッション単位のアクセスにできない。",
+        "顧客間で共有すると識別ができず、別の顧客による代理アクセスを防げない。"
+      ],
+      "en": {
+        "stem": "A cost-audit vendor serves many customers and needs to read usage in your AWS account. Its service runs in AWS and lets customers register target role identifiers. If another customer enters your role identifier, the vendor must not accidentally use your permissions. No long-term keys may be issued. Which design is appropriate?",
+        "options": [
+          "Trust the vendor in the audit role and require the ExternalId the vendor assigns to this customer in the trust policy.",
+          "Trust the vendor in the audit role and rely on keeping the role ARN private to separate customers.",
+          "Create a read-only IAM user and regularly rotate its access keys for the vendor.",
+          "Trust the vendor in the audit role and require one ExternalId that the vendor assigns to all customers."
+        ],
+        "rationales": [
+          "The external ID binds role assumption to the vendor's customer context and prevents confused-deputy access. STS issues temporary credentials.",
+          "Trusting the vendor alone does not distinguish which customer caused it to assume the role.",
+          "Rotation does not make these long-term keys temporary sessions.",
+          "A shared ID cannot distinguish customers and does not address the confused deputy."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "IAM — Third-party account access",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-69",
+      "task": "5.3",
+      "stem": "保険見積もりサイトは、特定のブラウザーで画面の表示が遅く、ボタン操作が例外で失敗するという苦情を受けた。担当者は、実際に利用者が見る画面の表示時間とJavaScript例外の傾向をブラウザーごとに把握したい。計測承認は見積もり画面のパスに限られ、実利用以外の試験結果は対象外とする。適切な対応を二つ選べ。",
+      "options": [
+        "ALBの応答時間をブラウザー名ごとに集計し、画面の描画時間とJavaScript例外を把握する。",
+        "CloudWatch RUMのWebクライアントを対象ページに配備し、アプリモニターへ実利用データを送る。",
+        "CloudWatch Syntheticsの定期実行で、実利用者の端末・ブラウザーごとの例外発生率を集計する。",
+        "対象外ページにもRUMを配備し、サーバー側のHTTPエラーだけからブラウザーの例外を推定する。",
+        "RUMで対象パスに限定し、パフォーマンスとJavaScriptエラーを収集してブラウザーごとに比較する。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "ロードバランサーで観測した応答時間は利用者の画面描画を含まず、JavaScript例外も計測しない。",
+        "Webクライアントが実利用のブラウザーで計測し、対象アプリのモニターに送信する。",
+        "合成監視は指定条件で試験を再現できるが、実際の利用者が経験したエラーの分布は得られない。",
+        "計測対象の範囲を超える。サーバーエラーだけではブラウザー側のJavaScript例外も測れない。",
+        "対象パスと収集する情報の種類を設定して、実利用の画面性能とJavaScript例外を分析する。"
+      ],
+      "en": {
+        "stem": "An insurance quote site gets reports that rendering is slow and button interactions throw errors in some browsers. The team wants trends in real users' rendering times and JavaScript exceptions by browser. Monitoring is approved only for quote page paths, and results from tests rather than real usage are out of scope. Which TWO actions are appropriate?",
+        "options": [
+          "Aggregate ALB response times by browser to determine document rendering time and JavaScript errors.",
+          "Deploy the CloudWatch RUM web client on in-scope pages and send real user data to its app monitor.",
+          "Use scheduled CloudWatch Synthetics runs to aggregate errors actually experienced by users on their own devices and browsers.",
+          "Deploy RUM even on out-of-scope pages and infer browser exceptions only from server-side HTTP errors.",
+          "Limit RUM to in-scope paths, collect performance and JavaScript errors, and compare results by browser."
+        ],
+        "rationales": [
+          "Load balancer response time excludes browser rendering and does not measure client-side JavaScript exceptions.",
+          "The RUM web client measures activity in real browsers and sends it to the site's app monitor.",
+          "Synthetic monitoring can reproduce test conditions, but does not observe the distribution of errors experienced by real users.",
+          "This exceeds the approved scope, and server errors alone cannot measure browser-side JavaScript exceptions.",
+          "Scope collection to selected paths, choose both telemetry types, and analyze frontend performance and exceptions for real users."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 5",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch RUM アプリモニターの作成",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM-get-started-create-app-monitor.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudWatch RUM が収集する情報",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM-datacollected.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "A2-45",
+      "task": "3.3",
+      "stem": "同じ AWS アカウントに三部署の開発リソースがあり、費用はプロジェクトのタグで配賦する。請求担当は SQL で利用量、費用、リソース識別子、タグまで明細を調査したい。すでにプロジェクトタグはリソースに付与されている。最も適切な手順はどれか。",
+      "options": [
+        "AWS Budgetsの通知をS3に保存し、Athenaで利用量・費用・リソースIDの明細を集計する。",
+        "AWS Configの履歴をS3に出力し、構成項目に記録された利用量と請求額をAthenaで調べる。",
+        "リソースにタグを付けたまま、請求側では有効にせずタグ列付きの明細をS3へ出力する。",
+        "請求で費用配賦タグを有効にし、リソースIDを含むCUR 2.0をS3へ出力してAthenaで調べる。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "予算のしきい値通知はリソース単位の利用量・料金の明細ではない。",
+        "構成履歴は請求データではない。設定を把握できても、請求の明細は別途必要。",
+        "対象タグは費用配賦タグとして有効化する。付与だけでは請求上の分類として利用できない。",
+        "請求側で費用配賦タグを有効にし、CUR 2.0でリソースの詳細を含めるよう設定して必要な列を出力する。リソースIDは該当する明細で値を持つ。そのS3出力をAthenaで調べる。"
+      ],
+      "en": {
+        "stem": "Three departments share an AWS account and allocate development costs using a project resource tag. Finance needs SQL access to billing line items, including usage, cost, resource identifiers, and the tag. The resources already have the project tag. Which approach fits?",
+        "options": [
+          "Save AWS Budgets alerts in S3 and query line-level usage, cost, and resource IDs with Athena.",
+          "Export AWS Config history to S3 and use Athena to query usage and billing amounts recorded in configuration items.",
+          "Export billing details with tag columns while leaving the resource tags inactive for billing.",
+          "Activate the cost allocation tag in billing, export CUR 2.0 with resource IDs to S3, and query it using Athena."
+        ],
+        "rationales": [
+          "Budget notifications are not detailed billing records per resource.",
+          "Configuration history is not billing data. Actual cost line items require a billing dataset.",
+          "Activate the key as a cost allocation tag; attaching it alone is not enough.",
+          "Activate the billing tag, configure CUR 2.0 to include resources, and export the needed columns. Resource IDs are populated for applicable line items. Query the S3 delivery in Athena."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Billing — Activating cost allocation tags",
+          "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS CUR — Cost and Usage Reports",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/what-is-cur.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CUR 2.0 の設定とリソース ID",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/table-dictionary-cur2.html",
+          "checked": "2026-12-13"
+        }
+      ]
     }
   ]
 }
