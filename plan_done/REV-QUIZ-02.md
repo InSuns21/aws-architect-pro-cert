@@ -12,7 +12,7 @@ Q04は同一リージョンしか問わないため、既存ID・4択一/2複数
 
 ## 完了記録（2026-12-13）
 
-- クレーム: [#36](https://github.com/InSuns21/aws-architect-pro-cert/pull/36)（`ebdeabeb`）。実装: [content/rev-quiz-02](https://github.com/InSuns21/aws-architect-pro-cert/compare/main...content/rev-quiz-02)。
+- クレーム: [#36](https://github.com/InSuns21/aws-architect-pro-cert/pull/36)（`ebdeabeb`）。実装: [#40](https://github.com/InSuns21/aws-architect-pro-cert/pull/40)。
 - `02-04`（SAP-C03 1.1）だけを改訂。オレゴンの製品アカウントからバージニア北部の別アカウントの既存 Classic バスへ転送する設計で、送信ロールの宛先限定、受信側のアカウント・`aws:SourceArn` 限定を問う。別リージョンの `event-busv2` を直接指定できないこと、およびリージョン間転送で `events:eventBusInvocation` が false になることを誤答理由に明記。一次資料の照合日を設問に記録。実 AWS サービスを使った動作実験は行っていない。
 - 既存 `complete`、6問、択一4/複数2、全IDと全正答位置を保持。Q04 は引き続き C。日英の条件・選択順・正答・全肢理由を照合し、他の5問の内容が変わらないことも機械確認した。
 - Chromium（390 px）で従来の誤答履歴 `02:02-04` を保存済みとして再現し、誤答復習に改訂問題が表示され、日英切替で選択・採点が維持され、C を正答すると履歴が通常どおり消えることを確認。6問表示、日英の横はみ出し・ページエラーなし。
