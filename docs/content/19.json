@@ -1,0 +1,593 @@
+{
+  "id": "19",
+  "status": "complete",
+  "summary": "保存単価だけで構成を選ぶと、移行、読取、I/O、旧版保持の請求を見落とします。S3・EBS・EFS・DynamoDB・Auroraと、検索用ログ・長期保管を条件別に比べます。",
+  "sections": [
+    {
+      "title": "1. S3 Lifecycle：短命と長命のオブジェクトを分けて管理",
+      "body": "Lifecycleは、オブジェクトの移行や期限切れ処理をルールで自動化します。クラスの保管単価だけでなく、最低保管期間と取得速度、移行リクエスト費を比較します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "保管と取得の選択",
+          "rows": [
+            [
+              "条件",
+              "候補と注意"
+            ],
+            [
+              "10日で捨てる中間データ",
+              "S3 Standardなど保管の最低期間を満たせるクラスへ置き、対象の接頭辞やタグで期限切れ。低頻度・アーカイブへ早期に移すと追加料金や取出し待ちが生じ得る。"
+            ],
+            [
+              "長期間の原本",
+              "アクセス頻度と待ち時間でGlacier Instant Retrieval／Flexible Retrieval／Deep Archiveを比較。移行の時期・最低保管期間・復元費と復元時間を確認する。"
+            ],
+            [
+              "必要なときすぐ読み、頻度が変わる",
+              "Intelligent-Tieringを候補。既定の即時アクセス層と、任意のアーカイブの待ち時間を区別し、監視・自動化費を確認。"
+            ],
+            [
+              "小さなオブジェクト",
+              "Lifecycleでは現行の既定で128KB未満を移行しない構成がある。サイズ条件などの例外や旧ルールを確認し、リクエストと関連コストも試算する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：作成後10日の中間ファイルと年単位の原本を同じバケットで扱う",
+          "items": [
+            "処理の種類で接頭辞を分け、10日後に消す中間データに短命用ルールを適用。原本のルールから分離する。",
+            "原本は復元に数時間許せるなら対応するGlacierクラスへ移行する。いつから読みづらくなるか、監査時に復元できるかを試す。",
+            "バージョニング有効時は、現行版の期限切れだけでは旧版が残り得る。非現行版の保持、削除マーカー、Object Lockの有無も確認して請求を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "低単価だけで短期書込みを移さない",
+          "text": "試験では『最低保管期間の追加料金を出さない』や『すぐ読む』が絶対条件になり得ます。クラスの数字を覚えるだけでなく、移行・削除・復元のタイミングに照らします。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "短命はStandard、長命は条件付きアーカイブ",
+          "アクセス寿命と取得期限が異なる",
+          "ルールの対象分離・最低期間",
+          "移行・復元・旧版の費用",
+          "すべてのデータに常時即時取得が必要"
+        ],
+        [
+          "Intelligent-Tiering",
+          "読まれる期間が予測困難",
+          "任意アーカイブ層は待ち時間がある",
+          "監視・オブジェクトサイズを確認",
+          "短命が明らかで移行の効果がない"
+        ]
+      ]
+    },
+    {
+      "title": "2. EBS gp3：容量、IOPS、スループットを別に計算",
+      "body": "EBSはEC2に接続するブロック型ディスクです。IOPSは1秒あたりの入出力回数、スループットは1秒あたりのデータ量です。EC2側の限度もあります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を追加購入するか",
+          "rows": [
+            [
+              "候補",
+              "課金と制約"
+            ],
+            [
+              "gp2",
+              "基準のIOPSは容量に連動。小さいボリュームの一時的な増加は残りのクレジットに依存する場合がある。"
+            ],
+            [
+              "gp3",
+              "基準3,000 IOPS、125 MiB/sを容量料金に含む。容量を不要に増やさず、必要なIOPSとスループットを指定する。ただし容量・IOPS・スループットの関係とEC2の限度は残る。"
+            ],
+            [
+              "io2 Block Expressなど",
+              "遅延や性能の要件がgp3で満たせない場合の候補。容量・設定単価・対応EC2を比較。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：容量500GiBで十分、定常4,000 IOPS・250MiB/sが必要",
+          "items": [
+            "容量500GiBのgp2の基準は、この例では3×500＝1,500 IOPS。バーストだけを定常見込みにしない。EC2側も現在の利用量と限度を計る。",
+            "gp3で容量500GiBを保ち、4,000 IOPSと250MiB/sを指定した構成を比較する。基準からの差は1,000 IOPS、125MiB/sであり、単価はリージョンの公式表で見る。",
+            "変更後はEC2側でIOPS、転送量と待ち時間を実測。小さいランダムI/Oと大きな連続I/Oの両方を試し、還元がなければ原因を見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "EBSを強化してもEC2の制限は変わらない",
+          "text": "複数ディスクやキャッシュの利用が候補でも、インスタンスのEBS帯域、ディスクの待ち行列、業務レベルの遅延を分けて測ります。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "gp3で必要性能だけを設定",
+          "容量は足り、定常性能だけ追加したい",
+          "容量・IOPS・帯域の組合せ制約",
+          "基準を超えた分と実測",
+          "遅延等の要件がgp3に合わない"
+        ],
+        [
+          "io2などの高性能ディスク",
+          "厳しいIOPS・待ち時間を満たす",
+          "利用できるインスタンスと料金",
+          "要件・実測で費用を正当化",
+          "gp3で満たせる"
+        ]
+      ]
+    },
+    {
+      "title": "3. EFS：同じパスを保ちながら、冷えたファイルを安く置く",
+      "body": "Amazon EFSは複数のLinuxクライアントで同じファイルを共有します。ライフサイクルで移しても、アプリに別のパスやマウント先を使わせる必要はありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "保管と再開時の使い方",
+          "rows": [
+            [
+              "方式",
+              "設計上の区別"
+            ],
+            [
+              "EFS Standard",
+              "よく読むファイル。保管とスループット等の費用を利用方法に合わせて確認する。"
+            ],
+            [
+              "EFS IA（低頻度アクセス）／Archive",
+              "長く読まれないファイルを低い保管単価へ移せる。頻度が戻るとアクセス料金と最初の待ち時間を考慮。Archiveの適用条件も確認。"
+            ],
+            [
+              "Transition into primary storage: On first access",
+              "将来の継続アクセスに備え、最初のアクセス後にStandardへ移す方針。最初のアクセスにかかる費用や時間が消えるわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：設計案件が再開すると同じファイルを短時間に何度も読む",
+          "items": [
+            "Regional EFSを維持し、長い非アクセスのファイルを要件に合うIA等へ移す。利用者の同じ共有パスは変えない。",
+            "再開後に頻繁に読むファイルは、最初のアクセス後にStandardへ戻す方針を比較し、案件期間における読取・保管費を計算する。",
+            "保管だけの節約率で決めず、初回アクセスの待ち時間、複数AZ配置、性能モード・スループットと監視値を確認する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "費用分類と障害境界は別",
+          "text": "低頻度化はRegionalからOne Zoneへ変更する意味ではありません。One Zoneへ変える案は、データ損失を許容できるかを先に判断します。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Regionalのまま階層化＋first access",
+          "冷えた期間と頻繁に読む期間がある",
+          "初回の負荷と対象ファイル",
+          "保管・アクセス・復帰を比較",
+          "常に大量に読むので移行が不利"
+        ],
+        [
+          "常時Standard",
+          "性能と費用が予測しやすい頻度",
+          "高い保管費が続く可能性",
+          "共有・性能を測定",
+          "長期未使用が大部分"
+        ]
+      ]
+    },
+    {
+      "title": "4. DynamoDB：予測可能な読み書きと索引をまとめて試算",
+      "body": "DynamoDBは表や索引の読取・書込に容量が必要です。オンデマンドは要求数に応じた従量、プロビジョンドは設定容量に基づく方式です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "表だけでなく索引も測る",
+          "rows": [
+            [
+              "項目",
+              "費用と性能の判断"
+            ],
+            [
+              "オンデマンド",
+              "アクセスの少ない時間と急増の差が大きい場合に比較。要求の種類・大きさ・読み取り整合性と上限を確認する。"
+            ],
+            [
+              "プロビジョンド＋自動伸縮",
+              "一定の負荷を測定できる場合に、必要容量と余裕を決める。伸びるまでの時間、少数のキーへの集中、基準の固定費を確認。"
+            ],
+            [
+              "GSI（追加の検索索引）",
+              "索引の読み書き・容量と格納量がある。索引に偏ると表の書込みも制限され得る。表だけの利用明細を見て決めない。"
+            ],
+            [
+              "予約容量とテーブルクラス",
+              "対応する安定した容量は予約容量を比較。保管割合が大きいテーブルでStandard-IAを検討しても、読み書きも含む総額で判断。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：予約台帳は高い負荷が長時間安定し、索引負荷も既知",
+          "items": [
+            "表の要求と各GSIの負荷を時間帯別に見積もり、現行オンデマンドとプロビジョンドの比較を行う。",
+            "最低時とピークの必要容量に余裕を加え、自動伸縮が間に合うか確認。過負荷による遅延とスロットリングを運用で検出する。",
+            "契約期間中も続く利用の範囲だけ予約容量や対象の割引を比較し、将来の構成変更と利用負担を確認。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "負荷が大きいだけで固定容量が安いとは限らない",
+          "text": "重要なのは継続で予測できる負荷か、時間当たりの設定と要求を現在の料金で比べてどうなるかです。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "オンデマンド",
+          "急増・休止が多く試算が難しい",
+          "書き込み・読み取りの単価と上限",
+          "要求量とピーク実測",
+          "予測可能な期間が長く固定容量が有利"
+        ],
+        [
+          "プロビジョンド＋自動伸縮と予約容量比較",
+          "高い基準負荷が安定",
+          "余裕とスケール時間、索引負荷",
+          "利用率、契約範囲、費用推移",
+          "需要が不規則で余剰が大きい"
+        ]
+      ]
+    },
+    {
+      "title": "5. Aurora I/O-OptimizedとDB契約：計算・保管・IOを別に計上",
+      "body": "Auroraのクラスターストレージの構成と、DBインスタンスの契約は別です。既存契約がどの費用を下げるか、新しい構成でも同じ条件で使えるかを確かめます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "比較表に入れる費用",
+          "rows": [
+            [
+              "方式",
+              "採否を決めるもの"
+            ],
+            [
+              "Aurora Standard",
+              "計算・保管と別にI/Oリクエスト費用がかかる。I/Oが少なく、他の単価を含む総額が小さければ継続。"
+            ],
+            [
+              "Aurora I/O-Optimized",
+              "I/Oリクエストの個別追加料金はないが、計算・保管の単価は別。総額と変動を比較。"
+            ],
+            [
+              "Reserved DB Instances",
+              "対象のDBインスタンス計算費用の割引。Aurora Standardの既存予約もI/O-Optimizedに使えるが必要な正規化容量が異なり、従来と同じ利用量を全て覆うとは限らない。"
+            ],
+            [
+              "Aurora ServerlessとDatabase Savings Plans",
+              "変動時のAuroraの計算容量と、対象DB利用の時間当たりの契約を比較。Database Savings Plansの対象サービス・方式・現行条件と、既存予約との適用順序を確認。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：I/O料金の変動が大きく、既存のDB予約を持つ",
+          "items": [
+            "利用明細から計算、保管、I/Oの数値を分け、同じ負荷でStandardとI/O-Optimizedを比較する。仮の例でStandardが計算100・保管30・I/O70、Optimizedが計算135・保管40なら合計200対175。ただし今の割引適用後の数字で再計算する。",
+            "インスタンス割引の利用量を正規化単位で見直す。公式の予約例ではI/O-Optimizedに同規模を覆うのに標準構成より多くの予約単位が必要。追加契約が必要かを判断し、I/Oへ同じ割引を足さない。",
+            "負荷が変動する場合、計算容量を変えるServerlessも費用と可用性を比較する。CPU・I/O性能、接続、切替時の挙動は料金比較だけで決めない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "予約単位を計算してから最適化する",
+          "text": "既存割引の消化、追加約束、計算や保管単価、I/Oリクエストを分けて見積もります。名称に『Optimized』があっても常に安いとは限りません。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "Aurora Standard",
+          "I/O費用が小さく総額が有利",
+          "I/Oの急増が請求に反映",
+          "実績と予約利用を監視",
+          "I/Oが支配的で高額"
+        ],
+        [
+          "Aurora I/O-Optimized",
+          "I/Oリクエストが多い・変動が大きい",
+          "計算と保管単価・予約単位が変わる",
+          "切替後の請求と予約適用を再計測",
+          "総額が増え予測性の便益も小さい"
+        ]
+      ]
+    },
+    {
+      "title": "6. ログ保持とバックアップ費用：検索、原文保管、復元を分ける",
+      "body": "いつでも検索できる期間と、監査のために原文を出せる期間は異なります。バックアップも、安い保存先を選ぶ前に復元にかけられる時間を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "使い方に合う保管",
+          "rows": [
+            [
+              "要件",
+              "設計の例"
+            ],
+            [
+              "直近の調査",
+              "CloudWatch Logsに検索で必要な期間を保つ。ログフィルターやアプリ側の分類、メトリクスの集約と低カーディナリティ（値の種類を増やしすぎない）で不要な収集を減らす。"
+            ],
+            [
+              "監査用の原文",
+              "期限切れより前にS3へ転送・書出し、欠落と読取りを検証する。長期保存クラスは監査時間と取出し費用で選ぶ。"
+            ],
+            [
+              "古い復元点",
+              "AWS Backupで対応するリソースだけ低頻度の階層への移行と期限を設定。最低期間、復元・取り出しと対象範囲を確認。EBS中心ならData Lifecycle Managerも比較。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例：検索は30日、監査用の原文は1年、古い復元は少ない",
+          "items": [
+            "ログの原文を欠落なくS3へ保存する経路を先に確立し、CloudWatch Logsの検索期間を30日にする。単発のS3エクスポートを継続保存と同じと思わない。",
+            "毎日の調査に必要なログ・メトリクスは集約し、監査対象は削らない。原文の保管期間と権限、必要なら改変防止を設定する。",
+            "最新復元点と古い復元点の時間要件を分け、冷蔵相当の層へ移したデータも試験で戻す。3.4.1〜3.4.5の関連費用を、保護要件を守ったまま比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "保存期間を縮める前に原文が揃うことを確かめる",
+          "text": "監査要件を失ってから費用を節約しても不適切です。検索できる期間、元データの保管、実復元の時間はそれぞれ合格条件にします。"
+        }
+      ],
+      "rows": [
+        [
+          "候補",
+          "適用条件",
+          "制約",
+          "運用・費用",
+          "採らない条件"
+        ],
+        [
+          "CloudWatch短期＋S3長期＋対応バックアップ階層化",
+          "日々の調査と監査原文の期間が違う",
+          "保存先への確実な配信と復元",
+          "取り込み、検索、保存と取出しを比較",
+          "全期間を即時検索する要件"
+        ],
+        [
+          "全期間を検索・高速復元可能に維持",
+          "同じ速度・検索性が全期間必要",
+          "保管・検索費が大きくなる",
+          "低価値のログ量と保持を点検",
+          "長期は稀で待ちを許容"
+        ]
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/19/efs-lifecycle.svg",
+      "alt": "同じRegional EFS内で、標準層のファイルを非アクセス期間に応じて低頻度層へ移し、設定した場合は最初のアクセス後に標準層へ戻す。利用者のパスはそのまま。",
+      "caption": "ファイルの保存層とユーザーのパスは別。最初のアクセスの費用を確認し、戻した後の大量アクセスと保管を比較します。",
+      "section": 3
+    },
+    {
+      "src": "diagrams/19/log-retention.svg",
+      "alt": "CloudWatch Logsには直近の検索期間を保ち、原文は保存期限より前にS3へ移す。AWS Backupの復旧ポイントはログとは別に保持と対応階層を設計する。",
+      "caption": "短期検索、長期の原文保管、データの復元は別の要求。原文の欠落確認と実復元試験を費用比較に含めます。",
+      "section": 6
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：分野3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-13",
+      "task": "3.4"
+    },
+    {
+      "title": "S3 Lifecycleの移行条件",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "S3ストレージクラス",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "S3 Lifecycleの期限切れ",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "Amazon S3料金",
+      "url": "https://aws.amazon.com/s3/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "EBS gp2・gp3の現行仕様",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+      "checked": "2026-12-13",
+      "task": "3.4.2"
+    },
+    {
+      "title": "EBS Provisioned IOPS",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/provisioned-iops.html",
+      "checked": "2026-12-13",
+      "task": "3.4.2"
+    },
+    {
+      "title": "EC2のEBS最適化性能",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-optimization-performance.html",
+      "checked": "2026-12-13",
+      "task": "3.4.2"
+    },
+    {
+      "title": "Amazon EBSの料金",
+      "url": "https://aws.amazon.com/ebs/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.2"
+    },
+    {
+      "title": "EFSのストレージライフサイクル",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "EFSのライフサイクル方針",
+      "url": "https://docs.aws.amazon.com/efs/latest/ug/enable-lifecycle-management.html",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "Amazon EFS料金",
+      "url": "https://aws.amazon.com/efs/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.1"
+    },
+    {
+      "title": "DynamoDB容量モード",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "DynamoDB Auto Scaling",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "DynamoDBのGSI書込制限",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "Amazon DynamoDB料金・予約容量",
+      "url": "https://aws.amazon.com/dynamodb/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "Auroraの価格・I/O-Optimized",
+      "url": "https://aws.amazon.com/rds/aurora/pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "AuroraのReserved DB Instances",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_WorkingWithReservedDBInstances.html",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "Aurora Serverless",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.html",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "Database Savings Plansの料金と対象",
+      "url": "https://aws.amazon.com/savingsplans/database-pricing/",
+      "checked": "2026-12-13",
+      "task": "3.4.3"
+    },
+    {
+      "title": "CloudWatch Logs保持",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
+      "checked": "2026-12-13",
+      "task": "3.4.5"
+    },
+    {
+      "title": "CloudWatch Logs サブスクリプション",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+      "checked": "2026-12-13",
+      "task": "3.4.5"
+    },
+    {
+      "title": "CloudWatch Logs のS3書出し",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html",
+      "checked": "2026-12-13",
+      "task": "3.4.5"
+    },
+    {
+      "title": "AWS Backupのライフサイクル",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html",
+      "checked": "2026-12-13",
+      "task": "3.4.4"
+    },
+    {
+      "title": "AWS Backupの対象機能",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-feature-availability.html",
+      "checked": "2026-12-13",
+      "task": "3.4.4"
+    },
+    {
+      "title": "Data Lifecycle Manager",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+      "checked": "2026-12-13",
+      "task": "3.4.4"
+    },
+    {
+      "title": "AWS Architecture Icons 2026-07-31",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13",
+      "task": "図版"
+    }
+  ]
+}
