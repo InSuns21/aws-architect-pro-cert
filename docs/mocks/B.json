@@ -203,46 +203,291 @@
     {
       "id": "B-05",
       "task": "1.2",
-      "stem": "工場の品質検査では、作業員が200 MBほどの画像セットを Amazon S3 に置く。モデルの判定には数分かかり、要求がない時間帯は推論用インスタンスをゼロにしたい。投入した作業員はHTTP接続を開いたまま待つ必要がなく、到着順の厳密な処理も不要である。シフト開始前に少量だけ送られた要求も、十分な件数がたまるまで放置してはいけない。運用負荷が最も小さい構成はどれか。",
+      "stem": "カード会社の独自モデルは GPU で動作し、取引ごとの不正判定を API で同期的に返す。常時リクエストがある。監査では、SageMaker AI が受け付けた推論の入力・出力を一部サンプリングし S3 に保存する必要がある。入力は小さく、モデルは短時間で回答できる。追加の推論受付システムを作らず要件に合う構成はどれか。",
       "options": [
-        "Amazon SageMaker AI の非同期推論を使い、S3の入力位置を渡して結果をS3に出す。最小インスタンス数を0にし、容量ゼロで待ち行列に要求があることを示す HasBacklogWithoutCapacity でも起動できるようにする。",
-        "インスタンス数が0のリアルタイム推論を使い、S3に結果を書いたことをトリガーにモデルを初めて起動する。",
-        "Amazon SageMaker AI のリアルタイム推論を使い、画像セットを通常の同期呼び出しの本文に載せて結果まで接続を保つ。",
-        "毎晩1回だけ SageMaker AI Batch Transform を起動し、その時点で保存済みの画像すべてを処理する。"
+        "GPU 対応の SageMaker AI リアルタイム推論エンドポイントを使い、データキャプチャで入出力の一部を S3 に保存する。",
+        "SageMaker AI 非同期推論を使い、受付IDをその場の不正判定として返す。",
+        "SageMaker Serverless Inference のプロビジョンド同時実行で GPU とデータキャプチャを有効にする。",
+        "SageMaker AI Batch Transform を夜間に実行し、日中の API では以前の取引の結果を返す。"
       ],
       "correct": [
         0
       ],
       "rationales": [
-        "非同期推論は大容量入力への対応と要求の待ち行列を備える。最小0に加えて、容量なし・未処理要求ありを示す指標で1件でも起動できるようにする。",
-        "推論結果を起動条件にすると、モデルがまだ動いていない状態では起動条件を満たせない。リアルタイム推論を指定するだけでも非同期入力の仕組みは付かない。",
-        "同期呼び出しは大きな入力と長時間処理の条件に適さず、利用者が接続を維持しないという要件にも合わない。",
-        "定時処理は一括処理には有効だが、到着した少数件を夜まで放置するため、今回の運用とは異なる。"
+        "リアルタイム推論は同期応答を提供でき、GPU対応インスタンスを選択できる。データキャプチャで収集する割合とS3出力先を設定する。",
+        "非同期推論の受付IDはその取引の判定結果ではない。別の結果取得が必要となる。",
+        "事前に実行枠を用意しても、Serverless Inference では GPU とデータキャプチャをサポートしない。",
+        "夜間バッチでは現在の取引に対する同期判定を返せない。"
       ],
       "en": {
-        "stem": "Factory inspectors place image sets of about 200 MB in Amazon S3. Model inference takes minutes, and inference instances must scale to zero when idle. Submitters do not keep an HTTP connection open, and strict processing order is unnecessary. Even a small number of requests submitted before a shift must not wait for a larger backlog. Which configuration has the LEAST operational overhead?",
+        "stem": "A card issuer's custom model requires a GPU and must synchronously return a fraud decision for each transaction. Traffic is continuous. Auditors require SageMaker AI to sample a portion of the inference inputs and outputs and save them to S3. Requests are small, and inference is fast. Which design meets these requirements without adding a separate inference intake system?",
         "options": [
-          "Use Amazon SageMaker AI Asynchronous Inference, pass an S3 input location, and store results in S3. Set the minimum instance count to zero and also scale out on HasBacklogWithoutCapacity, which signals queued requests with no capacity.",
-          "Use a zero-instance real-time endpoint and start the model for the first time when it writes inference output to S3.",
-          "Use Amazon SageMaker AI real-time inference, put the image set in the regular synchronous request body, and keep the connection open until the result is ready.",
-          "Start SageMaker AI Batch Transform once per night and process every image then in storage."
+          "Use a GPU-backed SageMaker AI real-time inference endpoint and enable data capture to sample inputs and outputs to S3.",
+          "Use SageMaker AI Asynchronous Inference and return the receipt identifier as the fraud decision.",
+          "Use provisioned concurrency on SageMaker Serverless Inference and enable GPUs and data capture.",
+          "Run SageMaker AI Batch Transform overnight and return a previous transaction's result in the daytime API."
         ],
         "rationales": [
-          "Asynchronous Inference queues requests and supports large payloads. With a zero minimum and the no-capacity-with-backlog metric, a request can prompt scale-out even when the queue is small.",
-          "An inference result cannot trigger the first startup while the model is not yet running. A real-time endpoint alone does not provide the asynchronous input workflow.",
-          "A regular synchronous request does not fit the large payload and long processing time, and holding the connection is not the submission model.",
-          "Scheduled batch processing is suitable for bulk processing, but leaves the small arrival waiting until the nightly run."
+          "Real-time inference can return synchronous results and run on GPU-backed instances. Configure the capture percentage and S3 output location.",
+          "An asynchronous request receipt is not its inference result; separate result retrieval is needed.",
+          "Preprovisioning concurrency does not add GPU or data-capture support to Serverless Inference.",
+          "An overnight job cannot synchronously determine the outcome for the current transaction."
         ]
       },
       "sources": [
         {
-          "title": "SageMaker AI 非同期推論",
-          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+          "title": "SageMaker AI Serverless Inference の制約",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
           "checked": "2026-12-13"
         },
         {
-          "title": "SageMaker AI 非同期推論の自動スケーリング",
-          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference-autoscale.html",
+          "title": "SageMaker AI 推論方式",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SageMaker AI リアルタイム推論のデータキャプチャ",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-data-capture.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-06",
+      "task": "1.2",
+      "stem": "航空機部品の整備担当者は Amazon Bedrock Knowledge Bases で手順書を検索する。部品番号の完全な文字列と、担当者が自然文で記した症状の両方を検索順位に反映したい。輸出許可で認められた文書区分だけを検索結果候補にし、アプリはサーバー側で担当者の区分を確認できる。検索基盤には絞り込み可能な本文フィールドを持つ Amazon OpenSearch Serverless がある。二つの変更はどれか。",
+      "options": [
+        "検索方式を SEMANTIC のみにして、部品番号の文字列検索を追加したことにする。",
+        "文書区分を検索対象のメタデータとして取り込み、認証した担当者の区分で検索時に絞る。",
+        "検索結果を生成モデルに渡した後、画面で禁止文書の引用だけを隠す。",
+        "検索方式に HYBRID を指定して、文章を数値表現にしたベクトルと原文の両方を検索する。",
+        "文書区分は生成用の指示文だけに含め、検索の候補からは除外しない。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "SEMANTIC はベクトルのみを使うため、明示的な文字列検索は加わらない。",
+        "アプリが信頼できる区分を入れて検索前に範囲を制限する。利用者が送った区分をそのまま信用する設計ではない。",
+        "引用を隠しても、対象外のテキストがすでにモデルの入力になっている。",
+        "対応する本文フィールドがあるため、意味の近さに加え、部品番号のような原文の情報も検索に使える。",
+        "生成への指示では、対象外の文書が検索されモデルへ渡ることを防げない。"
+      ],
+      "en": {
+        "stem": "Aircraft-parts technicians search manuals with Amazon Bedrock Knowledge Bases. Both literal part numbers and free-text symptom descriptions must influence ranking. Retrieval candidates must be limited to document classifications authorized for each technician, which the application can verify server-side. Amazon OpenSearch Serverless has a filterable text field. Which TWO changes meet these requirements?",
+        "options": [
+          "Use only SEMANTIC search and treat it as having added literal part-number matching.",
+          "Ingest document classifications as metadata and filter retrieval using the authenticated technician's authorized classifications.",
+          "After passing the results to the model, hide citations to unauthorized documents in the UI.",
+          "Set the search type to HYBRID so that retrieval uses vector representations and raw text.",
+          "Put classifications only in the generation prompt, without excluding anything from retrieval candidates."
+        ],
+        "rationales": [
+          "SEMANTIC uses only the vector search, not an explicit lexical component.",
+          "The application supplies trusted classifications and restricts the retrieval candidates, rather than trusting values provided by the user.",
+          "Hiding a citation does not undo exposure of the unauthorized text to the model.",
+          "With a supported text field, search can use raw terms such as part numbers alongside semantic similarity.",
+          "An instruction to the model does not prevent retrieval and model exposure to unauthorized text."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock 検索設定とメタデータ",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "KnowledgeBaseVectorSearchConfiguration API",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_KnowledgeBaseVectorSearchConfiguration.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-07",
+      "task": "1.2",
+      "stem": "研究組織は機密文書の推論を単一の指定 AWS リージョン内に限定し、一定期間の契約で推論の処理容量を予測可能にしたい。現在の Amazon Bedrock オンデマンド推論は負荷が続く時間帯に容量不足になる。使用モデルと指定リージョンは Provisioned Throughput 対応済み。リージョンを増やさず要件を満たすのはどれか。",
+      "options": [
+        "グローバルクロスリージョンの推論プロファイルを指定し、呼び出し元で一つのリージョンを設定する。",
+        "指定リージョンでモデルの Provisioned Throughput を購入し、推論時に該当するプロビジョンドモデルを指定する。",
+        "既存モデルのオンデマンド呼び出しをプロファイル別にタグ付けし、要求数の計上だけで容量を予約する。",
+        "地域別クロスリージョンの推論プロファイルに Provisioned Throughput を関連付け、すべての転送先リージョンを許可する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "呼び出し元が一つのリージョンでも、グローバルプロファイルでは推論先が他リージョンになる。",
+        "指定リージョン内で対応モデルの容量を用意し、予約した容量を推論の対象として呼ぶ。",
+        "タグは利用状況の集計などに用いるが、それだけでは推論の処理容量を予約しない。",
+        "地域全体の処理を許す構成は単一リージョン条件に反し、クロスリージョンプロファイルは Provisioned Throughput をサポートしない。"
+      ],
+      "en": {
+        "stem": "A research organization must process confidential documents in a single designated AWS Region and wants predictable inference capacity with a capacity commitment. Its existing on-demand Amazon Bedrock workload encounters sustained capacity errors during busy periods. The model and designated Region support Provisioned Throughput. Which design meets the requirements without adding Regions?",
+        "options": [
+          "Specify a global cross-Region inference profile and configure a single origin Region at the caller.",
+          "Purchase Provisioned Throughput for the model in the designated Region and target that provisioned model when invoking inference.",
+          "Tag on-demand calls by profile and rely on tracking request usage to reserve capacity.",
+          "Associate Provisioned Throughput with a geographic cross-Region inference profile and allow every destination Region."
+        ],
+        "rationales": [
+          "A global profile can route inference to other Regions even if the caller uses one source Region.",
+          "Capacity is provisioned for the supported model in the designated Region, then explicitly targeted for inference.",
+          "Tags help attribute usage, but do not reserve inference capacity.",
+          "Allowing the entire geography violates the one-Region requirement, and cross-Region profiles do not support Provisioned Throughput."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Bedrock の容量確保",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Bedrock クロスリージョン推論",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-08",
+      "task": "1.2",
+      "stem": "保守用エージェントが複数回の会話に対応する。一回の作業中の道具の応答はその会話だけで再利用し、担当者の回答形式の好みは次回の会話にも反映したい。担当者間の記憶混入を防ぎ、実行コンテナを毎回作り直せることも必要である。Amazon Bedrock AgentCore を使う構成はどれか。",
+      "options": [
+        "認証済み担当者に対応する actorId と会話ごとの sessionId で短期イベントを記録する。好みは長期記憶の戦略で抽出し、担当者別の名前空間から取り出す。",
+        "会話ごとの sessionId を作り、好みの長期記憶も sessionId だけの名前空間に閉じる。",
+        "会話と好みをコンテナのメモリに保存し、次回は同じコンテナを再利用することに依存する。",
+        "全担当者に同じ actorId と sessionId を割り当て、担当者名を会話の冒頭に書く。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "短期イベントは担当者と会話で分け、好みは担当者単位で次の会話に引き継ぐ。アプリ側は認証済み身元から識別子を決める。",
+        "会話だけに閉じた名前空間では、次回に別の識別子を使うと好みを引き継げない。",
+        "コンテナを作り直すと消える状態に依存するため、再利用要件を満たさない。",
+        "全担当者を同じ識別子で扱うと、保存先で担当者や会話を分離できない。"
+      ],
+      "en": {
+        "stem": "A maintenance agent handles repeated conversations. Tool results from one job should be reused only within that conversation, but a technician's preferred response format should carry over to future conversations. State must not mix between technicians, and execution containers must be replaceable. Which Amazon Bedrock AgentCore design meets these requirements?",
+        "options": [
+          "Record short-term events using an authenticated technician's actorId and a per-conversation sessionId. Extract preferences with a long-term strategy and retrieve them from a technician-specific namespace.",
+          "Create a per-conversation sessionId and also scope long-term preferences solely to that session ID's namespace.",
+          "Store conversations and preferences in process memory and depend on reusing the same container next time.",
+          "Assign everyone the same actorId and sessionId and put the technician's name in the initial conversation text."
+        ],
+        "rationales": [
+          "Short-term events are scoped to the technician and conversation; preferences can persist across conversations per technician. The application maps authenticated identities to identifiers.",
+          "A namespace limited to one session would not preserve preferences in a new session with a different identifier.",
+          "Depending on process memory loses the state when a container is replaced.",
+          "Shared identifiers prevent the data store from separating technicians and conversations."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AgentCore Memory の編成",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-organization.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AgentCore Memory の種類",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-types.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-09",
+      "task": "1.3",
+      "stem": "小売企業が仕入先から注文ファイルを受け取る SFTP の自社サーバーを廃止する。仕入先にはインターネット接続しかなく、固定宛先 IP をファイアウォールに登録する契約になっている。受け付ける送信元も契約先 IP に絞り、受信ファイルは Amazon S3 に直接保管したい。AWS側の運用負荷が最小の構成はどれか。",
+      "options": [
+        "AWS Transfer Family の内部向け VPC エンドポイントを作成し、仕入先のインターネットからプライベートIPを直接指定する。",
+        "AWS Transfer Family の SFTP パブリックエンドポイントを作成し、初回の DNS 応答で返ったアドレスを恒久的な固定IPとして仕入先に配る。",
+        "S3の署名付き HTTPS URL を提供し、既存クライアントが SFTP のままアクセスできると見なす。",
+        "AWS Transfer Family の VPC ホスト型でインターネット向けの SFTP を構成し、Elastic IP を割り当てる。セキュリティグループで仕入先を絞り、保存先を S3 にする。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "内部向けのプライベートIPは、インターネットのみの仕入先から直接到達できない。",
+        "パブリックエンドポイントは返されるアドレスが変わり得る。契約で求められる固定IPを割り当てる方式ではない。",
+        "HTTPS URL は SFTP の接続先ではないため、クライアントの方式を維持できない。",
+        "インターネット向けの VPC ホスト型に固定の Elastic IP を割り当て、受信元はネットワーク規則で制限できる。Transfer Family が SFTP と S3 の連携を提供する。"
+      ],
+      "en": {
+        "stem": "A retailer is retiring its on-premises SFTP server for receiving supplier order files. Suppliers have only internet connectivity, and contracts require them to allowlist fixed destination IP addresses. The retailer must also restrict source IPs to suppliers and store incoming files directly in Amazon S3. Which AWS design has the LEAST operational overhead?",
+        "options": [
+          "Use an internal VPC endpoint for AWS Transfer Family and have suppliers reach its private IP addresses directly from the internet.",
+          "Use an AWS Transfer Family public SFTP endpoint and distribute the IPs from its first DNS lookup as permanent fixed addresses.",
+          "Provide S3 presigned HTTPS URLs and assume that the existing clients can continue connecting with SFTP.",
+          "Use an internet-facing, VPC-hosted AWS Transfer Family SFTP endpoint with Elastic IP addresses. Restrict suppliers with security groups and configure S3 storage."
+        ],
+        "rationales": [
+          "Private endpoint addresses are not directly reachable from internet-only suppliers.",
+          "A public endpoint's resolved addresses can change. It does not provide assigned fixed IPs for this contract.",
+          "An HTTPS URL is not an SFTP endpoint; it would require changing the client protocol.",
+          "An internet-facing VPC-hosted endpoint supports Elastic IPs and inbound network restrictions. Transfer Family integrates SFTP with S3."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Transfer Family エンドポイント方式",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Transfer Family の VPC サーバー",
+          "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "B-10",
+      "task": "1.3",
+      "stem": "地方の放送局は複数の AWS VPC を Transit Gateway に接続している。既存のインターネット経由 Site-to-Site VPN は拠点からリージョンまでの経路が変動し、NATトラバーサル対応の既存機器と事前共有鍵認証を維持しつつ、最寄りの AWS 接続地点から AWS のネットワークに入る経路にしたい。旧VPNを残したまま切替を試験する。どの方法が適切か。",
+      "options": [
+        "Transit Gateway に新しい加速 VPN 接続を作成する。顧客側装置に新しいトンネルを追加して動作を試験し、経路を切り替える。",
+        "現行のVPNをそのままにし、別途 Global Accelerator に放送局の顧客側 VPN 装置を標準アクセラレーターのエンドポイントとして追加する。",
+        "Virtual Private Gateway で新規 VPN を作り、加速を有効にする。",
+        "既存 Transit Gateway VPN の設定で加速をオンにする。設定変更中は旧VPNを並行使用する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "加速を新規作成時に指定すると AWS Global Accelerator が最寄りの AWS エッジを利用する。新旧トンネルを分けて段階切替できる。",
+        "標準アクセラレーターにオンプレミスの装置を登録する方法は、AWSが管理する加速VPN接続の代替ではない。",
+        "AWSが管理する加速は Transit Gateway に接続する Site-to-Site VPN の方式であり、Virtual Private Gateway のアタッチメントでは使えない。",
+        "既存VPNでは加速のオン・オフを切り替えられない。既存接続を保ったまま、別の接続を作る必要がある。"
+      ],
+      "en": {
+        "stem": "A regional broadcaster connects several AWS VPCs to a Transit Gateway. Its existing internet-based Site-to-Site VPN has a variable internet route to the Region. It wants traffic to enter the AWS network at a nearby edge point, using the same NAT-traversal-capable customer device and preshared-key authentication. It must test the change while keeping the old VPN. Which approach is appropriate?",
+        "options": [
+          "Create a new accelerated VPN connection on the Transit Gateway. Add and test its new tunnels on the customer device, then switch routing.",
+          "Keep the current VPN and separately register the on-premises customer gateway as a standard Global Accelerator endpoint.",
+          "Create a new VPN on a virtual private gateway and enable acceleration.",
+          "Enable acceleration on the existing Transit Gateway VPN and use its old path in parallel during the change."
+        ],
+        "rationales": [
+          "Set acceleration when creating the connection so Global Accelerator can use a nearby AWS edge. Separate tunnels support a staged cutover.",
+          "Registering an on-premises appliance as a standard accelerator endpoint is not a substitute for a managed accelerated VPN connection.",
+          "Managed VPN acceleration applies to Site-to-Site VPN connections attached to a Transit Gateway, not a virtual private gateway.",
+          "Acceleration cannot be toggled on an existing VPN connection. Use a separate connection to leave the old one in place."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Site-to-Site VPN の加速",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/accelerated-vpn.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Site-to-Site VPN の新規接続",
+          "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/create-vpn-connection.html",
           "checked": "2026-12-13"
         }
       ]
