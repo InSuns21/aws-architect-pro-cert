@@ -12,7 +12,7 @@
 
 ## 完了記録（2026-12-13）
 
-- クレーム: [#55](https://github.com/InSuns21/aws-architect-pro-cert/pull/55)（`773c6677`）。実装: [content/rev-read-quiz-03](https://github.com/InSuns21/aws-architect-pro-cert/compare/main...content/rev-read-quiz-03)。
+- クレーム: [#55](https://github.com/InSuns21/aws-architect-pro-cert/pull/55)（`773c6677`）。実装: [#60](https://github.com/InSuns21/aws-architect-pro-cert/pull/60)。
 - 日英とも6問の問題文・選択肢・全肢解説を対照して改訂。03-01 はタスク実行ロールとタスクロール、03-02 はノード・Deployment・Pod と実行ノードではなくサービスアカウントに結び付く権限、03-03 は動画変換・GPU・Spot の違いを平易にした。
 - 03-04 はパスとサービス別の確認用URLを具体化、03-05 は VPC 間の接続と呼び出し元の認可を区別、03-06 は ECR がビルド場所ではなくビルド済みイメージの保管先だと明示。AWS公式資料を確認し、ECR 基本資料を該当2問に追加。実AWS環境での構成作成は未実施。
 - 元の設問ID、課題番号、6問、択一4/複数2、選択肢の位置・正答・完了状態を機械照合。用語を初出に寄せ、選択肢ごとの説明を短い意味単位に整理。共有 UI や元の計画は変更していない。
