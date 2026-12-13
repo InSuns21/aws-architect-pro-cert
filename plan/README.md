@@ -102,3 +102,6 @@ REVは元計画を再オープンせず、対象IDを明記した別計画をcla
 - {type:"note",title:"落とし穴",text:"混同しやすい事項"}
 - {type:"paragraph",title:"なぜそうなるか",text:"短い因果説明"}
 既存の rows（設計比較表）は維持。新規・追補の各技術節は適切な構造化ブロックを少なくとも1つ含め、図は関連節に配置。初出の略語・カタカナ用語・英語は平易な日本語で定義し、必要に応じ正式英語名と具体例を添える。公式サービス名を不自然に翻訳せず、実際の役割を説明する。単なる短文化ではなく、知識を削らずに読みやすく整理する。既刊の未対応分はAUDIT-READABILITYで修正計画を作成。
+
+## サービス別教材の構造化（必須）
+SERVICE は既存の overview / understanding / memorization / comparisons / cases / pitfalls / sources を互換・網羅性の証拠として維持しつつ、実際に表示する sections を追加する。各節は {key,title,body,blocks}、key は understanding, memorization, comparisons, cases, pitfalls を必ず含む（追加可、重複不可）。blocks は講義と共通。図は diagrams[].section に1始まりの節番号を指定する。単なる長文の箇条書きにせず、用語表・判断表・手順・注意事項を分離する。S22を参考に、既存配列と表示内容に矛盾がないことを確認する。完了済みS20/S21の旧形式は移行監査対象（CIの一時的例外）。新規完了サービスには例外を追加しない。
