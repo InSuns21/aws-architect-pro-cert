@@ -240,31 +240,31 @@
       "task": "4.1",
       "stem": "子会社の分離に伴い、稼働中の画像照合システムが使う暗号化 EBS のデータを別の AWS アカウントへ引き継ぐ。移行元のディスクは AWS 管理の既定キーで暗号化されている。切替当日は移行元の書き込みを止めた後に採った最終スナップショットが必要になる。移行先は、元のアカウントとの共有を解除しても自分の管理鍵で復元できるスナップショットを保有しなければならない。移行中だけ明示的に共有した鍵を使うことは許される。本番接続は移行先で復元を確認した後にだけ切り替える。最も適切な手順はどれか。",
       "options": [
-        "最終スナップショットを既定キーのまま共有する。移行先の鍵でコピーして復元と確認を行い、元の共有を解除する。",
-        "最終スナップショットを元のカスタマー管理キーでコピーし、そのスナップショットを共有する。移行先で元の鍵のままコピーして復元を検証し、元の共有を解除する。",
-        "最終スナップショットを元のカスタマー管理キーでコピーし、そのスナップショットと必要な鍵権限を共有する。移行先の鍵でコピーし、所有するコピーから復元して検証後に切り替える。",
-        "最終スナップショットを元のカスタマー管理キーでコピーし、スナップショットと鍵権限を共有する。移行先の鍵でコピーを開始した時点で本番を切り替え、復元できるかは後から確認する。"
+        "元の既定キーで最終スナップショットを用意する。最終スナップショットを先側に共有し、先側の鍵でコピーする。コピーを復元して確認し、本番を切り替える。",
+        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、元の鍵を維持して先側へコピーする。コピーを復元して確認し、本番を切り替える。",
+        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、先側の鍵でコピーする。コピーを復元して確認し、本番を切り替える。",
+        "元側のカスタマー管理キーで最終スナップショットをコピーする。スナップショットと鍵権限を共有し、先側の鍵でコピーする。コピーの開始後に本番を切り替え、復元は後から確認する。"
       ],
       "correct": [
         2
       ],
       "rationales": [
         "AWS管理キーで暗号化されたEBSスナップショットは共有できない。移行元でカスタマー管理キーによるコピーを用意する。",
-        "元の鍵で復号できるのは共有権限が残る間で、移行先の独立した復元にはならない。また、スナップショット共有と復号の許可は別である。",
+        "元の鍵で復号できるのは共有権限が残る間であり、共有解除後に先側だけで復元できない。スナップショットの所有権と鍵の管理主体は別である。",
         "共有可能なスナップショットとそのキーへの復号許可から移行先はコピーできる。移行先のキーに変更し、取得したコピーで復元・検証すれば、元の権限から独立する。",
         "コピーの開始は復元成功を意味しない。移行先の復元を確認する前に切り替えるため、移行失敗時に復旧要件を満たさない。"
       ],
       "en": {
         "stem": "A divestiture transfers the encrypted EBS data of an image-verification system to a different AWS account. The source volume is encrypted under the default AWS managed key. Cutover requires a final snapshot taken after source writes stop. The destination must own a restorable snapshot under its own managed key, even after access granted by the source account is removed. Temporary grants for a shared key are acceptable. Production may be redirected only after a restore is verified in the destination. Which procedure meets the requirements?",
         "options": [
-          "Share the final snapshot under the default key as is. Copy using the destination key, verify a restore, and revoke the original sharing.",
-          "Copy the final snapshot under a source customer managed key and share it. Keep the source key on the destination copy, verify recovery, and revoke sharing.",
-          "Copy the final snapshot under a source customer managed key and share the snapshot and required key access. Copy under the destination key, restore from the owned copy, and cut over after validation.",
-          "Copy the final snapshot under a source customer managed key and share the snapshot and key access. Cut over as soon as copying under the destination key begins, and validate recovery afterward."
+          "Take the final snapshot under the source default key. Share the snapshot and copy with the destination key. Verify a restore from the copy, then cut over.",
+          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and copy retaining that key. Verify a restore, then cut over.",
+          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and copy under the destination key. Verify a restore, then cut over.",
+          "Copy the final snapshot under a source customer managed key. Share the snapshot and key access, and initiate copying under the destination key. Cut over, then verify restoration."
         ],
         "rationales": [
           "EBS snapshots encrypted under an AWS managed key cannot be shared. First create a shareable copy under a customer managed key.",
-          "Continuing to depend on the source key prevents independent recovery after the grant is revoked. Snapshot sharing and authorization to use the key are separate.",
+          "Recovery depends on the shared source key. Owning the snapshot copy and controlling the key used to decrypt it are separate requirements.",
           "The destination can copy from a shareable snapshot with appropriate key access, re-encrypt under its own key, then restore and verify its own copy independently.",
           "A copy request does not establish restoration success. This shifts production before completing the required validation."
         ]
