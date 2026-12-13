@@ -102,7 +102,7 @@
       "stem": "自治体の公開用画像は、外部研究グループが一日に何度もS3から取得する。今後は認可したAWSアカウントのみを対象にし、大容量の取得要求とダウンロードの費用を研究側が負担する契約とした。自治体が引き続き画像を所有して保存料を払い、仲介の転送サーバーや利用額の独自計算は導入しない。研究グループのクライアントは署名付きリクエストを送り、課金の承諾もリクエスト上で示せる。既存のバケットには自治体負担の利用者もいるため、対象画像は専用の汎用バケットに分離できる。どの設定が適切か。",
       "options": [
         "元バケット全体でRequester Paysを有効にし、研究用の接頭辞だけに課金承諾ヘッダーを必須にする。",
-        "専用バケットでRequester Paysを有効にし、許可した研究アカウントが署名と課金承諾を含む要求を送る。",
+        "専用バケットをRequester Paysにし、許可したアカウントの署名付き要求に課金承諾を必須にする。",
         "専用バケットでRequester Paysを有効にし、匿名でも課金を承諾するHTTPヘッダーを送ればダウンロードできるようにする。",
         "元バケットを維持し、費用配賦タグで研究グループ宛てのダウンロード料金を直接そのAWSアカウントに振り替える。"
       ],
@@ -119,7 +119,7 @@
         "stem": "An authority stores large image files that external research groups download repeatedly from S3. Under a new agreement, only authorized AWS accounts may access these files, and researchers pay download and request charges. The authority retains object ownership and pays for storage; it will not operate a relay or calculate charges in custom code. Research clients can authenticate and explicitly accept charges in their requests. The existing bucket also serves other users whose downloads remain at the authority's expense, so the research files can move to a dedicated general purpose bucket. Which arrangement meets the requirements?",
         "options": [
           "Enable Requester Pays on the existing bucket and require the payer header only for the research prefix.",
-          "Enable Requester Pays on a dedicated bucket and have authorized research accounts send authenticated requests including payer acknowledgement.",
+          "Set Requester Pays on a dedicated bucket. Require signed requests with payer acknowledgement.",
           "Enable Requester Pays on a dedicated bucket and allow anonymous requests whenever they include the payer header.",
           "Keep one bucket and use allocation tags to move researchers' download charges directly to their AWS accounts."
         ],
@@ -201,7 +201,7 @@
       "stem": "経理は過去9か月の利用明細をプロジェクト別に調べたい。対象の利用は明細にあるが、承認したプロジェクトタグは3か月目からリソースに付与しており、そのタグを費用配賦用に有効化したのは今月である。一部のリソースは途中で別プロジェクトに付け替えられた。現在の所属を過去の利用へ当て直してはならず、当時タグが無かった部分も推定値で埋めない。請求の管理アカウントと検索用の明細出力を利用できる。何を実施し、どう扱うか。",
       "options": [
         "利用明細を過去9か月分再発行し、AWS Configで今見えるタグを明細のタグ列にそのまま補う。",
-        "管理アカウントから費用配賦タグのバックフィルを要求し、当時タグが付いていた明細を集計し、当初の無タグ期間を不明として扱う。",
+        "管理アカウントでタグをバックフィルし、当時のタグで集計する。無タグ分は不明とする。",
         "費用配賦タグを現在の月だけに有効にし、過去分はサービス名別の割合でプロジェクトへ自動配賦する。",
         "現在の費用配賦タグを全リソースに付け直し、その値を過去9か月の集計にも使う。"
       ],
@@ -218,7 +218,7 @@
         "stem": "Finance wants nine months of usage by project. The usage is in billing data, but the approved Project tag was not attached to resources until month three and was activated for billing only this month. Some resources changed project tags midway. Finance may not substitute today's tag assignment for historical ownership or invent tag values for untagged months. The billing management account and queryable billing export are available. Which approach yields the appropriate retrospective view?",
         "options": [
           "Regenerate nine months of billing exports and fill the tag column with the current tags shown in AWS Config.",
-          "Request billing tag backfill from the management account, group line items using the tags present at the time, and report the earlier untagged period as unknown.",
+          "Backfill from the management account. Use historic tag values and classify untagged usage as unknown.",
           "Activate the billing tag only for this month and assign historic costs to projects automatically based on service-name proportions.",
           "Reapply current billing tags everywhere and attribute all nine months to those current values."
         ],
@@ -2229,7 +2229,7 @@
       "stem": "複数事業部のAWS Organizationsでは、メンバーアカウントのルートユーザーに長期認証情報を持たせない。ある事業部のS3バケットでは、誤ったバケットポリシーでアカウント内の通常管理者がポリシーを修正できなくなることがある。今後は中央セキュリティチームの委任管理アカウントから、ルート認証情報を復活させず、必要なバケットポリシーの解除に限って復旧させたい。どう構成するか。",
       "options": [
         "メンバーアカウントの通常管理ロールにS3の全操作を追加し、各バケットの明示的な拒否を上書きさせる。",
-        "IAMのルートアクセス一元管理でメンバーの認証情報を管理し、中央の委任管理者にバケットポリシー解除だけの短期ルートセッションを許す。",
+        "IAMの一元ルートアクセスを使う。委任管理者にS3ポリシー解除用の短期ルートセッションだけを許す。",
         "中央管理者にルート認証情報の復旧を許す。対象アカウントのルート認証情報を毎回作り直し、作業後に削除する。",
         "各メンバーにルートパスワードとMFAを作り、中央の保管庫から障害ごとに貸し出す。"
       ],
@@ -2246,7 +2246,7 @@
         "stem": "An AWS Organizations deployment prohibits long-term root credentials in member accounts. A faulty S3 bucket policy can sometimes block regular administrators in a business unit from repairing the policy. The security team's delegated administration account must be able to recover access by only removing the problematic policy, without restoring member root credentials. Which setup meets the requirement?",
         "options": [
           "Add full S3 permissions to the ordinary member admin role so it can override explicit bucket policy denies.",
-          "Use IAM centralized root access to manage member credentials. Permit the central delegated administrator to start a short-lived root session scoped to unlocking the bucket policy.",
+          "Use centralized root access and let the delegated administrator start a short-lived S3 policy recovery session.",
           "Allow the central administrator to recover root credentials. Recreate the affected member's credentials per incident and delete them afterward.",
           "Create a root password and MFA for each member account, and check them out from a central vault during incidents."
         ],
@@ -3229,7 +3229,7 @@
       "stem": "観光予約サービスでは毎週末に予約件数が増える。CloudWatchで予約件数から異常を検出したいが、通常の週末増加を異常扱いせず、かつ計画済みの負荷試験を正常パターンとして学ばせない。負荷試験中も監視の判定は止めない。高い側の逸脱を通知するにはどうするか。",
       "options": [
         "週末の最大値を固定しきい値とし、負荷試験期間のCloudWatchアラームのアクションを無効にする。",
-        "予約件数のCloudWatch異常検出モデルを使い、負荷試験の期間を学習から外す。上側の予測帯を超えたら通知する。",
+        "CloudWatch異常検出で試験期間を学習から除外し、予測帯の上限で通知する。",
         "予約件数の異常検出で負荷試験も学習させ、試験期間だけ通知アクションを無効にする。",
         "欠測の扱いを `notBreaching` に設定し、負荷試験の計測値も欠測と同様に無視させる。"
       ],
@@ -3246,7 +3246,7 @@
         "stem": "A travel booking service has recurring weekend spikes. It wants to detect anomalies in CloudWatch without treating every typical weekend spike as abnormal or teaching the detector that scheduled load tests are normal. Keep evaluation running during the tests. What configuration should alert on unusually high values?",
         "options": [
           "Use a static threshold at the weekend maximum and disable CloudWatch alarm actions during load tests.",
-          "Use CloudWatch anomaly detection for booking counts and exclude the load-test windows from training. Notify above the upper expected band.",
+          "Alert above the anomaly band and exclude load-test periods from model training.",
           "Include load-test values when training the anomaly model and disable notification actions during tests.",
           "Set missing data to notBreaching so observations during load tests are ignored like missing data."
         ],
@@ -3424,9 +3424,9 @@
     {
       "id": "A3-55",
       "task": "4.2",
-      "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。過去の訓練では時間内に終えられた。今回は、15分以内に切替できることが確認できなければ旧側での運用を継続する。マウント先の変更手順、待機側への接続・権限は検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。",
+      "stem": "校正会社は主リージョンの EFS に原稿と索引を書き込み、別リージョンへEFSレプリケーションを設定済みである。アプリは一時停止でき、新規受付の再開まで15分以内を目標とする。今回は計画切替なので、停止前に確定した変更を失ってはならない。過去の訓練では時間内に終えられた。今回は、15分以内に切替できることが確認できなければ旧側での運用を継続する。マウント先の変更手順、待機側への接続・権限は検証済みである。待機側で書き込みを始めた後は旧側で書き込みを再開しない。停止後の完了確認と切替順を満たす最も適切な手順はどれか。 停止時間に収まらないと判断したら中止する。",
       "options": [
-        "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定を解除し、待機側の書き込みを検証してから再開する。 ただし許容停止時間内の完了を見込めなければ切り替えを中止する。",
+        "書き込みを止め、最終同期を確認する。複製を解除して待機側の書き込みを試し、再開する。",
         "送信元の書き込みを止め、複製設定を解除する。待機側の書き込みを検証して再開し、旧側の最終変更は後から比較する。",
         "送信元の書き込みを継続し、直近の同期時刻を確認する。複製設定を解除して待機側を検証し、二つのリージョンで受付を始める。",
         "送信元の書き込みを止め、最終変更が反映された時点を確認する。複製設定は維持してアプリを待機側に付け替え、そこで書き込みを再開する。"
@@ -3441,9 +3441,9 @@
         "複製関係が有効な間は待機側は読み取り専用なので、そのままでは書き込みを再開できない。"
       ],
       "en": {
-        "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A previous drill met the time target. In this release the team will keep using the source if it cannot verify that the switch can finish within 15 minutes. The remount procedure and destination connectivity and permissions have been tested. Once the destination starts handling writes, the old system must not resume writes. Which sequence verifies completion and moves traffic in the right order?",
+        "stem": "A proofreading company writes manuscripts and indexes to EFS in a primary Region. An EFS replica already exists in another Region. It can pause the application, with a target of reopening new intake within 15 minutes. This is a planned switch, so it cannot lose changes committed before the pause. A previous drill met the time target. In this release the team will keep using the source if it cannot verify that the switch can finish within 15 minutes. The remount procedure and destination connectivity and permissions have been tested. Once the destination starts handling writes, the old system must not resume writes. Abort if there is not enough time for cutover. Which procedure verifies completion and moves traffic in the right order?",
         "options": [
-          "Stop writes at the source and verify that replication has captured the final changes. Delete the replication configuration, test destination writes, and reopen intake. Abort the cutover if it cannot be completed within the downtime budget.",
+          "Freeze writes and verify final synchronization. Remove replication, test destination writes, and reopen.",
           "Stop writes at the source and delete the replication configuration. Test destination writes and reopen intake, then compare the source's last changes afterward.",
           "Keep source writes running and check the latest synchronization time. Delete the replication configuration, test the destination, and open intake in both Regions.",
           "Stop source writes and verify that the last changes have replicated. Keep replication attached, remount the application to the destination, and resume writes there."
