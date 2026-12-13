@@ -1,0 +1,358 @@
+{
+  "id": "04",
+  "status": "complete",
+  "questions": [
+    {
+      "id": "04-01",
+      "stem": "風力発電会社は交換部品の申請を受ける。申請ごとに一つの流れとして、外部の承認窓口から返事が来るまで最大48時間待つ。どの工程で止まったかを、処理中に AWS の画面で追跡できる必要がある。承認の結果を何度も問い合わせず、待機や復旧の仕組みを自前で運用しない構成はどれか。",
+      "options": [
+        "Step Functions Express ワークフローで、承認システムから処理再開の連絡を受けるまで待つ。実行ログを CloudWatch Logs に送る。",
+        "Step Functions Standard で待機の期限を設定する。社内の連携処理が申請 ID とタスクトークン（待機工程の識別子）を対応付け、承認窓口から申請結果が届いたときに、そのトークンで待機を解除する。",
+        "Step Functions Standard ワークフローに待機と確認のループを置き、承認状態を1分ごとに問い合わせる。",
+        "API Gateway の同期リクエストを開いたままにし、呼び出した通常の Lambda が承認を待ってから応答する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "Express は最大5分で、外部から処理を再開させる待機形式にも未対応。ログの保存ではこの制約を変えられない。",
+        "Standard は48時間の待機に対応し、実行履歴で停止している工程を確認できる。連携処理は同じ AWS アカウントからタスクトークンを使って結果を返す。期限切れは失敗として扱える。",
+        "長時間の処理を管理できるが、結果を何度も問い合わせない条件に反する。確認のたびに状態遷移も発生する。",
+        "通常の Lambda の1回の実行は48時間も続かない。HTTP 接続を待機状態の保存場所にする構成でも、障害後の再開を管理できない。"
+      ],
+      "en": {
+        "stem": "A wind power company processes replacement-part requests. Each request must remain a single workflow that waits up to 48 hours for its external approval desk. Staff must be able to inspect the current step in the AWS console while it waits. Which design avoids polling for approval and avoids operating custom waiting and recovery infrastructure?",
+        "options": [
+          "Use a Step Functions Express workflow that waits for an approval callback. Send execution logs to CloudWatch Logs.",
+          "Set a timeout in Step Functions Standard. Have an internal integration associate each request ID with a task token identifying the waiting step and use the token to resume when the approval result arrives.",
+          "Use a wait-and-check loop in Step Functions Standard to query the approval status every minute.",
+          "Keep a synchronous API Gateway request open while a regular Lambda invocation waits and then returns the approval result."
+        ],
+        "rationales": [
+          "Express has a five-minute maximum and does not support the task-token callback pattern. Logging does not change either limit.",
+          "Standard supports a 48-hour wait and shows the current step in execution history. The integration returns the result with the task token from the same AWS account. A timeout handles an unanswered request.",
+          "It can manage a long workflow but violates the no-polling requirement. Each check also adds state transitions.",
+          "A single regular Lambda invocation cannot run for 48 hours. Holding the HTTP connection open does not persist waiting state for recovery."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Step Functions workflow types",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Callback integration pattern",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda function timeout",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-02",
+      "stem": "旅行予約会社は、利用者を待たせない同期の空席検索と、数分遅れてもよい非同期の集計を別々の Lambda 関数で処理する。平日9時の検索では実行環境を初めて用意する遅延（コールドスタート）を抑えたい。集計が急増しても検索枠を奪わず、集計が同時に接続できる数を分析DBの上限以下に抑える。集計の各実行は DB 接続を最大1本使用し、両関数の設定に足りるリージョンの同時実行枠がある。集計イベントは関数へ非同期で直接送っている。再試行を使い切ったイベントは調査・再処理用に保管する。どの構成が最適か。",
+      "options": [
+        "検索と集計で予約済み同時実行数だけを設定する。集計の失敗はログで調べる。",
+        "検索にプロビジョンド同時実行数を設定する。集計はアカウントの未予約枠に任せ、失敗の通知先を設定する。",
+        "検索関数の本番用エイリアス（バージョンを指す名前）に、ピーク前からプロビジョンド同時実行数を確保する。集計には DB に合わせた予約済み同時実行数の上限を設ける。集計の非同期呼び出しの失敗先を SQS 標準キューにし、再処理で集計結果が二重にならないようにする。",
+        "検索と集計のメモリを増やし、集計の再試行を増やす。二つの関数は常に同じ未予約枠を共有する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "同時実行枠は分けられるが、予約済み同時実行数は環境を事前に起動しない。ログだけでは失敗したイベントの再処理用の保管にならない。",
+        "検索の初回遅延は抑えられるが、集計の実行数を DB の安全な接続上限以下に固定できない。",
+        "プロビジョンド同時実行数は事前に初期化した環境を検索に確保する。予約済み同時実行数はここでは集計の上限として働く。失敗先は元の入力を含む呼出記録を受ける。非同期では同じイベントが再度届く場合がある。 実行ロールにそのキューへの送信権限を与え、失敗記録から元の入力を取り出して再処理する。",
+        "メモリ調整は処理時間を改善し得るが、検索用の事前起動枠も集計の上限も作らない。再試行を増やすだけでは使い切ったイベントを保管しない。"
+      ],
+      "en": {
+        "stem": "A travel company uses separate Lambda functions for synchronous availability searches and asynchronous analytics that can lag several minutes. At 9 a.m. on weekdays, reduce cold-start latency from initializing new search runtimes. Analytics spikes must not consume the search capacity, and analytics concurrency must not exceed the database's connection allowance. Each analytics invocation uses at most one database connection, and the Regional quota can accommodate both functions' settings. Events invoke the analytics function asynchronously. Retain events that exhaust processing attempts for investigation and replay. Which configuration is BEST?",
+        "options": [
+          "Set only reserved concurrency on search and analytics. Investigate analytics failures using logs.",
+          "Configure provisioned concurrency on search, let analytics use the unreserved account pool, and configure an on-failure destination.",
+          "Allocate provisioned concurrency on the search function's production alias ahead of the peak. Cap analytics with reserved concurrency sized for the database. Set a standard SQS queue as the on-failure destination for asynchronous analytics invocations and make replay safe against double-counting.",
+          "Increase memory for both functions and increase analytics retries. Keep both functions on the same unreserved pool."
+        ],
+        "rationales": [
+          "Reserved concurrency partitions capacity but does not preinitialize runtimes. Logs alone are not a destination for replayable failed events.",
+          "It addresses search initialization, but does not cap analytics concurrency at the database's safe connection allowance.",
+          "Provisioned concurrency preinitializes environments for search. Reserved concurrency caps analytics here. The on-failure destination receives an invocation record containing the original input. Asynchronous events can be delivered more than once. Authorize the execution role to send to that queue and extract the original input from the failed invocation record before replaying it.",
+          "More memory may reduce execution time, but it neither preinitializes search capacity nor caps analytics. More retries alone do not retain exhausted events."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda concurrency",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Provisioned concurrency",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Asynchronous error handling",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Async invocation records",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-03",
+      "stem": "電力会社は API Gateway の WebSocket API（接続を保ってメッセージを双方向に送る窓口）で、現場端末に停電情報を届ける。端末には既存の認証基盤が発行する署名済みトークンがあり、AWS の認証情報は持たせない。接続を張る時点で本人を確認し、接続後に地区の購読を追加する時点では、その利用者の最新の担当地区を確認する。端末の送った利用者 ID は信頼できない。要件を満たす二つの対応はどれか。",
+      "options": [
+        "接続開始の $connect で Lambda REQUEST オーソライザー（接続を許可するか判定する関数）に署名済みトークンを検証させる。接続処理では、検証で得た利用者 ID を API Gateway の接続 ID にひも付けて保存する。",
+        "地区の購読を追加するルートに Lambda REQUEST オーソライザーを設定する。$connect は全端末に許可する。",
+        "$connect で本人を確認したら、購読追加では本文の利用者 ID と地区をそのまま登録する。",
+        "購読追加の処理で、API Gateway のリクエスト情報にある接続 ID から保存済みの利用者 ID を取得する。担当地区を管理するデータを確認し、許可されている地区だけを登録する。",
+        "端末に AWS アクセスキーを配り、IAM 認証に全面移行する。地区の制御は接続時の IAM 許可だけに任せる。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "WebSocket API の Lambda オーソライザーは $connect に設定する。検証済みの身元を接続 ID に結びつければ、後から端末の自己申告に頼らず利用者を特定できる。",
+        "このオーソライザーは接続後の個別ルートに設定できず、接続時点での本人確認も満たさない。",
+        "接続時の本人確認だけでは、本文の利用者 ID がその本人だとは証明できず、最新の担当地区も確認できない。",
+        "接続時に確認した身元と購読時点の許可を別々に確かめられる。本文にある利用者 ID を識別の根拠にしない。",
+        "端末に AWS 認証情報を持たせない条件に反する。接続時の許可だけでは、後から変更された担当地区を購読時に確認できない。"
+      ],
+      "en": {
+        "stem": "A utility uses an API Gateway WebSocket API (a persistent, two-way connection) to deliver outage updates to field terminals. Terminals have signed tokens from the current identity provider but no AWS credentials. Verify identity when the connection opens and check the user's current assigned districts whenever a district subscription is added. Do not trust user IDs sent by clients. Which TWO actions meet the requirements?",
+        "options": [
+          "Use a Lambda REQUEST authorizer on $connect to validate the signed token. In the connection integration, store the verified user ID with the API Gateway connection ID.",
+          "Attach a Lambda REQUEST authorizer to the route that adds a district subscription and allow all clients on $connect.",
+          "Verify identity on $connect, then register the user ID and district supplied in the subscription message without comparing them to the connection.",
+          "In the subscription integration, use the connection ID from the API Gateway request context to find the stored identity. Consult the authoritative district assignment data and register only authorized districts.",
+          "Issue AWS access keys to terminals and replace existing authentication with IAM. Rely only on IAM permissions at connection time for district authorization."
+        ],
+        "rationales": [
+          "A WebSocket API Lambda authorizer is configured on $connect. Associating the verified identity with the connection ID enables later identification without trusting a client assertion.",
+          "This authorizer cannot be configured on a post-connect route, and opening all connections fails the identity requirement.",
+          "Connection authentication alone cannot establish that a message's claimed user ID is the authenticated user or validate current district assignments.",
+          "This separates the verified connection identity from authorization at subscription time and does not use a message-body user ID as proof of identity.",
+          "This violates the no-AWS-credentials requirement. Connection-time permission does not check assignments that may change before a later subscription."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "WebSocket Lambda REQUEST authorizer",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-lambda-auth.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "WebSocket connect and disconnect",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "WebSocket mapping reference",
+          "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-mapping-template-reference.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-04",
+      "stem": "地図会社は、一般公開の地図タイルを CloudFront で配信している。画像の中身は、パスに含まれる地図の版と座標だけで決まる。URL に付くキャンペーン識別子と Cookie は画像に影響しない。画像を置く S3 は通常のバケットで、S3 のウェブサイト公開機能は使わない。バケットをインターネットに直接公開せず、指定の CloudFront 配信だけに読み取りを許可する。キャッシュ（配信拠点で保存したコピー）の再利用を増やす構成はどれか。",
+      "options": [
+        "S3 のウェブサイトエンドポイントへ切り替え、OAC で CloudFront からの読み取りだけを許可する。キャンペーン識別子をキャッシュキーから外す。",
+        "通常の S3 バケットに OAC を設定する。すべてのクエリパラメータと Cookie をキャッシュキーに含める。",
+        "S3 の公開を遮断したまま、OAC（CloudFront が取得要求に署名する仕組み）で常に署名する。バケットポリシーではその CloudFront 配信だけに読み取りを許可する。キャッシュキー（コピーを区別する条件）には既定のパスを残し、画像に影響しないクエリパラメータや Cookie は入れない。",
+        "キャッシュキーからクエリパラメータと Cookie を外す。バケットを公開し、CloudFront の URL だけを利用者に案内する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "ウェブサイトエンドポイントには OAC を使用できない。パラメータを外しても、バケットを直接公開しない条件は満たさない。",
+        "バケットへの読み取りを制限できるが、同じ画像がキャンペーンや Cookie ごとに別のコピーとなり、キャッシュを再利用しにくい。",
+        "S3 は CloudFront のサービス主体と対象配信の ARN（AWS リソース識別子）を条件に取得を許可できる。パスには版と座標があるので画像の区別を保ち、不要な値を分けずにキャッシュを共有できる。",
+        "キャッシュの再利用は増えるが、URL を案内しないだけでは、S3 を直接読めないようにできない。"
+      ],
+      "en": {
+        "stem": "A mapping company serves public map tiles through CloudFront. Tile content depends only on the map version and coordinates in the path. Campaign query parameters and cookies do not affect the image. The S3 origin is a regular bucket, not a website endpoint. Keep the bucket private, allow reads only from the specified distribution, and increase reuse of cached copies at edge locations. Which design meets these requirements?",
+        "options": [
+          "Switch to the S3 website endpoint, use OAC to allow reads only from CloudFront, and exclude the campaign parameter from the cache key.",
+          "Configure OAC on the regular S3 bucket origin. Include all query parameters and cookies in the cache key.",
+          "Keep S3 public access blocked and configure OAC (Origin Access Control) to always sign origin requests. Allow reads in the bucket policy only for that CloudFront distribution. Keep the default path component of the cache key and omit query parameters and cookies that do not affect the image.",
+          "Exclude query parameters and cookies from the cache key, make the bucket public, and only advertise the CloudFront URL."
+        ],
+        "rationales": [
+          "OAC cannot be used with an S3 website endpoint. Excluding the parameter does not meet the private-origin requirement.",
+          "It can restrict origin reads, but caching identical tiles separately for different campaign values and cookies reduces cache reuse.",
+          "The S3 policy can allow the CloudFront service principal conditioned on the specific distribution ARN. The path preserves version and coordinate distinctions without splitting cached copies on irrelevant values.",
+          "This improves reuse but keeping the S3 URL unadvertised does not prevent direct reads."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Restrict access to an S3 origin",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "CloudFront cache policies",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-05",
+      "stem": "請求サービスを複数の契約企業（テナント）が使う。DynamoDB の共有テーブルでは、全請求書のパーティションキー（データの区分を示す主キーの一部）がテナント ID で、個々の請求書を別のキーで区別する。通常の API はこのテーブルのキー指定による読み書きだけを行い、全件走査は不要。顧客別のテーブルやロールを作らず、API 実装が誤ったキーを指定しても DynamoDB 側の権限で別顧客のデータを拒否したい。どの改修が最適か。",
+      "options": [
+        "検証済みの利用者情報から所属テナントを確定する。信頼されたサーバー処理だけが、共有ロールを引き受けるときにテナント ID を一時的な識別情報（セッションタグ）として付ける。その認証情報では対象のキー指定操作だけを許可し、すべての対象キーがタグの値に一致するよう dynamodb:LeadingKeys で制限する。",
+        "テナント ID の列はそのまま使い、すべてのテナントを読める共通ロールでアクセスする。API の応答を組み立てるときにテナント ID で絞り込む。",
+        "テナントごとに DynamoDB テーブルとアクセス用の IAM ロールを作って切り替える。",
+        "テーブルを KMS キーで暗号化する。すべてのテナントが同じ権限でテーブルを読み書きする。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "セッションタグは一時的な権限にテナント ID を渡す。対象操作のパーティションキーが一致する場合だけ IAM で許可するため、間違ったキーを指定しても読み書きできない。タグを利用者に選ばせず、通常の処理にはテーブル全体を読める別権限を与えない。 たとえば ForAllValues:StringEquals で、要求に含まれるすべてのパーティションキーをそのタグの値に照合する。",
+        "API の絞り込みに誤りがあれば、データ層で越境を止められない。キーでデータを分けることと、権限で越境を止めることは別である。",
+        "顧客別にリソースを分ける設計は可能だが、共有テーブルと共通ロールを維持する条件に反する。",
+        "保存データを暗号化しても、同じテーブルの別テナントを読める IAM 権限は変わらない。"
+      ],
+      "en": {
+        "stem": "A billing SaaS application has multiple customer organizations (tenants). In its shared DynamoDB table, every invoice uses the tenant ID as its partition key and a separate key distinguishes invoices. Normal API requests only read or write by key; they do not need scans. Keep the shared table and avoid a separate role for every customer. If an API implementation supplies the wrong key, DynamoDB authorization must still prevent cross-tenant access. Which change is BEST?",
+        "options": [
+          "Determine the tenant from verified identity data. Only trusted server-side code assumes the shared role and sets a tenant-ID session tag. Use those credentials for only the required key-based actions and constrain all requested keys to the tag with dynamodb:LeadingKeys.",
+          "Keep the tenant column and use one role with access to all tenants. Filter by tenant ID when constructing the API response.",
+          "Create a separate DynamoDB table and IAM role for each tenant and select between them.",
+          "Encrypt the table with a KMS key. Keep the same table access permissions for all tenants."
+        ],
+        "rationales": [
+          "The session tag carries the tenant ID into temporary credentials. IAM allows the permitted actions only for matching partition keys. Do not let users choose the tag or give the normal data path broader table permissions. For example, use ForAllValues:StringEquals to compare every requested partition key to the tag.",
+          "An API filter bug could leak data because the role is unrestricted at the data layer. Partitioning data is not the same as enforcing access isolation.",
+          "Dedicated resources can isolate tenants, but do not meet the constraints on shared storage and roles.",
+          "Encryption at rest does not change IAM permissions to read other tenants' records in the same table."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "SaaS tenant isolation",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "DynamoDB fine-grained policy conditions",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS STS session tags",
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "04-06",
+      "stem": "図書館の取り寄せサービスは Lambda の耐久実行（保存した進み具合を使って中断後に再開する実行方式）へ移行する。外部の配送業者に一度だけ引き取りを申し込み、その後数時間待って結果を照会する。配送業者は同じ受付キーで申し込まれた場合に重複登録を防げる。外部処理が成功した直後、AWS 側に工程の完了が記録される前に停止しても、引き取りを二重登録してはならない。AWS 側の進行記録を読み書きできる権限は実行する関数に絞る。要件を満たす二つの対応はどれか。",
+      "options": [
+        "配送業者の API を耐久実行 SDK の工程管理の外側で呼び、呼び出すたびに新しい受付キーを生成する。",
+        "配送業者の呼び出しを SDK が完了を記録する工程に入れる。同じ取り寄せの再試行では変わらない受付キーを渡し、待ち時間は SDK の待機機能に任せる。",
+        "配送業者の呼び出しを SDK の工程に入れさえすれば一回しか実行されないため、固定の受付キーは渡さない。",
+        "数時間の待ち時間を通常の Lambda の sleep で実装し、再開の権限は呼び出し元だけに追加する。",
+        "関数の実行ロールに、対象の耐久実行の進行状況を保存・取得する操作（lambda:CheckpointDurableExecution と lambda:GetDurableExecutionState）を許可する。対象はその関数の耐久実行の識別子に絞る。"
+      ],
+      "correct": [
+        1,
+        4
+      ],
+      "rationales": [
+        "再開時には関数の先頭から処理をたどるので、工程管理外の呼び出しが再実行され得る。新しいキーでは配送業者も同じ申込みと判断できない。",
+        "完了記録があれば再開時に工程の結果を再利用する。未記録なら呼び出しが再実行され得るが、同じ受付キーで配送業者側が重複を防ぐ。SDK の待機は実行環境を数時間占有しない。",
+        "外部では成功したが完了記録がない場合、再開時に工程がやり直され得る。工程管理だけでは外部への申込みを一回に限定しない。",
+        "通常の Lambda 呼び出しはその時間まで動作できない。呼び出し元への権限追加では、関数の実行ロールに必要な進行記録へのアクセスを与えられない。",
+        "SDK が工程の進行状況を記録し、再開時に読み取るために使う権限。通常の呼び出しを許可する権限とは違い、関係のない関数へ広げる必要はない。 バージョン番号などの修飾子がない通常の関数 ARN だけでは、耐久実行の識別子に一致しない。"
+      ],
+      "en": {
+        "stem": "A library is moving an interlibrary loan process to Lambda durable execution, which resumes using saved workflow progress. It books a pickup with an external carrier once, waits several hours, then checks status. The carrier deduplicates requests that reuse the same booking key. A failure after carrier acceptance but before AWS records completion must not create two pickups. Restrict permissions to read and write AWS progress records to the executing function. Which TWO actions meet the requirements?",
+        "options": [
+          "Call the carrier outside any SDK-managed step and generate a new booking key for every invocation.",
+          "Put the carrier call in an SDK-checkpointed step. Pass a stable booking key for retries of the same loan and use the SDK wait operation for the delay.",
+          "Put the carrier call in an SDK-managed step and omit the stable booking key because the step can only run once.",
+          "Use a normal Lambda sleep for several hours and grant resume permissions only to the caller.",
+          "Grant the function's execution role lambda:CheckpointDurableExecution and lambda:GetDurableExecutionState, scoped to durable execution identifiers for that function."
+        ],
+        "rationales": [
+          "Replay runs from the beginning, so an unmanaged call can execute again. A new key prevents the carrier from recognizing a duplicate booking.",
+          "On replay a recorded completion lets the SDK reuse the result. Before completion is recorded the call can run again; the carrier suppresses duplicates using the same key. SDK wait does not occupy an execution environment for hours.",
+          "If the external call succeeds before completion is recorded, the step can run again. Step management does not by itself guarantee a single external booking.",
+          "A normal Lambda invocation cannot run that long. Granting permissions to the caller does not authorize the function's execution role to access progress records.",
+          "These permissions let the SDK record step progress and read it on resume. They are distinct from ordinary invoke permission and need not cover unrelated functions. An unqualified function ARN alone does not match a durable execution identifier."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 exam guide: Task 1.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda durable functions: Idempotency",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-execution-idempotency.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Durable execution concepts",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html",
+          "checked": "2026-12-13"
+        },
+        {
+          "title": "Lambda durable permissions",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-security.html",
+          "checked": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}
