@@ -274,7 +274,7 @@
             ],
             [
               "停止・戻しと長い処理の境界",
-              "新しい生成だけを停止できるよう、注文受付を残し、未処理の依頼と配信記録を保持します。長い処理やOS機能・常時待受に依存するなら、Lambdaの種類と制限を確かめ、必要に応じてECSの長時間実行側を比較します。入口だけを戻す操作で確定済みデータは元に戻りません。"
+              "新しい生成だけを停止できるよう、注文受付を残し、書類の確定を照合するまで元の生成依頼の記録を保持します。停止が長引き、キューの保持期限を過ぎた未確定分は、元の記録からキューへ入れ直します。長い処理やOS機能・常時待受に依存するなら、Lambdaの種類と制限を確かめ、必要に応じてECSの長時間実行側を比較します。入口だけを戻す操作で確定済みデータは元に戻りません。"
             ]
           ]
         }
@@ -336,7 +336,7 @@
       "src": "diagrams/20/replatform-and-extract-outbox.svg",
       "section": 5,
       "alt": "旧アプリが唯一の注文書込み元。注文と配信待ち記録を同じDB取引で保存し、配信処理がSQSへ送る。Lambdaは注文IDで書類の確定記録を一つにする。",
-      "caption": "段階置換では新しい書類生成だけを止められます。注文の正本と保留中の依頼は残します。"
+      "caption": "段階置換では新しい書類生成だけを止められます。注文の正本と未確定の依頼記録は照合まで残します。"
     }
   ],
   "sources": [
@@ -478,6 +478,11 @@
     {
       "title": "DynamoDBの条件付き書込み",
       "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon SQSのメッセージ保持上限",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
       "checked": "2026-12-14"
     }
   ]
