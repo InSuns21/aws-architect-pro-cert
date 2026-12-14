@@ -4,7 +4,7 @@
     "1.1.1": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "505fb829a7312b4f1e0056f841f566ee01bf6c76",
+      "commit": "d2dd92edd589e0dff9b9a8b0e1bcb6ba6130730f",
       "summary": "Day02改訂で変化した3節と関連図を再読し、別購読キュー、Standardの順序非保証、業務確定後の停止・可視性切れによる再処理、FIFOの失敗隔離を公式と照合。設問・カードの根拠は同一。",
       "references": [
         {
@@ -12,14 +12,14 @@
           "path": "docs/content/02.json",
           "anchor": "1. 注文ファンアウト：請求と在庫に別々に届ける",
           "explains": "停止中の請求と稼働中の在庫に独立して同じ注文を渡す。単一SQSをワーカーで取り合う場合には二部門にそれぞれ届かない。",
-          "sha256": "4faee7af639338d04f7409125f8ea96cd2b2b8a37c30caad738a56915ba0c8d9"
+          "sha256": "fa5f1ba5745166def755d037f7c024a5f501e610a0956d49be049a6498ecba84"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "2. SQS FIFO：順序を守る範囲と二重登録を分ける",
           "explains": "注文番号ごとに受付順を守り、送信の5分間の重複排除、業務処理の再実行を別に考える。",
-          "sha256": "6401a42ab9e067585d5c343114fae336435627459f69618f22b952d126bc2922"
+          "sha256": "2d17e0dc2e9c6a4c3f173a23037818086b89550e172a403bda19b6e273c4f3bc"
         },
         {
           "role": "lesson",
@@ -916,15 +916,15 @@
     "1.3.3": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "2a8b8ecd97255ae06ef6a52cb965c30fcb647d5c",
-      "summary": "SAP-C03 1.3.3。Day37のハイブリッド変換の比較表・図、Day06の既存プロトコルの境界、RabbitMQ AMQP→MQ→Lambda変換の日本語・英語全肢、および公開技術カードでAWS一次資料と照合。REST非プロキシでの定形変換と、Lambdaの業務条件、AMQP入力とHTTP、再試行と登録を分離する。実AWSなし。 Day37単独改訂の新規事例・既存仕様を独立試読で再確認。 Day37日本語改訂を独立試読し、通常Pagesと一致。SFTPの接続・権限、HTTP／MQで変換する処理の責任、現地クラスタ制御と移行の層を見直した。 2026-12-14の案件・文体改訂後に実教材を再読し、設計判断と設問・カードの証拠が維持されていることを確認。",
+      "commit": "7a826b21de1971a7fad414dc5787831e70e19527",
+      "summary": "SAP-C03 1.3.3。Day37のハイブリッド変換の比較表・図、Day06の既存プロトコルの境界、RabbitMQ AMQP→MQ→Lambda変換の日本語・英語全肢、および公開技術カードでAWS一次資料と照合。REST非プロキシでの定形変換と、Lambdaの業務条件、AMQP入力とHTTP、再試行と登録を分離する。実AWSなし。 Day37単独改訂の新規事例・既存仕様を独立試読で再確認。 Day37日本語改訂を独立試読し、通常Pagesと一致。SFTPの接続・権限、HTTP／MQで変換する処理の責任、現地クラスタ制御と移行の層を見直した。 2026-12-14の案件・文体改訂後に実教材を再読し、設計判断と設問・カードの証拠が維持されていることを確認。 Day37の配送IDと再送で保持する発行元イベントIDを独立試読し、書込み・処理済み記録・成功応答の順序、MQのバッチ全体の再試行、日英演習とカードが同じ判断を説明することを確認。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/37.json",
           "anchor": "1. Amazon MQ：利用者を書き換えずブローカーを移す（1.3.3・4.1）",
-          "explains": "端末のActiveMQと取引先のHTTPを維持し、配送ID・時刻の形式を揃える。REST非プロキシVTLとLambda業務検証、MQ接続・再試行・二重登録防止の既刊表・図を確認。",
-          "sha256": "a00e7dde281700e7f0516bd2b2026b12cda857f90e15298e1b15fba66cf1be83"
+          "explains": "ActiveMQとHTTPの入口を維持し、配送ID・イベントID・状態・時刻を共通化。発行元のイベントIDで別状態更新と同じ通知の再送を区別し、MQの全バッチ再試行でも二重登録しない。",
+          "sha256": "97d97d718e6a888d6fb8fdc432901930bc78cd6afe4bf03e281eb9a0e640ac51"
         },
         {
           "role": "lesson",
@@ -951,15 +951,15 @@
           "role": "quiz",
           "path": "docs/questions/37.json",
           "anchor": "37-01",
-          "explains": "既存のAMQPクライアントを変えず、LambdaのJSON変換・必須項目の検査・業務IDによる重複防止を選ぶ。HTTPのRESTテンプレートだけではAMQPを受け付けない。",
-          "sha256": "fa03d1c5b7b20e577d2610adfc0f8e4729bc70a2a0870b55022c16751912db79"
+          "explains": "既存のAMQPを維持し、LambdaでJSON変換・必須項目を検証。同じ配送の別状態更新は登録し、同じイベントIDの再送だけを重複として扱う。",
+          "sha256": "9f099360805d3c4016876ce6a8d0e9e160dc8925d127285fd190eb4acb600ee0"
         },
         {
           "role": "flash",
           "path": "docs/flashcards/37.json",
           "anchor": "37-F01",
-          "explains": "MQからJSONを変換するとき、一部失敗でバッチ全体が再試行される。先に登録した項目を業務IDで重ねない。",
-          "sha256": "85a77fc4abd791cf7df5eaf440199b9359bb917dae166a2fe8354743e5bd0e63"
+          "explains": "MQからLambdaでは一部の失敗でバッチ全体を再試行。先に登録した分の再処理でも、配送IDではなく通知のイベントIDで二重登録を防ぐ。",
+          "sha256": "a9c4de348973dfda771057e560ea62ad3414b49c8a95c16e434f77b7ef102c91"
         },
         {
           "role": "flash",
@@ -1606,15 +1606,15 @@
     "1.5.6": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "7a9aec58e5aa3ec432f1753ff362626f415a1154",
+      "commit": "f263c7e31f005d329fccf7f6a1990ffa6f31d9a6",
       "summary": "公式技能の代表的な設計判断について、公開された講義・日英問題・カード実本文を独立試読しAWS公式仕様と照合。 Day30〜36の対象節と対応図について、案件の前提と文体の改訂後も技術条件が保たれていることを通読・表示で再確認しました。既存設問とカードを同一コミットで照合しています。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/34.json",
           "anchor": "5. ElastiCache・DAX・MemoryDB：速いことと失わないことを分ける",
-          "explains": "商品一覧のキャッシュと、成功済みカート更新の耐久性・整合性を分ける。",
-          "sha256": "ca012a1f0591ce0bc3cc7431c03096b840cfe482f6b68cf25184a846ee6c0828"
+          "explains": "商品一覧のキャッシュとカートの正本を区別し、成功済み更新の保護を同一リージョンの単一ノード・AZ障害に限定。リージョン間非同期と誤削除の復元を別に確認。",
+          "sha256": "3f9da2eaa4fc75c6fb871e4e62fb201b53141619c4957f4061ccb5ffe0b23d5c"
         },
         {
           "role": "lesson",
@@ -6403,8 +6403,8 @@
     },
     "Amazon VPC Lattice": {
       "status": "verified",
-      "checked": "2026-12-13",
-      "commit": "462259a8016fb42845b82c678e3ea4b8d0907bdd",
+      "checked": "2026-12-14",
+      "commit": "87442dc51c352a912a6b772d8d371a05f11d0547",
       "summary": "公式のVPC Lattice、リソースゲートウェイ、ECS、CloudWatch発表と8節・2図を照合。サービス型とTCP共有、提供側/利用側の配置、2段階DNS、権限の境界を確認。実AWSは未検証。",
       "references": [
         {
@@ -6419,14 +6419,14 @@
           "path": "docs/service-details/S05.json",
           "anchor": "comparisons",
           "explains": "同一VPCの直接関連付け、他ネットワーク経由や複数接続のエンドポイント、PrivateLink/peering/TGW等の代替と費用。",
-          "sha256": "d8f43f116d6b2691759e12fb32d0acf85093c99b48c1e5d108c3905382e0b672"
+          "sha256": "ef6e38350a6de17bf14caa48ca4bcb9c7da2774ac9137acbfb6b1b9648c3cda7"
         },
         {
           "role": "service",
           "path": "docs/service-details/S05.json",
           "anchor": "memorization",
           "explains": "HTTP/HTTPS・TLS透過、ターゲットとAZ、1 VPCの直接関連付け、TCPリソースとプライベートDNSの条件。",
-          "sha256": "70c97963437bd5b8892295e4e73b811b31114a44f52291fd48f56cd6f0043fdd"
+          "sha256": "281164b6f540099ac8991fd7c5b6ed4323b0d4cf4113169aab23669ee82000a8"
         },
         {
           "role": "service",
@@ -9299,7 +9299,7 @@
     "AWS PrivateLink": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "508fbaa2d1d947aff1a5d63c05cc6e6737e72e66",
+      "commit": "e8d7f301049c49a06d17baae4279912169286cc9",
       "summary": "提供側が承認・公開するサービスと利用側の接続口を区別する。ネットワーク到達・名前解決・提供側許可と利用者の権限を分ける。",
       "references": [
         {
@@ -9320,8 +9320,8 @@
           "role": "service",
           "path": "docs/service-details/S03.json",
           "anchor": "cases",
-          "explains": "一つのSaaS接続とS3の私設接続で使う方式が異なる条件を説明する。",
-          "sha256": "7a3ba0a808c16a84db528e8bebfaed530ef78482ef145a1314c3ff7049321154"
+          "explains": "SaaSの接続制限と、同じS3名で社内とVPC内のDNS応答・経路・費用が異なる条件を説明する。",
+          "sha256": "eaa0b889887d24daacd6c46a8f420db04aa41e4ddd9d8a538108a0a417489164"
         }
       ]
     },
