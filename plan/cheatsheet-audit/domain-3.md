@@ -29,3 +29,24 @@
 ## 引継ぎ
 
 `REV-CHEAT-04-SCOPE`、`REV-CHEAT-05-SCOPE`、`REV-CHEAT-13-SCOPE`、`REV-CHEAT-16-SCOPE`で6件を補修。3.1.4のティア選択は追加候補として担当へ連絡済み。穴IDや既存の正答は維持し、新しい穴は新IDにする。計画の移動後は台帳の計画IDを参照する。各修正後の本文と公式一次資料、実ブラウザ両幅・印刷、CIと実公開版の照合をAUDIT-CHEATSHEETSに戻す。
+
+## 補強後の再照合（2026-12-14 JST）
+
+対象: `069577961484e0686f2301c9710aee7e157a3a5e` の実JSON。以前の19行は初回監査の履歴として保持。日英の固定条件、穴、選択理由と一次資料をもう一度照合した。公開GitHub PagesのT04・T05・T13・T16はGitHubとバイト一致。T05とT16の図も一致した。担当外試読、実Chromiumの360/1280px、穴埋め版と解答版の印刷、各最終headの両CIは対応の完了計画に記録。
+
+- 変更後: **確認済19・部分0・欠落0・暗記対象外0**。対象は公式分野3の代表的な設計判断。全例示サービスや他分野の網羅を主張しない。
+- 既存の確認済12に、新たな確認済7（3.1.4／3.2.1／3.2.4／3.2.5／3.3.4／3.4.3／3.4.5）が加わった。3.1.1と3.3.2は既に確認済で、根拠を強化しただけなので二重計上しない。
+- 公開照合: [T04](https://insuns21.github.io/aws-architect-pro-cert/cheatsheets/T04.json) `329389ab`、[T05](https://insuns21.github.io/aws-architect-pro-cert/cheatsheets/T05.json) `0166e1d6`、[T13](https://insuns21.github.io/aws-architect-pro-cert/cheatsheets/T13.json) `31a7ccdc`、[T16](https://insuns21.github.io/aws-architect-pro-cert/cheatsheets/T16.json) `afb16ed6`（SHA-256先頭8桁）。
+
+| 公式Skill | 再判定 | 節・穴・固定ブロック | 追加の判断 | 公式根拠 | PR |
+|---|---|---|---|---|---|
+| 3.1.4 | 確認済 | `T04/inference-tiers/tier-baseline, tier-delayed, tier-critical, tier-job-form` と `T13/ai/batch, prompt-cache` | 対応モデルと期限に合わせたStandard／Flex／PriorityとS3ファイルを使う非同期ジョブ、共通入力キャッシュの別軸。 | [推論ティア](https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html)・[キャッシュ](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html) | #767・#686 |
+| 3.2.1 | 確認済 | `T05/dns-and-edge/cache-key-fragmentation, cloudfront-origin-shield, cloudfront-origin-group` | 応答を変えない追跡IDのキー整理、対象要求への追加費と配信元負荷、別の配信元への失敗時の切替。キャッシュミスごとに主から試す通常条件、OPTIONSの条件も固定文。 | [Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html)・[オリジンフェイルオーバー](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html) | #775 |
+| 3.2.4 | 確認済 | `T05/connected-networks/privatelink-endpoint-units, transit-gateway-units` | 単一APIに限定するPrivateLinkの4 VPC×2 AZ時間・処理GBと、複数IP経路が必要な通常TGW VPC接続の5アタッチメント時間・送信処理GB・標準転送を分離。 | [PrivateLink料金](https://aws.amazon.com/privatelink/pricing/)・[Transit Gateway料金](https://aws.amazon.com/transit-gateway/pricing/) | #775 |
+| 3.2.5 | 確認済 | `T04/cross-region-cost/bedrock-billing-region, bedrock-managed-routing-charge` と `T04/model-access/regional-profile` | 推論の送信元リージョン価格、Bedrockの経路追加料なし、チーム自身のS3複製は別料金。許容される宛先とSCPは先に確定。 | [Bedrock推論の経路と費用](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html) | #745 |
+| 3.3.4 | 確認済 | `T13/allocation/bedrock-billed-attribution, bedrock-request-tokens, split` と `T03/usage/metering` | Converseで使うモデル別アプリ推論プロファイルの集計請求と、要求別メタデータ・ログのトークン数（推計、本文の権限保護）を分離。 | [Bedrockアプリ費用](https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-application-inference-profiles.html)・[要求メタデータ](https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-request-metadata.html) | #735 |
+| 3.4.3 | 確認済 | `T13/storage/ddb-auto-capacity, ddb-regional-reservation, aurora-serverless-capacity, database-discounts` | 同じ負荷でDynamoDBの表/GSI・運用方式を比較、予約の地域・Standard・対象範囲を限定。Aurora ACUと固定サイズの性能、契約割引の適用・重複不可を分離。 | [DynamoDB費用の選択](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CostOptimization_TableCapacityMode.html)・[DynamoDB料金](https://aws.amazon.com/dynamodb/pricing/)・[Aurora Serverless](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html)・[割引FAQ](https://aws.amazon.com/savingsplans/faqs/) | #735 |
+| 3.1.1・3.3.2 | 確認済の根拠を補強 | `T13/purchase/ec2-regional-ri, ec2-zonal-ri, ri-offering-class`、`T13/allocation/cost-explorer-trends, cost-explorer-amortized` | RegionalとZonalの割引・指定AZ容量と契約種別を分離。Cost Explorerの日別推移・期間/分類固定・予測と、CUR 2.0の後日の明細再計算を分離。 | [EC2 RI](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html)・[Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-modify.html)・[予測](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-forecast.html) | #751 |
+| 3.4.5 | 確認済 | `T16/aggregation/filter-before-ingest, archive-cross-account, aggregate-metric-cardinality, archive-retention-sla` | 送信前だけ取り込み量を減らし、送信後は中央への転送内容を選ぶ。少数の分類軸の集約、検索量・S3保管・監査の復元期限を個別に見積もる。原文をS3に保ったまま現場検索を短期化。 | [CloudWatchの料金最適化](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_billing.html)・[CloudWatch Agentフィルター](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-Configuration-File-Details.html)・[クロスアカウント配送](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html) | #790 |
+
+D1担当へ: T05の `outbound-paths/dual-stack-entrance`、`validate-both-families`、`ipv4-retirement-gate` が1.4.4の段階移行を補強。D5担当へ: T16の `aggregation/archive-cross-account` と `archive-flow` が5.3.3、`ml-quality/agent-stage-traces`、`agent-approval-wait`、`agent-health-vs-quality` が5.3.5の補強。いずれも本文と公開版の一致を確認した。
