@@ -11,6 +11,7 @@
     "4.2.3",
     "4.2.4",
     "4.2.5",
+    "4.2.6",
     "4.3.1",
     "4.3.2",
     "4.3.5"
@@ -122,6 +123,62 @@
         "en": "An Amazon CloudWatch alarm"
       },
       "source": "src-fis-stop"
+    },
+    {
+      "id": "separate-regional-cluster",
+      "source": "eks-regional-dr",
+      "answer": {
+        "ja": "別リージョンの独立クラスターに縮小した実行環境を稼働させる",
+        "en": "Run a scaled-down environment in an independent cluster in the second Region"
+      }
+    },
+    {
+      "id": "persistent-data-separate",
+      "source": "eks-copy-restore",
+      "answer": {
+        "ja": "業務データの複製・復元は配置定義の同期とは別に設計する",
+        "en": "Design replication and restore for business data separately from deployment definitions"
+      }
+    },
+    {
+      "id": "runbook-execute-elsewhere",
+      "source": "ssm-dr",
+      "answer": {
+        "ja": "障害リージョンに依存しない場所から、必要最小限の復旧用ロールで実行する",
+        "en": "Execute outside the failed Region using a least-privilege recovery role"
+      }
+    },
+    {
+      "id": "runbook-stop-before-traffic",
+      "source": "ssm-steps",
+      "answer": {
+        "ja": "確認が失敗・時間切れなら入口切替に進まない",
+        "en": "Do not redirect traffic if a verification step fails or times out"
+      }
+    },
+    {
+      "id": "organization-opt-in",
+      "source": "backup-copy",
+      "answer": {
+        "ja": "組織の管理アカウントでクロスアカウントバックアップを有効化する",
+        "en": "Enable cross-account backup from the organization's management account"
+      }
+    },
+    {
+      "id": "destination-vault-permission",
+      "source": "backup-copy",
+      "answer": {
+        "ja": "宛先ボールトのアクセスポリシーで backup:CopyIntoBackupVault を許可する",
+        "en": "Allow backup:CopyIntoBackupVault in the destination vault access policy"
+      }
+    },
+    {
+      "id": "restore-in-target",
+      "source": "backup-copy",
+      "answer": {
+        "ja": "復旧点をCへコピーし、その後Cで復元する",
+        "en": "Copy the recovery point into C, then restore in C"
+      }
     }
   ],
   "sections": [
@@ -381,6 +438,91 @@
       ]
     },
     {
+      "id": "multi-cluster-dr",
+      "title": {
+        "ja": "複数AZと別クラスター：コンテナの災害復旧",
+        "en": "Multiple AZs and separate clusters for container DR"
+      },
+      "blocks": [
+        {
+          "id": "multi-cluster-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "クラスターは、コンテナを配置・監視する管理単位です。EKS（Amazon Elastic Kubernetes Service）のクラスターを一つのリージョン内の複数AZに展開しても、別リージョンに独立したクラスターは作られません。ECS（Amazon Elastic Container Service）でも別リージョンで業務を受ける場合は、受け側のサービスと依存先を用意します。"
+            ],
+            "en": [
+              "A cluster groups operations for deploying and monitoring containers. Extending an Amazon Elastic Kubernetes Service (EKS) cluster across Availability Zones in one Region does not create an independent cluster in another Region. With Amazon Elastic Container Service (ECS), serving traffic in a second Region also requires deploying services and dependencies there."
+            ]
+          }
+        },
+        {
+          "id": "multi-cluster-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "選択と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "受注は別リージョンへの複製が許される。主リージョンの停止時も、必要な容量を増やすだけで最初の受注を始められることが条件。復旧側でクラスターやアプリの作成を待てない。"
+                ],
+                [
+                  {
+                    "hole": "separate-regional-cluster"
+                  },
+                  "。同一クラスターを複数AZに置く方法はAZ障害対策です。平常時は復旧側に本番を送らず、待機費用と増強時の割り当て上限を見積もります。"
+                ]
+              ],
+              [
+                [
+                  "EKSの配置定義をGitから同じように反映できる。注文記録はコンテナとは別の永続ストレージに残る。主リージョンを失ったとき、空のアプリで受付を再開してはいけない。"
+                ],
+                [
+                  {
+                    "hole": "persistent-data-separate"
+                  },
+                  "。例えば対応する永続ボリュームのバックアップを別リージョンへコピーして復元する。外部DBはそのサービスの復旧計画に従う。イメージ・認証・容量とデータの復元点を確認してから入口を切り替える。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The ordering workload may replicate to a second Region. After a primary Region outage a small service must already be ready before scaling up; the team cannot wait to create a cluster or deploy the application."
+                ],
+                [
+                  {
+                    "hole": "separate-regional-cluster"
+                  },
+                  ". Multiple AZs in one cluster handle AZ loss. Do not normally send production traffic to the recovery environment; budget for standby capacity and verify scale-up quotas."
+                ]
+              ],
+              [
+                [
+                  "The team can apply the same EKS deployment definitions from Git. Orders are written to storage whose data persists independently of containers. After losing the primary Region, an empty application must not accept orders."
+                ],
+                [
+                  {
+                    "hole": "persistent-data-separate"
+                  },
+                  ". For example, copy and restore backups for supported persistent volumes in the second Region. Use a separate recovery plan for an external database. Check images, authentication, capacity, and the recovered data point before redirecting traffic."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "routing",
       "title": {
         "ja": "経路だけを変えるか、復旧手順を動かすか",
@@ -458,6 +600,82 @@
                     "hole": "region-switch"
                   },
                   ". If the requirement only calls for temporarily shifting traffic away from one AZ, compare Zonal shift for supported resources. It does not recover into another Region."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "runbook-start-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ランブックは担当者が使う復旧手順書で、機械実行する手順も含められます。今回は主リージョンの管理操作にアクセスできない場合を想定します。評価サービスの結果だけで、書込先と利用者の切替を許可しません。"
+            ],
+            "en": [
+              "A runbook is a recovery procedure for operators and can include automated steps. Here, management operations in the primary Region might be inaccessible. Assessment results alone do not authorize changing the writer or redirecting users."
+            ]
+          }
+        },
+        {
+          "id": "runbook-decision-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "選択と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "担当者が承認後にSystems Manager Automationで復旧手順を実行する。主リージョン停止時にも、必要な認証と権限、手順書を使えることが条件。"
+                ],
+                [
+                  {
+                    "hole": "runbook-execute-elsewhere"
+                  },
+                  "。別のリージョンや管理環境で、実行者のアクセス・依存サービスと手順を事前に試す。ARCのルーティング制御は入口を変える機能で、DBは昇格しない。"
+                ]
+              ],
+              [
+                [
+                  "旧系の書込みを止め、復旧DBを新しい書込先にする。復旧データやアプリの疎通を確認できない場合、誤った状態で利用者を移したくない。"
+                ],
+                [
+                  {
+                    "hole": "runbook-stop-before-traffic"
+                  },
+                  "。旧系の書込み停止→新しい書込先の確認→業務確認→入口切替。Automationで必須ステップの失敗時に中断するなどして後続手順を止める。途中まで完了した処理は自動では元に戻らない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An operator runs a Systems Manager Automation procedure after approval. Its credentials, permissions, and runbook must remain usable even if the primary Region is unavailable."
+                ],
+                [
+                  {
+                    "hole": "runbook-execute-elsewhere"
+                  },
+                  ". Exercise operator access, dependencies, and the procedure from a separate Region or recovery environment in advance. ARC routing control changes the entry point; it does not promote a database."
+                ]
+              ],
+              [
+                [
+                  "The old system stops writing and the recovery database becomes the only writer. If data recovery or application readiness cannot be verified, users must not be shifted to it."
+                ],
+                [
+                  {
+                    "hole": "runbook-stop-before-traffic"
+                  },
+                  ". Confirm old writes have stopped, promote and verify the new writer, check the workload, then redirect traffic. Abort on failed mandatory steps in Automation so later steps cannot run. Aborting does not automatically undo earlier changes."
                 ]
               ]
             ]
@@ -543,6 +761,104 @@
                     "hole": "restore-testing"
                   },
                   ". Run a business test to verify that restored resources can process orders. Vault Lock retention and deletion protections do not guarantee availability or business consistency."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "standard-vault-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "バックアップボールト（保管庫）は復旧点を保管する境界です。次は通常のAWS Backupボールト間コピーの例で、論理的に隔離された保管庫（Logically Air-Gapped vault）をAWS RAMで共有する方式とは異なります。"
+            ],
+            "en": [
+              "A backup vault is the boundary in which recovery points are stored. This example uses AWS Backup copy jobs between standard vaults, not AWS RAM sharing of a logically air-gapped vault."
+            ]
+          }
+        },
+        {
+          "id": "standard-vault-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "選択と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "本番Aと保管専用Bは同じAWS Organizationsの組織内で、対応する資源が対象。OUへのバックアップ計画の割当だけでは、Bへのコピーが始まらない。"
+                ],
+                [
+                  {
+                    "hole": "organization-opt-in"
+                  },
+                  "。コピー先ボールトを計画のコピーアクションで指定する。AとBを異なる組織に置くと、この標準の方式は使えない。"
+                ]
+              ],
+              [
+                [
+                  "管理側が機能を有効にした。Bに対してはAからコピーを書き込めるようにするが、Aから保管済みの復旧点を削除・復元する権限は与えない。"
+                ],
+                [
+                  {
+                    "hole": "destination-vault-permission"
+                  },
+                  "。送信側のコピー用ロールにも必要な権限を設定し、KMS（鍵管理サービス）の鍵ポリシー、AWS管理キーの共有制限、資源型ごとのコピー時の暗号化仕様を確認する。"
+                ]
+              ],
+              [
+                [
+                  "保管専用Bにある復旧点から、業務再開用Cで資源を作る。Cも同じ組織内にあり、その資源のコピーと復元に対応している。"
+                ],
+                [
+                  {
+                    "hole": "restore-in-target"
+                  },
+                  "。標準ボールトのBの復旧点からCへ直接復元しない。復元先のサービスに必要なサービスリンクロールと復元用の役割・鍵を事前に用意し、復元後の業務も試験する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Production account A and vault account B belong to the same AWS Organizations organization, and the resource supports cross-account copy. Assigning a backup plan to an OU alone does not enable copying to B."
+                ],
+                [
+                  {
+                    "hole": "organization-opt-in"
+                  },
+                  ". Specify the target vault in the plan's copy action. This standard copy workflow does not work across organizations."
+                ]
+              ],
+              [
+                [
+                  "The management account enabled the feature. Allow A to send copies to B without giving A rights to delete or restore B's existing recovery points."
+                ],
+                [
+                  {
+                    "hole": "destination-vault-permission"
+                  },
+                  ". The source copy role also needs its required permissions. Check AWS Key Management Service (KMS) policies, sharing limits of AWS managed keys, and encryption rules for the resource type."
+                ]
+              ],
+              [
+                [
+                  "The team needs to recreate a resource in recovery account C from a recovery point held in vault account B. C belongs to the same organization and the resource supports the required copy and restore."
+                ],
+                [
+                  {
+                    "hole": "restore-in-target"
+                  },
+                  ". Do not restore directly from the standard vault in B into C. Prepare any service-linked role, restore role, and keys needed in C; verify the restored workload."
                 ]
               ]
             ]
@@ -776,6 +1092,66 @@
       "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-how-assessments-work.html",
       "locator": "Evaluates against policies using the resilience analysis framework",
       "checked": "2026-12-14"
+    },
+    {
+      "id": "eks-regional-dr",
+      "title": {
+        "ja": "EKSの複数リージョン復旧",
+        "en": "Operating resilient EKS workloads"
+      },
+      "url": "https://aws.amazon.com/blogs/containers/operating-resilient-workloads-on-amazon-eks/",
+      "locator": "Single- versus multi-Region; pilot light, warm standby, and application state",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "eks-copy-restore",
+      "title": {
+        "ja": "EKSの別リージョン復旧とAWS Backup",
+        "en": "EKS cross-Region recovery with AWS Backup"
+      },
+      "url": "https://aws.amazon.com/blogs/containers/cross-region-disaster-recovery-for-amazon-eks-using-aws-backup/",
+      "locator": "Recovery points, restoring application resources and persistent volumes",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ssm-dr",
+      "title": {
+        "ja": "復旧手順の自動化",
+        "en": "Automate recovery"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_auto_recovery.html",
+      "locator": "Independent recovery operations, orchestration, fallback procedures",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ssm-steps",
+      "title": {
+        "ja": "Systems Manager Automationのステップ",
+        "en": "Systems Manager Automation step properties"
+      },
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+      "locator": "Shared properties, including onFailure and timeoutSeconds",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "backup-copy",
+      "title": {
+        "ja": "別アカウントへのバックアップコピー",
+        "en": "AWS Backup cross-account copy"
+      },
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+      "locator": "Management opt-in, required access policy, and restore in the target account",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "backup-copy-key",
+      "title": {
+        "ja": "別アカウントのコピーと暗号鍵",
+        "en": "Backup encryption and copy jobs"
+      },
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/encryption.html",
+      "locator": "Encryption for a backup copy to a different account or AWS Region",
+      "checked": "2026-12-14"
     }
   ],
   "days": [
@@ -784,6 +1160,13 @@
     "37"
   ],
   "services": [
+    "S100",
+    "S105",
+    "S111",
+    "S112",
+    "S16",
+    "S17",
+    "S58",
     "S65",
     "S66",
     "S73",
@@ -791,8 +1174,6 @@
     "S80",
     "S90",
     "S91",
-    "S92",
-    "S111",
-    "S112"
+    "S92"
   ]
 }
