@@ -30,7 +30,7 @@ assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasT
 await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services > h2#service-title').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
 await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.locator('.service-category-grid li').count()>=10);assert.equal(await page.locator('.service-entry').count(),0);
 const serviceCases=page.getByRole('region',{name:'目的から選ぶ'});
-assert.deepEqual(await serviceCases.locator('dt').allTextContents(),['別のVPCとつなぐ','注文を後から処理する','データを保存する','複数のAWSアカウントを管理する']);
+assert.deepEqual(await serviceCases.locator('dt').allTextContents(),['別のVPCとつなぐ','注文を後から処理する','データを保存する','複数アカウントを管理する']);
 assert.equal(await serviceCases.locator('a').count(),10);
 assert.equal(await page.locator('.service-category-grid a').count(),15);
 const serviceSearch=page.getByRole('searchbox',{name:'サービス検索'});

@@ -147,7 +147,7 @@ const serviceEntryCases=[
  ['別のVPCとつなぐ',[['S03','取引先にアプリだけ公開'],['S02','多数のVPCの経路を中継']]],
  ['注文を後から処理する',[['S20','作業を預け、担当が引き取る'],['S21','同じ通知を複数の担当に送る'],['S22','内容に応じて宛先を変える']]],
  ['データを保存する',[['S24','ファイルをオブジェクトとして保管'],['S25','EC2のディスクとして使う'],['S26','複数のサーバーでファイルを共有']]],
- ['複数のAWSアカウントを管理する',[['S52','共通の権限制限を設定'],['S55','誰が何をしたかを記録']]]
+ ['複数アカウントを管理する',[['S52','共通の権限制限を設定'],['S55','誰が何をしたかを記録']]]
 ];
 function renderServiceEntryCases(parent,data){
  const section=add(parent,'section',undefined,{class:'service-entry-cases','aria-labelledby':'service-entry-cases-title'});
