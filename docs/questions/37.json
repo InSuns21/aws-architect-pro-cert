@@ -4,10 +4,10 @@
   "questions": [
     {
       "id": "37-01",
-      "stem": "物流会社の拠点システムは RabbitMQ の AMQP 0-9-1 で出荷通知を送る。送信側を改修できないが、AWS 側の新しい在庫サービスは別の JSON 形式を要求し、必須項目の欠落した通知を登録してはいけない。ブローカーは管理型で運用し、再試行される通知があっても同じ出荷を二重登録しない。どれが適切か。",
+      "stem": "物流会社の拠点システムは RabbitMQ の AMQP 0-9-1 で配送の状態更新を送ります。各通知には配送IDと通知ごとのイベントIDがあり、同じ通知を再送するときは元のイベントIDを維持します。送信側を変更できませんが、AWS側の在庫サービスは別のJSON形式を必要とし、必須項目のない通知は登録できません。管理型のブローカーを使い、同じ配送の「受理」「出荷」はともに登録しつつ、再送された同じ通知の二重登録を防ぎたいです。どの設計が適切ですか？",
       "options": [
         "通知の送信先を直接 SQS に変え、既存の AMQP クライアントが同じプロトコルのまま JSON を送れるようにする。",
-        "Amazon MQ for RabbitMQ で受け、Lambda で形式を変換・検証して、出荷 ID で重複を防いだうえで登録する。",
+        "Amazon MQ for RabbitMQで受け、Lambdaで形式を変換・検証します。イベントIDで同じ通知の二重登録を防ぎ、別の状態更新は登録します。",
         "REST API Gateway のマッピングテンプレートだけを入口にし、既存の AMQP クライアントのメッセージもそこで変換する。",
         "Amazon MQ for RabbitMQ の交換機から新サービスへ同じ JSON を送信し、必須項目や重複は別途確認しない。"
       ],
@@ -16,21 +16,21 @@
       ],
       "rationales": [
         "SQS の API は RabbitMQ の AMQP 0-9-1 と互換ではない。送信側を変えない条件を満たさない。",
-        "MQ が既存の送信方式を維持する。Lambda 側が項目対応と業務上の検証を実施し、同じ通知を再試行しても登録の副作用は一度に抑える。 必須項目を欠く通知は登録せず、調査できるよう分けて記録する。",
+        "Amazon MQで既存の送信方式を維持し、Lambdaで項目の変換と検証を行います。同じ通知の再送だけが同じイベントIDを持ちます。配送IDだけで判定すると同じ配送の正当な別の状態更新も落ちます。不正な通知は登録せず、調査用に別に記録します。",
         "REST API のテンプレートは HTTP の要求に対する変換で、RabbitMQ のメッセージ受信口ではない。",
         "送信経路は維持できるが、ブローカーのルーティング設定は JSON の変換・検証や登録の一意性を保証しない。"
       ],
       "en": {
-        "stem": "A logistics site publishes shipment notices over RabbitMQ AMQP 0-9-1. The producer cannot change, but the new inventory service in AWS expects a different JSON format and must reject notices missing mandatory fields. Keep the broker managed and prevent duplicate registrations when messages are retried. Which design fits?",
+        "stem": "A logistics site publishes shipment status updates over RabbitMQ AMQP 0-9-1. Each notification carries a shipment ID and an event ID; a resend retains the original event ID. The producer cannot change, but the AWS inventory service needs a different JSON format and must reject notifications missing required fields. Keep the broker managed, record both acceptance and dispatch for the same shipment, and avoid registering any one notification twice. Which design meets these requirements?",
         "options": [
           "Point the producer directly at SQS and use the existing AMQP client and protocol to send its JSON.",
-          "Accept through Amazon MQ for RabbitMQ, then transform and validate in Lambda and register using a deduplicating shipment ID.",
+          "Accept through Amazon MQ for RabbitMQ, then transform and validate in Lambda. Use the event ID to prevent duplicate registration of the same notification while recording distinct status updates.",
           "Replace the entry point with REST API Gateway mapping templates to translate messages from the existing AMQP clients.",
           "Route the unchanged JSON through an Amazon MQ RabbitMQ exchange to the new service without separate validation or deduplication."
         ],
         "rationales": [
           "The SQS API does not implement RabbitMQ AMQP 0-9-1. The producer would have to change.",
-          "MQ preserves the producer protocol. Lambda validates the mapped business fields, and idempotency prevents a retried notice from repeating the registration. Record invalid messages separately without registering a shipment.",
+          "Amazon MQ preserves the producer protocol, and Lambda maps and validates the fields. Only a resend of the same notification retains the same event ID. Deduplicating by shipment ID alone would discard a valid distinct update for that shipment. Do not register invalid notifications; record them separately for investigation.",
           "REST mapping templates transform HTTP requests; they do not serve as an AMQP broker endpoint.",
           "This preserves AMQP, but broker routing does not transform and validate JSON and cannot guarantee idempotent registration."
         ]
@@ -56,6 +56,11 @@
           "title": "REST API data transformations",
           "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Well-Architected：同じ要求を安全に再試行する（冪等性）",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp04.html",
+          "checked": "2026-12-14"
         }
       ]
     },
