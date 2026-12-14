@@ -1,7 +1,7 @@
 {
   "id": "S43",
   "status": "complete",
-  "overview": "AWS IAM Identity Centerは、従業員が許可されたAWSアカウントやアプリを一つの入口から利用するためのサービスです。本人確認とユーザー同期、アクセス権の付与、操作時のロールを分けて管理します。",
+  "overview": "AWS IAM Identity Centerは、従業員が許可されたAWSアカウントやアプリを一つの入口から利用するためのサービスです。本人確認とユーザー同期、アクセス権の付与、操作時のロールを分けて管理します。 公式試験ガイドのSkill 2.1.1は、IAM Identity Center・SAML・SCIMをフェデレーションの例として挙げています。後半では、現行製品の可用性・ネットワーク・既存ロールに関する選択肢も扱います。",
   "sections": [
     {
       "key": "understanding",
@@ -100,7 +100,7 @@
             ],
             [
               "人に既存IAMロールを割り当て、独自の信頼ポリシーやロールタグを維持する",
-              "IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。"
+              "IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。 既存ロールも、引き受けを認める信頼ポリシーでAccount access managerと利用するアプリを限定して信頼する設定が必要です。"
             ],
             [
               "単一アカウントで外部IdPの既存連携を維持する",
@@ -169,7 +169,7 @@
               "インターフェイスVPCエンドポイント（VPCからAWSサービスへプライベートに接続する入口）で、対応するAPIやサインインの経路を制限できます。外部IdPから来るSCIMの通信はIdentity Store側で送信元IPを別途制限します。入口の強制前に、運用者とIdPからの到達・同期を試してください。"
             ],
             [
-              "許可セットの最後の割り当てを外しても、同じロールを再作成できる",
+              "最後の割り当てを外した後、再割り当てしても同じARNになる",
               "対象アカウントで最後の割り当てを外すと、IAM Identity Centerが管理するロールは削除されます。再割り当て時にロールのARN（Amazon Resource Name、資源の識別名）の末尾が変わり得ます。このARNを直接参照する鍵ポリシー等を確認し、継続割り当てや復旧用ロールを用意します。"
             ],
             [
@@ -187,8 +187,8 @@
   ],
   "sources": [
     {
-      "title": "公式試験対象 IAM Identity Center",
-      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "title": "SAP-C03公式試験ガイド：Skill 2.1.1（IAM Identity Center、SAML、SCIM）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
       "checked": "2026-12-14"
     },
     {
@@ -219,6 +219,11 @@
     {
       "title": "許可セットとAccount access manager",
       "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Account access managerが引き受けるIAMロールの準備",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html",
       "checked": "2026-12-14"
     },
     {
@@ -305,7 +310,7 @@
   ],
   "comparisons": [
     "社員が複数のAWSアカウントを操作する：IAM Identity Centerの組織インスタンスと許可セットです。アカウント・グループごとに配布できます。アカウントインスタンスは対応するAWS管理アプリを限定利用する場合などに使い、許可セットとAWSアカウント操作には使えません。",
-    "人に既存IAMロールを割り当て、独自の信頼ポリシーやロールタグを維持する：IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。",
+    "人に既存IAMロールを割り当て、独自の信頼ポリシーやロールタグを維持する：IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。 既存ロールも、引き受けを認める信頼ポリシーでAccount access managerと利用するアプリを限定して信頼する設定が必要です。",
     "単一アカウントで外部IdPの既存連携を維持する：IAMで外部IdPを直接信頼する方式も候補です。必要なロールと権限ポリシーを個別に管理します。多アカウントの入退社・配布管理を中央化する用途では組織インスタンスと比較します。",
     "一般顧客が写真アプリにサインインする：Amazon Cognitoのユーザープールを候補にします。顧客アプリ用のログイン情報であり、従業員のAWSアクセスポータルではありません。顧客がAWS資源を端末から直接操作する要件はIDプールと制限したIAMロールなどを別に検討します。",
     "CI/CDやEC2の処理がAWS APIを呼ぶ：コードにはワークロード用IAMロールを使います。人のSAMLログインや許可セットを無人のジョブへ流用しません。AWS STS（Security Token Service）が発行する短期認証情報で操作します。"
@@ -318,7 +323,7 @@
   "pitfalls": [
     "外部IdPのユーザーを止めれば既存セッションも即終了する：外部IdP、アクセスポータル、発行済みAWSロールのセッションを分けて遮断・確認します。ポータルを止めても、発行済みセッションは残り得ます。公式の失効手順を準備し、対象者と対象アカウントで明示的に拒否できたかを確認します。 AWSの手順では、対象のメンバーアカウントでユーザーIDに基づく拒否をSCPへ加え、割り当てを除去し、ポータルセッションを終了します。SCPは管理アカウントには適用されないため、同じ拒否が効くと仮定しません。",
     "AWS PrivateLinkで外部IdPからのSCIMもすべて非公開になる：インターフェイスVPCエンドポイント（VPCからAWSサービスへプライベートに接続する入口）で、対応するAPIやサインインの経路を制限できます。外部IdPから来るSCIMの通信はIdentity Store側で送信元IPを別途制限します。入口の強制前に、運用者とIdPからの到達・同期を試してください。",
-    "許可セットの最後の割り当てを外しても、同じロールを再作成できる：対象アカウントで最後の割り当てを外すと、IAM Identity Centerが管理するロールは削除されます。再割り当て時にロールのARN（Amazon Resource Name、資源の識別名）の末尾が変わり得ます。このARNを直接参照する鍵ポリシー等を確認し、継続割り当てや復旧用ロールを用意します。",
+    "最後の割り当てを外した後、再割り当てしても同じARNになる：対象アカウントで最後の割り当てを外すと、IAM Identity Centerが管理するロールは削除されます。再割り当て時にロールのARN（Amazon Resource Name、資源の識別名）の末尾が変わり得ます。このARNを直接参照する鍵ポリシー等を確認し、継続割り当てや復旧用ロールを用意します。",
     "必要な機能を増やすなら、Identity Centerが作ったIAMロールを手動編集する：許可セット・割り当てを管理元で変更し、対象アカウントに反映します。既存IAMロールの独自設定を使う要件ならAccount access managerとの比較に戻ります。"
   ]
 }
