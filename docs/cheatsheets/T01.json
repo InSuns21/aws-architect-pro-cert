@@ -1,23 +1,43 @@
 {
   "id": "T01",
-  "status": "sample",
+  "status": "complete",
   "title": {
     "ja": "イベント駆動・メッセージング",
     "en": "Event-driven messaging"
   },
   "days": [
-    "02"
+    "02",
+    "04",
+    "37"
   ],
   "services": [
-    "S20"
+    "S15",
+    "S20",
+    "S21",
+    "S22",
+    "S23",
+    "S30",
+    "S32",
+    "S73"
   ],
   "skills": [
-    "1.1.1"
+    "1.1.1",
+    "1.1.4",
+    "1.1.5"
   ],
   "terms": [
     "SQS",
+    "SNS",
     "FIFO",
-    "冪等性"
+    "EventBridge",
+    "Amazon MQ",
+    "Kinesis",
+    "冪等性",
+    "idempotency",
+    "可視性タイムアウト",
+    "DLQ",
+    "Step Functions",
+    "durable functions"
   ],
   "holes": [
     {
@@ -43,6 +63,86 @@
         "en": "visibility timeout"
       },
       "source": "recovery"
+    },
+    {
+      "id": "fanout",
+      "answer": {
+        "ja": "SNSトピックと購読先ごとのSQSキュー",
+        "en": "an SNS topic and one SQS queue per subscriber"
+      },
+      "source": "sns"
+    },
+    {
+      "id": "read-again",
+      "answer": {
+        "ja": "Kinesis Data Streams",
+        "en": "Kinesis Data Streams"
+      },
+      "source": "streams"
+    },
+    {
+      "id": "legacy",
+      "answer": {
+        "ja": "Amazon MQのActiveMQ Classicブローカー",
+        "en": "an Amazon MQ ActiveMQ Classic broker"
+      },
+      "source": "mq"
+    },
+    {
+      "id": "fifo-failure",
+      "answer": {
+        "ja": "最初の失敗で処理を止め、失敗分と未処理分を返す",
+        "en": "stop at the first failure and report failed and unprocessed records"
+      },
+      "source": "errors"
+    },
+    {
+      "id": "quarantine",
+      "answer": {
+        "ja": "デッドレターキュー（DLQ）",
+        "en": "a dead-letter queue (DLQ)"
+      },
+      "source": "dlq"
+    },
+    {
+      "id": "order-id-commit",
+      "answer": {
+        "ja": "条件付き書き込み",
+        "en": "a conditional write"
+      },
+      "source": "condition"
+    },
+    {
+      "id": "receiver-policy",
+      "answer": {
+        "ja": "受信側イベントバスのリソースポリシー",
+        "en": "the receiving event bus resource policy"
+      },
+      "source": "bus"
+    },
+    {
+      "id": "remote-bus",
+      "answer": {
+        "ja": "Classicイベントバス",
+        "en": "a Classic event bus"
+      },
+      "source": "region"
+    },
+    {
+      "id": "approval",
+      "answer": {
+        "ja": "Standard Workflow",
+        "en": "a Standard Workflow"
+      },
+      "source": "callback"
+    },
+    {
+      "id": "async-start",
+      "answer": {
+        "ja": "仲介Lambdaから非同期起動",
+        "en": "an intermediary Lambda to invoke it asynchronously"
+      },
+      "source": "durable"
     }
   ],
   "sections": [
@@ -163,6 +263,450 @@
           }
         }
       ]
+    },
+    {
+      "id": "delivery",
+      "title": {
+        "ja": "仕事・通知・履歴を分ける",
+        "en": "Separate work, notifications, and history"
+      },
+      "blocks": [
+        {
+          "id": "delivery-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "注文の受付、請求、在庫更新は別処理です。キューは仕事を預かり、発行・購読は一つの出来事を複数の受け手に知らせます。ストリームは順番のある記録を一定期間残します。"
+            ],
+            "en": [
+              "Order intake, billing and inventory updates are separate. A queue holds work; publish/subscribe sends one event to several recipients; a stream retains ordered records for a defined period."
+            ]
+          }
+        },
+        {
+          "id": "delivery-decision",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "分かっている条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Known constraints",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "確定通知を請求・在庫の両方で受け、各担当が自分の速度で処理したい。"
+                ],
+                [
+                  {
+                    "hole": "fanout"
+                  },
+                  "を使う。一つのキューを共有するとワーカーが取得を分担し、各担当には同じ通知が届かない。"
+                ]
+              ],
+              [
+                [
+                  "監査・分析がそれぞれ別の読み取り位置を管理し、保存中の同じ注文イベントを読み直したい。"
+                ],
+                [
+                  {
+                    "hole": "read-again"
+                  },
+                  "を選ぶ。パーティションキー（記録の振り分けに使う値）が書き込むシャードを決める。"
+                ]
+              ],
+              [
+                [
+                  "既存のActiveMQ Classicクライアントの接続方式と仲介機能を変更できない。"
+                ],
+                [
+                  {
+                    "hole": "legacy"
+                  },
+                  "を比較する。互換性の前提がなく、仕事を一時保管するだけならSQSを比較する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Billing and inventory both need every confirmation and must work at independent rates."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "fanout"
+                  },
+                  ". On one shared queue, workers compete for messages instead of each receiving a copy."
+                ]
+              ],
+              [
+                [
+                  "Audit and analytics need independent read positions and must reread the same retained order events."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "read-again"
+                  },
+                  ". A partition key determines the shard to which a record is written."
+                ]
+              ],
+              [
+                [
+                  "Existing ActiveMQ Classic clients must keep their protocol and broker behavior."
+                ],
+                [
+                  "Evaluate ",
+                  {
+                    "hole": "legacy"
+                  },
+                  ". If broker compatibility is not required and the only need is buffering work, evaluate SQS."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "delivery-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "複数の受け手が必要か、受け取った後も履歴を読み直すか、古い接続方式を残すかで候補が変わります。"
+            ],
+            "en": [
+              "The choice changes if recipients need separate copies, retained history, or compatibility with an existing protocol."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": {
+        "ja": "失敗した仕事だけを隔離する",
+        "en": "Isolate failed work"
+      },
+      "blocks": [
+        {
+          "id": "retry-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "受信、請求の確定、キューからの削除は別の操作です。請求の確定後、削除前にワーカーが止まることがあります。"
+            ],
+            "en": [
+              "Receiving, committing the payment, and deleting the message are distinct operations. A worker can stop between committing and deleting."
+            ]
+          }
+        },
+        {
+          "id": "retry-decision",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "分かっている条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Known constraints",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "LambdaでSQS FIFOの部分バッチ応答を有効にした。順番を崩さず失敗分を再試行したい。"
+                ],
+                [
+                  {
+                    "hole": "fifo-failure"
+                  },
+                  "。成功した記録を再試行対象に戻す必要はない。"
+                ]
+              ],
+              [
+                [
+                  "同じ不正データが何度受信されても処理できない。他の業務を止めず、後で原因を調べたい。"
+                ],
+                [
+                  {
+                    "hole": "quarantine"
+                  },
+                  "に隔離する。元キューの再処理方針で最大受信回数を決める。"
+                ]
+              ],
+              [
+                [
+                  "DynamoDBに注文IDで結果を保存する。再配信でも既存の確定結果を上書きしてはならない。"
+                ],
+                [
+                  {
+                    "hole": "order-id-commit"
+                  },
+                  "で、注文IDがまだ存在しない場合だけ保存する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An SQS FIFO consumer uses Lambda partial batch responses and must retry without breaking order."
+                ],
+                [
+                  "For this batch, ",
+                  {
+                    "hole": "fifo-failure"
+                  },
+                  ". Do not return successful records as failures."
+                ]
+              ],
+              [
+                [
+                  "A malformed message fails repeatedly. Other jobs must proceed while the failure remains available for investigation."
+                ],
+                [
+                  "Isolate it in ",
+                  {
+                    "hole": "quarantine"
+                  },
+                  ". Set the receive count limit in the source queue’s redrive policy."
+                ]
+              ],
+              [
+                [
+                  "A consumer stores outcomes in DynamoDB under the order ID. Redelivery must not overwrite a committed result."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "order-id-commit"
+                  },
+                  " to store the outcome only if the order ID does not exist."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "retry-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "冪等性（同じ処理をやり直しても結果を変えない性質）は、配送の保証とは別です。外部決済も重複させないなら、決済先自身の冪等キーなどを別に設計します。"
+            ],
+            "en": [
+              "Idempotency means retrying work does not change the outcome. It is separate from delivery guarantees. If the external payment must not be repeated, use a separate safeguard, such as the payment provider’s idempotency key."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "title": {
+        "ja": "イベントを別アカウント・別リージョンへ送る",
+        "en": "Route across accounts and Regions"
+      },
+      "blocks": [
+        {
+          "id": "route-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "注文サービスは確定イベントを公開し、別アカウントの監査担当は必要なイベントだけを集めます。EventBridgeのルールで対象を選び、送信バスと受信バスを区別します。"
+            ],
+            "en": [
+              "The order service publishes confirmations; the audit team in a separate account collects only the events it needs. EventBridge rules select events; distinguish the sending bus from the receiving bus."
+            ]
+          }
+        },
+        {
+          "id": "route-decision",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "分かっている条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Known constraints",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "送信側にターゲット実行ロールがある。別アカウントの受信側で、承認した送信元からのイベントだけを許可したい。"
+                ],
+                [
+                  {
+                    "hole": "receiver-policy"
+                  },
+                  "で発行を許可する。受信側では必要なイベントを処理するルールも用意する。"
+                ]
+              ],
+              [
+                [
+                  "送信ルールは異なるリージョンのバスをターゲットとする。候補はClassicと拡張Custom（ARNにevent-busv2を含む）。"
+                ],
+                [
+                  "この条件では",
+                  {
+                    "hole": "remote-bus"
+                  },
+                  "を選ぶ。EventBridgeは異なるリージョンの拡張Customをターゲットに指定した要求を拒否する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The sender has a target execution role. The receiving account must permit only an approved sender."
+                ],
+                [
+                  "Permit publishing in ",
+                  {
+                    "hole": "receiver-policy"
+                  },
+                  ". Configure rules in the receiving account to process the required events."
+                ]
+              ],
+              [
+                [
+                  "The target bus is in another Region. Candidates are a Classic bus and an enhanced Custom bus whose ARN contains event-busv2."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "remote-bus"
+                  },
+                  " in this case. EventBridge rejects an enhanced Custom target in a different Region."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "route-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "同一リージョンに戻すと、異なるリージョンへのターゲット制約はなくなります。ただしバスの対応機能と権限、失敗時の処理は別に確認します。"
+            ],
+            "en": [
+              "When both buses are in the same Region, this cross-Region restriction no longer applies. Still verify bus features, permissions, and failure handling."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "coordination",
+      "title": {
+        "ja": "数日間の処理と、呼び出し側の待ち時間",
+        "en": "Distinguish multi-day processing from caller wait time"
+      },
+      "blocks": [
+        {
+          "id": "coordination-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "承認を求める処理では、実行状態を保存し、後で同じ実行を再開できる必要があります。一方、イベント元に最終結果まで待たせる必要があるかは別です。"
+            ],
+            "en": [
+              "An approval flow must preserve execution state and resume the same execution later. Whether the event source should wait for the final result is a separate question."
+            ]
+          }
+        },
+        {
+          "id": "coordination-decision",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "分かっている条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Known constraints",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Step Functionsで数日間人の承認を待ち、承認後は同じ実行をタスクトークンで再開したい。"
+                ],
+                [
+                  {
+                    "hole": "approval"
+                  },
+                  "とコールバックを使う。Expressは最大5分で、この統合方式をサポートしない。"
+                ]
+              ],
+              [
+                [
+                  "SQSから既定オンデマンドのLambda耐久関数で2時間の処理を始めたい。キュー側は2時間待つ必要がない。"
+                ],
+                [
+                  "耐久関数は",
+                  {
+                    "hole": "async-start"
+                  },
+                  "する。イベントソースマッピングで直接呼ぶと同期で完了を待ち、この構成では30分を超えられない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A Step Functions execution needs to wait days for human approval and then resume by task token."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "approval"
+                  },
+                  " with a callback. Express runs for at most five minutes and does not support this integration pattern."
+                ]
+              ],
+              [
+                [
+                  "SQS must start a two-hour Lambda durable execution on on-demand capacity, but the queue need not wait for completion."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "async-start"
+                  },
+                  "; a direct event source mapping waits synchronously and cannot exceed 30 minutes in this configuration."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "coordination-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "短時間・重複を許容できる処理なら非同期Expressを比較できます。承認結果や料金の書き込みが重複しないことは、ワークフロー種別だけに任せません。"
+            ],
+            "en": [
+              "For short work that tolerates duplicate execution, compare asynchronous Express. Do not rely on workflow type alone to prevent duplicate approval records or charges."
+            ]
+          }
+        }
+      ]
     }
   ],
   "sources": [
@@ -184,6 +728,116 @@
       },
       "locator": "Producer and consumer considerations",
       "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/designing-for-outage-recovery-scenarios.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "sns",
+      "title": {
+        "ja": "SNSの購読フィルター",
+        "en": "SNS subscription filtering"
+      },
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
+      "locator": "Subscription filter policies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "streams",
+      "title": {
+        "ja": "Kinesis Data Streamsの用語",
+        "en": "Kinesis Data Streams terminology"
+      },
+      "url": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+      "locator": "Stream, shard, partition key and retention period",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "mq",
+      "title": {
+        "ja": "Amazon MQのブローカー",
+        "en": "Amazon MQ brokers"
+      },
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+      "locator": "What is Amazon MQ?",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "bus",
+      "title": {
+        "ja": "別アカウントへのEventBridge配信",
+        "en": "Cross-account EventBridge routing"
+      },
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+      "locator": "Send and receive events across accounts",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "region",
+      "title": {
+        "ja": "EventBridgeリージョン間配信",
+        "en": "EventBridge cross-Region routing"
+      },
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-region.html",
+      "locator": "Cross-Region target restrictions",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "errors",
+      "title": {
+        "ja": "LambdaとSQSの再試行",
+        "en": "Lambda and SQS retries"
+      },
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+      "locator": "Reporting batch item failures",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "dlq",
+      "title": {
+        "ja": "SQSデッドレターキュー",
+        "en": "SQS dead-letter queues"
+      },
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+      "locator": "Using policies for dead-letter queues",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "condition",
+      "title": {
+        "ja": "DynamoDBの条件付き書き込み",
+        "en": "DynamoDB conditional writes"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "locator": "Conditional put",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "workflow",
+      "title": {
+        "ja": "Step Functionsのワークフロー種別",
+        "en": "Step Functions workflow types"
+      },
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+      "locator": "Standard and Express workflows",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "callback",
+      "title": {
+        "ja": "Step Functionsのコールバック",
+        "en": "Step Functions callbacks"
+      },
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+      "locator": "Wait for a callback with a task token",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "durable",
+      "title": {
+        "ja": "耐久関数とイベントソースマッピング",
+        "en": "Durable functions and event source mappings"
+      },
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking-esm.html",
+      "locator": "Execution duration limit and intermediary functions",
       "checked": "2026-12-14"
     }
   ]
