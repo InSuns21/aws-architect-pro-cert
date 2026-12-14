@@ -1,0 +1,352 @@
+{
+  "id": "S77",
+  "status": "complete",
+  "overview": "Application Auto Scalingは、Amazon ECSのサービスのタスク数、DynamoDBの指定容量、Lambda Event Functionの準備済み実行環境など、対応リソースの容量をルールに従って増減する仕組みです。調整する量と、背後でその量を用意する仕組み、確保した資源の料金は分けて設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "制御する容量と実際に処理する資源を分ける",
+      "body": "アプリケーションの処理量を増やすには、何を増やすかを先に決める。ECSはサービスの希望タスク数、DynamoDBはプロビジョンド方式のテーブルや索引の読み書き容量、Lambda Event Functionは対象の準備済み実行環境数。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "まず何を登録するか",
+          "rows": [
+            [
+              "対象と前提",
+              "増減する量",
+              "利用者が確認する条件"
+            ],
+            [
+              "Amazon ECSサービス",
+              "サービスが維持したいタスク数。タスクはコンテナを起動する単位。",
+              "EC2方式ではタスクを載せるホストと配置先の空き、Fargateでも起動・健全性確認・クォータ。"
+            ],
+            [
+              "DynamoDB（プロビジョンド方式）",
+              "テーブル／グローバルセカンダリインデックス（GSI、別のキーで検索する索引）の読み取り・書き込み容量。",
+              "索引も別々に測る。書き込み先の偏りは合計容量を増やすだけで解消しない。"
+            ],
+            [
+              "Lambda Event Function",
+              "初期化済みの実行環境を確保する同時実行数（Provisioned Concurrency）。",
+              "正式バージョンまたはエイリアス（呼び出す版を指す名前）。予約済み同時実行数やイベント取り込み設定とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "何を保証しないか",
+          "text": "AWSが対象サービスへの変更を調整しますが、利用者は最小・最大、測る指標、他の資源や費用、負荷が増えるまでに待てる時間を決めます。設定した希望値は、処理可能状態になった数ではありません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "識別子・しきい値・待機時間を押さえる",
+      "body": "注文サイトの監視では、負荷が高いときに増やし、件数が落ちて安全なら減らします。スケーリング対象（Scalable target）、増減条件、先に増やす時刻のルールを別々に設定します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ルールの機能と落とし穴",
+          "rows": [
+            [
+              "用語",
+              "設定すること",
+              "動きや制約"
+            ],
+            [
+              "Scalable target（スケーリング対象）",
+              "サービス名前空間＋リソースID＋増減する項目。一例は ecs、service/クラスター名/サービス名、ecs:service:DesiredCount。",
+              "最小・最大容量の範囲を設定。対象を更新すると、範囲外の稼働容量は調整され得る。"
+            ],
+            [
+              "ターゲット追跡（Target tracking）",
+              "指標と目標値。負荷を分散できるなら、タスク当たり要求数などを選ぶ。",
+              "AWS管理のCloudWatchアラームは手で編集しない。データ不足は目標を下回った扱いにならない。"
+            ],
+            [
+              "複数のターゲット追跡",
+              "別指標で同じ対象を監視する。",
+              "増やす：どれか1つが必要。減らす：縮小を有効にした全てが許す。"
+            ],
+            [
+              "スケジュール済みスケーリング",
+              "決まった日時に最小・最大を変更。UTCが既定。指定したタイムゾーンで繰り返せる。",
+              "新しい最小より少なければ増やし、最大を超えていれば減らす。閉店後は別の動作で範囲を戻す。"
+            ],
+            [
+              "クールダウン（Cooldown）",
+              "容量の変更後、結果が反映されるのを待つ時間。",
+              "増やした直後でも、さらに多くの容量を必要とする場合は追加で増やし得る。減らした後も、新たな増加要求があれば可用性を優先する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "権限",
+          "text": "多くの対象サービスで、AWSが権限と信頼関係を管理するサービスにリンクされたIAMロールを使います。一部には実行ロールを明示する例外があるため、対応表で確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "先回り、追随、EC2の容量追加を分ける",
+      "body": "同じ店舗でも開店時刻は毎日一定ですが、昼の行列は日により違います。さらに、アプリの作業人員にあたるECSのタスクが増えても、EC2方式では作業場所が空いていなければ配置できません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計で比較する選択肢",
+          "rows": [
+            [
+              "候補",
+              "採る条件",
+              "採らない・別にする条件"
+            ],
+            [
+              "スケジュール＋ターゲット追跡",
+              "開店前の増強時刻が分かり、日中は波がある。",
+              "時間だけで繁忙量までは予測しない。終了時の下限と準備時間を別途調整。"
+            ],
+            [
+              "ステップスケーリング",
+              "対応サービスで、アラームの超過幅に応じ増減量を段階的に指定したい。",
+              "容量に比例して改善する負荷指標の目標へ単純に追随したいなら、まずターゲット追跡を比較。"
+            ],
+            [
+              "ECS Service Auto Scaling＋EC2クラスターの管理型スケーリング",
+              "アプリタスク数と、配置用EC2台数が両方変わる。",
+              "ECS on Fargateで同じEC2台数制御を追加しない。ホスト管理は不要でもタスクの起動や制限は残る。"
+            ],
+            [
+              "DynamoDBオンデマンド",
+              "要求量が大きく変わり容量の常時確保を避けたい。",
+              "テーブルと索引の高い基準負荷が長期安定するなら、プロビジョンドと自動伸縮を同じ負荷で試算。"
+            ],
+            [
+              "Lambda予約済み同時実行数",
+              "特定関数のため同時実行枠を取り分け、使える上限も制限したい。",
+              "起動初期化の待ち短縮には、準備済み同時実行数を別に設定。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "開店前の注文処理と、増減で詰まる箇所を確かめる",
+      "body": "ある注文サイトはECS on EC2で、9時の予約開始から1分以内に受け付けを始めたい一方、日中の要求数は予測できません。稼働数の制御と、初回に健全なタスクを用意することを分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：店舗が開く前にECS注文APIを用意する",
+          "ordered": true,
+          "items": [
+            "起動からロードバランサーの正常性確認までの時間と、平常・ピークのタスク当たり要求数、応答時間を測る。",
+            "営業前にスケジュールでタスク数の下限を上げ、日中は負荷指標で増減させる。EC2容量プロバイダーの管理型スケーリングまたは事前に用意した余力で、タスクの置き場を別に確保する。",
+            "希望数・実行中数・正常ターゲット・待機理由を並べて確認する。営業時間後は別のスケジュールで下限を戻す。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例2：予約サービスのDynamoDB書き込みを詰まらせない",
+          "ordered": true,
+          "items": [
+            "注文テーブルと施設別のGSIについて、読み書き、ピーク、スロットリング（要求の抑制）を別々に記録する。",
+            "予測できる基準負荷の範囲には容量を指定し、自動伸縮の最小・最大と応答待ちを設定する。急激で短い増加が主体ならオンデマンドも比較する。",
+            "GSIの書き込み制限がテーブルの書き込みを止める場合がある。容量だけでなく、特定キーへの集中を分けて調べる。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例3：開始時刻が決まったLambda Event Function",
+          "ordered": true,
+          "items": [
+            "Lambdaの呼び出しを本番エイリアスへ揃え、開始より前に準備済み実行環境を増やす。",
+            "準備の状態、準備済み環境を使い切って通常枠へ流れた件数、実行制限、実行時間を確認する。割り当て中の準備済み容量にも料金が発生する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "ゼロ・料金・上限を別に検証する",
+      "body": "回復までに何分待てるかと、追加費用が出るのはどこかを整理すると、誤った自動化を避けやすくなります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験と運用の取り違え",
+          "rows": [
+            [
+              "誤解",
+              "確認すべきこと"
+            ],
+            [
+              "最小タスク数を0にすれば、CPUターゲット追跡で必ず復帰する",
+              "タスクがないとタスク自身のCPUは測れない。待ち行列の件数など稼働タスクに依存しない需要信号を用意し、ゼロから動作する方式を試す。"
+            ],
+            [
+              "目標追跡はすべての構成で同じ指標を使える",
+              "使用するデプロイ方式と指標の組み合わせを確認。例えばECSのブルー／グリーンでALBRequestCountPerTargetに対応しない構成がある。"
+            ],
+            [
+              "最大容量を上げればその容量を確保済み",
+              "上限は制御の範囲。サービスクォータ、実際の起動・配置先、通信経路、下流処理能力を別に見る。"
+            ],
+            [
+              "自動で台数を減らせば料金が必ず下がる",
+              "対応サービスの単価、準備済み容量の稼働時間、監視やカスタム指標などの料金を同じ期間で比べる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "記録する結果",
+          "text": "台数変更の成功通知だけで終えず、応答時間、処理待ち、後段の制限、費用に改善が出たかを確認します。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S77/ecs-two-controls.svg",
+      "alt": "ECS on EC2で、CloudWatchの観測と設定時刻からECSサービスの希望タスク数を変える。ECSの管理型スケーリングは不足する配置先に対してAuto ScalingグループのEC2台数を別に調整する。希望数と健全なタスク数は別に確認する。",
+      "caption": "実線は容量の制御で、業務通信ではありません。希望タスク数が増えても、EC2の空きと起動完了がなければ処理能力は増えません。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 試験ガイド分野1（スケーリング）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03 試験ガイド分野3（3.1.3）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Application Auto Scaling 対応サービス",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/integrated-services-list.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Application Auto Scalingの対象登録と識別子",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/APIReference/API_RegisterScalableTarget.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Application Auto Scalingのサービスにリンクされたロール",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/application-auto-scaling-service-linked-roles.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ターゲット追跡・監視データ欠落・クールダウン",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/target-tracking-scaling-policy-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スケジュール済みスケーリング・タイムゾーン",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/scheduled-scaling-policy-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ステップスケーリング",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/step-scaling-policy-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSサービスの自動スケーリング",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSサービスのターゲット追跡",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-autoscaling-targettracking.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSクラスターの自動スケーリング",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DynamoDB Auto Scaling",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DynamoDBの容量モード",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DynamoDB GSI書き込み制限",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda Event Functionの準備済み同時実行数",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda同時実行数の監視",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-concurrency.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Auto Scalingの料金",
+      "url": "https://aws.amazon.com/autoscaling/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Lambdaの料金",
+      "url": "https://aws.amazon.com/lambda/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Application Auto Scalingクォータ",
+      "url": "https://docs.aws.amazon.com/autoscaling/application/userguide/application-auto-scaling-quotas.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "understanding": [
+    "アプリケーションの処理量を増やすには、何を増やすかを先に決める。ECSはサービスの希望タスク数、DynamoDBはプロビジョンド方式のテーブルや索引の読み書き容量、Lambda Event Functionは対象の準備済み実行環境数。",
+    "AWSは対象サービスに対する容量変更を調整する。利用者は観測指標、最小・最大、起動にかかる時間、費用、後段の処理能力を決める。希望数に達することや切迫した増加への即応は別途検証する。",
+    "小規模で負荷が読めないなら、DynamoDBのオンデマンドやFargateの運用と比較する。ECSタスク数の自動伸縮と、それを置くEC2台数の自動伸縮は別。"
+  ],
+  "memorization": [
+    "スケーリング対象はサービス名前空間・リソースID・スケーリングする項目の3つで識別。対象を登録し、最小・最大容量を設定する。",
+    "ターゲット追跡は目標値を設定し、AWSが監視アラームを管理。容量を増やすと1台当たりの負荷が下がるなど、容量と対応する指標を選ぶ。",
+    "同一対象に複数のターゲット追跡がある場合、規則のいずれかが要求すれば増やす。減らすのは縮小を有効にした規則の全てが許すとき。",
+    "スケジュールは指定時刻に最小・最大を変更。範囲外の現在容量は範囲に合わせて調整。毎日繰り返すときはタイムゾーンと終了後の復帰も設計。",
+    "待機時間（クールダウン）は前回変更の反映を待つもの。データ不足をゼロ負荷とみなさない。",
+    "Lambda Event Functionの準備済み同時実行数はバージョンまたはエイリアス用で、$LATESTは不可。アプリが呼ぶ修飾先と一致させる。",
+    "ECS希望数・実行中タスク数・ロードバランサーの健全ターゲット数は同じとは限らない。"
+  ],
+  "comparisons": [
+    "Amazon EC2 Auto ScalingはEC2インスタンス台数。ECS on EC2では、ECS Service Auto Scalingでタスク数、容量プロバイダーの管理型スケーリングで配置用EC2台数を追随させる。",
+    "ターゲット追跡は観測指標への追随、スケジュールは既知の時刻に先回り。両者を併用し、開始前の最低容量と日中の変動に対応。",
+    "DynamoDBオンデマンドは要求量に応じた課金・スケーリング。プロビジョンド＋Application Auto Scalingでは課金枠と増減の遅れを見積もる。",
+    "Lambdaの予約済み同時実行数は他関数に使われない枠と関数の上限。準備済み同時実行数は初期化済み実行環境。呼び出しの急増やイベント受信速度に同じ効果を持たない。"
+  ],
+  "cases": [
+    "ECSで毎朝の注文開始前にタスクを増やす。予測できる開始時刻に先行増強し、営業中はタスク当たり負荷の指標で追随する。EC2配置なら空き容量と健全ターゲット数を個別に確認。",
+    "DynamoDBで週の前半に予約検索が増える。テーブルとGSIの必要容量を別々に測り、安定した基準にはプロビジョンドと自動伸縮、不確実な負荷にはオンデマンドを比較する。",
+    "予約受付Lambdaではピーク前に実行環境を準備する。実際の呼出先バージョンやエイリアスを揃え、通常の実行へあふれた件数も監視。"
+  ],
+  "pitfalls": [
+    "タスクの希望数を増やしても、EC2の空き、サブネットIP、イメージ取得、正常性確認が詰まれば受付数は増えない。",
+    "ゼロタスクではタスクのCPU平均が出ない。ゼロから増やすならタスク数に依存しない需要信号を選び、最初の起動時間を試す。",
+    "見た目は似ていても、タスク数、EC2台数、Lambdaの予約された上限、Lambdaの準備済み環境は別。",
+    "予定時刻に下限を上げても開始時刻までに処理可能になるとは限らない。準備時間を含めて先行実行し、終了後の下限も戻す。",
+    "サービスクォータ、最大容量、下流の容量を別に確認。設定最大値が引当済みの容量を意味するわけではない。"
+  ]
+}
