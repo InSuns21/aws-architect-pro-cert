@@ -163,6 +163,46 @@
         "ja": "旧版と新版の業務結果の照合",
         "en": "Compare business outcomes between old and new systems"
       }
+    },
+    {
+      "id": "physical-terminal",
+      "source": "migration-terminal-reservation",
+      "answer": {
+        "ja": "AWS Data Transfer Terminal",
+        "en": "AWS Data Transfer Terminal"
+      }
+    },
+    {
+      "id": "partner-sftp",
+      "source": "migration-transfer-user",
+      "answer": {
+        "ja": "AWS Transfer FamilyのSFTPサーバー",
+        "en": "An AWS Transfer Family SFTP server"
+      }
+    },
+    {
+      "id": "managed-copy",
+      "source": "migration-datasync",
+      "answer": {
+        "ja": "AWS DataSyncの転送タスク",
+        "en": "An AWS DataSync transfer task"
+      }
+    },
+    {
+      "id": "local-schema",
+      "source": "migration-sct",
+      "answer": {
+        "ja": "AWS Schema Conversion Tool（AWS SCT）",
+        "en": "AWS Schema Conversion Tool (AWS SCT)"
+      }
+    },
+    {
+      "id": "managed-schema",
+      "source": "migration-managed-schema",
+      "answer": {
+        "ja": "DMS Schema Conversion",
+        "en": "DMS Schema Conversion"
+      }
     }
   ],
   "sections": [
@@ -722,6 +762,239 @@
           }
         }
       ]
+    },
+    {
+      "id": "physical-transfer",
+      "title": {
+        "ja": "回線が間に合わない一括転送",
+        "en": "Bulk transfer when site connectivity is too slow"
+      },
+      "blocks": [
+        {
+          "id": "physical-transfer-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "撮影会社が数十TBの映像をAmazon S3に一度だけ入れます。撮影現場の回線では期限に間に合いませんが、AWS Enterprise Supportを利用中で、担当者が暗号化済みの記録機器を東京の対応施設へ持ち込めます。"
+            ],
+            "en": [
+              "A production company must upload tens of terabytes of footage to Amazon S3 once. The link at the filming site cannot meet the deadline, but the company has AWS Enterprise Support and staff can bring encrypted storage devices to a supported facility in Tokyo."
+            ]
+          }
+        },
+        {
+          "id": "physical-transfer-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "回線の増設を待たず、施設の高速回線を使いたい。"
+                ],
+                [
+                  {
+                    "hole": "physical-terminal"
+                  },
+                  "を使います。AWSのコンソールで転送チームと担当者を登録して予約し、現行の利用条件、空き枠、機器の互換性、S3への書き込み権限を事前に確認します。現地で自社機器から転送するので、媒体をAWSへ郵送する方式ではありません。持込みができず、期限までに使える回線があるなら、その回線でのオンライン転送を比較します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Use the facility’s high-speed connection rather than waiting for an upgrade to the site link."
+                ],
+                [
+                  {
+                    "hole": "physical-terminal"
+                  },
+                  " is the fit. Register the transfer team and personnel in the AWS console and reserve a slot. Check current eligibility, capacity, device compatibility and S3 write permissions beforehand. Transfer from your own equipment on site rather than mailing media to AWS. If devices cannot be brought in and a link can meet the deadline, compare online transfer over that link."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "file-ingress",
+      "title": {
+        "ja": "取引先のファイル受信と既存データの転送",
+        "en": "Partner file intake vs. copying existing data"
+      },
+      "blocks": [
+        {
+          "id": "file-ingress-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ファイルの送り手を変えると選択が変わります。取引先が自分のクライアントで送信する受け口と、自社の移行担当が既存ストレージから読み出す転送タスクを分けます。"
+            ],
+            "en": [
+              "The choice changes with who initiates the transfer. Distinguish an endpoint for partners to push files from their own clients from a task run by the migration team to read from existing storage."
+            ]
+          }
+        },
+        {
+          "id": "file-ingress-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "取引先はSSH File Transfer Protocol（SFTP）の既存クライアントを使い、各社専用の場所へ納品します。アプリはS3のオブジェクトを読みます。"
+                ],
+                [
+                  {
+                    "hole": "partner-sftp"
+                  },
+                  "を使います。取引先の認証と、認証後に使うIAMロールのS3権限は別です。各社のホームディレクトリを設定し、ロールまたはセッションポリシーで各社のプレフィックス（キーの先頭部分）に権限を絞ります。EFSを保管先にする場合はPOSIX（Portable Operating System Interface）のファイル権限を使い、所有者やグループなどでアクセスを分けます。"
+                ]
+              ],
+              [
+                [
+                  "逆に取引先のログインはなく、移行担当が既存の社内NFS（Network File System）共有からS3へ移行し、切替前に差分を転送します。回線には必要な帯域があります。"
+                ],
+                [
+                  {
+                    "hole": "managed-copy"
+                  },
+                  "を使い、元と先を設定し、社内共有へ到達できるエージェントで転送します。S3 File Gatewayは既存アプリにNFSやSMB（Server Message Block）の共有を残す選択であり、既存共有を読み出す移行タスクではありません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Partners must keep using their SSH File Transfer Protocol (SFTP) clients to submit files to separate drop-off areas. The application reads S3 objects."
+                ],
+                [
+                  {
+                    "hole": "partner-sftp"
+                  },
+                  " accepts the uploads. Partner authentication and the S3 permissions of the IAM role used after login are separate. Set each partner’s home directory and restrict access to its key prefix with a role or session policy. If Amazon EFS is the backing store, separate access with Portable Operating System Interface (POSIX) file permissions such as owner and group."
+                ]
+              ],
+              [
+                [
+                  "Instead, there are no partner logins. The migration team copies an existing on-premises Network File System (NFS) share to S3 and transfers changes before cutover. The link has sufficient bandwidth."
+                ],
+                [
+                  {
+                    "hole": "managed-copy"
+                  },
+                  " defines source and destination and transfers via an agent that can reach the share. S3 File Gateway is an option when existing applications must keep using an NFS or Server Message Block (SMB) share backed by S3, not a migration task that reads the existing share."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "schema-tools",
+      "title": {
+        "ja": "異種データベースの変換とデータの移行",
+        "en": "Convert heterogeneous schemas before moving data"
+      },
+      "blocks": [
+        {
+          "id": "schema-tools-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "OracleからAurora PostgreSQLへ移行します。テーブルやビュー、ストアドプロシージャ（DB内に保存する処理）の変換と、テーブル内のデータ移行は別工程です。どちらの変換手段でも、対象エンジンの組合せと接続要件を確認します。"
+            ],
+            "en": [
+              "A company migrates from Oracle to Aurora PostgreSQL. Converting tables, views and stored procedures (routines stored in the database) is separate from moving table data. Check supported engine pairs and connectivity prerequisites for either conversion option."
+            ]
+          }
+        },
+        {
+          "id": "schema-tools-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "DBへ接続できる自社の作業端末に変換ツールを導入・管理し、担当者が変換結果をレビューします。"
+                ],
+                [
+                  {
+                    "hole": "local-schema"
+                  },
+                  "を使います。変換案を確認し、対応できない処理は移行先向けに修正します。"
+                ]
+              ],
+              [
+                [
+                  "逆に端末へツールを導入せず、対応リージョンのAWS管理コンソールから評価・変換したい。"
+                ],
+                [
+                  {
+                    "hole": "managed-schema"
+                  },
+                  "を使います。変換評価レポートで自動変換できない項目を特定し、修正・適用して業務結果を検証します。この機能による定義変換だけでデータは同期されません。テーブルの既存データと継続変更の転送は、別のAWS DMSタスクなどで行います。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The team can install and manage a conversion tool on its own workstation that reaches the databases, and must review the output."
+                ],
+                [
+                  {
+                    "hole": "local-schema"
+                  },
+                  " runs on the workstation. Review the proposed conversion and rewrite unsupported logic for the target."
+                ]
+              ],
+              [
+                [
+                  "Instead, the team wants to assess and convert through the AWS console in a supported Region without installing a tool on its workstation."
+                ],
+                [
+                  {
+                    "hole": "managed-schema"
+                  },
+                  " is the managed option. Find unsupported objects in the assessment report, revise and apply the schema, and verify business results. Schema conversion alone does not synchronize data. Move existing rows and subsequent changes separately, for example with an AWS DMS migration task."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
     }
   ],
   "sources": [
@@ -873,6 +1146,106 @@
       },
       "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
       "locator": "Skills 4.1.1–4.1.6 and 4.2.2",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-terminal",
+      "title": {
+        "ja": "Data Transfer Terminalの利用条件",
+        "en": "Data Transfer Terminal prerequisites"
+      },
+      "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/getting-started.html",
+      "locator": "Getting started: compatible equipment and Enterprise Support",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-terminal-location",
+      "title": {
+        "ja": "Data Transfer Terminalの施設",
+        "en": "Data Transfer Terminal locations"
+      },
+      "url": "https://aws.amazon.com/data-transfer-terminal/faqs/",
+      "locator": "Available facilities: Tokyo CC1; reservation and equipment",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-transfer",
+      "title": {
+        "ja": "Transfer Familyの受信先",
+        "en": "Transfer Family server backing storage"
+      },
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/configure-storage.html",
+      "locator": "S3 and EFS storage and permissions",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-transfer-user",
+      "title": {
+        "ja": "Transfer Familyのユーザー権限",
+        "en": "Transfer Family user permissions"
+      },
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-user.html",
+      "locator": "Landing directory, user IAM role, S3 session policy and EFS POSIX profile",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-datasync",
+      "title": {
+        "ja": "DataSyncによるデータ転送",
+        "en": "File transfers with DataSync"
+      },
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/transferring-data-datasync.html",
+      "locator": "Source and destination locations, agent, task",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-file-gateway",
+      "title": {
+        "ja": "S3 File Gatewayの仕組み",
+        "en": "S3 File Gateway requirements"
+      },
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/Requirements.html",
+      "locator": "NFS/SMB clients and gateway network requirements",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-sct",
+      "title": {
+        "ja": "AWS SCTのローカル実行",
+        "en": "Local AWS SCT deployment"
+      },
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Installing.html",
+      "locator": "Installed standalone application and command-line tool",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-managed-schema",
+      "title": {
+        "ja": "DMS Schema Conversionの管理型変換",
+        "en": "Managed DMS Schema Conversion"
+      },
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+      "locator": "Supported Regions and source/target engines; managed web feature and manual work",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-assessment",
+      "title": {
+        "ja": "変換評価で手動項目を判定",
+        "en": "Assess manual schema conversion work"
+      },
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
+      "locator": "Conversion assessment: automated and manual actions",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "migration-terminal-reservation",
+      "title": {
+        "ja": "Data Transfer Terminalの予約手順",
+        "en": "Reserve Data Transfer Terminal access"
+      },
+      "url": "https://docs.aws.amazon.com/datatransferterminal/latest/userguide/setting-up.html",
+      "locator": "Transfer team, personnel, console reservations, and on-site access",
       "checked": "2026-12-14"
     }
   ]
