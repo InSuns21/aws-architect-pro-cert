@@ -262,8 +262,8 @@
           "items": [
             "社内DNSは aws.corp.example をInboundへ転送し、AWS側は onprem.corp.example だけをOutboundから社内へ転送する。各Resolver endpointは複数AZで構成し、接続とDNSのTCP/UDP 53を確認する。",
             "社内・VPC内・インターネットのそれぞれから想定した名前が返るかを検証し、返ったIPへの経路とSG/NACLを確認する。",
-            "通信拒否はFlow Logs、DNS質問の経路はResolverのクエリログ、HTTP応答はアプリログで追う。お互いに同じドメインを転送し続ける設定を避ける。",
-            "例えば社内に app.example.com のAがあってAAAAがない場合、公開側にAAAAがあってもNODATAのまま。社内に www.example.com 自体が無くフォールバック有効なら公開側を問い合わせる。DNSで公開IPが返ることと、そのIPへの通信が通ることは別。"
+            "名前解決の問い合わせと回答はRoute 53 Resolverのクエリログで調べる。VPC Resolverがキャッシュで回答した問い合わせは記録されない。返ったIPに対する通信の許可・拒否はVPC Flow Logsで、HTTPの応答はアプリのログで確かめる。互いのDNSが同じドメインを転送し続ける設定は避ける。",
+            "例えばVPCに関連付けた非公開ホストゾーンに app.example.com のAがあってAAAAがない場合、公開側にAAAAがあってもNODATAのまま。その非公開ゾーンに www.example.com 自体が無くフォールバック有効なら公開側を問い合わせる。DNSで公開IPが返ることと、そのIPへの通信が通ることは別。"
           ]
         },
         {
@@ -302,8 +302,8 @@
       ]
     },
     {
-      "title": "4. VPCエンドポイント：AWSサービスまでの出口を閉じる",
-      "body": "VPCエンドポイントは、対象サービスへ接続するVPC内の入口です。S3などへの経路をインターネットやNATから分けられますが、接続経路とAPIの認可は別です。",
+      "title": "4. VPCエンドポイント：AWSサービスへインターネットを通らず接続する",
+      "body": "VPCエンドポイントは、対応するサービスへの通信をインターネットを経由せずに届ける仕組みです。たとえば、S3への接続だけをインターネットやNATを通る経路から分けられます。エンドポイントを作っても、S3 APIなどを操作する権限が自動で付くわけではありません。",
       "blocks": [
         {
           "type": "paragraph",
@@ -342,7 +342,7 @@
           "ordered": true,
           "items": [
             "AWS内のワーカーはS3のGateway endpointを利用する。社内はプライベート接続とS3のInterface endpointを設ける。",
-            "両種類を併用する場合、S3の『Inbound Resolver経由だけPrivate DNS』設定なら社内の質問はInterface、対象VPC内からはGatewayを使い分けられる。S3固有の条件としてGateway endpointも用意する。",
+            "両種類を併用する場合、S3の『Inbound Resolver経由だけPrivate DNS』を有効にする。社内からInbound Resolverを経由した名前解決はS3のInterface endpointのIPを返し、対象VPC内のアプリはS3のGateway endpointを通る。このS3の設定にはGateway endpointも必要。",
             "IAMの許可、S3バケットの条件、対応エンドポイントのポリシーを確認する。各宛先で名前解決結果と通信経路を観測し、NATへの不要な迂回がないか確かめる。"
           ]
         },
