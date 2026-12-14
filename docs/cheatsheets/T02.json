@@ -23,6 +23,7 @@
     "S18",
     "S19",
     "S77",
+    "S78",
     "S108",
     "S116",
     "S117",
@@ -272,6 +273,22 @@
         "en": "GoneException"
       },
       "source": "scope-ws-callback"
+    },
+    {
+      "id": "beanstalk-standard",
+      "answer": {
+        "ja": "Beanstalk Standard",
+        "en": "Beanstalk Standard"
+      },
+      "source": "scope-beanstalk-standard"
+    },
+    {
+      "id": "beanstalk-cluster",
+      "answer": {
+        "ja": "Beanstalk Cluster",
+        "en": "Beanstalk Cluster"
+      },
+      "source": "scope-beanstalk-cluster"
     }
   ],
   "sections": [
@@ -377,6 +394,135 @@
                   " keeps pre-initialized instances ready without keeping them all serving traffic. Standby capacity can still have costs."
                 ]
               ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "beanstalk-environments",
+      "title": {
+        "ja": "Elastic Beanstalk：実行環境とアプリ版を分ける",
+        "en": "Elastic Beanstalk: separate environments and application versions"
+      },
+      "blocks": [
+        {
+          "id": "beanstalk-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "予約サイトのチームは、既存のWebアプリを大きく変えず、サーバーの割当・増減と正常性の監視を任せたいとします。Elastic Beanstalkの「環境」はアプリを動かす資源と設定のまとまり、「アプリケーションバージョン」はソース一式やコンテナイメージに対応し、検証・本番へ配る特定の版です。チームが版と設定を選び、検証して配備を指示します。Beanstalkは資源を用意し、構成に応じて負荷分散と容量調整、配備、環境の正常性報告を行います。"
+            ],
+            "en": [
+              "A booking-site team wants to keep its existing web application substantially unchanged while delegating compute provisioning, scaling, and health monitoring. In Elastic Beanstalk, an environment is the collection of resources and settings that runs an application; an application version is a specific release, backed by a source bundle or container image, to deploy to test or production. The team chooses and verifies the version and settings before directing deployment. Beanstalk provisions resources and handles load balancing as configured, scaling, deployment, and environment health reporting."
+            ]
+          }
+        },
+        {
+          "id": "beanstalk-compare",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件と前提",
+              "選ぶ構成と運用の境界"
+            ],
+            "en": [
+              "Requirements and assumptions",
+              "Environment choice and operational boundary"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存のWindows上の.NETアプリと対応実行環境を保ちたい。運用担当者はEC2サーバーを手で組み立てたくない。"
+                ],
+                [
+                  {
+                    "hole": "beanstalk-standard"
+                  },
+                  "。選んだ対応プラットフォームで動かし、環境専用のEC2を使う。負荷分散型は負荷分散とEC2 Auto Scalingを使い、単一インスタンス型にはロードバランサーがない。"
+                ]
+              ],
+              [
+                [
+                  "ローカルディスクに永続データを置かないWebコンテナが複数あり、環境間で計算資源を共有したい。Kubernetesの版や設定を直接管理する必要はない。"
+                ],
+                [
+                  {
+                    "hole": "beanstalk-cluster"
+                  },
+                  "。サービスが作成・運用するEKS上で、アプリの同一コピー（レプリカ）を増減する。同じAWSアカウント内の同一サブネット集合に適合するサービス管理クラスターが既にあれば共有し、なければ新規作成する。クラスター、ノード、観測（メトリクス・ログ・トレース送信）のIAMロールは共有先と一致させる。"
+                ]
+              ],
+              [
+                [
+                  "既設のKubernetesクラスターに載せる、バージョンや追加機能を選ぶ、または組織のECSタスク定義・サービス設定を直接管理する必要がある。"
+                ],
+                [
+                  "チームが管理するEKSまたはECS。Beanstalk Clusterは持ち込みクラスターへの配置やKubernetesの版指定を提供しない。"
+                ]
+              ],
+              [
+                [
+                  "Webアプリを常時待ち受けさせる必要はなく、アップロードごとの画像処理だけに分離できる。"
+                ],
+                [
+                  "Lambdaを候補にする。既存のWebプロセスを常時運転する構成と、イベントで関数を起動する構成を混同しない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep an existing Windows .NET web application and a supported runtime without provisioning EC2 servers manually."
+                ],
+                [
+                  {
+                    "hole": "beanstalk-standard"
+                  },
+                  ". Choose a supported platform and use EC2 capacity dedicated to the environment. Load-balanced environments use load balancing and EC2 Auto Scaling; single-instance environments have no load balancer."
+                ]
+              ],
+              [
+                [
+                  "Run several web containers that do not persist data on local disk. Share compute between environments without managing Kubernetes versions or settings directly."
+                ],
+                [
+                  {
+                    "hole": "beanstalk-cluster"
+                  },
+                  ". Scale interchangeable application replicas on service-operated EKS. Reuse a matching service-managed cluster if one already exists for the same subnet set in the same AWS account; otherwise Beanstalk creates one. The cluster role, node role, and observability role (to publish metrics, logs, and traces) must match those registered on the shared cluster."
+                ]
+              ],
+              [
+                [
+                  "Place an application on an existing Kubernetes cluster, select its version or add-ons, or directly manage organizational ECS task definitions and service settings."
+                ],
+                [
+                  "Choose team-managed EKS or ECS. Beanstalk Cluster does not place environments on bring-your-own clusters or let you choose the Kubernetes version."
+                ]
+              ],
+              [
+                [
+                  "No always-running web listener is required; image processing can run independently on each upload."
+                ],
+                [
+                  "Consider Lambda. Do not confuse keeping an existing web process running with invoking a function in response to an event."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "beanstalk-release",
+          "type": "note",
+          "text": {
+            "ja": [
+              "例：まず検証環境へ新版を配り、正常性と予約処理を確認してから本番で同じ版を選びます。Clusterの負荷分散は任意で、レプリカ数を指定してもデータは永続化されません。旧版へ切り戻しても、予約データや既に実施したDB変更まで戻るわけではありません。"
+            ],
+            "en": [
+              "For example, deploy the release to a test environment first, verify health and the booking workflow, then select the same version for production. Load balancing is optional in Cluster, and setting a replica count does not persist data. Rolling back the application version does not roll back bookings or completed database changes."
             ]
           }
         }
@@ -1550,6 +1696,66 @@
       },
       "url": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
       "locator": "How it works",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-standard",
+      "title": {
+        "ja": "Beanstalk Standardの環境と実行基盤",
+        "en": "Beanstalk Standard environments and runtime"
+      },
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/beanstalk-standard.html",
+      "locator": "Managed platform / web server and worker tiers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-cluster",
+      "title": {
+        "ja": "Beanstalk Clusterの配置と共有条件",
+        "en": "Beanstalk Cluster placement and sharing requirements"
+      },
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/beanstalk-cluster-concepts.html",
+      "locator": "Environment grouping / application requirements",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-deploy",
+      "title": {
+        "ja": "アプリケーション版の配備と再配備",
+        "en": "Deploy and redeploy application versions"
+      },
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.deploy-existing-version.html",
+      "locator": "Deploying a new application version / redeploying a previous version",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-platforms",
+      "title": {
+        "ja": "Standardの対応実行環境",
+        "en": "Supported platforms for Standard"
+      },
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/platforms/platforms-supported.html",
+      "locator": "Supported language and container platforms",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-exam-compute",
+      "title": {
+        "ja": "SAP-C03の対象サービス（コンピューティング）",
+        "en": "SAP-C03 in-scope Compute services"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "locator": "In-scope AWS services and features / Compute",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-beanstalk-cluster-roles",
+      "title": {
+        "ja": "Beanstalk Clusterのクラスター・ノード・観測ロール",
+        "en": "Beanstalk Cluster, node and observability roles"
+      },
+      "url": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/beanstalk-cluster-permissions.html",
+      "locator": "Roles that you provide / Name, trusted service, and permissions for each role",
       "checked": "2026-12-14"
     }
   ]
