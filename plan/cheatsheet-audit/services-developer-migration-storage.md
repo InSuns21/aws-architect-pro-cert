@@ -1,0 +1,31 @@
+# チートシート対象サービスの本文監査：開発・移行・ストレージ
+
+照合日: 2026-12-14。[公式対象一覧](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html) の3分類23項目。T07、T14〜T18の固定文・表・穴と全シートの語句検索を照合。選択理由を再現できるものを確認とし、一般概念や索引にだけあるものは欠落、周辺説明があるが重要な区別が曖昧なものは部分とした。
+
+| 公式項目 | 判定と位置 | 本文の判断、または不足 | AWS一次資料 |
+| --- | --- | --- | --- |
+| AWS CDK | 確認: T17/iac · synthesis-scope | CDK Aspectによる合成時の構成チェックと、CloudFormation側で配備を拒否するHookの境界。 | [CDK Aspects](https://docs.aws.amazon.com/cdk/v2/guide/aspects.html) |
+| AWS CloudFormation | 確認: T17/iac · provision-gate、new-account / governed-remediation · stacksets-region-sequence | Hookの失敗制御、StackSetsの対象・権限・リージョン順・初回認識の境界。 | [Hooks](https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-concepts.html)・[StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html) |
+| AWS CodeBuild | 確認: T17/approved-release · pipeline-stage-order | ビルドの担当と工程の担当を区別し、検査・承認した同一ダイジェストを再ビルドせず配備する。 | [CodeBuildの仕組み](https://docs.aws.amazon.com/codebuild/latest/userguide/how-it-works.html) |
+| AWS CodeCommit | 確認: T17/supply-chain · source-override | 並行実行するCodePipelineで、起動イベントが示すコミットと実際に取得したブランチ先頭を同じとみなさない。 | [CodePipelineの実行モードとソース](https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html) |
+| AWS CodeDeploy | 欠落: T17の用語欄のみ | CodePipelineの段取りやロールバック条件はあるが、CodeDeployが対象ごとに更新を実行し、EC2・オンプレミス／ECS／Lambdaで方式が異なる選択例がない。 | [CodeDeployの配備方式](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps.html) |
+| AWS CodePipeline | 確認: T17/supply-chain · cross-account-artifact / approved-release · regional-artifact-store | 対象アカウントの実行ロールと成果物の所有者、リージョンごとの保管、イメージ実体の移送を分ける。 | [クロスリージョンアクション](https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html) |
+| AWS Distro for OpenTelemetry | 確認: T16/signals · request-path の解説 | 新規の計測にOpenTelemetry/ADOTを検討し、既存X-Rayの分析先と、移行すべき旧計測SDKを分ける。 | [移行ガイド](https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html) |
+| AWS X-Ray | 確認: T16/signals · request-path の解説 | 伝搬した同一トレースで処理区間の時間を調べる。SDK・デーモンの保守移行とX-Rayの分析サービスの終了を混同しない。 | [現行サポート表](https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html) |
+| AWS Transform MGN | 確認: T15/server-move · mgn、test-before-finalize / T18/scope-and-availability · mgn-name | サーバー移行の複製からテスト起動・受入確認・本切替の判断、同じ技術を利用する災害復旧とは用途を分ける。 | [Transform MGNのFAQ](https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html) |
+| AWS Data Transfer Terminal | 欠落 | 機器を物理施設へ持参して高速転送し、施設予約や利用資格を確認する設計がない。DataSyncで既存回線を使う選択とは別。 | [Data Transfer Terminalの概要](https://docs.aws.amazon.com/datatransferterminal/latest/userguide/what-is-dtt.html) |
+| AWS DMS | 確認: T15/database-move · full-cdc、convert、return-writes | 全件ロード＋CDC、異種エンジンの定義変換、切替後に発生する書込の戻しは別の仕事。 | [継続レプリケーション](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html) |
+| AWS SCT | 部分: T15/database-move · convert はDMS Schema Conversion | 変換と転送を分けているが、試験ガイドに別名で出るAWS Schema Conversion ToolとDMS Schema Conversionの実行形態・利用対象・手動修正評価の使い分けがない。 | [AWS SCTの概要](https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html) |
+| AWS DataSync | 確認: T15/file-and-service · sync | 既存ファイルのオンライン転送で事前複製と最終差分、転送後の検証を行う。既存のファイル共有を残す方式とは別。 | [DataSyncの検証オプション](https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html) |
+| AWS Storage Gateway | 確認: T15/file-and-service · keep-file-interface | 既存の共有ファイルの利用方法を残し、S3を保管先とするFile Gatewayと一括転送を区別。 | [Amazon S3 File Gateway](https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html) |
+| AWS Transfer Family | 欠落 | 取引先が既存のSFTP等を維持してS3/EFSへ連携する管理された入口を扱う例がない。DataSyncで既存データを移す場面と区別する。 | [Transfer Familyの概要](https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html) |
+| AWS Transform | 確認: T15/file-and-service · retirement、T15/incremental · mainframe / T18/scope-and-availability · discovery-transition | 新規の調査・評価に使う機能と、メインフレーム刷新時に旧版・新版の業務結果を照合する工程。 | [メインフレーム変革](https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html)・[先行製品の移行案内](https://docs.aws.amazon.com/migrationhub/latest/ug/mha-managed-units.html) |
+| Amazon Data Lifecycle Manager | 欠落 | EBSスナップショットのロックやAWS Backupの話はあるが、タグ等で選んだEBSスナップショット／EBS-backed AMIに作成・保持・削除ポリシーを適用する選択がない。 | [Data Lifecycle Manager](https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html) |
+| Amazon EBS | 確認: T07/ebs-performance · gp3-performance、same-az-attach、synchronous-ebs | gp3とio2の性能、同一AZの共有接続、対応するMulti-AZボリュームとスナップショット復元の違いを判断。 | [EBSタイプ](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html) |
+| Amazon EFS | 確認: T07/storage-units · storage-efs / T07/retention-cost · efs-last-access | 複数AZからの共有ファイルと、データアクセスに応じて階層化する条件。 | [EFSの階層管理](https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html) |
+| Amazon FSx | 確認: T07/file-workloads · fsx-windows、fsx-lustre、fsx-ontap、openzfs-snap | SMB・高速並列ファイル・既存ONTAP互換・OpenZFSスナップショットなどの要件に応じて選択。 | [AWSストレージ選択ガイド](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-storage-service.html) |
+| Amazon S3 | 確認: T07/lock-and-version · delete-marker、retention-compliance / replication-cost · crr-filter、replicate-old | 復元できる削除とバージョン保護、今後の対象選択と既存オブジェクトの一括複製。 | [Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)・[Batch Replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-batch-replication-batch.html) |
+| AWS Backup | 確認: T14/backups · standard-vault-choices、restore-testing | 組織内の標準保管庫へ別アカウントコピーする権限、復元するアカウントと検証方法。 | [クロスアカウントバックアップ](https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html) |
+| AWS Elastic Disaster Recovery | 確認: T14/replicate-and-failback · drs-stage、drs-failback / T15/server-move · drs | 復旧の待機用複製と実際の切替、復旧後に元へ戻す処理。永続的な移設に用いるTransform MGNとは目的を分ける。 | [DRSの概要](https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html)・[フェイルバック](https://docs.aws.amazon.com/drs/latest/userguide/failback-performing-main.html) |
+
+開発は確認7・欠落1、移行は確認5・部分1・欠落2、ストレージは確認6・欠落1。T17にCodeDeploy、T15にData Transfer Terminal・SCT・Transfer Family、T07にData Lifecycle Managerの後続計画を設ける。
