@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-14 JST）
+- 計画・索引Redshift、本文Amazon Redshiftと公式SAP-C03対象をclaim前・PR前に照合。独立全7節試読とAWS一次資料11件で、COPY/外部、Serverless/RG/RA3の料金、Iceberg複数文と過去参照、書込可能なデータ共有を確認。7表2例。
+- FLASH-09連携候補：RGネイティブ外部参照費、ServerlessのRPU時間、Iceberg AS OF TIMESTAMPの表単位・読取りのみ。カードファイルは変更しない。
+- REFERENCES.mdにあるBrains4Cloud公開案内を比較の観点で参照。AWS仕様はAWS公式一次資料のみ。
+- 公式AWS Architecture Icons 2026-07-31のS3とRedshift各64pxを埋込み（SHA-256 b92c5101cc6565dd12df37655802279f8fba0c719279f62f93106d26750b36c6 / 3f56419f1a7853e3abd86c1b5c5ec6019ffce8e83cdd371176a1fb4a78a3d9ef）。
+- 全計画・構文・差分、Chrome 1280/360で7節7表、図・目次、Day09・横溢れ/JS例外なし。最終ValidateとStudy browser成功後に通常マージ。
