@@ -81,7 +81,7 @@
               ],
               [
                 [
-                  "顧客別・商品別の大規模な集計をSQLで行い、各注文の更新は既存DBで続ける。"
+                  "複数の分析者が顧客・商品を結合・集計するため、繰り返し使う分析専用のSQLデータウェアハウスを持つ。S3ファイルを都度照会するだけではなく、注文の更新は今のDBで続ける。"
                 ],
                 [
                   {
@@ -92,7 +92,7 @@
               ],
               [
                 [
-                  "説明文の全文から関連語を検索し、商品名の完全一致だけでは不足する。"
+                  "正本とは別に商品説明の全文検索用索引を作り、検索結果を関連度順に並べる。既存DB内の検索に負荷をかけない。"
                 ],
                 [
                   {
@@ -138,7 +138,7 @@
               ],
               [
                 [
-                  "Run large SQL aggregations by customer and product, while individual orders are updated in the current database."
+                  "Multiple analysts repeatedly join and aggregate customers and products in a dedicated SQL data warehouse, not just by querying S3 files ad hoc. Individual orders are still updated in the current database."
                 ],
                 [
                   {
@@ -149,7 +149,7 @@
               ],
               [
                 [
-                  "Search descriptions for related words; exact product-name matches are insufficient."
+                  "Build a separate full-text index of product descriptions and rank search results by relevance without adding search load to the system of record."
                 ],
                 [
                   {
@@ -444,7 +444,7 @@
           "type": "paragraph",
           "text": {
             "ja": [
-              "誤削除を複製する構成では、別リージョンに同じ誤削除が届く場合があります。DynamoDBのPITR（ポイントインタイムリカバリ）は指定時点から ",
+              "誤削除を複製する構成では、別リージョンに同じ誤削除が届く場合があります。DynamoDBのPITR（ポイントインタイムリカバリ）は事前にPITRを有効にしたテーブルの復元可能な期間から時点を選び、 ",
               {
                 "hole": "new-table"
               },
@@ -455,7 +455,7 @@
               {
                 "hole": "new-table"
               },
-              " from a selected time. It does not rewind the original table; reconcile restored data and legitimate later transactions before changing the application destination."
+              " from a selected time within the restorable window of a table with PITR previously enabled. It does not rewind the original table; reconcile restored data and legitimate later transactions before changing the application destination."
             ]
           }
         }
@@ -655,8 +655,8 @@
     {
       "id": "dax",
       "answer": {
-        "ja": "DAX",
-        "en": "DAX"
+        "ja": "DynamoDB Accelerator（DAX）",
+        "en": "DynamoDB Accelerator (DAX)"
       },
       "source": "dax"
     },
