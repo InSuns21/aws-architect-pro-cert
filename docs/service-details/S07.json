@@ -1,7 +1,7 @@
 {
   "id": "S07",
   "status": "complete",
-  "overview": "AWS Site-to-Site VPN は、拠点とAWSの間のIP通信を暗号化トンネルで運ぶ。AWS側の接続先、二つのトンネル、ルーティング、外側と内側のIP、鍵交換の方式を分けて設計する。",
+  "overview": "AWS Site-to-Site VPN は、拠点とAWSの間のIP通信を暗号化トンネルで運ぶ。AWS側の接続先、二つのトンネル、ルーティング、外側と内側のIP、鍵交換の方式を分けて設計する。 一方、AWS Client VPNは、在宅勤務者などの個別端末をAWSやそこから到達する社内ネットワークへつなぎます。利用者の本人確認、宛先への経路、接続後に使える範囲を分けて設計します。",
   "sections": [
     {
       "key": "understanding",
@@ -272,11 +272,115 @@
           ]
         }
       ]
+    },
+    {
+      "key": "client-vpn-authentication",
+      "title": "Client VPN：端末から接続し、利用者の身元を確認する",
+      "body": "在宅勤務の社員が、業務VPC（AWS内の論理ネットワーク）の管理画面と、そこから接続できる社内の審査システムを使います。窓口となるClient VPNエンドポイントへ、社員の端末に入れたVPNクライアントが接続します。拠点全体の回線をつなぐ場合と違い、社員ごとに身元や所属を確認して接続後の範囲を決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの身元を確認するか",
+          "rows": [
+            [
+              "条件",
+              "構成",
+              "確認できることと注意点"
+            ],
+            [
+              "既存の社内ログインと多要素認証を使う",
+              "SAML 2.0（身元を確認した結果を署名付きで渡す規格）によるフェデレーションを使います。フェデレーションは既存の認証基盤の確認結果を別サービスで信頼する方式です。",
+              "本人確認、多要素認証（MFA）、グループ属性は対応する認証基盤側で管理します。SAMLではAWS提供のクライアントを使い、認可ルールが参照するグループ属性 `memberOf` を確認します。"
+            ],
+            [
+              "Windows系の社内ディレクトリで社員を管理",
+              "Active Directory（社員やグループを管理するディレクトリ）とAWS Directory Serviceを使った認証を選びます。",
+              "ユーザー・グループに応じて、接続後に使える宛先範囲を設定できます。"
+            ],
+            [
+              "配布した証明書を持つクライアントだけ許可",
+              "相互認証ではクライアントとサーバーがそれぞれ証明書の相手を確認します。",
+              "証明書だけで認証するときはSAMLやADの所属グループを示す方式ではありません。相互認証とユーザー認証を組み合わせた場合は両方の成功が必要です。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サーバー証明書はどの方式でも必要です",
+          "text": "エンドポイント用のサーバー証明書はAWS Certificate Manager（ACM、証明書の管理サービス）に用意します。接続できた時点で、業務画面の操作や全ネットワークの利用まで許されたわけではありません。"
+        }
+      ]
+    },
+    {
+      "key": "client-vpn-routing",
+      "title": "Client VPN：接続口、経路、宛先への許可は別に整える",
+      "body": "審査チームが社内の審査システムを利用できるようにします。業務VPCと社内ネットワークの接続はすでにありますが、在宅端末からそこまで届くルートと、誰に到達を許すかは別々に追加します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "通信を通す条件",
+          "rows": [
+            [
+              "段階",
+              "必要な設定",
+              "落とし穴"
+            ],
+            [
+              "VPCサブネットを関連付ける",
+              "ターゲットネットワークはVPNトラフィックをVPCへ出す接続先サブネットです。VPC関連付け方式では同一VPCの異なるアベイラビリティゾーン（AZ、同じリージョン内の障害分離区画）へ関連付ける構成を選べます。",
+              "最初の関連付けでVPCのローカル経路が加わりますが、到達許可は付与されません。冗長化では異なる2AZが推奨です。"
+            ],
+            [
+              "宛先のルートを登録する",
+              "社内などVPC外の必要な宛先は、Client VPNの経路表と、その先のVPC・中継・社内の経路を設定します。複数サブネットを関連付けるなら、社内への経路を各関連付けに用意します。",
+              "名前が解決しても接続できるとは限りません。IPv4のVPC関連付けではサービスが送信元を接続口のIPに変換するため、その経路と復路を確認します。"
+            ],
+            [
+              "認可ルールとSGを設定する",
+              "宛先のIPアドレス範囲ごとに必要なグループを許可します。VPC関連付けの例では、アプリのセキュリティグループ（SG、通信の許可規則）も、VPN接続口のSGから必要なポートだけを受けるようにします。",
+              "許可ルールがなければ到達できません。適用する宛先は最も具体的な範囲が優先で、0.0.0.0/0は最後です。これは任意の拒否ルールを追加する機能ではありません。"
+            ],
+            [
+              "分割トンネル（split tunnel）",
+              "エンドポイントの経路表の範囲を接続時に端末へ配り、その宛先の通信だけをVPNへ送ります。通常のインターネット通信を端末側の経路に残す場合に使います。",
+              "全通信を会社側で検査する要件とは異なります。既定経路を安易に追加せず、分割方式で経路表を変更するとクライアント接続がリセットされることを見込みます。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Transit Gatewayへ直接関連付ける選択肢",
+          "text": "同じリージョンのAWS Transit GatewayにClient VPNをネイティブに接続し、既存の複数VPCや社内への経路を利用する方式もあります。1つのエンドポイントでVPCサブネット関連付けと併用できません。この方式はクライアントの送信元IPを保持するため、クライアントのアドレス範囲はTGWに接続したVPCの範囲と重複させません。宛先VPCの経路表にクライアント範囲への戻りをTGWへ向ける経路として設定し、通信許可もその範囲に合わせます。"
+        }
+      ]
+    },
+    {
+      "key": "client-vpn-example",
+      "title": "設計例：在宅の審査員だけが業務システムへ接続する",
+      "body": "審査員と開発者は同じ会社の認証基盤を使いますが、開発者は審査システムのネットワークへ入る必要がありません。業務への接続と、一般のWeb閲覧は分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "設定と検証",
+          "items": [
+            "SAML認証を構成し、業務VPCの異なる2AZのターゲットサブネットを関連付けます。クライアント用のIPv4アドレス範囲は、VPCや手動で入れる宛先経路と重複させません。",
+            "審査システムの経路を各関連付けに設け、審査グループにその宛先の認可を付けます。名前解決、必要ポートの許可、AWS側と社内側の戻りを別々に試します。",
+            "審査員にだけ到達を許し、開発者がVPNへのログインに成功しても審査システムには到達しないことを確認します。通常WebはVPNへ流さず、CloudWatch Logsの接続記録とアプリの監査記録を区別します。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "拠点対拠点に変わったら選び直します",
+          "text": "全支店のルーターから中央AWSへネットワーク同士を接続する目的なら、全社員の端末用Client VPNではなくSite-to-Site VPNを比べます。固定の回線容量や別経路による耐障害性が必要ならDirect Connectも比較します。"
+        }
+      ]
     }
   ],
   "understanding": [
     "VPNはIKEによる交渉とIPsecによる暗号化。AWS側2トンネル、社内側の装置と回線は利用者が設計。",
-    "トンネル外側の終端IPと、内側の業務通信・経路を区別する。"
+    "トンネル外側の終端IPと、内側の業務通信・経路を区別する。",
+    "Client VPNは遠隔端末、Site-to-Site VPNは拠点ネットワークを接続します。クライアントの本人確認と接続後の宛先認可は別です。"
   ],
   "memorization": [
     "標準帯域とLarge：標準は1トンネル最大1.25 Gbps、Largeは最大5 Gbps。Largeは対応地域のTGW/Cloud WAN向けでVGW非対応。両トンネルで同じ帯域構成を使う。",
@@ -285,7 +389,9 @@
     "多数の低帯域拠点：VPN ConcentratorはBGPのみ、各拠点最大100 Mbps。標準VPNやLargeの上限と混同しない。",
     "IPv6：TGW/Cloud WANの対応オプションで、外側IPv6とトンネル内IPv6を区別する。VGWはIPv6を扱わない。内側IPv4とIPv6の両方が必要なら接続を分ける。",
     "トンネル外側を私設IPv4にする：Direct Connect上のPrivate IP VPN。TGWと社内装置に私設IPを割り当てる。公開インターネット経由VPNの外側IPとは別。",
-    "VPN装置がNATの内側：NAT-T（NATを通過させる仕組み）の構成では外側の公開IPを用い、IKE用UDP 500やNAT-T用UDP 4500を許可する。"
+    "VPN装置がNATの内側：NAT-T（NATを通過させる仕組み）の構成では外側の公開IPを用い、IKE用UDP 500やNAT-T用UDP 4500を許可する。",
+    "Client VPNのVPC方式では、同一VPC内の別AZサブネットを選び、必要宛先の経路、認可ルール、SGを分けます。",
+    "分割トンネル時は経路表の宛先を接続時に端末に送り、経路表変更で接続がリセットされます。"
   ],
   "comparisons": [
     "VGW終端：一つのVPCへ標準VPN。BGPまたは静的経路を選ぶ。：構成が単純。Large帯域やTGWの等コスト分散を前提にしない。",
@@ -296,14 +402,16 @@
   ],
   "cases": [
     "DXの予備は独立したインターネット回線の2トンネル。経路切替と容量を検証。",
-    "高帯域移行は対応するTGW/Cloud WANのLargeと拠点装置・実効速度を確認。"
+    "高帯域移行は対応するTGW/Cloud WANのLargeと拠点装置・実効速度を確認。",
+    "在宅審査員はSAMLと業務宛先のグループ認可を使い、一般のWeb通信を分割トンネルで端末側に残します。"
   ],
   "pitfalls": [
     "1接続で2トンネルなので社内回線も冗長になる：AWS側トンネルの冗長性。社内回線・機器は別設計。",
     "VGWでLarge＋ECMPを使って帯域を増やす：Largeは対応地域のTGW/Cloud WAN、VGWでVPN ECMPを使わない。",
     "外側をIPv6にすれば必ず内側もIPv6にできる：外側と内側のIP版は別の対応条件。設計に合う組合せを公式表で確認。",
     "2027年3月1日に既存接続の暗号が一斉に置換される：告知は新規作成時の指定なしの既定値。既存設定はそのまま。",
-    "VPNが起動していれば全サブネットに届く：経路の広告・両方向の表・通信許可を別に検証する。"
+    "VPNが起動していれば全サブネットに届く：経路の広告・両方向の表・通信許可を別に検証する。",
+    "Client VPNのログイン成功・VPC経路・対象宛先への認可はそれぞれ別です。"
   ],
   "diagrams": [
     {
@@ -418,6 +526,61 @@
       "title": "AWS Architecture Icons",
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS VPNの二つの形態",
+      "url": "https://aws.amazon.com/vpn/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Client VPNの認証方式",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/client-authentication.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAMLのフェデレーションとグループ",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/federated-authentication.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ターゲットネットワークと関連付け",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-working-target.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Client VPNのルート",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-working-routes.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "認可ルール",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-working-rules.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "接続口とアプリのSG",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/client-authorization.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "分割トンネル",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/split-tunnel-vpn.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Transit Gatewayへの直接関連付け",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-tgw.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "接続ログ",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/connection-logging.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アドレス範囲と設計制約",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is-best-practices.html",
+      "checked": "2026-12-14"
     }
   ]
 }
