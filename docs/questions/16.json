@@ -318,6 +318,95 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "16-07",
+      "task": "3.1",
+      "stem": "法務部門のシステムでは、契約確認と通知変換を別々に実行する。契約確認は担当者が返す合図を最長8時間待ち、処理を再開できる必要がある。通知変換は各実行が30秒以内で完了し、多数の同じ処理が並び、同じ通知を処理し直しても結果が重複しない。負荷試験では、通知変換をまとめたフローの料金は状態遷移数に基づく試算より、実行回数・時間・メモリに基づく試算の方が低かった。費用を下げながら既存の処理要件を守る設計はどれか。",
+      "options": [
+        "契約確認はコールバック付きStandardに置く。通知変換は非同期Expressに置き、重複処理に耐える変換を維持する。",
+        "契約確認と通知変換をどちらもStandardに置く。契約確認はコールバックを使い、通知変換は現在の状態の数を維持する。",
+        "契約確認は非同期Expressに置いて承認の合図を待つ。通知変換はStandardに置き、状態遷移を記録する。",
+        "契約確認と通知変換をどちらも非同期Expressに置く。契約確認は同じ実行内で承認状態を定期的に調べる。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "Standardは長時間のコールバックを扱える。通知は短時間で重複にも耐えられ、実行回数と実行量で課金されるExpressの方が提示の測定条件で安い。",
+        "承認要件は満たすが、通知は状態遷移への課金を続けるため、この事例で測定済みの費用低減を得られない。",
+        "Expressは1回の実行が最長5分で、コールバックによる待機パターンも使えない。8時間待つ契約確認に合わない。",
+        "待機を定期確認に替えてもExpressの1実行の上限は変わらない。最長8時間の承認待ちを同じ実行内で扱えない。"
+      ],
+      "en": {
+        "stem": "A legal department runs contract review and notification transformation separately. Contract review must wait up to eight hours for the reviewer's signal and then resume. Notification transformations each finish within 30 seconds, run in high volume, and do not duplicate results when processed again. Load tests estimate lower workflow costs for notifications when billed by execution count, duration, and memory than by state transitions. Which design lowers cost while meeting the existing processing requirements?",
+        "options": [
+          "Run contract review in Standard with a callback. Run the notification transformations in asynchronous Express and retain duplicate-safe processing.",
+          "Run both contract review and notification transformations in Standard. Use a callback for review and keep the existing number of notification states.",
+          "Run contract review in asynchronous Express and wait for the approval signal. Run notification transformations in Standard and record state transitions.",
+          "Run both in asynchronous Express. For contract review, periodically check the approval status within the same execution."
+        ],
+        "rationales": [
+          "Standard supports long-running callbacks. Notifications are short and tolerate duplicate processing; Express charges for executions and resources consumed, which is cheaper in the measured scenario.",
+          "This meets the approval requirement but still bills notifications for state transitions, missing the measured cost reduction in this case.",
+          "Express executions have a five-minute limit and do not support the callback pattern. It cannot accommodate the eight-hour contract wait.",
+          "Polling instead of using a callback does not change the Express execution limit. One execution cannot accommodate the eight-hour wait."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Step Functions：ワークフロー種別と実行特性",
+          "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Step Functions：状態遷移・実行回数と実行時間の料金",
+          "url": "https://aws.amazon.com/step-functions/pricing/",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "16-08",
+      "task": "3.1",
+      "stem": "ある会社は、対応するAmazon Bedrockモデルを2種類の同期処理に使う。受付窓口は24時間稼働し、入力・出力別に見積もった基礎量は優先容量として確保したい。基礎量を超えた分は通常の優先度でよい。AWSとの予約条件と最低容量は確認済みだ。別の社内集計は少量で、呼び出し元が結果を受け取るまで待てる。応答の遅延はばらついてもよいが、別ジョブへ入出力を移したくない。集計の単価を抑えながらこれらを満たす設計はどれか。",
+      "options": [
+        "受付にはPriorityを指定し、負荷が基礎量を超えても同じ階層で処理する。社内集計にはFlexを指定する。",
+        "受付にはReservedを選び、超過をStandardで処理する。社内集計にはStandardを指定する。",
+        "受付にはReservedを選び、超過をStandardで処理する。社内集計にはFlexを指定する。",
+        "受付にはPriorityを指定し、負荷が基礎量を超えても同じ階層で処理する。社内集計にはStandardを指定する。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Flexは遅延を許容できる集計に合う。一方、Priorityはリクエスト単位の優先処理で、基礎量の容量を事前に確保する階層ではない。",
+        "受付の予約と超過条件は満たす。遅延が許容できる集計を通常のStandardに置くと、Flexの低い料金を活用しない。",
+        "Reservedは入出力それぞれの基礎容量を予約でき、超過はStandardに回る。Flexは遅延に余裕のある集計を同期呼び出しのまま低い料金で処理する候補。",
+        "Priorityでは基礎量の容量を予約できず、Standardでは社内集計にFlexの低い料金を活用しない。"
+      ],
+      "en": {
+        "stem": "A company uses a supported Amazon Bedrock model for two synchronous workloads. A service desk runs around the clock and needs reserved prioritized capacity for its estimated baseline input and output volumes. Traffic beyond the baseline can run at normal priority. The company has confirmed reservation terms and minimum capacity with AWS. A separate internal aggregation application has low volume and callers can wait for the result. Variable latency is acceptable, but the company does not want to move inputs and outputs to a separate job. Which design meets these requirements while reducing the aggregation price?",
+        "options": [
+          "Use Priority for the service desk and keep requests on that tier when traffic exceeds the baseline. Use Flex for internal aggregation.",
+          "Choose Reserved for the service desk with Standard overflow. Use Standard for internal aggregation.",
+          "Choose Reserved for the service desk with Standard overflow. Use Flex for internal aggregation.",
+          "Use Priority for the service desk and keep requests on that tier when traffic exceeds the baseline. Use Standard for internal aggregation."
+        ],
+        "rationales": [
+          "Flex fits latency-tolerant aggregation. Priority prioritizes individual requests but does not reserve baseline capacity in advance.",
+          "This meets the service desk requirements. Keeping latency-tolerant aggregation on Standard does not take advantage of Flex pricing.",
+          "Reserved can reserve the baseline input and output capacity separately and overflows to Standard. Flex can handle the latency-tolerant aggregation at a lower price while preserving synchronous calls.",
+          "Priority does not reserve the baseline capacity, and Standard does not take advantage of the lower Flex pricing for aggregation."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon Bedrock：推論のサービス階層",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
