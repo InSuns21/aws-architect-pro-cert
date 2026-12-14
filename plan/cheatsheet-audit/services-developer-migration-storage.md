@@ -8,7 +8,7 @@
 | AWS CloudFormation | 確認: T17/iac · provision-gate、new-account / governed-remediation · stacksets-region-sequence | Hookの失敗制御、StackSetsの対象・権限・リージョン順・初回認識の境界。 | [Hooks](https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-concepts.html)・[StackSets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html) |
 | AWS CodeBuild | 確認: T17/approved-release · pipeline-stage-order | ビルドの担当と工程の担当を区別し、検査・承認した同一ダイジェストを再ビルドせず配備する。 | [CodeBuildの仕組み](https://docs.aws.amazon.com/codebuild/latest/userguide/how-it-works.html) |
 | AWS CodeCommit | 確認: T17/supply-chain · source-override | 並行実行するCodePipelineで、起動イベントが示すコミットと実際に取得したブランチ先頭を同じとみなさない。 | [CodePipelineの実行モードとソース](https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html) |
-| AWS CodeDeploy | 欠落: T17の用語欄のみ | CodePipelineの段取りやロールバック条件はあるが、CodeDeployが対象ごとに更新を実行し、EC2・オンプレミス／ECS／Lambdaで方式が異なる選択例がない。 | [CodeDeployの配備方式](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps.html) |
+| AWS CodeDeploy | 確認: T17/codedeploy-platforms · codedeploy-choices | オンプレミスのin-place、EC2別群、Lambda alias、既存ECS CodeDeployとECSネイティブ、ロールバックとDB副作用の境界を選ぶ。 | [CodeDeployの配備方式](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps.html) |
 | AWS CodePipeline | 確認: T17/supply-chain · cross-account-artifact / approved-release · regional-artifact-store | 対象アカウントの実行ロールと成果物の所有者、リージョンごとの保管、イメージ実体の移送を分ける。 | [クロスリージョンアクション](https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html) |
 | AWS Distro for OpenTelemetry | 確認: T16/signals · request-path の解説 | 新規の計測にOpenTelemetry/ADOTを検討し、既存X-Rayの分析先と、移行すべき旧計測SDKを分ける。 | [移行ガイド](https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html) |
 | AWS X-Ray | 確認: T16/signals · request-path の解説 | 伝搬した同一トレースで処理区間の時間を調べる。SDK・デーモンの保守移行とX-Rayの分析サービスの終了を混同しない。 | [現行サポート表](https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html) |
@@ -28,4 +28,4 @@
 | AWS Backup | 確認: T14/backups · standard-vault-choices、restore-testing | 組織内の標準保管庫へ別アカウントコピーする権限、復元するアカウントと検証方法。 | [クロスアカウントバックアップ](https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html) |
 | AWS Elastic Disaster Recovery | 確認: T14/replicate-and-failback · drs-stage、drs-failback / T15/server-move · drs | 復旧の待機用複製と実際の切替、復旧後に元へ戻す処理。永続的な移設に用いるTransform MGNとは目的を分ける。 | [DRSの概要](https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html)・[フェイルバック](https://docs.aws.amazon.com/drs/latest/userguide/failback-performing-main.html) |
 
-初回は開発確認7・欠落1、移行確認5・部分1・欠落2、ストレージ確認6・欠落1。#787（T15、main 6cb20013）と #786（T07、main 06957796）は、2026-12-14 JSTに通常Pagesとマージ版がバイト一致。移行8/8、ストレージ7/7。残る開発のCodeDeploy 1件は追補中。
+初回は開発確認7・欠落1、移行確認5・部分1・欠落2、ストレージ確認6・欠落1。#787（T15、main 6cb20013）と #786（T07、main 06957796）は、2026-12-14 JSTに通常Pagesとマージ版がバイト一致。移行8/8、ストレージ7/7。#805（main a2de121c）のT17は公開JSON blob f8ffb3556e260e574bd2ffa0e55f63735ead9109 と一致。これで開発8/8、3分類の合計23/23を確認。
