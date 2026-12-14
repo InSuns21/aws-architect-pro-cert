@@ -15,4 +15,5 @@
 
 - #751のT13改訂を公開確認後、AWS Cost ExplorerとEC2 Reserved Instancesを確認へ更新。初回以後の状態は確認93、部分2、欠落10（この追加監査時点）。
 - #766（Beanstalk 1件）・#777（専用DB 5件）を実Pagesと照合し、現在は確認99、部分1、欠落5。
-- 残る補修：REV-CHEAT-17-CODEDEPLOY（1）、REV-CHEAT-15-MIGRATION-SERVICES（3）、REV-CHEAT-07-DLM（1）、REV-CHEAT-10-DIRECTORY（1）。個別PRのマージだけでは確認とせず、公開本文と対応する日英表・穴を再照合して各証跡を更新する。
+- #787（移行サービス3件）と #786（DLM 1件）を実Pagesと照合。現在は確認103、部分0、欠落2。
+- 残る補修：REV-CHEAT-17-CODEDEPLOY（1）、REV-CHEAT-10-DIRECTORY（1）。公開本文と対応する日英表・穴を再照合して証跡を更新する。
