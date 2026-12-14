@@ -14,7 +14,8 @@
     "S24",
     "S25",
     "S26",
-    "S27"
+    "S27",
+    "S99"
   ],
   "skills": [
     "1.5.5",
@@ -233,6 +234,22 @@
         "en": "Source transfer and replication requests, and destination storage"
       },
       "source": "s3cost"
+    },
+    {
+      "id": "dlm-tagged-snapshot",
+      "answer": {
+        "ja": "Amazon Data Lifecycle Manager（DLM）",
+        "en": "Amazon Data Lifecycle Manager (DLM)"
+      },
+      "source": "scope-dlm-elements"
+    },
+    {
+      "id": "dlm-ebs-ami",
+      "answer": {
+        "ja": "EBS-backed AMIポリシー",
+        "en": "EBS-backed AMI policy"
+      },
+      "source": "scope-dlm-ami"
     }
   ],
   "sections": [
@@ -788,6 +805,154 @@
       ]
     },
     {
+      "id": "ebs-lifecycle",
+      "title": {
+        "ja": "EBSのバックアップ：作成と保持、削除防止、復元を分ける",
+        "en": "EBS backups: separate creation and retention, deletion protection, and restore"
+      },
+      "blocks": [
+        {
+          "id": "dlm-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "受注システムはEC2のEBSボリュームに注文処理データを保存しています。運用担当は、既に Backup=orders タグを付けたボリュームだけを毎日バックアップし、新しい7件を残したいとします。スナップショットはある時点のボリュームの記録、AMI（Amazon Machine Image）はEC2を起動するひな型です。今回必要なのはデータの復元で、サーバーのひな型を定期生成する目的とは別です。"
+            ],
+            "en": [
+              "An order system stores processing data on EC2 EBS volumes. Operations wants a daily backup of only the volumes already tagged Backup=orders, retaining the seven newest snapshots. A snapshot records a volume at a point in time; an Amazon Machine Image (AMI) is a template for launching EC2 instances. The goal here is data recovery, which is distinct from routinely creating server images."
+            ]
+          }
+        },
+        {
+          "id": "dlm-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "選ぶ機能と対象範囲"
+            ],
+            "en": [
+              "Fixed requirements",
+              "Choice and scope"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "タグ付きEBSだけを毎日取得し、成功した新しい7件を残す。対象は当該アカウント・リージョン。"
+                ],
+                [
+                  {
+                    "hole": "dlm-tagged-snapshot"
+                  },
+                  "のカスタムEBSスナップショットポリシーを選ぶ。既存タグでボリュームを対象にし、日次と個数ベースの保持を設定する。既定ポリシーは除外を設定できるが、最近のバックアップがない対象リージョンの資源を広く拾う。"
+                ]
+              ],
+              [
+                [
+                  "保存データだけでなく、EBSを使うEC2の起動用イメージを毎週更新し、古い登録を保持条件で整理したい。"
+                ],
+                [
+                  "EC2インスタンスを対象とする ",
+                  {
+                    "hole": "dlm-ebs-ami"
+                  },
+                  " を使う。DLMが保持条件に従って古いイメージの登録を解除する。インスタンスストアを起動ディスクにするAMIはDLMの対象外。"
+                ]
+              ],
+              [
+                [
+                  "複数アカウントでEBSだけでなくRDSなど対応サービスの保護方針を統一し、復旧点を保管庫で確認したい。"
+                ],
+                [
+                  "AWS Backupのバックアップ計画と保管庫を比較する。対象サービスごとにコピー・復元の対応を確認する。DLMは全サービス共通の保管庫ではなく、AWS Backupも管理外のバックアップを取り込んで統制しない。"
+                ]
+              ],
+              [
+                [
+                  "すでに取得した特定のEBSスナップショットを、監査期間中に権限を持つ人でも消せないようにしたい。"
+                ],
+                [
+                  "EBS Snapshot LockのComplianceモードを選び、設定した待機時間がある場合はその終了後に保護を確認する。DLMの保持設定は定期削除の条件であり、削除禁止にはならない。"
+                ]
+              ],
+              [
+                [
+                  "注文のCSVを置くS3バケットで、古いオブジェクトを低頻度向けに移して期限後に整理したい。"
+                ],
+                [
+                  "S3 Lifecycleを設定する。対象はS3オブジェクトで、EBSスナップショットの作成・保持・削除とは別。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Back up only tagged EBS volumes daily and keep the newest seven successful snapshots. The targets are in this account and Region."
+                ],
+                [
+                  "Use a custom EBS snapshot policy in ",
+                  {
+                    "hole": "dlm-tagged-snapshot"
+                  },
+                  ". Select the volumes by their existing tag and set a daily schedule and count-based retention. Default policies can exclude resources, but broadly cover resources in the Region that lack recent backups."
+                ]
+              ],
+              [
+                [
+                  "Beyond volume data, refresh the bootable image of an EBS-backed EC2 instance each week and clean up old registrations according to retention."
+                ],
+                [
+                  "Use an ",
+                  {
+                    "hole": "dlm-ebs-ami"
+                  },
+                  " targeting the EC2 instance. DLM deregisters older images according to retention. It does not manage instance store-backed AMIs."
+                ]
+              ],
+              [
+                [
+                  "Across multiple accounts, use a common backup policy for EBS and other supported services such as RDS, and review recovery points in vaults."
+                ],
+                [
+                  "Compare AWS Backup backup plans and vaults. Check supported copy and restore operations for each resource type. DLM is not a cross-service vault, and AWS Backup does not govern backups taken outside AWS Backup."
+                ]
+              ],
+              [
+                [
+                  "Prevent even privileged users from deleting a specific existing EBS snapshot during an audit retention period."
+                ],
+                [
+                  "Use EBS Snapshot Lock in Compliance mode. If a cooling-off period is set, verify protection after it ends. DLM retention defines when it tries to delete backups; it does not prohibit deletion."
+                ]
+              ],
+              [
+                [
+                  "Move older order CSV objects in an S3 bucket to an infrequent-access storage class and expire the objects later."
+                ],
+                [
+                  "Configure S3 Lifecycle. It manages S3 objects, not the creation, retention, or deletion of EBS snapshots."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "dlm-restore",
+          "type": "note",
+          "text": {
+            "ja": [
+              "DLMは別の方法で作った既存スナップショットやAMIを引き取って管理しません。別リージョン・別アカウントへ保管するなら、単に資源タグを追加するのではなく、対応するコピーや共有、宛先の暗号鍵と復元権限を設計します。担当者は取得済みの復旧点から交換先EC2と同じAZに新規EBSを作り、接続して注文データの読み取りまで試します。定期取得だけで復元成功や時間は保証されません。"
+            ],
+            "en": [
+              "DLM does not take over existing snapshots or AMIs created by another method. To keep a copy in a different Region or account, plan supported copy or sharing actions, destination encryption keys, and restore permissions; adding resource tags alone is not enough. Test creating a new EBS volume from a recovery point in the same AZ as replacement EC2, attaching it, and reading the order data. A schedule alone does not verify restore success or duration."
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "lock-and-version",
       "title": {
         "ja": "消さない設計と取り出す手順を区別",
@@ -1276,6 +1441,86 @@
       "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
       "checked": "2026-12-14",
       "locator": "Standard and bulk retrieval"
+    },
+    {
+      "id": "scope-dlm-elements",
+      "title": {
+        "ja": "DLMのポリシーと対象タグ",
+        "en": "DLM policies and target tags"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/dlm-elements.html",
+      "locator": "Default policies / custom policies / target resource tags",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-snapshots",
+      "title": {
+        "ja": "DLMのスナップショット保持とコピー",
+        "en": "DLM snapshot retention and copy"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-ami-policy.html",
+      "locator": "Custom EBS snapshot policy / retention and copy",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-ami",
+      "title": {
+        "ja": "DLMのEBS-backed AMIポリシー",
+        "en": "DLM policies for EBS-backed AMIs"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ami-policy.html",
+      "locator": "Retention type / deregistration",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-boundary",
+      "title": {
+        "ja": "DLMが管理できないバックアップ",
+        "en": "Backups that DLM does not manage"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+      "locator": "Important / images created by other means",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-backup",
+      "title": {
+        "ja": "AWS Backupのサービス横断管理",
+        "en": "Cross-service management with AWS Backup"
+      },
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/whatisbackup.html",
+      "locator": "AWS Backup and native service backups",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-lock",
+      "title": {
+        "ja": "EBS Snapshot Lockのモード",
+        "en": "EBS Snapshot Lock modes"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lock-concepts.html",
+      "locator": "Compliance mode and cooling-off period",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-s3",
+      "title": {
+        "ja": "S3オブジェクトの有効期限と階層移行",
+        "en": "S3 object expiration and transition"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
+      "locator": "Transition / expiration actions",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-dlm-restore",
+      "title": {
+        "ja": "EBSのスナップショットからのボリューム作成",
+        "en": "Create a volume from an EBS snapshot"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-volume.html",
+      "locator": "Volume creation / Availability Zone",
+      "checked": "2026-12-14"
     }
   ]
 }
