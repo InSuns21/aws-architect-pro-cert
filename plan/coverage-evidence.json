@@ -4,57 +4,57 @@
     "1.1.1": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "d2dd92edd589e0dff9b9a8b0e1bcb6ba6130730f",
-      "summary": "Day02改訂で変化した3節と関連図を再読し、別購読キュー、Standardの順序非保証、業務確定後の停止・可視性切れによる再処理、FIFOの失敗隔離を公式と照合。設問・カードの根拠は同一。",
+      "commit": "1576817a95b831f08f13a30c9f791dc68db733ca",
+      "summary": "Day02本文の主線を精読。独立配送、注文内の順序、受信後の再試行、送信の通知予定と受信の業務確定の境界をAWS一次資料・既存日英問題と照合。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "1. 注文ファンアウト：請求と在庫に別々に届ける",
-          "explains": "停止中の請求と稼働中の在庫に独立して同じ注文を渡す。単一SQSをワーカーで取り合う場合には二部門にそれぞれ届かない。",
-          "sha256": "fa5f1ba5745166def755d037f7c024a5f501e610a0956d49be049a6498ecba84"
+          "explains": "購読者ごとの独立キューで請求の障害を在庫へ波及させず、SNS配送失敗とSQSの繰返し受信を別のDLQとして扱う。",
+          "sha256": "9bbccf96d549904f809075e1b8ed75b7e70a6ba6eaa600c2fc71fcddc5e73fc6"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "2. SQS FIFO：順序を守る範囲と二重登録を分ける",
-          "explains": "注文番号ごとに受付順を守り、送信の5分間の重複排除、業務処理の再実行を別に考える。",
-          "sha256": "2d17e0dc2e9c6a4c3f173a23037818086b89550e172a403bda19b6e273c4f3bc"
+          "explains": "注文ごとに受付順を守り、送信の5分間の重複排除と、業務処理を重複させない判断を分ける。",
+          "sha256": "16ba39d595232a988aa98c3b72f760f049df4b68fda58afb9aaa5e14bb09c1af"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "5. Kinesis：どの位置から読み直すかを決める",
-          "explains": "警報と分析が同じ倉庫温度を独立して読む。端末ID別のシャード負荷と保持期間、SQSとの用途の違い。",
-          "sha256": "e282e758769c69e7fc5d8c16b1fa3d0d8b9a0d674eea8bcc7470e32891e3546d"
+          "explains": "保持期間内の倉庫記録を警報と分析が独立に読む。機器キー、順次PutRecord、各シャードのAT_TIMESTAMPと独立した進捗を区別。",
+          "sha256": "7c92be7e664202a28d86a5e73172bb33c62586801fd03f4b5cfd605a3b0274ba"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "6. 冪等性：配送と外部システムへの書き込みは別",
-          "explains": "成功後に応答を失った請求には業務識別子と照合を使う。Lambda/SQSの部分失敗報告と二重請求防止を分ける。",
-          "sha256": "685c6a77ce5ae51d41799fa684a4d0a76410ffba696a1df1c25a3cdff193762b"
+          "explains": "注文と通知予定の一括確定、配信の再試行、受信側の処理済み印と業務更新の一括確定を分け、外部処理には同じ依頼IDか照合を使う。",
+          "sha256": "6926e9c9fd939cc04f3699ca953b58e0d51eede9bc6a711b2d2e61bfb09ce025"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "0. 基礎：イベント、メッセージ、配送と処理",
-          "explains": "受付番号の即時応答、イベントの配送、請求業務の完了を区別し、後段の目的から入口を選ぶ。",
-          "sha256": "9fede3a9ba82675383559d30300c31cabd179154c7c7a837e4f83cf8cd92e0fa"
+          "explains": "待たせず注文を受け、必要な担当へ配り、再処理でも請求を増やさない中心問いから通常経路と分岐を区別する。",
+          "sha256": "b6e71dae0b5b706d1c3ac54a7d8fc0b72f85f74fcaee0b14910a0b259e40b017"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "3. 受信後に隠す時間と失敗を隔離するキュー",
-          "explains": "請求成功後に削除し、処理中の再受信と繰り返す失敗の隔離を区別。順序必須のFIFOでは隔離が後続を進める影響も確認。",
-          "sha256": "cac91ee1bb58703e7dd83aceaabb5d4f0d8e5b3ab5047e14c215be377ce0832f"
+          "explains": "請求後に削除する。可視性の短長、関数上限とバッチ待ち、原因修正後の低速なDLQ再投入を説明。",
+          "sha256": "722bd13142a20bedbd42baf89da1a1adfe59167018f6ba8abf92135291af2569"
         },
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
-          "explains": "Aの注文から監査対象だけをBに送り、転送の権限・バス種・送り先の地域と順序の前提を分ける。",
-          "sha256": "7f954c11de9e566eee01b15a7a3e0ab6b57b5219aecac29ff4ed72f53243d3fc"
+          "explains": "監査への配送は別経路。送信ロールと受信バスに加え、別リージョンの宛先種別と指定ルールARNの送信制約を確かめる。",
+          "sha256": "2d60791419d41a7bf190ef2ef0fdfbd8ce4a9164ce2cc1dd7a55b311547641d3"
         },
         {
           "role": "quiz",
@@ -381,15 +381,15 @@
     "1.1.5": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "505fb829a7312b4f1e0056f841f566ee01bf6c76",
-      "summary": "公式スキル1.1.5と、別アカウント・別リージョンをまたぐ設計、送受信双方の権限、宛先バスの制約を講義・図・日英問題・カードで確認。送信ルールの限定、中継制約、配送失敗と処理失敗の区別も確認。 Day02の監査用A/Bの例で再照合。",
+      "commit": "1576817a95b831f08f13a30c9f791dc68db733ca",
+      "summary": "別アカウントと別リージョンをそれぞれ検証。送信ロール・受信側ポリシー、対応宛先バス、指定ルールARNの許可、監査と本番の障害切替の違いを本文・図と既刊の設問で確認。",
       "references": [
         {
           "role": "lesson",
           "path": "docs/content/02.json",
           "anchor": "4. EventBridge：アカウント間とリージョン間の違い",
-          "explains": "送信Aのルールとロール、受信Bのバス方針と選別、対応リージョンおよび拡張Custom非対応、監査転送と本番の切替を区別。",
-          "sha256": "7f954c11de9e566eee01b15a7a3e0ab6b57b5219aecac29ff4ed72f53243d3fc"
+          "explains": "監査への配送は別経路。送信ロールと受信バスに加え、別リージョンの宛先種別と指定ルールARNの送信制約を確かめる。",
+          "sha256": "2d60791419d41a7bf190ef2ef0fdfbd8ce4a9164ce2cc1dd7a55b311547641d3"
         },
         {
           "role": "quiz",
@@ -1663,7 +1663,7 @@
     "2.3.4": {
       "status": "verified",
       "checked": "2026-12-14",
-      "commit": "316f9afd5c035096e35d7904efbb8b9db7e1f6b1",
+      "commit": "7cb049cbca6ae2a0808178f1f2da8904cda148f7",
       "summary": "公式SAP-C03 2.3.4とOrganizationsのSCP/RCP本体・評価資料を照合。操作するメンバーの上限と対応資源に対する内外のアクセスを分け、管理アカウント・サービスリンクロール・非対応資源の境界、SCP Allowの継承、RCP明示拒否、通常のIAM許可が別に必要であることを、公開講義・日英全肢・技術カードで確認。AWS実環境は未構築。 単独査読の新しい具体例と対応図・制約を改めて照合。 Day33の開発委任と書類の組織外共有を別に抑える追加事例を再照合。 Day33の日本語改訂後、同一アカウントの個別ロールセッションARNへの許可と、適用される明示拒否の優先を再照合。 Day30〜36の対象節と対応図について、案件の前提と文体の改訂後も技術条件が保たれていることを通読・表示で再確認しました。既存設問とカードを同一コミットで照合しています。",
       "references": [
         {
@@ -1671,7 +1671,7 @@
           "path": "docs/content/01.json",
           "anchor": "0-2. AWSと利用者の責任、IAMとSCP",
           "explains": "開発者の削除や変更を検証には許しても本番では拒否する例で、IAMの付与とSCPの上限、管理アカウント例外を確認。",
-          "sha256": "13f664d3ac63fb42a7f1ce04985bfce9d0ac7d8ce616ff42717a647bee1f321d"
+          "sha256": "f5fe2527a627d0a5f39771ab9140cb57ffb670743198866e0fbe97c83353ba0c"
         },
         {
           "role": "flash",
@@ -6254,7 +6254,7 @@
     "Amazon SNS": {
       "status": "verified",
       "checked": "2026-12-13",
-      "commit": "535b79d3b2ea5bb4355c8aaa9c46b62cbca4810b",
+      "commit": "1dcb1eaa70b6270bb9054221ad7cf4123ae38fcc",
       "summary": "公式資料と本文を照合。発行・トピック・購読、標準/FIFOの条件、AWSサービスの選択、配信障害と業務処理の分離、購読DLQからの復旧、アーカイブと再配信、料金の比較条件を確認。",
       "references": [
         {
@@ -6290,7 +6290,7 @@
           "path": "docs/service-details/S21.json",
           "anchor": "pitfalls",
           "explains": "購読DLQの種別/アカウント/リージョン、再試行の可否、復旧時の再処理と重複抑止。購読DLQとSQSの消費DLQ・FIFOアーカイブ再配信を区別。",
-          "sha256": "a3b772e47a405acd19f8a278a89b4f5dc751d35e8c6dd7052c624d36fe2bf96f"
+          "sha256": "0270a1caa0abd556960e288bfc41d271d86eaa665fc9b15bf22e3881216f105f"
         }
       ]
     },
