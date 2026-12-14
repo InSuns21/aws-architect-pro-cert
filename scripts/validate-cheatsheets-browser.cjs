@@ -1,11 +1,16 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const path=require('node:path');
+const repo=process.env.CHEAT_REPO||path.join(__dirname,'..');
+const topics=require(path.join(repo,'docs/cheatsheets/index.json'));
+const topic=require(path.join(repo,'docs/cheatsheets/T01.json'));
+const planned=new Set(topics.filter(t=>t.status==='planned').map(t=>t.id));
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox']});
  try{
  for(const width of [360,1280]){
   const page=await browser.newPage({viewport:{width,height:850}});
-  const absent=[];page.on('request',r=>{if(/cheatsheets\/T(?!01)\d+.json/.test(r.url()))absent.push(r.url())});
+  const absent=[];page.on('request',r=>{if(planned.has(/cheatsheets\/(T\d+)\.json/.exec(r.url())?.[1]))absent.push(r.url())});
   await page.goto('http://127.0.0.1:8781/#cheatsheet-T01/queue-order');
   const answer=page.locator('.cheat-toggle').first(), mark=page.locator('.cheat-mark').first();
   await answer.waitFor();
@@ -23,9 +28,9 @@ const {chromium}=require('playwright');
   await page.getByRole('checkbox',{name:'苦手のみ'}).check();
   assert.equal(await page.locator('.cheat-table tbody tr:visible').count(),1);assert(!(await inline.isVisible()));
   await page.emulateMedia({media:'print'});
-  assert.equal(await page.locator('.cheat-print-blank:visible').count(),3);
+  assert.equal(await page.locator('.cheat-print-blank:visible').count(),topic.holes.length);
   await page.evaluate(()=>document.body.dataset.cheatPrint='answers');
-  assert.equal(await page.locator('.cheat-print-answer:visible').count(),3);
+  assert.equal(await page.locator('.cheat-print-answer:visible').count(),topic.holes.length);
   const pdf=await page.pdf({format:'A4'}); assert(pdf.subarray(0,4).equals(Buffer.from('%PDF')));
   await page.emulateMedia({media:'screen',colorScheme:'dark'});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -40,7 +45,14 @@ const {chromium}=require('playwright');
   await page.reload();await answer.waitFor();
   assert.equal(await mark.getAttribute('aria-pressed'),'false');
   await page.locator('#cheat-lang').selectOption('en');
-  await page.getByText('Ordering orders',{exact:true}).first().waitFor();
+  await page.getByText(topic.sections[0].title.en,{exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Show all answers'}).click();
+  const actual=await page.locator('.cheat-toggle').allTextContents();
+  for(const hole of topic.holes)assert(actual.some(s=>s.includes(hole.answer.en)), hole.id);
+  await page.locator('#cheat-lang').selectOption('ja');
+  await page.getByRole('button',{name:'全解答を表示'}).click();
+  const ja=await page.locator('.cheat-toggle').allTextContents();
+  for(const hole of topic.holes)assert(ja.some(s=>s.includes(hole.answer.ja)), hole.id);
   await page.evaluate(()=>location.hash='#flashcards-04');
   await page.locator('#flashcards:visible').waitFor();
   await page.evaluate(()=>location.hash='#day-04');
