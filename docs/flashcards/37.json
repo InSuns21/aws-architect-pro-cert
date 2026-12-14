@@ -11,12 +11,17 @@
       ],
       "prompt": "Amazon MQの通知をLambdaで業務用のJSONへ変換し、1バッチずつ登録する。7件を転記した後、残り1件のエラーを関数が返した。再試行では最後の失敗1件だけを受け取るか。",
       "answer": "いいえ。Amazon MQ連携では、どれかの処理が失敗するとバッチ全体を再試行する。",
-      "distinction": "一部を登録できた後に残りが失敗することがある。同じ通知を再処理しても二重登録しないよう、業務キーなどで処理済みを判定する。",
+      "distinction": "先に登録した7件も再実行され得ます。同じ通知の再送では発行元が付けたイベントIDを維持して二重登録を防ぎます。配送IDだけでは、同じ配送に属する別の状態更新まで重複とみなしてしまいます。",
       "sources": [
         {
           "title": "LambdaとAmazon MQのバッチ再試行",
           "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "AWS Well-Architected：同じ要求を安全に再試行する（冪等性）",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp04.html",
+          "checked": "2026-12-14"
         }
       ]
     },
