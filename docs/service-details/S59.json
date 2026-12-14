@@ -1,0 +1,412 @@
+{
+  "id": "S59",
+  "status": "complete",
+  "overview": "AWS CloudFormationは、AWSリソースの構成を記述したテンプレートを読み、まとめて作成・変更・削除します。AWS Cloud Development Kit（AWS CDK）v2は、プログラムで構成を組み立ててCloudFormationテンプレートへ変換する開発キットです。変更案、稼働中の構成、実行権限、切戻しとデータ復元を分けて扱います。",
+  "understanding": [
+    "CloudFormationはテンプレートからスタックを作成・変更します。CDK v2は構成をプログラム化してCloudFormation用の成果物を生成します。",
+    "テンプレートの論理IDと、実リソースの物理IDは別です。リソース置換で物理IDは変わります。"
+  ],
+  "memorization": [
+    "変更セットは実行する前に差分を見るためのもので、作成だけでは更新されません。",
+    "通常の変更セットは旧テンプレートと新テンプレートを比較し、実構成との差を考慮しません。",
+    "ドリフト対応変更セットは対応リソースの実構成・前回の配備状態・新しい希望状態を比較します。",
+    "DeletionPolicyは削除・定義から除去する際、UpdateReplacePolicyは置換される旧リソースの扱いを決めます。",
+    "StackSetsのサービス管理型にはOrganizationsとの信頼されたアクセスが必要で、管理アカウントには配備しません。",
+    "CDKの標準ブートストラップは環境ごとに配備用ロール、ファイル／イメージ配置先などを作成します。"
+  ],
+  "comparisons": [
+    "単一環境の既存テンプレートを配備するCloudFormation、構成部品を再利用するCDK、多数のアカウント・リージョンへ共通テンプレートを配るStackSetsを分けます。",
+    "CloudFormationの変更案・ガードレールと、データのバックアップ／復元や別経路による監査を混同しません。"
+  ],
+  "cases": [
+    "本番RDSの置換案は変更セットで検出し、スタックポリシー、バックアップ、復元試験を別々に確認します。",
+    "組織配下の各アカウントへ共通通知基盤を配る場合はStackSetsを検討します。アプリのZIPやイメージを使うCDK配備は合成、資材配置、CloudFormationの実行を分けます。"
+  ],
+  "pitfalls": [
+    "ドリフト検出だけでは修正されず、全種類・全プロパティの検査も保証しません。",
+    "CloudFormationの切戻しは利用データの復元ではありません。",
+    "組織全体の指定でも管理アカウントへサービス管理型StackSetsは配備されません。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "設計図を書く、配備する、実物を管理する",
+      "body": "小売会社は注文APIと本番データベースを別環境にも作りたいと考えています。構成を手順書ではなくコードで管理する手法をInfrastructure as Code（IaC）と呼びます。今回は、同じ設計を再現できるようにしながら、データベースを誤って作り直さないことが条件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "四つの用語",
+          "rows": [
+            [
+              "用語",
+              "ここで指すもの"
+            ],
+            [
+              "テンプレート",
+              "リソース、依存関係、入力などを記述した構成の設計図です。CloudFormationはJSONまたはYAML形式を扱います。"
+            ],
+            [
+              "スタック",
+              "CloudFormationがテンプレートを使って一単位として管理するリソースのまとまりです。スタックと、スタック内の実物のリソースは区別します。"
+            ],
+            [
+              "論理IDと物理ID",
+              "論理IDはテンプレート内のリソース名です。物理IDは作成された実物の識別子です。同じ論理IDでも置換を伴う更新では新しい物理IDになります。"
+            ],
+            [
+              "AWS CDK v2",
+              "プログラムで構成部品（construct）を組み立て、テンプレートなどに変換するための開発キットです。通常、本番のリソースを実際に変更するのはCloudFormationです。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "配備の成功と業務の成功は別",
+          "text": "スタックの更新ステータスだけでは、アプリが注文を受け付け、保存済み注文を読み出せることは分かりません。業務の合否と復元方法は別途決めます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "置換を見てから承認する",
+      "body": "本番DBの名前や置換が必要な属性を変える提案が来ました。設定変更を実行する前に、運用担当は残す資産、どこまで自動で切り戻すか、変更を誰が承認するかを決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じ「保護」でもタイミングが違う",
+          "rows": [
+            [
+              "設定・操作",
+              "何を制御するか"
+            ],
+            [
+              "変更セット（Change Set）",
+              "作成・変更・削除・置換などの計画を確認してから実行します。変更セットの生成だけでは適用されず、実行時の権限・上限・依存先の成功も保証しません。"
+            ],
+            [
+              "スタックポリシー",
+              "スタック更新の際、重要リソースへの更新・置換・削除操作を制限します。アプリのIAM権限、スタックそのものの削除保護、直接のサービスAPIの制御とは別です。"
+            ],
+            [
+              "DeletionPolicy",
+              "スタック削除やテンプレートから当該リソースを除去するときに、保持・削除・対応する場合はスナップショットを選びます。"
+            ],
+            [
+              "UpdateReplacePolicy",
+              "置換で作り直した場合の旧リソースを保持・削除・対応する場合はスナップショットにする設定です。新リソースへのデータ移行は自動ではありません。"
+            ],
+            [
+              "アラームとロールバック",
+              "対応するCloudWatchアラームをロールバックトリガーに指定し、配備と指定の監視期間を見守れます。切戻しにも失敗したら原因を直して再開し、飛ばしたリソースがあれば次の更新前に定義と合わせます。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "既存リソースを保ったまま管理へ入れる",
+          "text": "対応する既存の資産なら、新規作成の代わりに手動のリソースインポートを検討します。既存実物の識別子と資産ごとのDeletionPolicyをテンプレートで指定し、取込み後にドリフトを別途確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "稼働中の違いを可視化して採否を決める",
+      "body": "障害対応で当番が許可済みの接続元を一時変更しました。テンプレートが示す前回の状態と実設定のずれをドリフトと呼びます。次の配備に先立ち、何を恒久化し、何を元へ戻すかを決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "観測したいものに合わせて選ぶ",
+          "rows": [
+            [
+              "方法",
+              "比較と限界"
+            ],
+            [
+              "通常の変更セット",
+              "前回の配備定義と新テンプレートの差を示します。テンプレートを変えなかった属性について、手動で変更された現物まで比べるものではありません。"
+            ],
+            [
+              "ドリフト検出",
+              "テンプレートが期待する値と現物を読み比べ、対応するリソースや属性の不一致を報告します。値が明示されていない属性や非対応種別は別に確認します。入れ子の子スタックは個別に検出します。"
+            ],
+            [
+              "ドリフト対応の変更セット",
+              "対応範囲で実際の構成、前回の配備状態、新しい希望状態を比較し、承認後に揃えます。旧テンプレートと新テンプレートに差がなくても、実物を戻す変更を提示できます。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "読み違えない条件",
+          "items": [
+            "対応外リソースは前回の配備状態と希望状態の比較へ戻ります。読み戻せない機密属性の実値や、置換が必要な変更不能属性のずれを自動で是正するものではありません。",
+            "AWSサービスが管理する属性は、新テンプレートでその属性を変更しなければ現値を維持する場合があります。別スタックが追加した権限などは、意図した外部変更でも取り消す候補に出ることがあります。",
+            "承認済みの現値を残す場合は新定義を現値に合わせ、戻す場合は案で対象を特定して実行します。自動是正の決め手にする前に対象資産で検証します。",
+            "ドリフト対応の配備が失敗すると、対応する構成では前回テンプレートの値ではなく、配備直前に稼働していた状態へ戻そうとします。切戻しの成功やデータの復元は別に確かめます。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "stacksets",
+      "title": "組織に共通の構成を配る",
+      "body": "複数チームのAWSアカウントに、共通の通知先と役割を入れます。担当者はAWS Organizationsでチーム単位の組織単位（Organizational Unit、OU）を管理し、先に検証OUで変更を試します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配備の単位と権限",
+          "rows": [
+            [
+              "候補",
+              "選ぶ条件",
+              "主な制約"
+            ],
+            [
+              "StackSets：サービス管理型",
+              "同一Organizations内のアカウントやOUに配備します。管理アカウントで信頼されたアクセスを有効にし、必要なら委任管理者を指定します。",
+              "管理アカウント自体には配備しません。組織外、入れ子のスタック、マクロや変換（トランスフォーム）を含むテンプレートは非対応です。"
+            ],
+            [
+              "StackSets：自己管理型",
+              "組織外に配るか、配備側と対象側のIAMロールを自前で管理する必要がある場合に検討します。",
+              "信頼関係と実行ロールを対象側にも用意し、操作に必要な権限を絞ります。OUへの自動配備と同一視しません。"
+            ],
+            [
+              "通常スタック・入れ子のスタック",
+              "単一アプリの複数部品を1つの親スタックの管理下にまとめたい場合に使います。",
+              "配備するAWSアカウント・リージョンを横断管理するStackSetsとは目的が違います。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "自動配備と対象外になる場合",
+          "text": "サービス管理型では対象OUに加わるアカウントへの自動配備を指定できます。OUから外れたアカウントに残すか削除するかの設定を決め、検証用OUから段階的に配り、失敗許容数と同時実行数を設定します。"
+        }
+      ]
+    },
+    {
+      "key": "cdk",
+      "title": "CDK v2は開発時の再利用と配備時の権限を分ける",
+      "body": "開発担当は注文APIを複数チームで使うため、ログ設定や暗号化を構成部品として再利用します。配備時は担当者本人の権限で何でも作れるようにせず、配備先環境と各ロールの役割を決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "通常のCDK配備の流れ",
+          "rows": [
+            [
+              "段階",
+              "具体的にすること"
+            ],
+            [
+              "合成（synth）",
+              "構成部品、スタックの定義から、CloudFormationテンプレートと、コードやイメージなどの配備資材を記した成果物（cloud assembly）を生成します。生成だけでクラウド資産は更新されません。"
+            ],
+            [
+              "ブートストラップ（環境の準備）",
+              "標準構成では配備先のAWSアカウント・リージョンごとに、ZIP等を置くAmazon S3、イメージ用のAmazon ECR、配置と配備に使うロール、準備状態の版情報などを用意します。"
+            ],
+            [
+              "資材の配置とスタックの更新",
+              "ファイル・イメージ配置用の各ロールと、配備を開始するロール、CloudFormationが実リソースの作成・変更に使う実行ロールを分けます。CloudFormationは生成されたテンプレートを適用します。"
+            ],
+            [
+              "本番に出す構成を固定",
+              "CDKライブラリの版と合成入力を管理し、合成済みテンプレート、配備資材、差分と対象環境を承認対象にします。依存版更新でも出力が変わり得ます。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "高速反映は本番の標準経路ではありません",
+          "text": "CDKのhotswapは一部サービスの変更をCloudFormationを経ず直接反映し、ドリフトを生じ得る開発用の方法です。本番は通常の配備を使い、開発時のずれを解消する際は差分を見て対応する場合にドリフト対応配備を選びます。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：データを守る更新と基準の継続配布",
+      "body": "同じ構成管理でも、既存DBの安全な変更と、新アカウントに必ず通知先が入ることでは失敗の意味が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "採用と、採らない条件",
+          "rows": [
+            [
+              "案件",
+              "構成と検証"
+            ],
+            [
+              "本番DBの置換が含まれる",
+              "変更セットが置換を示したら、直ちに実行せず、依存するサービスと再接続先、復元ポイント、時間を確認します。置換を制限したうえで、検証用に復元・アクセスを試し、データ移送とトラフィック切替が必要なら別工程にします。"
+            ],
+            [
+              "新規アカウントに監査の通知先を配る",
+              "サービス管理型StackSetsで検証用OUから配備し、アカウント作成・移動で対象になることを検証します。アカウント×リージョンの成否と通知テストを確認し、管理アカウントは別配備にします。"
+            ],
+            [
+              "既存テンプレートをそのまま承認したい",
+              "プログラムによる再利用が不要ならCloudFormationテンプレートを直接管理して構いません。構成の繰返しが増えたらCDKを選びますが、合成出力と実行権限の確認は省きません。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "権限と費用",
+          "items": [
+            "CloudFormation APIを呼べる権限と、CloudFormationに渡して実変更を実行させるIAMサービスロールの権限は別にします。既に設定されたサービスロールは後続操作でも使われるので、スタックの操作権限を渡す範囲にも注意します。",
+            "標準的なAWSリソースのCloudFormation操作自体に追加料金がなくても、作成したリソース、CDKの資材保管、保持した旧資産や一部の拡張機能の料金は別に確認します。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同しやすい境界",
+      "body": "設問に「既存の実物を残す」「次のアカウントにも入れる」「承認より先に変えない」のどれがあるかで、構成を選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤りと見分け方",
+          "rows": [
+            [
+              "誤り",
+              "正しい見分け方"
+            ],
+            [
+              "変更セットが作れれば無停止で成功する",
+              "計画の生成と実行の成否は別です。置換、権限、上限、利用者への影響を別に確かめます。"
+            ],
+            [
+              "ドリフト検出の完了で設定を修正済み",
+              "検出は観測です。現状か標準のどちらを残すか決め、定義変更か承認した修正を行います。"
+            ],
+            [
+              "DBの旧資産を保持したので依存やデータまで戻る",
+              "保持と稼働系の切戻し、データ復元は別です。復元とアプリ接続を試験します。"
+            ],
+            [
+              "CDKを採用したのでCloudFormationの制約を回避",
+              "通常の配備はCloudFormationで行われます。テンプレートの適合性、配置先、権限の確認は必要です。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFormationの基本概念",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "変更セットを使って更新する",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ドリフト検出",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ドリフト対応の変更セット",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スタックポリシー",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DeletionPolicy",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "UpdateReplacePolicy",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ロールバックトリガー",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "更新切戻しの再開",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存リソースを手動で取り込む",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/import-resources-manually.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サービス管理型StackSets",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-associate-stackset-with-org.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "自己管理型StackSetsの権限",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-prereqs-self-managed.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "StackSetsの自動配備",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFormationのサービスロール",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CDK v2：ブートストラップ",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping-env.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CDK v2：アプリの配備とロール",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/deploy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CDK v2：版と安定性",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/versioning.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CDK v2：配備コマンドとhotswap",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-deploy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFormationの料金",
+      "url": "https://aws.amazon.com/cloudformation/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S59/synth-review-deploy.svg",
+      "alt": "CDKコードを合成し、テンプレートの変更セットと資材を確認します。承認後CloudFormationが対象環境のリソースを変更します。データの保護と復元確認は別に行います。",
+      "caption": "合成、差分の審査、実行を分けます。変更承認と本番データの復元確認には、人が判断できる証拠を残します。",
+      "section": 5
+    }
+  ]
+}
