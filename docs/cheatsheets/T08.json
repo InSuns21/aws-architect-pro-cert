@@ -17,7 +17,11 @@
     "S37",
     "S70",
     "S83",
-    "S107"
+    "S107",
+    "S81",
+    "S82",
+    "S84",
+    "S85"
   ],
   "skills": [
     "1.5.3",
@@ -545,6 +549,284 @@
           }
         }
       ]
+    },
+    {
+      "id": "specialized-engines",
+      "title": {
+        "ja": "既存の問い合わせ方式を残すか、関係をたどるか",
+        "en": "Preserve the existing query interface or traverse relationships"
+      },
+      "blocks": [
+        {
+          "id": "specialized-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "製品情報、利用履歴、関係の分析は別々のシステムです。製品チームは商品の情報を入れ子の文書として検索し、利用履歴チームは機器IDで記録のまとまりを見つけ、審査チームは口座と端末のつながりをたどります。まず既存の問い合わせとデータの形を確かめ、SQLの置換だけで移行できるとは考えません。"
+            ],
+            "en": [
+              "Product information, usage history, and relationship analysis belong to separate workloads. The catalog team searches nested product documents, the history team looks up records grouped by device ID, and the review team follows links between accounts and devices. Inspect current queries and the shape of data first; changing SQL alone does not make these migrations interchangeable."
+            ]
+          }
+        },
+        {
+          "id": "engine-matches",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "既存構成と優先条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Existing system and priority",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "商品は属性が入れ子になった文書で、既存のMongoDBドライバーと文書の集計要求を大きく変更できない。AWSにサーバー管理を任せたい。"
+                ],
+                [
+                  {
+                    "hole": "document-compatibility"
+                  },
+                  "を候補にする。ドライバーと必要な演算・索引・集計処理を移行先のバージョンで照合する。互換性は全機能が同じという意味ではない。固定キーだけを参照することに要件が変われば、DynamoDBでのデータ設計も比較する。"
+                ]
+              ],
+              [
+                [
+                  "機器の履歴を既存Apache Cassandraに保存し、機器IDをデータの振り分けに使う。クライアントのCQL（Cassandra Query Language、Cassandraの問い合わせ言語）を残し、ノード運用を減らしたい。"
+                ],
+                [
+                  {
+                    "hole": "keyspaces-cql"
+                  },
+                  "を候補にする。必要なCQL構文、振り分けキー、認証と対応する整合性を試す。SQLやDynamoDB APIへの書換えを前提にしない。"
+                ]
+              ],
+              [
+                [
+                  "このKeyspacesの一つのリージョンで設定を更新した。完了通知の直後に再取得して、新しい値を確認する。低遅延より、成功済みの更新が読めることを優先する。"
+                ],
+                [
+                  "読取りは",
+                  {
+                    "hole": "keyspaces-fresh"
+                  },
+                  "を指定する。ONE／LOCAL_ONEは速さと可用性の候補だが、直前の更新が見えない場合がある。"
+                ]
+              ],
+              [
+                [
+                  "不正調査では、当該口座から『共有端末→別口座→取引先』と接点を数段たどる。関係自体も記録して繰り返し検索し、検索語の関連度表示で代用しない。"
+                ],
+                [
+                  {
+                    "hole": "neptune-path"
+                  },
+                  "を候補にする。接点を点、つながりを辺として持たせる。関係に属性を持たせるプロパティグラフにはGremlinやopenCypherを比較する。全文検索だけでは複数段のつながりを表現しない。"
+                ]
+              ],
+              [
+                [
+                  "同じNeptune Databaseでも、既存の知識データが主語・述語・目的語の組（Resource Description Framework、RDF）で表され、その形式を維持したい。"
+                ],
+                [
+                  {
+                    "hole": "neptune-rdf-query"
+                  },
+                  "を使う。RDFとプロパティグラフはデータ表現の選択で、対応する問い合わせ言語は同じではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The catalog stores nested documents. The team cannot substantially change its MongoDB drivers or required document aggregation queries, but wants AWS to manage the database servers."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "document-compatibility"
+                  },
+                  ". Check drivers, operators, indexes and aggregation behavior for the target version. Compatibility is not feature parity. If access later uses only predetermined keys, compare a DynamoDB design."
+                ]
+              ],
+              [
+                [
+                  "Device histories are in Apache Cassandra, partitioned by device ID. Keep the client’s Cassandra Query Language (CQL) and reduce node operations."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "keyspaces-cql"
+                  },
+                  ". Test the required CQL statements, partition key, authentication and supported consistency. Do not assume an SQL or DynamoDB API rewrite."
+                ]
+              ],
+              [
+                [
+                  "After updating a setting in Keyspaces in one Region, retrieve it immediately to verify the successful change. Reading the latest successful update matters more than lower latency."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "keyspaces-fresh"
+                  },
+                  " for the read. ONE and LOCAL_ONE can improve performance and availability but might not show the most recent update."
+                ]
+              ],
+              [
+                [
+                  "Fraud review repeatedly follows several recorded relationships, for example from an account through a shared device and another account to a merchant. Search term relevance is not a substitute."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "neptune-path"
+                  },
+                  ". Represent entities as vertices and relationships as edges. Compare Gremlin and openCypher for a property graph with attributes on relationships. Full-text search alone does not represent multi-hop links."
+                ]
+              ],
+              [
+                [
+                  "In Neptune Database, an existing knowledge dataset uses subject–predicate–object triples in the Resource Description Framework (RDF), and that representation must remain."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "neptune-rdf-query"
+                  },
+                  ". RDF and the property graph are different data models and do not use the same query language."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "durable-and-timeseries",
+      "title": {
+        "ja": "正本を守るインメモリDBと、時刻を軸に集計するDB",
+        "en": "An in-memory system of record and a timestamp-based data store"
+      },
+      "blocks": [
+        {
+          "id": "durable-timeseries-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "在庫予約では書込み成功直後の値を判定に使います。設備監視では電力などの測定時刻を付けて継続的に保存し、機器・時間窓で集計します。速い保存先というだけで同じ製品を選ばず、どの値が正本か、どのクエリが中心かを決めます。"
+            ],
+            "en": [
+              "Inventory reservation bases decisions on values immediately after a successful write. Equipment monitoring continually stores timestamped readings such as power consumption and aggregates by device and time window. Do not choose the same product merely for fast storage; identify the source of truth and the dominant query."
+            ]
+          }
+        },
+        {
+          "id": "durable-timeseries-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "既存構成と優先条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Existing system and priority",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存のValkey互換操作を維持し、外部の正本DBを別に置かず耐久性があるDBを使う。予約成功の直後に最新の値を使って在庫を判定したい。"
+                ],
+                [
+                  {
+                    "hole": "memorydb-primary"
+                  },
+                  "を読む。複数AZのトランザクションログ（処理結果を復元するための記録）への耐久保存後に書込み成功となる。読み取りレプリカ（複製先）は遅れて最新値が見えない場合がある。既存の正本が別にあって加速が目的ならElastiCacheも比較し、製品名だけで耐久性は判定しない。"
+                ]
+              ],
+              [
+                [
+                  "監視チームはAWSの新規利用者で、既存の利用中の支払アカウントから追加する構成ではない。測定値を時刻で検索・集計したい。既存InfluxDB互換の取込みや問い合わせを移行前に試せる。"
+                ],
+                [
+                  {
+                    "hole": "timestream-new"
+                  },
+                  "を候補にする。LiveAnalyticsは2025年6月20日に新規顧客の受付を終了した。InfluxDBを代替にする場合も書込クライアント・クエリ・保持・運用の互換性を評価する。"
+                ]
+              ],
+              [
+                [
+                  "別チームは利用中の支払アカウントの下でLiveAnalyticsを運用しており、既存のクエリを稼働させつつ同じ支払アカウント配下に利用者を追加したい。"
+                ],
+                [
+                  {
+                    "hole": "timestream-continuity"
+                  },
+                  "する。既存の利用中アカウントの条件では利用者・リンク済みアカウントを追加できる。新規受付の停止は既存処理の終了ではなく、InfluxDBは既存インターフェイスの無変更切替ではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep Valkey-compatible operations and use a durable database without a separate system of record. Stock decisions need the latest value immediately after a successful reservation."
+                ],
+                [
+                  "Read from ",
+                  {
+                    "hole": "memorydb-primary"
+                  },
+                  ". A write succeeds after durable storage in a multi-AZ transaction log, which records operations for recovery. A replica can lag and miss the latest value. If a separate system of record already exists and the goal is acceleration, also compare ElastiCache; the product name alone does not determine durability."
+                ]
+              ],
+              [
+                [
+                  "A monitoring team is new to AWS and is not joining a payer account already using the service. It must query and aggregate timestamped readings, and can test an InfluxDB-compatible ingestion path and queries before migrating."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "timestream-new"
+                  },
+                  ". LiveAnalytics stopped accepting new customers on June 20, 2025. Even as an alternative, assess compatibility of write clients, queries, retention policies and operations."
+                ]
+              ],
+              [
+                [
+                  "Another team runs LiveAnalytics under an active payer account already using it. Keep existing queries running and add users within that same payer account."
+                ],
+                [
+                  {
+                    "hole": "timestream-continuity"
+                  },
+                  ". Under the active existing payer account, new users and linked accounts can still be added. Closing access to new customers does not terminate workloads, and InfluxDB is not a drop-in interface replacement."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "engine-cutover-proof",
+          "type": "note",
+          "text": {
+            "ja": [
+              "新しい方式で同じ業務結果になるか、少量の実データを模した検証で先に比べます。文書・CQL・グラフは代表の問い合わせ結果、時系列は取りこぼしと時間窓ごとの集計、在庫は書込み後の値と障害後の読み直しを確認します。一致しない場合は切り替えず、元の書込先を維持したまま差を調べます。"
+            ],
+            "en": [
+              "Before switching, compare representative workload results using a small, production-like test. Check document, CQL and graph query results; dropped readings and window aggregates for time series; and read-after-write behavior and reads after failure for inventory. If results disagree, do not cut over: keep the original writer while investigating."
+            ]
+          }
+        }
+      ]
     }
   ],
   "holes": [
@@ -667,6 +949,70 @@
         "en": "Amazon ElastiCache"
       },
       "source": "cache"
+    },
+    {
+      "id": "document-compatibility",
+      "answer": {
+        "ja": "Amazon DocumentDB（MongoDB互換）",
+        "en": "Amazon DocumentDB (with MongoDB compatibility)"
+      },
+      "source": "document-compat-official"
+    },
+    {
+      "id": "keyspaces-cql",
+      "answer": {
+        "ja": "Amazon Keyspaces（Apache Cassandra互換）",
+        "en": "Amazon Keyspaces (for Apache Cassandra)"
+      },
+      "source": "keyspaces-intro-official"
+    },
+    {
+      "id": "keyspaces-fresh",
+      "answer": {
+        "ja": "LOCAL_QUORUM",
+        "en": "LOCAL_QUORUM"
+      },
+      "source": "keyspaces-consistency-official"
+    },
+    {
+      "id": "neptune-path",
+      "answer": {
+        "ja": "Amazon Neptune Database",
+        "en": "Amazon Neptune Database"
+      },
+      "source": "neptune-graph-official"
+    },
+    {
+      "id": "neptune-rdf-query",
+      "answer": {
+        "ja": "SPARQL",
+        "en": "SPARQL"
+      },
+      "source": "neptune-graph-official"
+    },
+    {
+      "id": "memorydb-primary",
+      "answer": {
+        "ja": "Amazon MemoryDBのプライマリノード",
+        "en": "an Amazon MemoryDB primary node"
+      },
+      "source": "memorydb"
+    },
+    {
+      "id": "timestream-new",
+      "answer": {
+        "ja": "Amazon Timestream for InfluxDB",
+        "en": "Amazon Timestream for InfluxDB"
+      },
+      "source": "timestream-entry-policy"
+    },
+    {
+      "id": "timestream-continuity",
+      "answer": {
+        "ja": "既存のAmazon Timestream for LiveAnalyticsを継続",
+        "en": "Continue with the existing Amazon Timestream for LiveAnalytics service"
+      },
+      "source": "timestream-entry-policy"
     }
   ],
   "sources": [
@@ -839,6 +1185,56 @@
       "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html",
       "checked": "2026-12-14",
       "locator": "Aurora DB clusters and cluster storage"
+    },
+    {
+      "id": "document-compat-official",
+      "title": {
+        "ja": "DocumentDBのMongoDB互換",
+        "en": "DocumentDB MongoDB compatibility"
+      },
+      "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/compatibility.html",
+      "checked": "2026-12-14",
+      "locator": "MongoDB versions and functional differences"
+    },
+    {
+      "id": "keyspaces-intro-official",
+      "title": {
+        "ja": "Amazon Keyspacesの概要",
+        "en": "Amazon Keyspaces overview"
+      },
+      "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html",
+      "checked": "2026-12-14",
+      "locator": "Cassandra compatibility and managed operations"
+    },
+    {
+      "id": "keyspaces-consistency-official",
+      "title": {
+        "ja": "Keyspacesの読み書き整合性",
+        "en": "Keyspaces consistency levels"
+      },
+      "url": "https://docs.aws.amazon.com/keyspaces/latest/devguide/consistency.html",
+      "checked": "2026-12-14",
+      "locator": "Read and write consistency levels"
+    },
+    {
+      "id": "neptune-graph-official",
+      "title": {
+        "ja": "Neptune Databaseのグラフ",
+        "en": "Neptune Database introduction"
+      },
+      "url": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+      "checked": "2026-12-14",
+      "locator": "Property graph/RDF and supported query languages"
+    },
+    {
+      "id": "timestream-entry-policy",
+      "title": {
+        "ja": "Timestreamの新規提供条件",
+        "en": "Timestream new customer availability"
+      },
+      "url": "https://docs.aws.amazon.com/timestream/latest/developerguide/AmazonTimestreamForLiveAnalytics-availability-change.html",
+      "checked": "2026-12-14",
+      "locator": "Existing payer accounts and InfluxDB alternative"
     }
   ]
 }
