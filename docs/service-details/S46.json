@@ -1,0 +1,334 @@
+{
+  "id": "S46",
+  "status": "complete",
+  "overview": "AWS Certificate Manager（ACM）は、TLS（Transport Layer Security、通信相手の確認と通信の保護に使う仕組み）の証明書を取得・管理するサービスです。証明書の発行、更新、秘密鍵の保管、Webの入口への配備は同じではありません。CloudFrontやロードバランサーに配備する場合と、自社のWebサーバーへ配る場合で選択が変わります。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "公開サイトと社内専用サイトの証明書を分ける",
+      "body": "通販会社は、利用者が公開サイトへ安全に接続できるようにしたい一方、社内の管理ページは社員端末だけに信頼させたいとします。証明書は、通信相手が提示する公開鍵と名前の結び付きを示します。どの認証局を信頼するかは接続する端末によって異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "公開と私設の違い",
+          "rows": [
+            [
+              "使い方",
+              "採否・境界"
+            ],
+            [
+              "公開証明書",
+              "一般のブラウザーが信頼できる公開認証局が署名した証明書。利用者に自社のルート証明書を配らず、公開Webの名前を確認させます。"
+            ],
+            [
+              "私設の証明書",
+              "AWS Private Certificate Authority（Private CA、認証局）等が署名。自社の端末に認証局の公開証明書を信頼先として配布するなど、閉じた環境で使います。"
+            ],
+            [
+              "秘密鍵",
+              "証明書は配布しても、対応する秘密鍵は閲覧する利用者に配りません。ACM統合先でAWSが保持する場合と、自社管理サーバーへ安全に配って保管する構成を分けます。"
+            ],
+            [
+              "アプリの利用権限",
+              "HTTPS（TLSで保護したHTTP）が成立しても、閲覧や更新の権限が与えられるわけではありません。顧客の認証や認可、バックエンドへの通信は別に確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "証明書を置くリージョンと検証に使う名前を確認する",
+      "body": "同じ公開名をCloudFrontの入口とリージョン内ロードバランサーで使います。証明書が正しくてもアプリ名と合わない、配備先が要求するリージョンに無い、更新に必要なDNS設定を消した、という失敗を防ぎます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "公開サービスで覚える制約",
+          "rows": [
+            [
+              "確認項目",
+              "仕様と採否"
+            ],
+            [
+              "CloudFrontの閲覧側",
+              "カスタムドメインに使うACM証明書は米国東部（北バージニア、us-east-1）。バックエンドのロードバランサーが使う証明書は、そのロードバランサーのリージョンで別に管理します。"
+            ],
+            [
+              "ALB（Application Load Balancer）",
+              "リージョン内HTTPSリスナーへ付けるACM証明書はALBと同じリージョン。CloudFrontと同じ名前を使う場合でも、証明書を発行・インポートする場所を分けます。"
+            ],
+            [
+              "DNS検証",
+              "Domain Name System（DNS）のCNAMEレコードを使ってドメイン管理権を確認。更新も継続させるには検証レコードを保持します。証明書の名前に必要なドメイン名を含めます。"
+            ],
+            [
+              "現在の有効期間",
+              "2026年2月の更新でACM発行の通常の公開証明書は最大198日（以前395日）。ACMEの公開証明書は別の仕様で45日。これは発行時の有効期間で、更新開始時刻や実際の切替と混同しません。 通常の新しい198日証明書の管理更新は、AWS告知では期限45日前に試みます。ACME証明書の有効期間45日とは意味が異なります。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "renewal",
+      "title": "更新された証明書が、実際に配備されたかを確認する",
+      "body": "運用担当は『ACMが更新済み』と確認しましたが、外部サーバーは前の証明書を提示したままです。証明書の発行者、更新担当、配備先を一覧にして、期限通知から差し替え確認までを用意します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "発行方法で更新・配布の責任が変わる",
+          "rows": [
+            [
+              "種類",
+              "更新と配備"
+            ],
+            [
+              "ACM発行＋統合先",
+              "ACM管理更新の対象条件（統合先へ関連付けるなど）とドメイン検証条件を満たすように管理。対応統合先では更新後の配備もAWSが管理します。"
+            ],
+            [
+              "ACM発行＋書き出し",
+              "書き出し可能として発行した証明書を外部の環境へ配布。ACMの管理更新に必要な条件（発行後または前回更新後に書き出し済み等）を満たしても、更新分のエクスポート・秘密鍵の安全な配布・再配置は利用者が行います。"
+            ],
+            [
+              "外部で発行してACMへインポート",
+              "ACMはインポート済み証明書を自動更新しません。発行元で更新して再インポートし、対象の入口で新しい証明書を確認します。同じ証明書レコードの再インポートでは識別子（ARN）を維持できます。"
+            ],
+            [
+              "Private CAとの連携",
+              "ACM経由で私設証明書を要求して管理更新要件を満たす方式と、AWS Private CAのIssueCertificateで直接発行する方式は別。後者はACMの管理更新対象ではありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "外部環境ではACMEとエクスポートを区別する",
+      "body": "工場のWebサーバーは自社管理です。標準の証明書クライアントで自動更新できるなら、ACMから毎回秘密鍵を取り出す運用は避けたいとします。対して、統合型のロードバランサーに入れる公開証明書はAWSに任せます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "発行方法と鍵を持つ場所",
+          "rows": [
+            [
+              "要求",
+              "選択と注意"
+            ],
+            [
+              "統合AWSサービスへ使う",
+              "ACMの管理更新に対応する統合先に、ACM発行証明書を関連付ける。ACMEで発行した証明書はACM上でALB/CloudFront/API Gatewayへ直接関連付ける方式ではありません。"
+            ],
+            [
+              "自社管理ホストで標準の自動発行が使える",
+              "ACME（Automatic Certificate Management Environment）でホスト側クライアントが秘密鍵を持ち、発行・更新・配備を担当。ACMのACMEエンドポイントを使ってもACMの管理更新とは別です。"
+            ],
+            [
+              "自社管理ホストにACMEクライアントを使えない",
+              "ACMで書出しを許可した証明書を使い、再配備の手順を自動化・監視。2025年6月17日より前に作成したACM公開証明書は書き出せず、新たに要求します。書出し可能な公開証明書は料金条件も確認。"
+            ],
+            [
+              "ACMEの今後の変更",
+              "AWSは2027年1月6日からACM ACMEでECDSA P-256（楕円曲線署名方式の鍵種）の証明書要求と更新を拒否すると告知。2026年12月時点の制約とは区別し、通常のACM発行全体の禁止とは読みません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "governance",
+      "title": "組織の証明書棚卸しと、個々の更新を分離する",
+      "body": "会社は各部門のAWSアカウントに点在する証明書を一か所で見たいとします。一覧に載せることと、秘密鍵を集めること、更新を自動化することは別々の設計です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "2026年11月29日一般提供のACMプラン",
+          "rows": [
+            [
+              "プラン・設定",
+              "対象と役割"
+            ],
+            [
+              "Essentials",
+              "AWS Organizationsを使った組織の証明書インベントリ（棚卸し）と証明書に対する管理操作。ACM発行の公開・私設、インポート、ACMEなどを一覧にできます。"
+            ],
+            [
+              "Pro",
+              "Essentialsの範囲に加え、AWS Private CAの認証局と、そこから直接発行した証明書も棚卸し対象。ACM経由発行の私設証明書はEssentialsでも対象です。"
+            ],
+            [
+              "担当者の運用",
+              "更新に失敗した資産を見つけて担当へ回します。プラン加入だけでACME、外部持込証明書、Private CA直接発行の更新責任がACMに移るわけではありません。"
+            ],
+            [
+              "アクセス・費用",
+              "組織ポリシーや担当を決め、資産数・プランの料金と証明書の発行や配布費用を切り分けます。発行情報の可視化のために秘密鍵を集める必要はありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "公開入口と工場サーバーの期限切れ対策を分ける",
+      "body": "一つの会社の通販サイトと工場管理画面でも、利用端末、入口の管理者、鍵の保管者が違います。どの方式でも、実際に接続したときに新しい証明書が提示されることを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの導入例",
+          "rows": [
+            [
+              "対象",
+              "方式と確認"
+            ],
+            [
+              "公開通販：CloudFrontとALB",
+              "CloudFrontの閲覧用はus-east-1、内部側のALBは該当リージョンで別の証明書を用意。DNS検証レコード、更新状態と実際に提示される証明書、サービスごとの名前の一致を監視。"
+            ],
+            [
+              "工場の自社Webサーバー",
+              "一般のブラウザー信頼が必要ならACME対応クライアントまたはエクスポート可能なACM証明書。社内端末だけに限定できるならPrivate CAも比較。更新ファイルの配布後、実際のWebサーバーの読み込み・検証まで試します。"
+            ],
+            [
+              "突然切替に失敗したとき",
+              "DNSの検証レコードが有効か、統合先へ関連付けたか、書き出しと再配置をしたか、ホスト名やTLSの信頼の連鎖が合うかを分けて調べます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "更新できたことと、利用者が使えることは別",
+      "body": "更新のメールが来ても、本番エンドポイントに反映されているとは限りません。名称、リージョン、鍵の保管、証明書の用途を間違えていると、単純に再更新しても改善しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "直前に見直す誤解",
+          "rows": [
+            [
+              "誤解",
+              "正しい考え方"
+            ],
+            [
+              "マルチリージョンなら同じ証明書が自動配布",
+              "CloudFrontとリージョン内の統合先は必要な場所を別々に確認。検証レコードが再利用できる場合も、証明書と配置は別。"
+            ],
+            [
+              "ACMに表示される証明書はすべて自動更新",
+              "管理更新に適合するACM発行、インポート、ACME、Private CA直接発行で担当が変わります。"
+            ],
+            [
+              "ACMの公開サーバー証明書をmTLSのクライアントにも使う",
+              "相互TLS（mTLS）は双方の証明書で相手を確認。現在発行されるACM公開証明書はクライアント認証の拡張用途を含まないため、クライアント用にPrivate CA等の適切な方式を選びます。"
+            ],
+            [
+              "一覧に載れば復旧まで自動",
+              "インベントリと期限通知、更新、配布、利用端末からの確認は別。失敗時の担当者と手順を決めます。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "ACMによる発行・管理更新、秘密鍵の保管、実際の配備は別。",
+    "公開証明書は一般ブラウザー用、Private CAは信頼を別に配布。"
+  ],
+  "memorization": [
+    "CloudFront閲覧側はus-east-1、ALBは同じリージョン。",
+    "通常の公開ACM証明書最大198日、ACME45日。",
+    "インポート済みは自動更新対象外。",
+    "エクスポート分の再配置は利用者担当。",
+    "ACMEはクライアント側が鍵・更新を管理し統合AWSサービスへ直接関連付け不可。",
+    "2026-11 Essentials/Pro、ProはPrivate CA直接発行・CAも一覧。"
+  ],
+  "comparisons": [
+    "ACM統合AWSサービスと外部ACME・エクスポートは鍵の保管と配備担当が異なる。",
+    "公開証明書は多くのブラウザーで信頼、私設は管理端末の信頼設定を配布。"
+  ],
+  "cases": [
+    "公開CloudFrontと ALB向けを対応リージョンで配備。",
+    "自社管理の工場でACME・エクスポート・Private CAを要件別に選択。"
+  ],
+  "pitfalls": [
+    "新しい証明書が発行されても外部サーバーへの再配置は別。",
+    "無条件に全ACM証明書が管理更新されるわけではない。",
+    "ACM公開証明書とmTLSクライアント証明書用途を混同しない。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象（AWS Certificate Manager）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ACMとリージョン",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/acm-regions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DNS検証と更新",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公開証明書の有効期間変更",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/02/aws-certificate-manager-updates-default/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ACM管理更新の対象",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公開証明書のエクスポート",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/export-public-certificate.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ACMEの有効期間・制約・鍵種の変更",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/acm-acme.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Essentials／Proの対象",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/acm-plans.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "プラン一般提供の告知",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-certificate-manager-essentials-pro-plans/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Private CAのACM管理更新",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Certificate Managerの料金",
+      "url": "https://aws.amazon.com/certificate-manager/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFrontの閲覧者側とオリジン側の証明書要件",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S46/certificate-attachments.svg",
+      "alt": "閲覧者とCloudFront、CloudFrontとリージョンALBは別の通信接続。CloudFront閲覧用ACM証明書はus-east-1、ALB用はALBリージョンで管理する。",
+      "caption": "名前が似ていても、閲覧者側とバックエンド側のTLS接続は別です。使う証明書の名前と配置リージョンを個別に確認します。",
+      "section": 2
+    }
+  ]
+}
