@@ -1,0 +1,282 @@
+{
+  "id": "S84",
+  "status": "complete",
+  "overview": "Amazon Neptuneは関係をたどるグラフを扱う。Databaseのオンライン処理、Analyticsの分析、Graph Sessionsの停止と保存を区別する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "IDだけでなく関係をたどる",
+      "body": "不正調査の担当者は、口座Aと同じ端末を使った別の口座を探したい。Amazon Neptuneは関係を表すグラフを扱う。口座IDの値だけを取る要件なら、既存のキー検索で足りる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "IDだけでなく関係をたどる：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "頂点と辺",
+              "頂点は口座や端末、辺は『その端末を使った』などの関係。口座→端末→別の口座とたどる回数を段数として考える。"
+            ],
+            [
+              "AWSと利用者の責任",
+              "AWSは基盤と保存を管理する。利用者はどの関係を作り、利用者が読める情報とアプリで探索する段数の上限、アクセス量と誤検知をどう検証するかを決める。"
+            ],
+            [
+              "性能を決める条件",
+              "一台の端末が多数の口座に結び付くと探索先が増える。時間、辺の種類、段数で対象を絞り、最も混む頂点を含めて測る。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "モデルと言語を先に合わせる",
+      "body": "同じ関係でも、『辺に時刻が付く業務』と『主語・述語・目的語を持つ標準データを照会する業務』では、選ぶモデルと言語が違う。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "モデルと言語を先に合わせる：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "プロパティグラフ",
+              "頂点と辺に属性を付けるモデル。Neptune DatabaseでGremlin（関係をたどる手順を記述）とopenCypher（探す関係の形を記述）が使える。"
+            ],
+            [
+              "RDF",
+              "Resource Description Framework。事実を主語・述語・目的語の三つ組で表す。Neptune DatabaseでSPARQLを使う。"
+            ],
+            [
+              "互換性",
+              "Gremlin、openCypher、SPARQLが同じグラフや操作を無条件で扱うわけではない。利用したい演算やクエリを公式の対応範囲で確認。"
+            ],
+            [
+              "Databaseの書込み先",
+              "書込みをするクラスターエンドポイントと、複製を使う読取りの入口を分ける。更新直後の厳しい鮮度要件と障害後の再接続は個別に検証する。"
+            ],
+            [
+              "Database Serverless",
+              "Neptune Databaseの計算容量を需要に合わせて調整する選択肢。AnalyticsのGraph Sessionsとは別で、同じ停止・課金を想定しない。"
+            ],
+            [
+              "Analyticsの言語",
+              "Neptune Analyticsへの問い合わせはopenCypher。RDFのN-Triples形式を取り込めても、Analytics上でSPARQLを使えるという意味ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "日中の個別検索と夜間の分析",
+      "body": "昼は担当者が一件ずつ口座を確認する。夜は全体のつながりから口座グループを見つけたい。検索範囲、情報の新しさ、業務中の更新を基準に比べる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "日中の個別検索と夜間の分析：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Neptune Database",
+              "業務中に頂点・辺を更新し、個々の要求で多段の関係を照会。頻繁な読み書きとオンラインの関係検索が主。"
+            ],
+            [
+              "Neptune Analytics",
+              "Databaseのグラフ／スナップショットやS3等から分析データを読み込む。中心性やグループ検出、ベクトルで似た対象を探して関係を追う場合に比較。更新元と取り込み時刻を管理する。"
+            ],
+            [
+              "既存のRDSやDynamoDB",
+              "固定の一段検索か既存の関係表で十分なら既存DBを優先。グラフへの取込みと運用の手間を避けられる。"
+            ],
+            [
+              "OpenSearch",
+              "全文検索や意味の似た候補を探すだけなら候補。複数段の実際の関係をたどる条件は、検索スコアだけでは満たせない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "sessions",
+      "title": "分析グラフを止めるか常時稼働させるか",
+      "body": "分析担当は夜に一度だけ調べる。監視担当は初回からすぐに答えが必要。Analyticsで維持するデータと、計算を立ち上げる時間、課金を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "分析グラフを止めるか常時稼働させるか：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Neptune Graph Sessions",
+              "2026年11月一般提供のAnalytics内の方式。無通信が15分続くと自動停止し、クエリかStartGraphで再開。停止中もグラフ、ベクトル索引、設定を保持。"
+            ],
+            [
+              "計算と保存の料金",
+              "停止中の計算料金はゼロだが保存料金は残る。初回のクエリは再開を待つ。不要な分析結果や作業データの扱いを決めてから削除する。"
+            ],
+            [
+              "プロビジョンドの分析グラフ",
+              "常時すぐ回答する必要や、分析グラフのサイズ・処理量がセッションの制約を超えるならこちらを比較。"
+            ],
+            [
+              "タイムアウト",
+              "停止から再開する最初の要求は長くなる。呼出し権限と再開に必要な時間を確認する。対象のSDKとアプリで待機・失敗時に再実行する範囲を試す。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "不正調査の二つの経路",
+      "body": "担当者は問い合わせ受付時に関連する別口座を探し、夜間担当は全口座から新しい集団を見つける。誰が何時点のデータを使うかを分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "不正調査の二つの経路：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "オンライン調査",
+              "口座→端末→口座をDatabaseでたどる。共有端末の過検出を避けるため、時間帯・関係の種類を制限。更新直後の画面と調査履歴を確認する。"
+            ],
+            [
+              "夜間グループ分析",
+              "取込時刻を記録したスナップショットなどでAnalyticsのグループ検出を行う。実行の間隔が長ければGraph Sessions、利用時の待ち時間を許さないなら常時稼働を比較する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "関係・類似・鮮度を同じとみなさない",
+      "body": "設問の目的を、関係が実在するか、意味が似るか、結果をいつ使えるかに分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "関係・類似・鮮度を同じとみなさない：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "RDFが読めればSPARQLも使える",
+              "DatabaseのRDF/SPARQLと、AnalyticsのRDF入力/openCypherは別。"
+            ],
+            [
+              "ベクトルが近ければ接続済み",
+              "類似度は候補選び。実際の辺とその根拠はグラフで確かめる。"
+            ],
+            [
+              "計算ゼロなら保存も無料",
+              "Graph Sessionsの停止中も保持データの課金は残る。"
+            ],
+            [
+              "集計が現在の正本になる",
+              "取り込んだ時点に基づく分析。業務画面に戻すときは更新時刻と権限を確認する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "頂点と辺：頂点は口座や端末、辺は『その端末を使った』などの関係。口座→端末→別の口座とたどる回数を段数として考える。",
+    "AWSと利用者の責任：AWSは基盤と保存を管理する。利用者はどの関係を作り、利用者が読める情報とアプリで探索する段数の上限、アクセス量と誤検知をどう検証するかを決める。",
+    "性能を決める条件：一台の端末が多数の口座に結び付くと探索先が増える。時間、辺の種類、段数で対象を絞り、最も混む頂点を含めて測る。"
+  ],
+  "memorization": [
+    "プロパティグラフ：頂点と辺に属性を付けるモデル。Neptune DatabaseでGremlin（関係をたどる手順を記述）とopenCypher（探す関係の形を記述）が使える。",
+    "RDF：Resource Description Framework。事実を主語・述語・目的語の三つ組で表す。Neptune DatabaseでSPARQLを使う。",
+    "互換性：Gremlin、openCypher、SPARQLが同じグラフや操作を無条件で扱うわけではない。利用したい演算やクエリを公式の対応範囲で確認。",
+    "Databaseの書込み先：書込みをするクラスターエンドポイントと、複製を使う読取りの入口を分ける。更新直後の厳しい鮮度要件と障害後の再接続は個別に検証する。",
+    "Database Serverless：Neptune Databaseの計算容量を需要に合わせて調整する選択肢。AnalyticsのGraph Sessionsとは別で、同じ停止・課金を想定しない。",
+    "Analyticsの言語：Neptune Analyticsへの問い合わせはopenCypher。RDFのN-Triples形式を取り込めても、Analytics上でSPARQLを使えるという意味ではない。"
+  ],
+  "comparisons": [
+    "Neptune Database：業務中に頂点・辺を更新し、個々の要求で多段の関係を照会。頻繁な読み書きとオンラインの関係検索が主。",
+    "Neptune Analytics：Databaseのグラフ／スナップショットやS3等から分析データを読み込む。中心性やグループ検出、ベクトルで似た対象を探して関係を追う場合に比較。更新元と取り込み時刻を管理する。",
+    "既存のRDSやDynamoDB：固定の一段検索か既存の関係表で十分なら既存DBを優先。グラフへの取込みと運用の手間を避けられる。",
+    "OpenSearch：全文検索や意味の似た候補を探すだけなら候補。複数段の実際の関係をたどる条件は、検索スコアだけでは満たせない。"
+  ],
+  "cases": [
+    "オンライン調査：口座→端末→口座をDatabaseでたどる。共有端末の過検出を避けるため、時間帯・関係の種類を制限。更新直後の画面と調査履歴を確認する。",
+    "夜間グループ分析：取込時刻を記録したスナップショットなどでAnalyticsのグループ検出を行う。実行の間隔が長ければGraph Sessions、利用時の待ち時間を許さないなら常時稼働を比較する。"
+  ],
+  "pitfalls": [
+    "RDFが読めればSPARQLも使える：DatabaseのRDF/SPARQLと、AnalyticsのRDF入力/openCypherは別。",
+    "ベクトルが近ければ接続済み：類似度は候補選び。実際の辺とその根拠はグラフで確かめる。",
+    "計算ゼロなら保存も無料：Graph Sessionsの停止中も保持データの課金は残る。",
+    "集計が現在の正本になる：取り込んだ時点に基づく分析。業務画面に戻すときは更新時刻と権限を確認する。"
+  ],
+  "sources": [
+    {
+      "title": "Database",
+      "url": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Database Serverless",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-neptune-serverless-r8g-generally-available/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Analytics",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AnalyticsのRDF入力",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/using-rdf-data.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AnalyticsのopenCypher",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/query.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Graph Sessionsの寿命と課金",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/graph-sessions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "適用条件",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/gettingStarted-graph-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "タイムアウト再試行",
+      "url": "https://docs.aws.amazon.com/neptune-analytics/latest/userguide/best-practices-sessions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://aws.amazon.com/neptune/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "試験範囲",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
