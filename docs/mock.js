@@ -23,8 +23,15 @@
     reason: now >= deadline(s) ? 'expired' : 'manual',
   };
   const reconcile = (s, now) => now >= deadline(s) ? finish(s, now) : s;
+  function matchesSignature(state, paper) {
+    const current = signature(paper);
+    // REV-MOCK-A3-LOGS-ESSENTIALS: A3-39 renamed one class; selections and scoring are unchanged.
+    // Require the exact old/new A3 pair. Other paper revisions keep the normal fingerprint check.
+    return state.signature === current || (paper.id === 'A3'
+      && state.signature === 'd244b62d' && current === '64f04b3b');
+  }
   function validState(s, paper) {
-    if (!s || s.version !== 1 || s.paper !== paper.id || s.signature !== signature(paper)
+    if (!s || s.version !== 1 || s.paper !== paper.id || !matchesSignature(s, paper)
       || !Number.isSafeInteger(s.startedAt) || s.startedAt < 0
       || !Number.isInteger(s.position) || s.position < 0 || s.position >= paper.questions.length
       || !s.answers || typeof s.answers !== 'object' || Array.isArray(s.answers)
