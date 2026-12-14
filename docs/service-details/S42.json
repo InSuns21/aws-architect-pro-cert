@@ -1,0 +1,333 @@
+{
+  "id": "S42",
+  "status": "sample",
+  "overview": "AWS Identity and Access Management（IAM）は、だれがどのAWSリソースに何をしてよいかを設定する仕組みです。AWS Security Token Service（STS）は、許可された主体に期限付きの認証情報を発行します。ロールを引き受けられること、そのロールのセッションで操作できること、組織の制約を満たすことは別々に確認します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "ロールを使えることと、S3を読めることは別",
+      "body": "本社の監査担当は製造部アカウントにある一つのS3バケットだけを読みたいとします。監査担当者に本番の長期アクセスキーを作る代わりに、短時間だけ読み取りロールになれるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "登場人物と許可を対応させる",
+          "rows": [
+            [
+              "項目",
+              "役割"
+            ],
+            [
+              "プリンシパル（principal）",
+              "リクエストする主体。IAMユーザーやAWSサービス、期限付きのIAMロールセッションなどがあります。"
+            ],
+            [
+              "ロールの信頼ポリシー",
+              "どの主体が、どの条件で、そのロールを引き受けられるか。ロールからS3を読む権限そのものは定義しません。"
+            ],
+            [
+              "ロールの許可ポリシー",
+              "引き受けた後、そのセッションでどの操作と対象リソースを許可するかを定義します。"
+            ],
+            [
+              "STS",
+              "信頼・呼出元の許可等を評価した後、アクセスキーID、シークレットアクセスキー、セッショントークンと期限を持つ一時認証情報を発行するサービス。キーを保管し続ける方式ではありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "暗黙の拒否、明示拒否、権限の上限を切り分ける",
+      "body": "監査担当がS3を読めず、担当者が許可規則を一つ足そうとしています。しかし、許可が足りない場合と、条件に該当する明示拒否がある場合では直す側が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "権限の評価で区別する設定",
+          "rows": [
+            [
+              "設定",
+              "判断"
+            ],
+            [
+              "暗黙の拒否と明示拒否",
+              "許可の根拠がなければ暗黙の拒否です。適用される明示的なDeny（拒否）は、別のポリシーにAllow（許可）があっても優先します。"
+            ],
+            [
+              "アイデンティティとリソースの各ポリシー",
+              "前者はユーザー・グループ・ロールに設定、後者はS3バケット等の対象側に設定。一般に同一アカウントでは双方の許可を考慮し、別アカウントのリソースを直接使う場合は呼出側と対象側の両方を評価します。"
+            ],
+            [
+              "Permissions Boundaryとセッションポリシー",
+              "Permissions Boundary（アクセス許可の境界）はIAMユーザーやロールのID側の許可上限。セッションポリシーは発行するセッションをさらに絞るための上限。どちらも設定するだけで許可は増えません。"
+            ],
+            [
+              "SCPとRCP",
+              "Service Control Policy（SCP）は組織メンバーアカウントの対象となる主体の上限。Resource Control Policy（RCP）は対応する組織内リソース側の上限で、要求者が組織外でも制約できます。どちらも許可を増やしません。"
+            ],
+            [
+              "同一アカウントでの直接許可の注意",
+              "リソースポリシーがIAMロールのARN（Amazon Resource Name、リソース識別子）でなく、ロールセッションのARNへ直接許可を付与した場合、IDポリシー・境界・セッションポリシーの暗黙拒否だけではその許可を抑えられません。適用される明示拒否は依然優先します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "trust",
+      "title": "クロスアカウントでAssumeRoleする設計",
+      "body": "監査主体は本社アカウント、ロールとデータは製造部アカウントです。一方だけが外部公開を許したり、担当者が任意の製造部ロールに切り替えたりしないよう、入口と引受後の利用を分けて設定します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "引受前後の二つの判断",
+          "rows": [
+            [
+              "段階",
+              "必要な許可"
+            ],
+            [
+              "呼出元での許可",
+              "本社の監査ロール側に、指定した製造部ロールをsts:AssumeRoleできる権限を付けます。すべての本番ロールを対象にしません。"
+            ],
+            [
+              "引受先での信頼",
+              "製造部のロール信頼ポリシーで、本社の監査ロールを許可します。第三者が多数の顧客を代理する場合は、顧客ごとに異なるExternal IDを信頼条件として確認し、代理権限の取り違えを防ぎます。External IDは認証の秘密値の代わりではありません。"
+            ],
+            [
+              "発行後のデータ操作",
+              "監査ロールの許可を製造部の指定S3バケット・指定操作に絞ります。顧客管理KMS鍵で保護したデータなら鍵を利用するための許可も確認。引受元の権限がそのまま引受後のセッションに足されるわけではありません。"
+            ],
+            [
+              "監査",
+              "CloudTrailでロールの引受と業務APIを区別します。発行したセッションを誰の操作と紐付けるかを決め、必要に応じてSourceIdentity（元の利用者の識別子）を使います。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "sessions",
+      "title": "STSのセッション期間とエンドポイントを選ぶ",
+      "body": "同じアプリが東京とオプトインが必要なリージョンに配置されます。処理中に資格が切れると止まるため、期限と更新を設計し、トークン発行の行き先を暗黙の既定に頼らないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "運用で混同しやすい仕様",
+          "rows": [
+            [
+              "条件",
+              "設計判断"
+            ],
+            [
+              "期限と更新",
+              "AssumeRoleのセッション期間は、対象ロールの最大セッション期間などに従います。一般的なAPIの最大設定は1～12時間の範囲ですが、すでにロールのセッションから別ロールへ渡るロールチェーンは最大1時間。長いジョブは更新時の失敗も試します。"
+            ],
+            [
+              "リージョンエンドポイント",
+              "利用するリージョンのSTSエンドポイントを指定し、接続できることを確認します。発行先のリージョンと、発行済み認証情報で対象とするAWSリソースのリージョンは別です。"
+            ],
+            [
+              "グローバルエンドポイントの扱い",
+              "sts.amazonaws.comは従来常に米国東部（北バージニア）で処理。現在は既定有効リージョンからの要求でAWSのDNS（Domain Name System、名前解決）が使われる等の条件を満たすとローカルリージョンで処理。オプトインや別のDNSの条件まで同じとは限らないため、明示したリージョン接続を優先します。"
+            ],
+            [
+              "用途別のフェデレーション（外部の認証基盤を利用）",
+              "企業のSAML（Security Assertion Markup Language）やOIDC（OpenID Connect）の署名済み情報を使い、信頼条件を満たすと期限付き認証情報を得られます。固定キーを外部の作業環境へ配る代わりになります。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "人のログイン、アプリのAWS権限、業務権限を分ける",
+      "body": "社内社員が複数アカウントを使う運用と、外部の自動処理が一つのAWS操作だけを行う運用では、どの身元を信頼するかが違います。さらに画面上で顧客データを編集できるかは、AWS APIを使う許可とは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要求から選ぶ仕組み",
+          "rows": [
+            [
+              "要件",
+              "採否"
+            ],
+            [
+              "社員が複数AWSアカウントへログイン",
+              "AWS IAM Identity Centerで社員やグループを割り当て、権限セットで整理する方法を比較します。IAMユーザーを各アカウントへ手で作る運用や、長期キーの配布を減らします。"
+            ],
+            [
+              "外部のビルド処理がAWSへ配備",
+              "OIDCで認証基盤を信頼し、許可するリポジトリや処理を信頼条件で絞ってSTSで短期発行。運用変化はロール側の許可で調整します。"
+            ],
+            [
+              "AWSに来た人の身元を分析先へ渡す",
+              "対応サービスでは拡張TIP（Trusted Identity Propagation、信頼できるIDの伝達）が使えます。2026年11月の拡張でIAMフェデレーション等の経路も対象。単なるAssumeRoleだけで全サービスの利用者別権限になるわけではありません。"
+            ],
+            [
+              "アプリ利用者が注文を編集できるか",
+              "アプリ側の業務権限で判断します。Amazon Verified Permissionsなどで判断を助けられますが、IAMでAWS APIを使えることと注文の所有権は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "監査ロールと、運用業者向けロールを分離する",
+      "body": "監査担当は読むだけ、委託業者は特定の運用作業だけを引き受けます。同じ広い本番ロールを使い回すと、不要な変更や監査の取り違えにつながります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つのケースで確認する条件",
+          "rows": [
+            [
+              "利用者",
+              "設計"
+            ],
+            [
+              "本社の監査ロール",
+              "対象製造部アカウントで読み取りロールを用意し、信頼先を本社の所定ロールに絞る。CloudTrailの記録を保ち、対象外のS3・更新操作、KMSの拒否時も確認。"
+            ],
+            [
+              "複数企業を担当する委託先",
+              "委託先の所定ロールと顧客固有のExternal IDを信頼条件で確認し、対象タスクだけを許可。顧客切替のテストで取り違えが拒否されることを確認。"
+            ],
+            [
+              "通信と継続運用",
+              "必要に応じてSTS地域エンドポイントへの名前解決・通信を準備。更新の期限切れと権限のDenyを混同せず、どちらの操作が失敗したか監視します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "AccessDeniedの原因を最初の段階からたどる",
+      "body": "エラーが出たときは、闇雲に権限を足さず、トークンを発行できなかったか、発行後にS3で拒否されたかを確かめます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "よくある誤認",
+          "rows": [
+            [
+              "誤認",
+              "確認すること"
+            ],
+            [
+              "S3の許可を足せばAssumeRoleも成功",
+              "引受元のAssumeRole許可と対象ロールの信頼条件を確認。S3の許可は引受後です。"
+            ],
+            [
+              "境界ポリシーを追加すれば使える",
+              "境界は許可を与えない。対象のAllowと適用Denyを読み、ロール自身かセッションARNへの許可かも確認します。"
+            ],
+            [
+              "期限切れを長期アクセスキーに切り替える",
+              "一時認証情報をSDKや実行環境で更新できるようにする。ロールチェーン1時間やSTS到達要件を確認し、エラー対応のために不用意にキーを常設しません。"
+            ],
+            [
+              "Access Analyzerが公開や拒否を自動修正",
+              "IAM Access Analyzerは設定の分析や指摘。実際のロール・信頼・データのポリシーを修正し、反映後に試します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "IAMで使える操作を決め、STSは許可された引受に期限付き認証情報を発行する。",
+    "別アカウント引受は呼出側の許可・対象側の信頼・引受後の利用を分ける。"
+  ],
+  "memorization": [
+    "適用されるDenyはAllowより優先。",
+    "同一アカウントのロールセッションARNへの直接リソース許可には暗黙拒否の例外がある。",
+    "境界、セッションポリシー、SCP、RCPは許可を増やさない。",
+    "別アカウントAssumeRoleは呼出許可と対象側信頼が必要。",
+    "ロールチェーンは最大1時間。",
+    "グローバルSTSの地域処理にはDNS・既定有効リージョン条件がある。"
+  ],
+  "comparisons": [
+    "IAMはAWSの操作、Verified Permissionsはアプリ内操作の認可判断を支援。",
+    "IAM Identity Centerの社員アクセスと外部OIDCの短期資格を要求に応じて選ぶ。"
+  ],
+  "cases": [
+    "監査用読み取りロールを指定範囲で別アカウントから引受。",
+    "委託業者の顧客ごとにExternal IDを確認し、必要な操作を限定。"
+  ],
+  "pitfalls": [
+    "信頼ポリシーはS3等の後続利用を許可しない。",
+    "長期キーへの切替で期限切れを避ける設計にしない。",
+    "明示Denyがあると別Allowを足しただけでは解消しない。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象（IAM）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMポリシー評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM権限境界と直接のリソース許可の例外",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMロールとロールチェーン",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "STS AssumeRole",
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "STSリージョン・グローバルエンドポイント",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_region-endpoints.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailとSourceIdentity",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "第三者向けExternal ID",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OrganizationsのRCP",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMフェデレーションと拡張TIP",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-iam/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OrganizationsのSCPと適用範囲",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S42/cross-account-assume.svg",
+      "alt": "呼出元のIAM許可と引受先の信頼ポリシーを両方確認してSTSが一時認証情報を出す。その後、発行されたロールセッションの許可でS3を読む。",
+      "caption": "別アカウントのロール引受と、引受後のデータ閲覧は別の判定です。",
+      "section": 3
+    }
+  ]
+}
