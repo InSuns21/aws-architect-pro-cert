@@ -1,0 +1,709 @@
+{
+  "id": "T06",
+  "status": "complete",
+  "title": {
+    "ja": "ハイブリッドクラウド",
+    "en": "Hybrid cloud"
+  },
+  "days": [
+    "06",
+    "20",
+    "37"
+  ],
+  "services": [
+    "S02",
+    "S06",
+    "S07",
+    "S08",
+    "S79",
+    "S80",
+    "S111",
+    "S112"
+  ],
+  "skills": [
+    "1.3.1",
+    "1.3.5"
+  ],
+  "terms": [
+    "Direct Connect",
+    "VPN",
+    "BGP",
+    "Route 53 Resolver",
+    "Outposts",
+    "Local Zones",
+    "EKS Anywhere",
+    "ECS Anywhere",
+    "フェイルオーバー"
+  ],
+  "holes": [
+    {
+      "id": "transit-vif",
+      "answer": {
+        "ja": "トランジットVIF",
+        "en": "a transit VIF"
+      },
+      "source": "vif"
+    },
+    {
+      "id": "ipsec-tunnels",
+      "answer": {
+        "ja": "両方のVPNトンネル",
+        "en": "both VPN tunnels"
+      },
+      "source": "vpn"
+    },
+    {
+      "id": "diverse-location",
+      "answer": {
+        "ja": "複数のDirect Connectロケーションと個別の接続装置",
+        "en": "multiple Direct Connect locations and separate devices"
+      },
+      "source": "resilience"
+    },
+    {
+      "id": "inbound-dns",
+      "answer": {
+        "ja": "インバウンドエンドポイント",
+        "en": "an inbound endpoint"
+      },
+      "source": "dns"
+    },
+    {
+      "id": "outbound-dns",
+      "answer": {
+        "ja": "アウトバウンドエンドポイントと転送ルール",
+        "en": "an outbound endpoint and forwarding rule"
+      },
+      "source": "dns"
+    },
+    {
+      "id": "factory-outposts",
+      "answer": {
+        "ja": "AWS Outposts",
+        "en": "AWS Outposts"
+      },
+      "source": "outposts"
+    },
+    {
+      "id": "city-local-zone",
+      "answer": {
+        "ja": "AWS Local Zones",
+        "en": "AWS Local Zones"
+      },
+      "source": "local"
+    },
+    {
+      "id": "outpost-loss",
+      "answer": {
+        "ja": "現地稼働の継続とリージョン管理の停止を分ける",
+        "en": "distinguish continued local execution from unavailable Regional management"
+      },
+      "source": "maintenance"
+    },
+    {
+      "id": "eks-local-control",
+      "answer": {
+        "ja": "EKS Anywhere",
+        "en": "EKS Anywhere"
+      },
+      "source": "eks"
+    },
+    {
+      "id": "ecs-central-control",
+      "answer": {
+        "ja": "ECS Anywhere",
+        "en": "ECS Anywhere"
+      },
+      "source": "ecs"
+    }
+  ],
+  "sections": [
+    {
+      "id": "links",
+      "title": {
+        "ja": "回線と接続先：専用接続と暗号化",
+        "en": "Choose the link and attachment"
+      },
+      "blocks": [
+        {
+          "id": "links-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "工場に既存ルーターがあり、AWS側の複数のVPCとはTransit Gatewayを経由して接続します。Direct Connectは専用ネットワーク接続、Site-to-Site VPNはIPsecで拠点間の通信を暗号化する仕組みです。"
+            ],
+            "en": [
+              "The factory has an existing router and uses a Transit Gateway to reach multiple AWS VPCs. Direct Connect provides a dedicated network connection; Site-to-Site VPN encrypts traffic between sites with IPsec."
+            ]
+          }
+        },
+        {
+          "id": "links-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Direct Connectゲートウェイを経由してTransit Gatewayへつなぐ。VIF（回線上の論理接続）は何か。"
+                ],
+                [
+                  {
+                    "hole": "transit-vif"
+                  },
+                  "を使う。仮想プライベートゲートウェイへの接続はプライベートVIFと区別する。"
+                ]
+              ],
+              [
+                [
+                  "専用接続の準備前に、拠点ルーターからAWSへの暗号化経路をSite-to-Site VPNで用意する。一方のAWS側終端の停止に耐えたい。"
+                ],
+                [
+                  {
+                    "hole": "ipsec-tunnels"
+                  },
+                  "を設定する。拠点ルーターやインターネット接続まで共有しているなら、そこは別の障害点として残る。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The connection must reach a Transit Gateway through a Direct Connect gateway. Which virtual interface (VIF), a logical link, is needed?"
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "transit-vif"
+                  },
+                  ". Distinguish this from a private VIF for a virtual private gateway."
+                ]
+              ],
+              [
+                [
+                  "Before a dedicated link is ready, connect the router to AWS with an encrypted Site-to-Site VPN and tolerate loss of one AWS tunnel endpoint."
+                ],
+                [
+                  "Configure ",
+                  {
+                    "hole": "ipsec-tunnels"
+                  },
+                  ". A shared customer router or ISP connection can still fail independently."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "links-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "専用回線だからといって暗号化されるとは限りません。必要な暗号化の区間を先に決め、回線・ルーティング・暗号化をそれぞれ確認します。"
+            ],
+            "en": [
+              "A dedicated link is not inherently encrypted. State which interval requires encryption, then verify the link, routing, and encryption separately."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "failure",
+      "title": {
+        "ja": "ルーター・回線・接続拠点の停止を分ける",
+        "en": "Separate router, circuit, and location failures"
+      },
+      "blocks": [
+        {
+          "id": "failure-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "BGPはネットワーク間で到達先の経路を交換する仕組みです。フェイルオーバー（障害時に健全な経路へ切り替えること）は、代替経路が物理的にも生きていることが前提です。"
+            ],
+            "en": [
+              "BGP exchanges route reachability between networks. Failover shifts traffic to a healthy path and presupposes that an alternate physical path survives."
+            ]
+          }
+        },
+        {
+          "id": "failure-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じ接続拠点に2本引いた構成では、拠点全体が止まると両方失われる。AWS側接続拠点の停止に備える条件は。"
+                ],
+                [
+                  {
+                    "hole": "diverse-location"
+                  },
+                  "を用いる。自社側でもルーター、配線ルート、通信事業者の共通点を点検する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Two circuits share a Direct Connect location, so losing that site takes down both. What changes to tolerate loss of an AWS connection location?"
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "diverse-location"
+                  },
+                  ". Also inspect shared routers, cable paths, and carriers on the customer side."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "failure-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "リンクの数だけを数えず、同じ建物・装置・事業者で同時に止まる範囲を図に書きます。代替回線に切り替えたときの帯域と復帰も試験します。"
+            ],
+            "en": [
+              "Document shared buildings, devices, and providers rather than counting links. Test capacity during failover and restoration of the preferred route."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "resolver",
+      "title": {
+        "ja": "DNS：問い合わせを始める側で入口を選ぶ",
+        "en": "DNS: select the endpoint by query direction"
+      },
+      "blocks": [
+        {
+          "id": "resolver-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "会社とVPCのIP経路は開通済みです。DNSは名前から接続先を調べる仕組みであり、名前を解決できることは、アプリ通信が許可されたことを意味しません。"
+            ],
+            "en": [
+              "IP routing between the company and the VPC is working. DNS resolves names to destinations; name resolution does not grant application connectivity."
+            ]
+          }
+        },
+        {
+          "id": "resolver-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "社内DNSがVPCのプライベートホストゾーンにあるAWSアプリ名を引く。"
+                ],
+                [
+                  {
+                    "hole": "inbound-dns"
+                  },
+                  "へ対象名を転送する。ゾーンをそのエンドポイントのVPCに関連付ける。"
+                ]
+              ],
+              [
+                [
+                  "向きだけが逆で、AWS側アプリが社内限定のドメインを調べる。"
+                ],
+                [
+                  {
+                    "hole": "outbound-dns"
+                  },
+                  "を使う。ルールに対象ドメイン・社内DNSの転送先を設定し、問い合わせ元VPCへ関連付ける。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Corporate DNS needs to resolve an AWS application name in a private hosted zone."
+                ],
+                [
+                  "Forward those names to ",
+                  {
+                    "hole": "inbound-dns"
+                  },
+                  ". Associate the private hosted zone with the endpoint’s VPC."
+                ]
+              ],
+              [
+                [
+                  "Reverse only the direction: an AWS application needs to resolve a corporate-only domain."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "outbound-dns"
+                  },
+                  ". Specify the domain and corporate DNS destination, and associate the rule with the querying VPC."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "resolver-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "各エンドポイントのIPは複数AZに設けます。アプリ名の失敗時は、問い合わせ転送、ゾーンの関連付け、到達性、通信許可を別に検査します。"
+            ],
+            "en": [
+              "Place endpoint IPs across Availability Zones. When names fail, check forwarding, zone associations, reachability, and traffic permissions separately."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "placement",
+      "title": {
+        "ja": "設置場所：工場内と利用者の近くは別条件",
+        "en": "Placement: on-premises is not the same as nearby"
+      },
+      "blocks": [
+        {
+          "id": "placement-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "工場では処理設備を敷地内に置く必要があります。一方、配信アプリは都市の利用者に近ければ、設備を自社で置く必要はありません。"
+            ],
+            "en": [
+              "The factory must process data on equipment at its premises. A streaming application needs proximity to city users, but need not host the hardware itself."
+            ]
+          }
+        },
+        {
+          "id": "placement-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "工場内にAWSの設備を置き、対応するEC2ワークロードを動かす。"
+                ],
+                [
+                  {
+                    "hole": "factory-outposts"
+                  },
+                  "を検討する。親リージョンとのサービスリンク（管理機能などに使う接続）への依存を確認する。"
+                ]
+              ],
+              [
+                [
+                  "設置を自社施設に限定しない。都市で使うアプリをAWS設備で利用者の近くに置く。"
+                ],
+                [
+                  {
+                    "hole": "city-local-zone"
+                  },
+                  "を検討する。VPCのサブネットを拡張し、現地で使えるサービスと親リージョンに残る機能を確認する。"
+                ]
+              ],
+              [
+                [
+                  "Outpostsラックと親リージョンのサービスリンクが切れた。既存EC2に対する現地通信と、リージョンからの新規起動を同じ扱いにしてよいか。"
+                ],
+                [
+                  {
+                    "hole": "outpost-loss"
+                  },
+                  "。既存EC2には現地から接続できる場合があるが、新規起動の要求が反映されるにはサービスリンクの復旧が必要。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Place AWS equipment on the factory premises and run supported EC2 workloads."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "factory-outposts"
+                  },
+                  ". Check dependencies on the service link to the parent Region, including management traffic."
+                ]
+              ],
+              [
+                [
+                  "There is no on-premises requirement. Place an AWS-hosted application close to users in a metropolitan area."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "city-local-zone"
+                  },
+                  ". Extend the VPC with a subnet and check available local services and dependencies remaining in the parent Region."
+                ]
+              ],
+              [
+                [
+                  "The service link for an Outposts rack is interrupted. Should local access to existing EC2 instances and launching new instances from the Region be treated alike?"
+                ],
+                [
+                  "Instead, ",
+                  {
+                    "hole": "outpost-loss"
+                  },
+                  ". Existing EC2 instances can remain locally reachable; launch requests only take effect once the service link recovers."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "placement-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "敷地内で実行できることは、管理API、名前解決、監視まで回線断で使えるという意味ではありません。必要な操作別に試験します。"
+            ],
+            "en": [
+              "Local execution does not imply continued access to management APIs, DNS, or monitoring during disconnection. Test each required operation."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "containers",
+      "title": {
+        "ja": "コンテナ：制御面を置く場所が選択を変える",
+        "en": "Containers: control-plane placement changes the choice"
+      },
+      "blocks": [
+        {
+          "id": "containers-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "制御面は、実行先を決めてクラスターの状態を管理する機能です。工場のコンテナが自社サーバーで動くことと、クラウド回線なしで新たな構成を管理できることは別です。"
+            ],
+            "en": [
+              "The control plane schedules and manages cluster state. Running containers on customer servers is different from administering new configurations without cloud connectivity."
+            ]
+          }
+        },
+        {
+          "id": "containers-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "対応する自社設備で、クラウドとの回線がなくてもKubernetesを現地で管理する。必要な構築資材を前もって持ち込める。"
+                ],
+                [
+                  {
+                    "hole": "eks-local-control"
+                  },
+                  "の閉域構築を検討する。イメージの現地保管やアップグレードも計画に含める。"
+                ]
+              ],
+              [
+                [
+                  "コンテナは工場内で動かすが、常時接続があり、本社はAWSのECSから外部サーバーのタスクを管理する。"
+                ],
+                [
+                  {
+                    "hole": "ecs-central-control"
+                  },
+                  "を検討する。現地実行でもAWSのECSとSystems Managerへの接続が必要。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "On supported customer hardware, manage Kubernetes locally without a cloud link. Installation artifacts can be imported in advance."
+                ],
+                [
+                  "Evaluate an air-gapped ",
+                  {
+                    "hole": "eks-local-control"
+                  },
+                  " deployment. Plan for local images and upgrades."
+                ]
+              ],
+              [
+                [
+                  "Containers run inside factories with ongoing connectivity. Headquarters wants to administer their tasks from AWS ECS."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "ecs-central-control"
+                  },
+                  ". Local execution still needs connectivity to ECS and Systems Manager."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "containers-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "どの機能を現地運用者が引き取るかを明示します。切断が許される構成でも、イメージ・更新・監視を別に用意しなければなりません。"
+            ],
+            "en": [
+              "State which management responsibilities move to local operators. Even a disconnected deployment needs independent plans for images, updates, and monitoring."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "vif",
+      "title": {
+        "ja": "Direct Connect仮想インターフェイス",
+        "en": "Direct Connect virtual interfaces"
+      },
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html",
+      "locator": "Virtual interface types",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "resilience",
+      "title": {
+        "ja": "Direct Connect最大冗長構成",
+        "en": "Direct Connect maximum resiliency"
+      },
+      "url": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/max-resiliency-set-up.html",
+      "locator": "Maximum resiliency model",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "vpn",
+      "title": {
+        "ja": "AWS Site-to-Site VPNの仕組み",
+        "en": "How Site-to-Site VPN works"
+      },
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/how_it_works.html",
+      "locator": "VPN tunnels",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "dns",
+      "title": {
+        "ja": "Resolverの方向とVPCの関係",
+        "en": "Resolver directions and VPC associations"
+      },
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-choose-vpc.html",
+      "locator": "Considerations for inbound and outbound endpoints",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "outposts",
+      "title": {
+        "ja": "Outpostsの設置と接続",
+        "en": "Outposts deployment and connectivity"
+      },
+      "url": "https://docs.aws.amazon.com/outposts/latest/userguide/how-outposts-works.html",
+      "locator": "Outpost subnets and connectivity",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "maintenance",
+      "title": {
+        "ja": "Outpostsラックの回線断",
+        "en": "Outposts rack service-link interruptions"
+      },
+      "url": "https://docs.aws.amazon.com/outposts/latest/network-userguide/outpost-maintenance.html",
+      "locator": "Network maintenance",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "local",
+      "title": {
+        "ja": "Local Zonesの構成",
+        "en": "How Local Zones work"
+      },
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/how-local-zones-work.html",
+      "locator": "Parent Regions and subnets",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "eks",
+      "title": {
+        "ja": "EKS Anywhereの閉域構築",
+        "en": "EKS Anywhere air-gapped setup"
+      },
+      "url": "https://aws.amazon.com/eks/eks-anywhere/faqs/",
+      "locator": "Air-gapped prerequisites",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ecs",
+      "title": {
+        "ja": "ECS Anywhereの接続要件",
+        "en": "ECS Anywhere connectivity"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
+      "locator": "External instances and service considerations",
+      "checked": "2026-12-14"
+    }
+  ]
+}
