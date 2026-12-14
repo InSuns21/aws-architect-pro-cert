@@ -34,8 +34,8 @@
     },
     {
       "key": "memorization",
-      "title": "パケット単位と接続の状態を分ける",
-      "body": "承認済みの接続だけを許可し、その接続の途中に届くパケットも正しく扱いたい。規則の順序を決める前に、両方向を同じ検査口へ通す。",
+      "title": "Classicのパケット判定とNext Generationの違い",
+      "body": "承認済みの接続だけを許可し、その接続の途中に届くパケットも正しく扱いたい。規則の順序を決める前に、両方向を同じ検査口へ通す。 以下のStateless→Statefulの順番はClassicポリシーの話。",
       "blocks": [
         {
           "type": "table",
@@ -67,7 +67,11 @@
             ],
             [
               "ログ",
-              "Flow（接続の記録）、Alert（規則で検知した記録）、TLSのログを用途で選ぶ。ログ出力は設定が必要で、通らない経路の通信を自動で記録できない。"
+              "Flow（接続の記録）、Alert（規則で検知した記録）、TLSログは状態付き検査へ渡した通信が対象。TLSログはTLS検査設定も必要。Next Generationのアクセス制御でdrop/rejectをAlert記録するにはalert指定も必要。"
+            ],
+            [
+              "Next Generationポリシー",
+              "2026年11月一般提供。全規則が状態付きで、既定拒否のアクセス制御とIPS（侵入検知・防止）を別の検査エンジンで扱う。既存Classicは自動でこの方式へ変わらない。"
             ]
           ]
         }
@@ -217,7 +221,8 @@
     "対称経路：従来の経路方式は要求も応答も同じファイアウォールエンドポイントへ。別の検査口へ戻すと、状態を前提とする判定が正しく働かない。",
     "ルール評価：Strict order（指定順）とアクション順の評価方式を区別する。新規ポリシーの既定と、既存のポリシーの設定は同じと決めず、未一致時の処理と合わせて確認する。",
     "TLS検査：TLSは通信を暗号化する仕組み。対象の証明書と検査範囲を設定し、復号・再暗号化する。UDPベースのQUICやStartTLSは非対応。負荷分散装置で既に終了した外部側TLSをその後ろで復号することはできない。",
-    "ログ：Flow（接続の記録）、Alert（規則で検知した記録）、TLSのログを用途で選ぶ。ログ出力は設定が必要で、通らない経路の通信を自動で記録できない。"
+    "ログ：Flow（接続の記録）、Alert（規則で検知した記録）、TLSログは状態付き検査へ渡した通信が対象。TLSログはTLS検査設定も必要。Next Generationのアクセス制御でdrop/rejectをAlert記録するにはalert指定も必要。",
+    "Next Generationポリシー：2026年11月一般提供。全規則が状態付きで、既定拒否のアクセス制御とIPS（侵入検知・防止）を別の検査エンジンで扱う。既存Classicは自動でこの方式へ変わらない。"
   ],
   "comparisons": [
     "Network Firewall：経路上のTCP、UDP等のネットワーク検査をAWS管理の方式で行う場合。",
@@ -295,6 +300,21 @@
     {
       "title": "公式AWS Architecture Icons",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Flow・Alert・TLS対象",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-logging.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Next Generationの二段の検査エンジン",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policy-v2-engines.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Next Generation一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-launches-ngfw-policy/",
       "checked": "2026-12-14"
     }
   ],
