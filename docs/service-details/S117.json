@@ -1,0 +1,378 @@
+{
+  "id": "S117",
+  "status": "complete",
+  "overview": "Amazon EKS Pod Identityは、Kubernetesでアプリが使うサービスアカウントとIAMロールをEKS側で関連付け、AWS APIを呼ぶための一時認証情報を渡す機能です。アプリ自身のAWS権限、Kubernetes内の権限、実行用ノードの権限はそれぞれ別に管理します。",
+  "understanding": [
+    "Amazon Elastic Kubernetes Service（Amazon EKS）で、注文アプリと照会アプリが同じ実行用マシンに載っています。注文だけに特定キューへの送信を認めたいので、マシン全体に共通の権限を渡す方式では範囲が広すぎます。Pod Identityは、各アプリが使うKubernetesのサービスアカウントに対応したAWSの一時認証情報を渡します。",
+    "同じ役割を複数のアプリで使うとき、アプリごとの権限範囲をどう区切るかを決めます。別々のロール、セッションのタグを使う方式、セッションポリシーを使う方式は同じではありません。",
+    "アプリのクラスターはアカウントAに、記録用ストレージはアカウントBにあります。Podと直接結ぶロールと、アプリが最終的に借りるロールを区別します。"
+  ],
+  "memorization": [
+    "対応基盤：対応するEKSクラスターのLinux EC2ノード。Fargate、Windows、Outposts、EKS Anywhereは対象外。 通常はAgentを各ノードで動かす。EKS Auto ModeはAgentが組み込まれ、手動の追加は不要。",
+    "関連付け：1サービスアカウントに結ぶ最初のIAMロールは1つ。クラスター当たり関連付けは最大5,000。 関連付けを作成する担当にはロールをサービスに渡す `iam:PassRole` が必要。",
+    "標準のSDK探索：EKS Pod Identityはコンテナ用の認証情報取得元を使う。対応するSDKを使い、他の静的な認証情報の指定を取り除く。 探索順で先に存在する認証情報は引き続き優先され得る。IRSAから移すときは実際に誰として呼んだかを確認。",
+    "閉域クラスター：閉じたサブネットからAgentがEKS Auth APIに到達できるよう `eks-auth` のインターフェイスVPCエンドポイントを構成。 EKSの管理APIへの経路や、Podが実際に使うS3等への経路は別。",
+    "ロールの信頼：最初のロールは `pods.eks.amazonaws.com` を信頼し、`sts:AssumeRole` と `sts:TagSession` を許す。 必要な名前空間・サービスアカウント等の条件で、利用主体を絞る。ロールの信頼だけではS3等の操作を許可しない。",
+    "セッションタグ／属性による制御（ABAC）：通常はクラスター名・ARN、名前空間、サービスアカウント、Pod名・UIDをタグとして引き継ぐ。AWSポリシーで属性と対象資源のタグの一致などを使う。 同じ名前のサービスアカウントを別クラスター側で作れるため、必要ならクラスターのARN（AWSリソース識別子）も条件に含める。",
+    "関連付けごとのセッションポリシー：AWSが2026年3月に追加。ロール本来の権限とセッション制限の共通部分に狭める。対象ロールを指定していれば、その対象ロールに適用する。 指定には `disableSessionTags=true` が必要。この設定では自動のPod Identityタグに依存するポリシーは適用できない。"
+  ],
+  "comparisons": [
+    "IRSA（IAM Roles for Service Accounts）：クラスターのOIDC発行元をIAMへ登録し、対象サービスアカウントのトークンでロールを借りる。FargateなどPod Identity非対応の実行形態で候補。。OpenID Connect（OIDC）は署名付きトークンで主体を示す規格。通常、IAMロールの信頼に発行元とトークン条件を設定する。SDKは `AssumeRoleWithWebIdentity` を使う。",
+    "ノードロール／EKSアクセスエントリ：前者はノードの管理操作、後者はIAMの利用者などがKubernetes APIへ入るため。。どちらも、アプリごとのAWS API権限を割り当てる方式ではない。",
+    "IAM Workload Identity for EKS（プレビュー）：対応するAgentと追加構成により、SPIFFE（Secure Production Identity Framework for Everyone。サービスに共通形式の識別名を与える規格）に基づくSVID（SPIFFE Verifiable Identity Document。相手が発行元と身元を検証できる文書）を利用してサービス間で身元を示す。。Pod Identityの通常のAWSロール認証情報とは目的・必要構成を区別。対応Agent／クラスターなど最新前提を公式資料で確認。"
+  ],
+  "cases": [
+    "例A：注文だけがキューへ送信：注文専用のサービスアカウントを作り、対象キューへの送信だけのIAMロールを関連付ける。 照会アプリには別のKubernetesサービスアカウントと別ロールを使う。SDKが静的認証情報を使わず、想定しないキューへの操作が拒否されることも確認する。 PodをFargateへ移すなら同じ方式が使える前提にせず、対応するIRSAなどを検討する。",
+    "例B：基盤アカウントとデータを分ける：クラスター側の最初のIAMロールを、保存先のアカウントにある対象ロールだけを借りられるようにする。対象ロールも呼び出し元を制限。 対象ロールでアプリに必要なパスだけを許可し、変更後はキャッシュを見込んでAWS側の記録と実際の呼び出し主体を確認する。"
+  ],
+  "pitfalls": [
+    "Pod Identityを使うためにIRSA用のIAM OIDCプロバイダーを作る。",
+    "同じノードにあるので、すべてのPodに同じ権限でよいとする。",
+    "対象ロールを使うのに、BのロールをAの最初の関連付けへ直接指定する。",
+    "セッションポリシーで元の権限が増える、または既定のタグと同じ関連付けで常に併用できると考える。",
+    "関連付けの編集が、すでに受け取った認証情報を直ちに無効にすると思い込む。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. 同じノード上でも、異なるアプリに異なる権限を渡す",
+      "body": "Amazon Elastic Kubernetes Service（Amazon EKS）で、注文アプリと照会アプリが同じ実行用マシンに載っています。注文だけに特定キューへの送信を認めたいので、マシン全体に共通の権限を渡す方式では範囲が広すぎます。Pod Identityは、各アプリが使うKubernetesのサービスアカウントに対応したAWSの一時認証情報を渡します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と責任",
+          "rows": [
+            [
+              "用語",
+              "平易な意味",
+              "どこを設定するか"
+            ],
+            [
+              "Podとノード",
+              "PodはKubernetesでアプリを動かす単位。ノードはPodを実行するマシン。",
+              "同じノードに別のアプリが載り得る。"
+            ],
+            [
+              "サービスアカウント",
+              "PodがKubernetesで名乗るための機械用の名前。名前空間で区切られる。",
+              "Podの `serviceAccountName`。Kubernetes APIでできる操作はKubernetes側の権限で決まる。"
+            ],
+            [
+              "Pod Identityの関連付け（association）",
+              "クラスター・名前空間・サービスアカウントとIAMロールを結ぶEKSの設定。",
+              "EKS API側で管理し、IRSAのようなロールARNの注釈は不要。"
+            ],
+            [
+              "IAMロール",
+              "AWSの操作を一時的に許すための権限のまとまり。",
+              "信頼ポリシーは誰が借りられるか、権限ポリシーは借りた後に何ができるか。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. PodがAWSの短期認証情報を得る流れ",
+      "body": "ここで渡すのは永続的なアクセスキーではなく、有効期限のあるキーとセッショントークンです。AWS APIを呼ぶための情報であり、Kubernetesの管理権限が増えるわけではありません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "AWS APIを呼ぶまでの順序",
+          "items": [
+            "新しいPodの起動時に、EKSがPod Identity用のサービスアカウントトークンと、認証情報を取得するための環境変数を渡す。",
+            "対応するAWS SDKが標準の認証情報探索順を使い、同じノード上のPod Identity Agentへトークンを提示する。",
+            "Agentがノードロールの `eks-auth:AssumeRoleForPodIdentity` を使ってEKS Auth APIに接続する。EKSが指定されたIAMロールの一時認証情報を用意する。",
+            "SDKが一時認証情報を受け取り、注文キューなどのAWS APIを呼ぶ。宛先における明示的な拒否などは引き続き有効。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "導入の条件",
+          "rows": [
+            [
+              "項目",
+              "覚えること",
+              "間違えやすい点"
+            ],
+            [
+              "対応基盤",
+              "対応するEKSクラスターのLinux EC2ノード。Fargate、Windows、Outposts、EKS Anywhereは対象外。",
+              "通常はAgentを各ノードで動かす。EKS Auto ModeはAgentが組み込まれ、手動の追加は不要。"
+            ],
+            [
+              "関連付け",
+              "1サービスアカウントに結ぶ最初のIAMロールは1つ。クラスター当たり関連付けは最大5,000。",
+              "関連付けを作成する担当にはロールをサービスに渡す `iam:PassRole` が必要。"
+            ],
+            [
+              "標準のSDK探索",
+              "EKS Pod Identityはコンテナ用の認証情報取得元を使う。対応するSDKを使い、他の静的な認証情報の指定を取り除く。",
+              "探索順で先に存在する認証情報は引き続き優先され得る。IRSAから移すときは実際に誰として呼んだかを確認。"
+            ],
+            [
+              "閉域クラスター",
+              "閉じたサブネットからAgentがEKS Auth APIに到達できるよう `eks-auth` のインターフェイスVPCエンドポイントを構成。",
+              "EKSの管理APIへの経路や、Podが実際に使うS3等への経路は別。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "3. ロールの信頼、タグによる条件、セッションの制限",
+      "body": "同じ役割を複数のアプリで使うとき、アプリごとの権限範囲をどう区切るかを決めます。別々のロール、セッションのタグを使う方式、セッションポリシーを使う方式は同じではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "権限を区切る方法",
+          "rows": [
+            [
+              "仕組み",
+              "効果",
+              "設定時の注意"
+            ],
+            [
+              "ロールの信頼",
+              "最初のロールは `pods.eks.amazonaws.com` を信頼し、`sts:AssumeRole` と `sts:TagSession` を許す。",
+              "必要な名前空間・サービスアカウント等の条件で、利用主体を絞る。ロールの信頼だけではS3等の操作を許可しない。"
+            ],
+            [
+              "セッションタグ／属性による制御（ABAC）",
+              "通常はクラスター名・ARN、名前空間、サービスアカウント、Pod名・UIDをタグとして引き継ぐ。AWSポリシーで属性と対象資源のタグの一致などを使う。",
+              "同じ名前のサービスアカウントを別クラスター側で作れるため、必要ならクラスターのARN（AWSリソース識別子）も条件に含める。"
+            ],
+            [
+              "関連付けごとのセッションポリシー",
+              "AWSが2026年3月に追加。ロール本来の権限とセッション制限の共通部分に狭める。対象ロールを指定していれば、その対象ロールに適用する。",
+              "指定には `disableSessionTags=true` が必要。この設定では自動のPod Identityタグに依存するポリシーは適用できない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "4. 別アカウントと設定反映",
+      "body": "アプリのクラスターはアカウントAに、記録用ストレージはアカウントBにあります。Podと直接結ぶロールと、アプリが最終的に借りるロールを区別します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "アクセス先を分ける",
+          "rows": [
+            [
+              "ケース",
+              "構成",
+              "運用上の注意"
+            ],
+            [
+              "同一アカウント",
+              "Aのロールを直接関連付ける。",
+              "アプリごとに不要な操作は許さない。"
+            ],
+            [
+              "対象ロール（target role）を使う",
+              "AのロールがBの対象ロールを借りる許可を持ち、BのロールがAのロールを信頼。関連付けに両方を設定するとEKSが二段階を処理し、アプリにはBの一時認証情報を渡す。",
+              "Bのロールを最初の関連付けに直接指定しない。Bのリソースポリシーなども確認。対象ロールを同一アカウントに置く使い方も可能。"
+            ],
+            [
+              "関連付けの変更",
+              "Agentが取得した一時認証情報を保持する。公式の保持時間は通常のロールだけで6時間、対象ロールありでは59分。",
+              "設定変更だけでは既存キャッシュを即座に更新しない。待って実際の呼び出し主体を再検証し、緊急時は適用可能な明示的拒否などを別に設計。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ノードの認証情報との分離",
+          "text": "IMDS（Instance Metadata Service）はEC2の情報やノードのIAM認証情報を返す窓口です。アプリの不要なIMDSアクセスを制限し、ノードロール自体も最小権限にします。`hostNetwork: true` のPodにはIMDSへの経路が残るため、Pod Identityを付けただけでノード認証情報と完全分離とは考えません。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. IRSA・ノードロール・新しい相互認証の選び分け",
+      "body": "『サービスアカウントを使う』と書かれていても、AWS APIに入る仕組み、Kubernetesに入る仕組み、他のアプリに証明する仕組みは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰がどこへアクセスするか",
+          "rows": [
+            [
+              "候補",
+              "適する条件",
+              "境界"
+            ],
+            [
+              "EKS Pod Identity",
+              "対応するLinux EC2基盤で、クラスターごとのOIDC登録なしにAWS権限とサービスアカウントの関係をEKS側で管理したい。",
+              "Agent・対応SDK・EKS Authへの到達が必要。"
+            ],
+            [
+              "IRSA（IAM Roles for Service Accounts）",
+              "クラスターのOIDC発行元をIAMへ登録し、対象サービスアカウントのトークンでロールを借りる。FargateなどPod Identity非対応の実行形態で候補。",
+              "OpenID Connect（OIDC）は署名付きトークンで主体を示す規格。通常、IAMロールの信頼に発行元とトークン条件を設定する。SDKは `AssumeRoleWithWebIdentity` を使う。"
+            ],
+            [
+              "ノードロール／EKSアクセスエントリ",
+              "前者はノードの管理操作、後者はIAMの利用者などがKubernetes APIへ入るため。",
+              "どちらも、アプリごとのAWS API権限を割り当てる方式ではない。"
+            ],
+            [
+              "IAM Workload Identity for EKS（プレビュー）",
+              "対応するAgentと追加構成により、SPIFFE（Secure Production Identity Framework for Everyone。サービスに共通形式の識別名を与える規格）に基づくSVID（SPIFFE Verifiable Identity Document。相手が発行元と身元を検証できる文書）を利用してサービス間で身元を示す。",
+              "Pod Identityの通常のAWSロール認証情報とは目的・必要構成を区別。対応Agent／クラスターなど最新前提を公式資料で確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 二つの設計例：共有実行基盤と別アカウントの保存先",
+      "body": "まずアプリごとにAWS操作と対象資源を決め、その後に権限を借りる経路を選びます。選択理由が、使うクラスターと実行形態によって変わります。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例A：注文だけがキューへ送信",
+          "items": [
+            "注文専用のサービスアカウントを作り、対象キューへの送信だけのIAMロールを関連付ける。",
+            "照会アプリには別のKubernetesサービスアカウントと別ロールを使う。SDKが静的認証情報を使わず、想定しないキューへの操作が拒否されることも確認する。",
+            "PodをFargateへ移すなら同じ方式が使える前提にせず、対応するIRSAなどを検討する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例B：基盤アカウントとデータを分ける",
+          "items": [
+            "クラスター側の最初のIAMロールを、保存先のアカウントにある対象ロールだけを借りられるようにする。対象ロールも呼び出し元を制限。",
+            "対象ロールでアプリに必要なパスだけを許可し、変更後はキャッシュを見込んでAWS側の記録と実際の呼び出し主体を確認する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：三つの権限境界を混同しない",
+      "body": "AWSの操作権限、Kubernetes内で可能な操作、ノード自身の権限を別々に読みます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "典型的な誤り",
+          "items": [
+            "Pod Identityを使うためにIRSA用のIAM OIDCプロバイダーを作る。",
+            "同じノードにあるので、すべてのPodに同じ権限でよいとする。",
+            "対象ロールを使うのに、BのロールをAの最初の関連付けへ直接指定する。",
+            "セッションポリシーで元の権限が増える、または既定のタグと同じ関連付けで常に併用できると考える。",
+            "関連付けの編集が、すでに受け取った認証情報を直ちに無効にすると思い込む。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Pod Identity概要・対応基盤",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "認証の動作",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-how-it-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Agentの設定",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "関連付け",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ロールの信頼",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SDKの要件",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対象ロールとキャッシュ",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-assign-target-role.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "タグによるアクセス",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "関連付けAPI",
+      "url": "https://docs.aws.amazon.com/eks/latest/APIReference/API_CreatePodIdentityAssociation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Privateクラスター",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/private-clusters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IRSA",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IRSAとの比較",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/service-accounts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026年3月のセッションポリシー",
+      "url": "https://aws.amazon.com/blogs/containers/session-policies-for-amazon-eks-pod-identity/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM Workload Identity",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/workload-identity-eks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EKSの権限設計",
+      "url": "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EKSアクセスエントリ",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S117/pod-agent-auth.svg",
+      "section": 2,
+      "alt": "アプリがKubernetesのサービスアカウントのトークンで同じノードのAgentに認証情報を要求し、AgentがEKS Authに接続する。アプリは返されたIAMの一時認証情報でAWSへアクセスする。",
+      "caption": "ノードのAgentがEKS Authへつなぎますが、AWS APIへの認可は最終的にアプリが受け取るIAMロールの範囲です。"
+    }
+  ]
+}
