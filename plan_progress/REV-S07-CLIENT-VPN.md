@@ -11,3 +11,5 @@
 
 - 既刊Site-to-Site内容と既存資産の整合を保ち、独立通読とChromium PC・スマートフォンで表示を確認します。
 - 最終ValidateとStudy browser、通常マージ、Pages通常URLを確認します。公式網羅性台帳の更新は別作業とします。
+
+担当: dot（AWS VPNの独立改訂）
