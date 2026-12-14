@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-14 JST）
+- SERVICE-S32の計画・索引・本文と公式SAP-C03対象をclaim前とPR前に同定。7節・7表、通常読取りと2026年11月Queues、既定キーと2026年9月AUTO、再読取・保持期限の分離を担当外試読とAWS一次情報で確認。
+- FLASH-09連携候補：USER_PARTITION_KEY/AUTOと厳密な順序、10 MiB上限と定常枠/Lambda、Queues ACK/順序/元ストリーム保持、顧客管理KMSの送受信。FLASH-09には変更なし。
+- REFERENCES.mdの一般公開学習ガイドは設問・表の観点のみ参照（Brains4Cloud SAP-C03案内）。AWS仕様は公式を基準。転載なし。
+- 公式AWS Architecture Icons 2026-07-31のKinesis Data Streams 64pxを未改変埋込（SHA-256 a9f6a5b8a3b26404f8057699926b82bd559674d37fcfee02b92f30a5466fb0bf）。
+- 全計画・スキーマ・構文・差分、Chrome 1280/360で7節7表、図、目次、Day09、横溢れ・JS例外なし。最終Validate・Study browser成功をマージ条件とする。
