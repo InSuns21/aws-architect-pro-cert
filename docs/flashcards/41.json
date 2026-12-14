@@ -399,6 +399,60 @@
           "checked": "2026-12-14"
         }
       ]
+    },
+    {
+      "id": "41-F23",
+      "task": "5.4",
+      "serviceIds": [
+        "S57",
+        "S22",
+        "S58"
+      ],
+      "prompt": "CloudWatchで受付APIのエラーが増えたら、承認済みの復旧手順を試験用サーバーだけに適用します。その操作が成功しただけで、本番側の次のグループへ進めますか。",
+      "answer": "進めません。CloudWatchアラームの状態変化をEventBridgeで絞り、Systems Manager Automationを対象・権限・同時数を制限して起動します。まず復旧に使う試験要求と監視指標が正常に戻ったことを確認します。",
+      "distinction": "アラームは開始の合図、実行状態は手順結果です。業務が回復した証拠とは別です。途中の失敗で後続を止めても、開始済みの操作が自動で元に戻るとは限りません。",
+      "sources": [
+        {
+          "title": "CloudWatchアラームの状態変化",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "EventBridgeからSystems Manager Automationを起動",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-systems-manager-targets.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Automationの同時実行とエラー制御",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "41-F24",
+      "task": "5.4",
+      "serviceIds": [],
+      "prompt": "外部APIが長時間止まったときは、一時的に呼び出しを止めて早く代替応答を返せるようにしました。これだけで、遮断する前に別の重要処理が実行枠を奪われることも防げますか。",
+      "answer": "防げません。持続障害でのサーキットブレーカーに加え、外部APIと重要処理のワーカーや同時実行枠を分けて、片方の枯渇が他方へ波及しないようにします。",
+      "distinction": "遮断は障害が続いた依存先を呼ばない制御。実行枠の分離は、障害を検知する前でも別の処理に空きを残す制御です。短い混雑に対する締切内の再試行とも区別します。",
+      "sources": [
+        {
+          "title": "サーキットブレーカー",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "障害を局所化する分離",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10-bp03.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "タイムアウト・再試行・待機とジッター",
+          "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }

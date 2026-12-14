@@ -359,6 +359,22 @@
           "type": "note",
           "title": "上限が上がっても障害時に希望容量が用意できるとは限らない",
           "text": "回復を保証するには、想定するリージョン・時間帯で実行可能な構成を用意し、予備容量、代替構成、実測を組み合わせます。"
+        },
+        {
+          "type": "paragraph",
+          "title": "警報が出ても、全台を同時に変更しない",
+          "text": "受付サービスの担当者は、アプリの応答が悪くなったとき、まず検証タグの付いた候補1台だけに承認済みの復旧手順を実行します。CloudWatchアラームの状態がALARMに変わったイベントをEventBridgeで受け、そのアラーム・状態だけに絞ってSystems Manager Automationの手順を起動します。アラームは処理を始める合図であり、変更対象の確認や権限付与は行いません。"
+        },
+        {
+          "type": "list",
+          "title": "開始条件と停止条件、成功確認を分ける",
+          "ordered": true,
+          "items": [
+            "EventBridgeが実行ロールを使って、承認済みの手順だけを起動できるようにします。手順が使う別のロールには、検証タグなどで絞った対象を変更する操作だけを許可します。対象や現在の状態を手順内で再確認し、すでに是正済みなら変更を繰り返しません。",
+            "まず1台で実行します。展開を広げるときも同時に実行する台数を絞り、たとえばエラー許容数を0にして、最初の失敗後は新しい対象を開始しないようにします。すでに動いている処理の取り消しや元に戻す操作は別に設計します。",
+            "実行状態を監視し、失敗や中止は担当者に知らせます。実行が成功しても、受付APIで既知の試験要求が通ることとエラー率が戻ったことを確認して、次のグループへ進みます。",
+            "台数を増やす前に、クォータの引き上げを申請しただけでなく実際に反映された値を確認します。上限に余裕があっても希望するAZ・インスタンスタイプが起動できるとは限らず、事前の起動試験や必要に応じた容量予約で確かめます。"
+          ]
         }
       ],
       "rows": [
@@ -667,6 +683,16 @@
     {
       "title": "CloudWatch RUM",
       "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudWatchアラームの状態変化",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-actions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EventBridgeからSystems Manager Automationを起動",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-systems-manager-targets.html",
       "checked": "2026-12-14"
     }
   ]
