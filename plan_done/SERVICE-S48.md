@@ -19,3 +19,10 @@
 - [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
 
 担当: dot（AWS WAF / Shield独立担当）
+
+## 完了時の検証
+
+- Claim #1048、実装 #1051。7節・5表・AWS一次資料25件・公式CloudFront/WAF/Shieldの図。WAFのルール評価・HTTP保護と、ShieldのDDoS保護・契約・対応条件を独立して照合。Day04/07のAPI入口、配信元直接接続、ネットワーク検査の記述も確認。
+- 担当外でAWS資料と全節を照合。実Chromium 360/1280pxで全節・表5点、公式図の読込と代替文、EnterによるShield節への移動、Day07の入口リンク、横はみ出し/JS例外なしを確認。確認後に現行ALB検査範囲・API Security対応入口・旧自動方式と現行の対応を文面で確定しました。AWS実環境は未構築。
+- FLASH-07の連携候補：WAFの早期AllowとCount、本文サイズとgRPC、ShieldのNLB保護対象、旧L7と現行WAF。カードファイルは変更していません。
+- 最終CIのValidateとStudy browserを確認します。
