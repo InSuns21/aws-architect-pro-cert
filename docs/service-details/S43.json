@@ -1,0 +1,329 @@
+{
+  "id": "S43",
+  "status": "complete",
+  "overview": "AWS IAM Identity Centerは、従業員が許可されたAWSアカウントやアプリを一つの入口から利用するためのサービスです。本人確認とユーザー同期、アクセス権の付与、操作時のロールを分けて管理します。 公式試験ガイドのSkill 2.1.1は、IAM Identity Center・SAML・SCIMをフェデレーションの例として挙げています。後半では、現行製品の可用性・ネットワーク・既存ロールに関する選択肢も扱います。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "社員の本人確認と、AWSで許可する操作を分けます",
+      "body": "会社の社員にAWSの利用資格を付けるときは、本人確認、名簿の更新、アカウントごとの操作権限を分けます。同じ社員でも、開発アカウントでは変更を、本番では閲覧だけを認められます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "今回の案件",
+          "rows": [
+            [
+              "項目",
+              "条件"
+            ],
+            [
+              "担当",
+              "複数のAWSアカウントを運用する会社の基盤担当です。"
+            ],
+            [
+              "現在の構成",
+              "社員は会社のIDプロバイダー（Identity Provider、IdP）で本人確認します。AWS Organizationsで開発・本番・監査を別アカウントに分けています。"
+            ],
+            [
+              "目的",
+              "社員が一度のサインインで担当アカウントを選び、役割に応じた範囲だけ操作できるようにします。"
+            ],
+            [
+              "制約",
+              "既存の社員名簿と多要素認証を維持します。社員用の長期キーは発行しません。別案件で扱う顧客や自動処理に、社員用の権限は渡しません。"
+            ],
+            [
+              "このページの判断",
+              "組織インスタンスで外部IdPを使い、認証、ユーザー・グループ同期、権限付与を個別に設定します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "SAML・SCIM・許可セットの仕事を見分けます",
+      "body": "従業員のSSO（Single Sign-On、1回の認証で許可済みの利用先を選べる仕組み）は、AWSへの操作許可を自動で与えるわけではありません。図の入口と、対象アカウントで実際に使うロールを分けて追います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入社・サインイン・AWS操作",
+          "rows": [
+            [
+              "用途",
+              "役割と条件"
+            ],
+            [
+              "SAML 2.0（Security Assertion Markup Language）",
+              "外部IdPで本人確認し、署名された認証結果をIAM Identity Centerに渡します。外部IdPを使う場合のMFA（Multi-Factor Authentication、多要素認証）はIdPで管理します。"
+            ],
+            [
+              "SCIM（System for Cross-domain Identity Management）",
+              "ユーザーとグループの登録・変更を外部IdPから同期する標準です。認証やAWS権限の決定はしません。同期用トークンは1年で失効し、期限切れになると同期が止まります。退職情報が更新されるかを別に監視します。"
+            ],
+            [
+              "許可セット（Permission set）",
+              "AWS操作に使う権限のひな型です。利用者またはグループ、AWSアカウント、許可セットの組み合わせを割り当てます。IAM Identity Centerが該当アカウントに対応するIAMロールを作成・管理します。"
+            ],
+            [
+              "操作の上限",
+              "許可セットのポリシーで操作を許可しても、組織のSCP（Service Control Policy、サービスコントロールポリシー）や権限境界などの上限を越えられません。これらの上限自体が操作を許可するわけでもありません。"
+            ],
+            [
+              "顧客管理のIAMポリシー",
+              "許可セットから参照する場合は、適用先アカウントすべてに同じ名前・パスのポリシーを先に作成します。同じ名前でも内容の一致は別に点検します。"
+            ],
+            [
+              "AWSアカウントのセッション",
+              "許可セットに基づく操作のセッション（有効期限付きのアクセス）は、既定1時間で1〜12時間に設定できます。アクセスポータルのサインイン状態と、発行済みAWSロールのセッションは別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "従業員、一般の顧客、アプリケーションを同じ方式にしません",
+      "body": "一元化したいのが社員のAWS操作なら組織インスタンスを基本にします。アプリへのログインや自動実行の権限という別の目的には、別の方式を使います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰が、どこで、何をするか",
+          "rows": [
+            [
+              "状況",
+              "採用案と理由"
+            ],
+            [
+              "社員が複数のAWSアカウントを操作する",
+              "IAM Identity Centerの組織インスタンスと許可セットです。アカウント・グループごとに配布できます。アカウントインスタンスは対応するAWS管理アプリを限定利用する場合などに使い、許可セットとAWSアカウント操作には使えません。"
+            ],
+            [
+              "人に既存IAMロールを割り当て、独自の信頼ポリシーやロールタグを維持する",
+              "IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。 既存ロールも、引き受けを認める信頼ポリシーでAccount access managerと利用するアプリを限定して信頼する設定が必要です。"
+            ],
+            [
+              "単一アカウントで外部IdPの既存連携を維持する",
+              "IAMで外部IdPを直接信頼する方式も候補です。必要なロールと権限ポリシーを個別に管理します。多アカウントの入退社・配布管理を中央化する用途では組織インスタンスと比較します。"
+            ],
+            [
+              "一般顧客が写真アプリにサインインする",
+              "Amazon Cognitoのユーザープールを候補にします。顧客アプリ用のログイン情報であり、従業員のAWSアクセスポータルではありません。顧客がAWS資源を端末から直接操作する要件はIDプールと制限したIAMロールなどを別に検討します。"
+            ],
+            [
+              "CI/CDやEC2の処理がAWS APIを呼ぶ",
+              "コードにはワークロード用IAMロールを使います。人のSAMLログインや許可セットを無人のジョブへ流用しません。AWS STS（Security Token Service）が発行する短期認証情報で操作します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "本番の権限切り替えと、入口障害時の復旧を設計します",
+      "body": "同じ会社の運用例を二つ考えます。一つは担当者の異動と退職、もう一つはIAM Identity Centerの主リージョンに障害が起きた場合です。権限の変更と、サインイン経路の切り替えを別々に試験します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ケース別の確認項目",
+          "rows": [
+            [
+              "ケース",
+              "設定・検証・戻し方"
+            ],
+            [
+              "開発担当の異動と退職",
+              "開発グループの変更権限と、本番・監査の読み取り権限を別の許可セットにします。割り当て、想定した許可・拒否、AWS CloudTrailの記録を検証します。退職時は外部IdPの入口停止、割り当てや有効セッションの状況を確認します。発行済みのロールのアクセスを直ちに止める要件は、事前に準備した拒否手順を別途実行します。"
+            ],
+            [
+              "主リージョンの障害",
+              "組織インスタンスで、対応リージョンと同一アカウントのマルチリージョン顧客管理KMS鍵を用意し、別リージョンへの複製を事前に構成します。対応する外部IdPで複数のACS（Assertion Consumer Service、SAMLの認証結果を受け取るURL）を準備し、既に割り当てた権限で追加リージョンからサインインできるか演習します。外部IdPのほかIAM Identity Centerの内蔵ディレクトリを使う構成も対象です。直接Active DirectoryをIDソースとして使う構成は、この複製に対応しません。"
+            ],
+            [
+              "複製で解決しない障害",
+              "追加リージョンは事前に配布した権限のアクセス継続が主目的です。外部IdPそのものの障害や、障害中の新しい割り当てまで同じ手順で解決できるとは考えません。Identity Centerとは別の緊急経路を事前整備し、使う条件・期限・監査を決めます。外部IdP経由の直接連携はIdentity Center障害の代替であり、同じIdPの障害には依存が残ります。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "入口を閉じても、同期や発行済み権限は別に確認します",
+      "body": "ネットワークの到達性、資格情報の有効期限、AWS操作の認可は別々の条件です。運用部門が確認する対象を切り分けると、『ログインできない』『退職者がまだ操作できる』の原因を探しやすくなります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "外部IdPのユーザーを止めれば既存セッションも即終了する",
+              "外部IdP、アクセスポータル、発行済みAWSロールのセッションを分けて遮断・確認します。ポータルを止めても、発行済みセッションは残り得ます。公式の失効手順を準備し、対象者と対象アカウントで明示的に拒否できたかを確認します。 AWSの手順では、対象のメンバーアカウントでユーザーIDに基づく拒否をSCPへ加え、割り当てを除去し、ポータルセッションを終了します。SCPは管理アカウントには適用されないため、同じ拒否が効くと仮定しません。"
+            ],
+            [
+              "AWS PrivateLinkで外部IdPからのSCIMもすべて非公開になる",
+              "インターフェイスVPCエンドポイント（VPCからAWSサービスへプライベートに接続する入口）で、対応するAPIやサインインの経路を制限できます。外部IdPから来るSCIMの通信はIdentity Store側で送信元IPを別途制限します。入口の強制前に、運用者とIdPからの到達・同期を試してください。"
+            ],
+            [
+              "最後の割り当てを外した後、再割り当てしても同じARNになる",
+              "対象アカウントで最後の割り当てを外すと、IAM Identity Centerが管理するロールは削除されます。再割り当て時にロールのARN（Amazon Resource Name、資源の識別名）の末尾が変わり得ます。このARNを直接参照する鍵ポリシー等を確認し、継続割り当てや復旧用ロールを用意します。"
+            ],
+            [
+              "必要な機能を増やすなら、Identity Centerが作ったIAMロールを手動編集する",
+              "許可セット・割り当てを管理元で変更し、対象アカウントに反映します。既存IAMロールの独自設定を使う要件ならAccount access managerとの比較に戻ります。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "外部IdPは本人を確認します。SCIMはユーザーやグループを同期します。",
+    "許可セットをAWSアカウントと利用者・グループに割り当て、AWS側で操作できる範囲を決めます。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式試験ガイド：Skill 2.1.1（IAM Identity Center、SAML、SCIM）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "外部IdPを構成する",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-idp.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCIM同期とトークンの期限",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "利用者・グループにAWSアカウントを割り当てる",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織インスタンス",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/organization-instances-identity-center.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アカウントインスタンスの用途と制約",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/account-instances-identity-center.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "許可セットとAccount access manager",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Account access managerが引き受けるIAMロールの準備",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aam-prepare-roles.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMフェデレーション",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "顧客管理ポリシーの名前・パス",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetcustom.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "許可セットのセッション期間",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/howtosessionduration.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ポータルとAWSアカウントの認証セッション",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ユーザーのアクセス失効",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS PrivateLinkとSCIMのネットワーク制限",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/vpc-interface-endpoints.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "複数リージョンの前提",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/multi-region-iam-identity-center.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "追加リージョンへのAWSアクセス切替",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/multi-region-failover.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "緊急アクセスの設計",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/emergency-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "許可セットが管理するロールARNの注意点",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CognitoのユーザープールとIDプール",
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCPの作用",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Identity CenterのCloudTrail記録",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/logging-using-cloudtrail.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S43/workforce-access.svg",
+      "alt": "企業IdPからSAMLで認証結果、SCIMで利用者情報を別々にIAM Identity Centerへ渡します。開発担当グループに開発の変更と本番の閲覧を割り当て、各AWSアカウントの対応ロールを使用します。",
+      "caption": "従業員のサインインと名簿同期は別経路です。AWSの操作に使う権限は、AWSアカウントと割り当てで決まります。",
+      "section": 2
+    }
+  ],
+  "memorization": [
+    "SAML 2.0（Security Assertion Markup Language）：外部IdPで本人確認し、署名された認証結果をIAM Identity Centerに渡します。外部IdPを使う場合のMFA（Multi-Factor Authentication、多要素認証）はIdPで管理します。",
+    "SCIM（System for Cross-domain Identity Management）：ユーザーとグループの登録・変更を外部IdPから同期する標準です。認証やAWS権限の決定はしません。同期用トークンは1年で失効し、期限切れになると同期が止まります。退職情報が更新されるかを別に監視します。",
+    "許可セット（Permission set）：AWS操作に使う権限のひな型です。利用者またはグループ、AWSアカウント、許可セットの組み合わせを割り当てます。IAM Identity Centerが該当アカウントに対応するIAMロールを作成・管理します。",
+    "操作の上限：許可セットのポリシーで操作を許可しても、組織のSCP（Service Control Policy、サービスコントロールポリシー）や権限境界などの上限を越えられません。これらの上限自体が操作を許可するわけでもありません。",
+    "顧客管理のIAMポリシー：許可セットから参照する場合は、適用先アカウントすべてに同じ名前・パスのポリシーを先に作成します。同じ名前でも内容の一致は別に点検します。",
+    "AWSアカウントのセッション：許可セットに基づく操作のセッション（有効期限付きのアクセス）は、既定1時間で1〜12時間に設定できます。アクセスポータルのサインイン状態と、発行済みAWSロールのセッションは別です。"
+  ],
+  "comparisons": [
+    "社員が複数のAWSアカウントを操作する：IAM Identity Centerの組織インスタンスと許可セットです。アカウント・グループごとに配布できます。アカウントインスタンスは対応するAWS管理アプリを限定利用する場合などに使い、許可セットとAWSアカウント操作には使えません。",
+    "人に既存IAMロールを割り当て、独自の信頼ポリシーやロールタグを維持する：IAMのAccount access managerを比較します。IAM Identity Centerの利用者・グループに自社管理の既存ロールを割り当て、許可セットと併用もできます。ロールの信頼・権限・更新を利用者側が管理します。 既存ロールも、引き受けを認める信頼ポリシーでAccount access managerと利用するアプリを限定して信頼する設定が必要です。",
+    "単一アカウントで外部IdPの既存連携を維持する：IAMで外部IdPを直接信頼する方式も候補です。必要なロールと権限ポリシーを個別に管理します。多アカウントの入退社・配布管理を中央化する用途では組織インスタンスと比較します。",
+    "一般顧客が写真アプリにサインインする：Amazon Cognitoのユーザープールを候補にします。顧客アプリ用のログイン情報であり、従業員のAWSアクセスポータルではありません。顧客がAWS資源を端末から直接操作する要件はIDプールと制限したIAMロールなどを別に検討します。",
+    "CI/CDやEC2の処理がAWS APIを呼ぶ：コードにはワークロード用IAMロールを使います。人のSAMLログインや許可セットを無人のジョブへ流用しません。AWS STS（Security Token Service）が発行する短期認証情報で操作します。"
+  ],
+  "cases": [
+    "開発担当の異動と退職：開発グループの変更権限と、本番・監査の読み取り権限を別の許可セットにします。割り当て、想定した許可・拒否、AWS CloudTrailの記録を検証します。退職時は外部IdPの入口停止、割り当てや有効セッションの状況を確認します。発行済みのロールのアクセスを直ちに止める要件は、事前に準備した拒否手順を別途実行します。",
+    "主リージョンの障害：組織インスタンスで、対応リージョンと同一アカウントのマルチリージョン顧客管理KMS鍵を用意し、別リージョンへの複製を事前に構成します。対応する外部IdPで複数のACS（Assertion Consumer Service、SAMLの認証結果を受け取るURL）を準備し、既に割り当てた権限で追加リージョンからサインインできるか演習します。外部IdPのほかIAM Identity Centerの内蔵ディレクトリを使う構成も対象です。直接Active DirectoryをIDソースとして使う構成は、この複製に対応しません。",
+    "複製で解決しない障害：追加リージョンは事前に配布した権限のアクセス継続が主目的です。外部IdPそのものの障害や、障害中の新しい割り当てまで同じ手順で解決できるとは考えません。Identity Centerとは別の緊急経路を事前整備し、使う条件・期限・監査を決めます。外部IdP経由の直接連携はIdentity Center障害の代替であり、同じIdPの障害には依存が残ります。"
+  ],
+  "pitfalls": [
+    "外部IdPのユーザーを止めれば既存セッションも即終了する：外部IdP、アクセスポータル、発行済みAWSロールのセッションを分けて遮断・確認します。ポータルを止めても、発行済みセッションは残り得ます。公式の失効手順を準備し、対象者と対象アカウントで明示的に拒否できたかを確認します。 AWSの手順では、対象のメンバーアカウントでユーザーIDに基づく拒否をSCPへ加え、割り当てを除去し、ポータルセッションを終了します。SCPは管理アカウントには適用されないため、同じ拒否が効くと仮定しません。",
+    "AWS PrivateLinkで外部IdPからのSCIMもすべて非公開になる：インターフェイスVPCエンドポイント（VPCからAWSサービスへプライベートに接続する入口）で、対応するAPIやサインインの経路を制限できます。外部IdPから来るSCIMの通信はIdentity Store側で送信元IPを別途制限します。入口の強制前に、運用者とIdPからの到達・同期を試してください。",
+    "最後の割り当てを外した後、再割り当てしても同じARNになる：対象アカウントで最後の割り当てを外すと、IAM Identity Centerが管理するロールは削除されます。再割り当て時にロールのARN（Amazon Resource Name、資源の識別名）の末尾が変わり得ます。このARNを直接参照する鍵ポリシー等を確認し、継続割り当てや復旧用ロールを用意します。",
+    "必要な機能を増やすなら、Identity Centerが作ったIAMロールを手動編集する：許可セット・割り当てを管理元で変更し、対象アカウントに反映します。既存IAMロールの独自設定を使う要件ならAccount access managerとの比較に戻ります。"
+  ]
+}
