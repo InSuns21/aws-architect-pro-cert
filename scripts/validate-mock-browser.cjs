@@ -265,15 +265,17 @@ const makeFixture = () => ({
       console.log(width,'mock A3 and B2: sample hidden, new links, three answers, exact scores, expiry and unchanged older records');
     }
 
-    for (const width of [360,1280]) for (const submitted of [false,true]) {
+    const a3QuestionIndex = require('../docs/mocks/A3.json').questions.findIndex(q=>q.id==='A3-39');
+    assert(a3QuestionIndex >= 0);
+    for (const width of [360,1280]) for (const mode of ['active','submitted','expired']) {
       const page = await browser.newPage({viewport:{width,height:850}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      const startedAt=now.getTime()-60_000;
+      const startedAt=now.getTime()-(mode==='expired' ? duration+1_000 : 60_000);
       const saved = {
-        version:1,paper:'A3',signature:'d244b62d',startedAt,position:38,
+        version:1,paper:'A3',signature:'d244b62d',startedAt,position:a3QuestionIndex,
         answers:{'A3-39':[2]},marked:['A3-39'],
-        submittedAt:submitted ? startedAt+30_000 : null,reason:submitted ? 'manual' : null,
+        submittedAt:mode==='submitted' ? startedAt+30_000 : null,reason:mode==='submitted' ? 'manual' : null,
       };
       // The real A3 paper is fetched, not a synthetic fixture.
       await page.addInitScript(state=>{
@@ -285,7 +287,7 @@ const makeFixture = () => ({
       await page.clock.install({time:now});
       await page.goto(base+'#mock-A3');
       const panel=page.locator('#mock'), opt=panel.locator('input[name="mock-A3-39"]');
-      if (!submitted) {
+      if (mode==='active') {
         const stem=panel.locator('legend.mock-stem');
         await stem.filter({hasText:'Essentialsは旧 Infrequent Access'}).waitFor();
         assert.equal(await opt.count(),4);
@@ -305,20 +307,24 @@ const makeFixture = () => ({
         await panel.getByRole('button',{name:'提出を確定',exact:true}).click();
       }
       await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
-      const q39=panel.locator('details.mock-result').nth(38);
+      const q39=panel.locator('details.mock-result').nth(a3QuestionIndex);
       await q39.locator('summary').click();
       await q39.locator('.mock-stem').filter({hasText:/Essentials/}).waitFor();
       const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('sap03-mock-v1-A3')));
       assert.equal(stored.startedAt,startedAt);
-      assert.equal(stored.reason,'manual');
-      if(submitted) assert.equal(stored.submittedAt,saved.submittedAt);
+      assert.equal(stored.reason,mode==='expired' ? 'expired' : 'manual');
+      if(mode==='submitted') assert.equal(stored.submittedAt,saved.submittedAt);
+      if(mode==='expired') {
+        await panel.getByText('時間切れで提出しました。',{exact:true}).waitFor();
+        assert.equal(stored.submittedAt,startedAt+duration);
+      }
       assert.deepEqual(stored.answers,saved.answers);
       assert.deepEqual(stored.marked,saved.marked);
       assert.equal(await page.evaluate(()=>localStorage.getItem('sap03-mock-v1-A')),'unrelated-history-sentinel');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log(width,'CloudWatch Logs Essentials rename: previous A3 '+(submitted?'submitted result':'live attempt')+' preserved');
+      console.log(width,'CloudWatch Logs Essentials rename: previous A3 '+mode+' preserved');
     }
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
