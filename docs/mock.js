@@ -242,6 +242,13 @@
         make(panel,'p','再受験すると以前の結果が置き換わります。');
         button(panel,'戻る',() => { retry = false; render(h); });
       }
+      if (id === 'A2') {
+        const lang = languageCode();
+        make(panel,'p',lang === 'en'
+          ? 'This review edition retains the service assumptions used when it was written. For current study, use the newer Mock A edition.'
+          : 'この改訂レビュー版は、作成時のサービス仕様を前提にしています。現在の仕様で学習する場合は、模試 A（新版）を利用してください。',
+          {lang,class:'mock-edition-notice'});
+      }
       make(panel,'p','75問 / 180分');
       saveStatus(panel,rec);
       button(panel,'開始',() => {
@@ -368,6 +375,15 @@
       const details = make(panel,'details',undefined,{class:'mock-result'});
       make(details,'summary','設問 ' + (i+1) + ' · ' + (isCorrect(q,s.answers) ? '正解' : '不正解'));
       make(details,'p',t.stem,{lang,class:'mock-stem'});
+      if (paper.id === 'A2' && q.id === 'A2-50') {
+        const notice = make(details,'aside',undefined,{lang,class:'mock-current-spec'});
+        make(notice,'h4',lang === 'en' ? 'Current specification (this edition’s score is unchanged)' : '現行仕様の補足（この版の採点は変更しません）');
+        make(notice,'p',lang === 'en'
+          ? 'Agentless replication in AWS Transform MGN is no longer available for new deployments. For a new migration, AWS recommends installing the AWS Replication Agent on each source server. If software cannot be installed on the guest operating systems, reassess that constraint or consider another migration approach rather than applying this edition’s historical answer.'
+          : 'AWS Transform MGNのエージェントレス複製は、新規導入には利用できません。新規の移行では、AWSは移行元の各サーバーにAWS Replication Agentを入れる方式を推奨しています。ゲストOSへのソフトウェアの導入が禁止されたままなら、その制約の見直し、または別の移行方法を検討します。この版の旧正答を新規導入には適用しません。');
+        link(notice,lang === 'en' ? 'AWS documentation: Agentless replication overview' : 'AWS公式：エージェントレス複製の概要',
+          'https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html');
+      }
       const letters = values => values.map(n => String.fromCharCode(65+n)).join(', ');
       make(details,'p','回答：' + (letters(s.answers[q.id] || []) || '未回答') + ' ／ 正答：' + letters(q.correct));
       t.options.forEach((v,j) => {
