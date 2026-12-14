@@ -1,0 +1,287 @@
+{
+  "id": "S102",
+  "status": "sample",
+  "overview": "AWS Private Certificate Authority（AWS Private CA）は、会社が決めた信頼関係の中で使う証明書に署名する、マネージドな認証局です。証明書は「この名前・利用者と、この公開鍵が対応する」と示します。AWSは認証局の設備と署名鍵を管理しますが、誰に発行するか、接続する端末にどの認証局を信頼させるか、失効や期限をどう運用するかは利用企業が設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "社内の接続相手をどう確かめるか",
+      "body": "製造会社は、工場ゲートウェイが受注システムになりすました接続先へデータを送らないようにしたいと考えています。顧客向け公開Webではなく、会社が管理する端末同士の通信です。端末が信頼する起点を自社で決め、そこから署名をたどれる証明書で接続相手を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割を3つに分ける",
+          "rows": [
+            [
+              "役割",
+              "何をするか"
+            ],
+            [
+              "ルートCA（認証局、Certificate Authority）",
+              "証明書の信頼をたどる起点。端末のトラストストア（信頼する認証局を入れる領域）へルートの公開証明書を配ります。秘密鍵は配りません。"
+            ],
+            [
+              "下位CA（subordinate CA）",
+              "上位のCAが署名して信頼を委任する認証局。通常のサーバー・機器の発行を任せ、ルートの日常利用と影響範囲を抑えます。"
+            ],
+            [
+              "末端証明書（end-entity certificate）",
+              "サーバーや機器が提示する証明書。接続する側が有効期限・名前・信頼の連鎖などを確認します。相互TLS（mTLS）では双方が相手の証明書を確認します。TLSはTransport Layer Securityの略で、通信相手の確認と通信の暗号化に使います。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "hierarchy",
+      "title": "既存の社内ルートを残してAWS側を増設する",
+      "body": "全工場の端末はすでに本社のルートを信頼しています。AWS移行のために全端末へ別のルートを配り直せないなら、既存ルートの下にAWS側の発行用CAを追加します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "AWSに渡すものと渡さないもの",
+          "rows": [
+            [
+              "工程",
+              "具体策と理由"
+            ],
+            [
+              "下位CAを作る",
+              "AWS Private CAで下位CAを作り、証明書署名要求（Certificate Signing Request、CSR）を取得します。公開鍵と主体情報を含み、AWS側で生成されたCA秘密鍵は取り出しません。"
+            ],
+            [
+              "既存CAで署名する",
+              "本社のCAがCSRに署名し、下位CAの証明書と必要な証明書チェーンをAWS Private CAへ取り込んで有効化します。本社のルート秘密鍵は移しません。"
+            ],
+            [
+              "期限と影響を管理する",
+              "下位CAの期限を再発行計画に入れます。上位CAの証明書の期限切れでは、その配下の証明書の期限が残っていても信頼の連鎖は成立しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "用途別の3モードと2026年12月の追加",
+      "body": "更新対象が公開サーバーなのか、数日だけ動く機器なのか、特定AWSサービスに結び付いた処理単位なのかを先に決めます。短い有効期間で発行できることと、誰が何に発行できるかは別の制約です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "作成時のモードを選ぶ",
+          "rows": [
+            [
+              "モード",
+              "採否と制約"
+            ],
+            [
+              "汎用（general-purpose、既定）",
+              "通常の社内サーバー・機器用。期限は用途とCA階層に合わせます。対応する統合ではAWS Certificate Manager（ACM）からプライベート証明書を要求できます。"
+            ],
+            [
+              "短期証明書用（short-lived certificate）",
+              "発行できる証明書の有効期間は最長7日。階層の最下位として使い、ACM経由では発行できません。頻繁な更新を機器側まで自動化できるかが選定条件です。"
+            ],
+            [
+              "サービス連携（service-affiliated）",
+              "2026年12月1日一般提供。2026年12月14日の公式リストではAWS IAM for agents and workloadsに対応し、関連付けたリソースだけに連携サービス経由で発行します。CAのモードや連携先は後から変更できません。"
+            ],
+            [
+              "サービス連携の発行境界",
+              "直接のIssueCertificateでアプリ用の末端証明書を発行できず、ACMによる発行・更新も不可。連携先が鍵アルゴリズム、末端証明書期限や失効の設定を規定します。CAモードの一般提供と、公式ガイドがプレビューとするAWS IAM for agents自体は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ACMによる更新と、端末への再配布は別",
+      "body": "WebのロードバランサーにはAWS側で更新したい一方、工場の機器では自分で証明書を取り込みます。証明書の発行元と、更新・配布をする管理サービスを分けて選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの方式で入手し、誰が再配置するか",
+          "rows": [
+            [
+              "要求",
+              "方式と運用の境界"
+            ],
+            [
+              "不特定の利用者が公開Webに来る",
+              "一般的なブラウザーが信頼する公開証明書をACMなどで扱います。AWS Private CAだけでは社外ブラウザーに自社のルートを信頼させられません。"
+            ],
+            [
+              "閉じた社内向けWeb、ACM統合先に配備",
+              "ACMから要求し、汎用のAWS Private CAに署名させます。管理更新の条件を満たすとACMが更新し、統合先で差し替わります。クライアント側には社内ルートの配布が必要です。"
+            ],
+            [
+              "社内機器にACMから書き出す",
+              "対象の管理更新が成功しても、社内機器へ新しい証明書の書き出し・再配置は利用企業の作業。期限監視と反映後の接続試験を用意します。"
+            ],
+            [
+              "Private CAへ直接発行を要求",
+              "IssueCertificateで発行したものはACMの管理対象外です。発行・更新・配布と、機器側が持つ秘密鍵の保管を利用企業が運用します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "工場の機器と社内向けWebで設計を分ける",
+      "body": "同じ社内ルートを使っても、機器用の短い発行サイクルとWebの更新を同じ仕組みにすると、配布の停止が本番障害につながります。端末数、更新経路、責任者から分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じ会社での2つの設計例",
+          "rows": [
+            [
+              "利用者・条件",
+              "選択",
+              "条件が変われば"
+            ],
+            [
+              "監視担当が社内のWeb管理画面を利用する",
+              "既存ルートの下の汎用CA＋ACM＋Application Load Balancer（ALB）。代表的な管理端末にルートを設置し、ACMの更新と統合先の証明書を監視します。",
+              "外部顧客にも公開するなら公開証明書を使う方が信頼の起点を配布せずに済みます。"
+            ],
+            [
+              "管理設備が接続する工場の機器",
+              "7日以内の機器証明書を、短期証明書用CAで発行。期限より前に重複期間を確保して交換し、交換後にmTLS接続を実測します。費用はCAのモード別運用費と発行費、失効を使う場合の照会費などを分けます。",
+              "1週間以上ネットワークから離れて更新できない機器なら、短期方式だけでは止まります。汎用CAでより長い期限と、接続先が使える失効確認を検討します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "失効は接続先へ伝わって初めて効く",
+      "body": "工場の機器が紛失した場合、証明書の期限を待たずに受け付けを止める必要があります。しかし、失効はCAに記録する操作であり、すべての接続先で即時に拒否されるとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "判定するクライアント側まで設計する",
+          "rows": [
+            [
+              "論点",
+              "落とし穴と対処"
+            ],
+            [
+              "失効リスト",
+              "Certificate Revocation List（CRL）。CAが失効済みの証明書を一覧化し、利用側が取得・参照します。更新の伝播やキャッシュ、配信先への到達を確認します。"
+            ],
+            [
+              "オンライン照会",
+              "Online Certificate Status Protocol（OCSP）。利用側が証明書の状態を照会します。マネージドOCSPでも失効直後に返答が変わるとは限らないため、許容する時間と照会失敗時の扱いを決めます。"
+            ],
+            [
+              "発行前と失効後",
+              "CAの失効設定を対象証明書の発行前に設計します。古い証明書に新しい照会先が自動で書き込まれるわけではありません。漏えい時は失効に加え、機器の別認証やアプリの拒否一覧などで遮断し、交換を行います。"
+            ],
+            [
+              "無効化と失効",
+              "CAを無効化して新規発行を止めることと、発行済みの証明書を端末が拒否することは別。CA期限、公開済みの失効情報、端末が設定したルートを確認します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "CAは証明書に署名し、検証する側は信頼するルートからの連鎖を確認。端末へのルート配布は利用企業が行う。",
+    "ルート秘密鍵を移さず、AWS側で作ったCSRに既存の上位CAが署名して配下に追加できる。"
+  ],
+  "memorization": [
+    "汎用、短期証明書用、サービス連携の3モード。",
+    "短期証明書用は発行最長7日、階層最下位、ACM発行不可。",
+    "サービス連携は連携先と関連付けたリソースだけに発行。後からモード・連携先を変更できない。",
+    "サービス連携 CAでは直接の末端証明書発行とACM更新が不可。",
+    "Private CA直接発行はACM管理更新の対象外。",
+    "CRLは失効一覧、OCSPはオンラインで証明書の状態を照会。"
+  ],
+  "comparisons": [
+    "AWS Private CAは署名する認証局、ACMは取得・更新・配備を支援する別サービス。",
+    "私設のルートは配布対象の端末だけが信頼する。一般ブラウザー向けには公開証明書。"
+  ],
+  "cases": [
+    "既存ルートの下の汎用CAとACMで社内Web向けALBへ証明書を配備。",
+    "工場機器には短期CAと頻繁な交換を用意し、長期オフライン機器には別方式を検討。"
+  ],
+  "pitfalls": [
+    "既存ルート秘密鍵をAWSへ渡さずCSRと署名された証明書を交換。",
+    "ACMで更新しても書き出し先の端末への再配置は別。",
+    "失効申請、失効情報の配信、接続先で拒否されることは別。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式サービス一覧（ACM）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "3つのCA運用モード",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-usage-mode.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サービス連携CAの設定・操作の制約",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/service-affiliated-cas.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サービス連携モード一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/private-ca-service-affiliated-mode/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS IAM for agents連携とプレビュー",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaWorkloadIdentity.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CAの作成と署名",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/create-CA.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ライフサイクルとCAの期限",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-lifecycle.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "失効・CRL・OCSP",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/revocation-setup.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ACMプライベート証明書の管理更新・書き出し",
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Private CAの料金",
+      "url": "https://aws.amazon.com/private-ca/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CA階層・秘密鍵・短期証明書のFAQ",
+      "url": "https://aws.amazon.com/private-ca/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S102/enterprise-chain.svg",
+      "alt": "本社ルートとAWS Private CA下位局はCSRと署名証明書を交換。ACMからの発行要求を下位局が署名し、社内ルートを信頼する端末は証明書を検証する。",
+      "caption": "既存の信頼起点を残す例。本社ルートの公開証明書は端末へ配ります。ルート秘密鍵は本社から出さず、ACMは社内ルートの代わりにはなりません。",
+      "section": 2
+    }
+  ]
+}
