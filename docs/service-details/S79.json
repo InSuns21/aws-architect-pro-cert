@@ -1,0 +1,278 @@
+{
+  "id": "S79",
+  "status": "complete",
+  "overview": "AWSの都市圏設備に実行環境を置き、親リージョンへの依存、利用者の経路、対象ゾーンの機能を分けて判断する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "利用者の近くで実行する",
+      "body": "映像会社は都市の利用者が操作した結果を早く返したい。AWS Local ZonesはAWSが都市圏に置く、親リージョンに属する設備。対象の計算処理を利用者の近くに置くが、アプリ全体が親リージョンから独立するわけではない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "利用者の近くで実行する：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "有効化",
+              "使うアカウントで対象ゾーンにオプトイン（利用開始の設定）し、親リージョンのAmazon VPC（自分の仮想ネットワーク）にLocal Zoneのサブネット（アドレス範囲）を作る。"
+            ],
+            [
+              "責任",
+              "AWSが設備を管理し、利用者が経路、セキュリティ、アプリ、復旧を設計する。機能・インスタンス型・容量を対象ゾーンで確認する。"
+            ],
+            [
+              "親リージョン",
+              "同じVPCを延ばせるが、使える機能と依存経路は同一ではない。コンソールでLocal Zoneを選ぶと親リージョン側で管理する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "入口と戻り道を選ぶ",
+      "body": "映像の視聴者はインターネットから、編集者はスタジオの専用線からアクセスする。どちらも同じ都市向けでも、途中で親リージョンを通るかが異なる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入口と戻り道を選ぶ：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Internet Gateway",
+              "公開サブネットからの直接経路はLocal Zone内でインターネットへ出る。IPアドレスや経路表、アクセス制御を別に設定する。"
+            ],
+            [
+              "NAT Gateway",
+              "非公開サブネットから外へ出る構成では、対応するLocal Zoneの公開サブネットにNAT Gateway（接続元アドレスを変換する出口）を置き、同じゾーンのインターネット出口へ。親の出口を選ぶ経路とは別。"
+            ],
+            [
+              "Direct ConnectのPrivate VIF",
+              "VIFは物理専用線上の論理接続。公式例のPrivate VIF→仮想プライベートゲートウェイ→Local Zoneでは、対象の経路が親リージョンを経由しない。"
+            ],
+            [
+              "Transit Gateway",
+              "複数ネットワークを中継するTransit Gatewayを専用線のTransit VIFから使う構成では、オンプレミスからLocal Zoneへ親リージョンが折り返し点になる。"
+            ],
+            [
+              "接続先サブネット",
+              "Transit Gateway／Cloud WANのVPC接続を作るとき、Local Zoneのサブネットを接続先として選べない。親リージョンの対応サブネットを使う。"
+            ],
+            [
+              "Site-to-Site VPN",
+              "AWSの管理型拠点間VPNはLocal Zone側へ直接配置できない。親リージョン経由になるときは往復時間を測る。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "現地に残るデータを確認する",
+      "body": "拠点の担当者は映像編集の下書きとバックアップを同じ都市に保持したい。ファイルが置かれる場所だけでなく、そのコピーと暗号鍵も確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "現地に残るデータを確認する：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "EBS",
+              "EBSはEC2へ接続するブロックストレージ。ボリューム型、暗号化の既定動作、スナップショット（時点コピー）の保管先は対象Local Zoneを確認。"
+            ],
+            [
+              "対応機能",
+              "対応は都市で違う。例：2026年11月一般提供のBogotáでは公式発表にEBSのローカルスナップショットとS3 One Zone-IAが載るが、他都市にそのまま適用しない。"
+            ],
+            [
+              "復旧",
+              "同じLocal Zoneにだけコピーを持てば、広い障害で処理とコピーを同時に失い得る。保管場所の規制に従い、別の許可された場所で復元を試す。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "どこの設備が必要か",
+      "body": "会社の要件は、都市利用者の低遅延か、携帯事業者網の利用者か、敷地内でしか処理できないことか。設備の場所を決めてから機能を比較する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どこの設備が必要か：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "親リージョンのAZ",
+              "都市との往復が要件内なら通常の可用性ゾーン（AZ）を優先。広いサービス範囲と複数AZを活用しやすい。"
+            ],
+            [
+              "AWS Local Zones",
+              "都市圏のAWS設備に対象アプリの一部を置く。対応機能・親経路・当該ゾーンの障害を確認。"
+            ],
+            [
+              "AWS Outposts",
+              "顧客施設にAWS設備を置く。処理場所が自社敷地である必要があるなら候補。親リージョンとの依存は別途調べる。"
+            ],
+            [
+              "AWS Wavelength",
+              "対象の通信事業者網に近い配置が必要なら候補。利用者の接続経路と対応地域を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "映像と工場のケース",
+      "body": "同じ低遅延でも処理内容と利用者の場所が異なる。現地に置く処理を絞り、場所を変えたらどう不利になるかを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "映像と工場のケース：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "映像レビュー",
+              "都市の利用者向け対話処理をLocal Zoneに置き、親リージョンへの問い合わせを毎操作しない構成にする。往復遅延、負荷、現地停止時に親へ切り替える際の性能を測る。許容内なら親だけに戻す。"
+            ],
+            [
+              "工場の規制",
+              "図面を施設外へ出せないなら、都市内でも施設外のLocal Zoneは選ばない。Outposts等の現地配置と、切断時に続ける作業、対象データの保管場所を検証する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "地理の近さだけで判断しない",
+      "body": "試験の条件は、近い処理先だけでなく、データの置き場所、ネットワークの往復、停止時の継続方法に分けて読む。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "地理の近さだけで判断しない：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "専用線ならすべて親を経由しない",
+              "Transit Gateway経由の専用線とPrivate VIFの経路は別。"
+            ],
+            [
+              "同じVPCなら同じ機能",
+              "アドレスを共通管理できることと、サービスの提供場所は別。"
+            ],
+            [
+              "都市が同じなら敷地内と同じ",
+              "AWSの都市側設備は顧客施設ではない。保管制約を要件から判定する。"
+            ],
+            [
+              "単一ゾーンで可用性も確保",
+              "障害時に正常な場所へ切り替えるフェイルオーバー（failover）を設計し、切替後の性能と復元も試験する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "有効化：使うアカウントで対象ゾーンにオプトイン（利用開始の設定）し、親リージョンのAmazon VPC（自分の仮想ネットワーク）にLocal Zoneのサブネット（アドレス範囲）を作る。",
+    "責任：AWSが設備を管理し、利用者が経路、セキュリティ、アプリ、復旧を設計する。機能・インスタンス型・容量を対象ゾーンで確認する。",
+    "親リージョン：同じVPCを延ばせるが、使える機能と依存経路は同一ではない。コンソールでLocal Zoneを選ぶと親リージョン側で管理する。"
+  ],
+  "memorization": [
+    "Internet Gateway：公開サブネットからの直接経路はLocal Zone内でインターネットへ出る。IPアドレスや経路表、アクセス制御を別に設定する。",
+    "NAT Gateway：非公開サブネットから外へ出る構成では、対応するLocal Zoneの公開サブネットにNAT Gateway（接続元アドレスを変換する出口）を置き、同じゾーンのインターネット出口へ。親の出口を選ぶ経路とは別。",
+    "Direct ConnectのPrivate VIF：VIFは物理専用線上の論理接続。公式例のPrivate VIF→仮想プライベートゲートウェイ→Local Zoneでは、対象の経路が親リージョンを経由しない。",
+    "Transit Gateway：複数ネットワークを中継するTransit Gatewayを専用線のTransit VIFから使う構成では、オンプレミスからLocal Zoneへ親リージョンが折り返し点になる。",
+    "接続先サブネット：Transit Gateway／Cloud WANのVPC接続を作るとき、Local Zoneのサブネットを接続先として選べない。親リージョンの対応サブネットを使う。",
+    "Site-to-Site VPN：AWSの管理型拠点間VPNはLocal Zone側へ直接配置できない。親リージョン経由になるときは往復時間を測る。"
+  ],
+  "comparisons": [
+    "親リージョンのAZ：都市との往復が要件内なら通常の可用性ゾーン（AZ）を優先。広いサービス範囲と複数AZを活用しやすい。",
+    "AWS Local Zones：都市圏のAWS設備に対象アプリの一部を置く。対応機能・親経路・当該ゾーンの障害を確認。",
+    "AWS Outposts：顧客施設にAWS設備を置く。処理場所が自社敷地である必要があるなら候補。親リージョンとの依存は別途調べる。",
+    "AWS Wavelength：対象の通信事業者網に近い配置が必要なら候補。利用者の接続経路と対応地域を確認する。"
+  ],
+  "cases": [
+    "映像レビュー：都市の利用者向け対話処理をLocal Zoneに置き、親リージョンへの問い合わせを毎操作しない構成にする。往復遅延、負荷、現地停止時に親へ切り替える際の性能を測る。許容内なら親だけに戻す。",
+    "工場の規制：図面を施設外へ出せないなら、都市内でも施設外のLocal Zoneは選ばない。Outposts等の現地配置と、切断時に続ける作業、対象データの保管場所を検証する。"
+  ],
+  "pitfalls": [
+    "専用線ならすべて親を経由しない：Transit Gateway経由の専用線とPrivate VIFの経路は別。",
+    "同じVPCなら同じ機能：アドレスを共通管理できることと、サービスの提供場所は別。",
+    "都市が同じなら敷地内と同じ：AWSの都市側設備は顧客施設ではない。保管制約を要件から判定する。",
+    "単一ゾーンで可用性も確保：障害時に正常な場所へ切り替えるフェイルオーバー（failover）を設計し、切替後の性能と復元も試験する。"
+  ],
+  "sources": [
+    {
+      "title": "構成と制約",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/how-local-zones-work.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "接続の選択",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/local-zones-connectivity.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "インターネット経路",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/local-zones-connectivity-igw.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "NATの経路",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/local-zones-connectivity-nat.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Direct Connect経路",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/local-zones-connectivity-direct-connect.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Transit Gateway折り返し",
+      "url": "https://docs.aws.amazon.com/local-zones/latest/ug/local-zones-connectivity-transit-gateway-dc.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "場所と親リージョン",
+      "url": "https://aws.amazon.com/about-aws/global-infrastructure/localzones/locations/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Bogotáの対応機能",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-local-zone-bogota-colombia/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Outpostsとの比較",
+      "url": "https://aws.amazon.com/compare/local-zones-and-outposts/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Wavelengthとの比較",
+      "url": "https://aws.amazon.com/compare/local-zones-and-wavelength/",
+      "checked": "2026-12-14"
+    }
+  ]
+}
