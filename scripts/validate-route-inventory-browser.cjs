@@ -100,6 +100,16 @@ async function verify(browser, width) {
       assert.equal(await p.locator('#lesson .lesson-section').count(), lesson.sections.length, h);
       assert.equal(await p.locator('#lesson fieldset').count(), quiz.questions.length, h);
       await figures('#lesson', lesson.diagrams || [], h);
+      const toggle = p.locator('#lesson .lesson-toc-toggle');
+      if (width <= 820) {
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false', h);
+        assert(!(await p.locator('#lesson-toc-items').isVisible()), h);
+        await toggle.focus();
+        await p.keyboard.press('Enter');
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true', h);
+      } else {
+        assert(!(await toggle.isVisible()), h);
+      }
       const toc = p.locator('#lesson .lesson-toc a[href$="/questions"]');
       await toc.focus();
       await p.keyboard.press('Enter');
