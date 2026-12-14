@@ -349,6 +349,79 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "17-F21",
+      "prompt": "CloudFrontのオリジングループで503を切替条件に設定した。主配信元が503を返すと、同じ配信のGETと注文のPOSTはどちらも予備へ送られるか。",
+      "answer": "GETは切替対象だが、POSTは対象外。",
+      "distinction": "HEADと、キャッシュ対象に設定したOPTIONSも対象。POSTの継続と二重処理防止はアプリなどで別に設計する。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "CloudFrontの配信元切替とHTTPメソッド",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "17-F22",
+      "prompt": "CloudFrontの定額Businessで別の配信元への自動切替を使いつつOrigin Shieldで取得をまとめたい。この定額プランのまま両方を使えるか。",
+      "answer": "使えない。定額Businessは配信元の自動切替に対応するが、Origin Shieldを併用する定額プランはPremium。",
+      "distinction": "定額プランの機能対応と従量プランでのShield追加要求費を混同しない。",
+      "task": "3.2",
+      "serviceIds": [
+        "S09"
+      ],
+      "sources": [
+        {
+          "title": "CloudFrontの定額プラン別機能",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "17-F23",
+      "prompt": "オンデマンドのDynamoDBグローバルテーブルを2リージョンのレプリカで構成した。1 KB以下の項目に通常書込を1回行うと、両リージョン合計で何rWRUを見積もるか。",
+      "answer": "2 rWRU。受付けたリージョンと複製先で1ずつ。",
+      "distinction": "グローバルテーブルが管理するリージョン間複製に、転送料は別途かからない。各レプリカの保管などは別。",
+      "task": "3.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDBグローバルテーブルの課金",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "17-F24",
+      "prompt": "3リージョンのDynamoDB MRSCで2レプリカと監視用参加者（witness）を置く。3つ目にもクライアントを向けて読み書きできるか。",
+      "answer": "できない。witnessは整合性維持に参加するが、アプリの読み書き先にはできない。",
+      "distinction": "witnessへの管理複製にはレプリカ書込・保管・転送の料金がかからない。3リージョンすべてで読み書きが必要なら3つのレプリカを選ぶ。",
+      "task": "3.2",
+      "serviceIds": [
+        "S30"
+      ],
+      "sources": [
+        {
+          "title": "DynamoDBグローバルテーブルの整合性モード",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "DynamoDBグローバルテーブルの課金",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
