@@ -1,0 +1,407 @@
+{
+  "id": "S33",
+  "status": "complete",
+  "overview": "Amazon MSKはApache Kafkaの実行基盤をAWSが管理するサービスです。イベントを一定期間保持し、在庫更新と需要集計などの読み手が、それぞれ独立した位置から処理できます。パーティションの分け方、権限、再処理とリージョン障害時の対策は利用者が設計します。",
+  "understanding": [
+    "商品注文を在庫更新、需要集計、不正検知でそれぞれ処理し、集計処理を直した後には保存中の注文を読み直したいとします。Apache Kafkaでは、書き込み済みのイベントを一定期間保持し、用途別の読み手が別々の位置から処理できます。Amazon Managed Streaming for Apache Kafka（Amazon MSK）はKafkaの実行基盤をAWSが管理しますが、データの分け方や処理結果の正しさは利用者が設計します。",
+    "同じ注文の確定と取消の順序を守りながら、違う注文の処理は並列に進めたいとします。順番の単位、障害への備え、どこから処理を再開するかを別々に決めます。",
+    "既存のKafkaアプリを変えずに利用したい条件は同じでも、誰が容量を調整するか、どこまでKafkaの設定を変えるかで方針が変わります。"
+  ],
+  "memorization": [
+    "順序と処理能力：Kafkaの順序はパーティション内です。同じ注文IDをキーにし、同じパーティションへ送る設計にします。 キーの偏りで処理が集中します。パーティション数を変更すると、一般的なキー割当では今後の行き先が変わり得ます。",
+    "並列処理とグループ：一般的なコンシューマーグループでは各パーティションを同時に担当する読み手は最大1つです。異なるグループなら同じデータを独立して読み取れます。 読み手を増やしても、パーティション数以上にはこの方法で分担できません。",
+    "記録した位置と再処理：処理に成功してから読み取り位置を確定します。再読取できるのは対象データがまだ保持されている範囲です。 外部DB更新後、位置を記録する前に停止すると再処理し得ます。同じイベントIDで二重更新を防ぎます。",
+    "複製と書込成功：複製数は、書き込みを受けるリーダーを含むデータのコピーの総数です。`acks=all` は同期が追い付いている全コピーからの応答を待ち、`min.insync.replicas` 未満なら書き込みを成功させません。 3AZ・複製数3・最小同期数2は、健全なコピーが2つ残る場合の例です。全パーティションやリージョン全体の無障害は保証しません。",
+    "Provisioned Standard：必要に応じて、対応するブローカー構成や保持用ストレージの選択を細かく管理したい場合です。 ブローカーとストレージ容量を見積もります。対応構成で階層型ストレージを使う場合も、保持期間や取り出しに関わる費用を比較します。",
+    "Provisioned Express：3AZに分散し、ストレージ容量の管理をAWSに任せたい場合です。 ブローカー方式として容量を設計します。複製数3、最小同期数2などの値は固定です。Serverlessとは異なります。",
+    "MSK Serverless：負荷が変動しブローカーの用意・増減を管理したくない場合です。 認証と認可にはIAMが必須です。容量の自動調整があっても、パーティション設計、対応する機能、利用上限、処理量・保存等による費用を確認します。"
+  ],
+  "comparisons": [
+    "Amazon Kinesis Data Streams：AWSのストリーミングAPIで、書き手・読み手がそのAPIに合わせられます。 既存Kafkaアプリをそのまま使う条件には合いません。",
+    "Amazon SQS／Amazon EventBridge：作業の待ち行列ならSQS、イベントを条件に従い宛先へ配送するならEventBridgeを検討します。 そのままKafkaログの代替にはなりません。EventBridgeからMSKに配送する用途は、持続的なKafka読み取りとは別です。",
+    "MSK Connect／MSK Replicator：対応コネクターでKafkaと外部の入出力をつなぐのがConnectです。対応クラスター間でトピック等を複製するのがReplicatorです。 コネクターの稼働とDR用の複製・切替手順は別です。 MSK間の複製では同一アカウントが必要ですが、別の対応経路として Kafka 2.8.1以降の自己管理クラスターからMSK Provisionedへの移行にも使えます。"
+  ],
+  "cases": [
+    "例A：不正検知と集計が別々に再開できる：注文IDをキーにして送信し、異なるグループIDで健全性を監視します。グループごとに読み取りの遅れと必要な保持期間を確認します。 集計だけを読み直すときは新しいグループまたは対象の読取位置を検討し、注文IDとイベントIDで同じ結果を二重に計上しないようにします。",
+    "例B：主系と予備系で注文受付を切り替える：同一AWSアカウントの対応MSKクラスター間で非同期複製を構成します。別リージョンのProvisioned送信元ではIAMのマルチVPCプライベート接続を有効化します。 必要なトピックと読取位置の同期を設定します。既存データも必要なら、作成時に初期位置として最初からを選びます。 予備側に切り替える入口・書き手・読み手を用意して訓練します。同期した読取位置は完全一致を保証せず、未到着と再処理が起き得るため、遅れと重複処理を別に監視します。"
+  ],
+  "pitfalls": [
+    "全トピックの順序が保たれるとは考えません。",
+    "保持期間内の再読取と、外部業務処理が一度だけ成功することを分けます。",
+    "Serverlessで自動容量調整を選んでも、IAMや利用上限の要件はなくなりません。",
+    "同一リージョンで別アカウントのクライアントを接続できることは、Replicatorで別アカウントのMSKを直接複製できることを意味しません。",
+    "非同期のリージョン間複製で、障害時のデータ損失が常にゼロとは判断しません。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. なぜキューではなくイベントを蓄えるのか",
+      "body": "商品注文を在庫更新、需要集計、不正検知でそれぞれ処理し、集計処理を直した後には保存中の注文を読み直したいとします。Apache Kafkaでは、書き込み済みのイベントを一定期間保持し、用途別の読み手が別々の位置から処理できます。Amazon Managed Streaming for Apache Kafka（Amazon MSK）はKafkaの実行基盤をAWSが管理しますが、データの分け方や処理結果の正しさは利用者が設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と担当",
+          "rows": [
+            [
+              "用語",
+              "意味",
+              "注文での使い方"
+            ],
+            [
+              "ブローカー（broker）",
+              "Kafkaのデータを保持し、読み書きを受け付けるサーバーです。",
+              "MSKが基盤の保守や故障したブローカーの置換を担います。"
+            ],
+            [
+              "トピック、パーティション",
+              "トピックはイベントの種類を表す論理的なまとまりです。パーティションはトピックを分割した、順序付きの記録です。",
+              "注文トピックを分割し、同じ注文IDのイベントは同じパーティションに送るよう設計します。"
+            ],
+            [
+              "プロデューサーとコンシューマー",
+              "プロデューサーは書き手、コンシューマーは読み手です。",
+              "注文受付は書き込み、在庫・集計はそれぞれ読み取ります。"
+            ],
+            [
+              "オフセットとコンシューマーグループ",
+              "オフセットはパーティション内の位置です。コンシューマーグループは同じ仕事を分担する読み手の集まりです。",
+              "在庫と集計は別のグループIDにして、独立した読取位置を使います。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. 順序、再処理、複製の関係",
+      "body": "同じ注文の確定と取消の順序を守りながら、違う注文の処理は並列に進めたいとします。順番の単位、障害への備え、どこから処理を再開するかを別々に決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計と挙動",
+          "rows": [
+            [
+              "論点",
+              "仕様と判断",
+              "注意点"
+            ],
+            [
+              "順序と処理能力",
+              "Kafkaの順序はパーティション内です。同じ注文IDをキーにし、同じパーティションへ送る設計にします。",
+              "キーの偏りで処理が集中します。パーティション数を変更すると、一般的なキー割当では今後の行き先が変わり得ます。"
+            ],
+            [
+              "並列処理とグループ",
+              "一般的なコンシューマーグループでは各パーティションを同時に担当する読み手は最大1つです。異なるグループなら同じデータを独立して読み取れます。",
+              "読み手を増やしても、パーティション数以上にはこの方法で分担できません。"
+            ],
+            [
+              "記録した位置と再処理",
+              "処理に成功してから読み取り位置を確定します。再読取できるのは対象データがまだ保持されている範囲です。",
+              "外部DB更新後、位置を記録する前に停止すると再処理し得ます。同じイベントIDで二重更新を防ぎます。"
+            ],
+            [
+              "複製と書込成功",
+              "複製数は、書き込みを受けるリーダーを含むデータのコピーの総数です。`acks=all` は同期が追い付いている全コピーからの応答を待ち、`min.insync.replicas` 未満なら書き込みを成功させません。",
+              "3AZ・複製数3・最小同期数2は、健全なコピーが2つ残る場合の例です。全パーティションやリージョン全体の無障害は保証しません。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "書込み重複と業務の重複",
+          "text": "Kafkaプロデューサーの冪等性（同じ操作を繰り返しても結果を増やさない性質）は、対応条件で再送したレコードの二重書込みを抑えます。決済や在庫データベースの二重更新までは防がないため、業務の一意なIDを使います。"
+        }
+      ]
+    },
+    {
+      "key": "capacity",
+      "title": "3. Provisioned Standard・Express・Serverless",
+      "body": "既存のKafkaアプリを変えずに利用したい条件は同じでも、誰が容量を調整するか、どこまでKafkaの設定を変えるかで方針が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ブローカー方式の選択",
+          "rows": [
+            [
+              "方式",
+              "採用しやすい条件",
+              "管理とコスト"
+            ],
+            [
+              "Provisioned Standard",
+              "必要に応じて、対応するブローカー構成や保持用ストレージの選択を細かく管理したい場合です。",
+              "ブローカーとストレージ容量を見積もります。対応構成で階層型ストレージを使う場合も、保持期間や取り出しに関わる費用を比較します。"
+            ],
+            [
+              "Provisioned Express",
+              "3AZに分散し、ストレージ容量の管理をAWSに任せたい場合です。",
+              "ブローカー方式として容量を設計します。複製数3、最小同期数2などの値は固定です。Serverlessとは異なります。"
+            ],
+            [
+              "MSK Serverless",
+              "負荷が変動しブローカーの用意・増減を管理したくない場合です。",
+              "認証と認可にはIAMが必須です。容量の自動調整があっても、パーティション設計、対応する機能、利用上限、処理量・保存等による費用を確認します。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年11月の同一クラスター移行",
+          "text": "対応するStandardからExpressへの専用の移行操作が加わりました。既存の接続先とコンシューマーの読取位置を維持できます。たとえばKafka 3.9のKRaft（Kafka自身でクラスターの管理情報を扱う方式）、3AZ、階層型ストレージ未使用、対応インスタンス、対象トピックの複製数3・最小同期数2を事前に確認します。任意の方式へ自由に切り替えられるわけではありません。 移行中は両方式のブローカーが稼働するため、Standardの廃止まで双方への課金を見込みます。"
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "4. 到達・本人確認・操作許可を分ける",
+      "body": "別アカウントのアプリが同一リージョンの注文トピックを読む例です。接続ルートが通っていても、Kafkaへのログインや、目的のトピックの読み取りが許されているとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ネットワークと認可",
+          "rows": [
+            [
+              "要件",
+              "構成",
+              "落とし穴"
+            ],
+            [
+              "同一リージョンの別VPC・アカウントから閉域接続",
+              "対応するMSK Provisioned構成ではAWS PrivateLinkを使うマルチVPCプライベート接続を検討します。所有側で有効化とクラスターポリシーを設定し、利用側で管理VPC接続を作り、その接続用のブローカー一覧を指定します。",
+              "クライアント側のサブネットとAZ IDの条件、セキュリティグループ、認証方式を確認します。この機能はリージョン障害対策そのものではありません。"
+            ],
+            [
+              "AWS IAMで本人確認と認可",
+              "IAMでKafka操作を許可します。Kafkaの接続、対象トピックの読取、必要なコンシューマーグループの操作を別に検討します。",
+              "KafkaのACL（リソースごとの操作許可リスト）はIAMで認証した主体の認可には適用されません。"
+            ],
+            [
+              "既存のKafkaの利用者を移す",
+              "対応するProvisioned構成でSASL/SCRAM（パスワードそのものを送らずに所持を示す認証方式）や、mTLS（双方が証明書を提示するTLS）を検討します。",
+              "SASL/SCRAMの認証情報はAWS Secrets Managerから関連付け、既定のSecrets Manager暗号鍵ではなく顧客管理KMSキーを使います。アプリの操作認可はKafka側のACLを設計します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. Kafka互換性・独立読取・配送を比較する",
+      "body": "すでに使っているKafkaクライアントや処理系を保つ必要があるか、単にAWSの配信・連携機能が必要かを確認してから選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "判断の境界",
+          "rows": [
+            [
+              "候補",
+              "選ぶ条件",
+              "別方式に切り替える条件"
+            ],
+            [
+              "Amazon MSK",
+              "Kafkaのプロトコルや既存クライアント、複数グループによる再読取が必要です。",
+              "Kafka互換性が不要で管理負荷を減らしたい場合はKinesis等と比較します。"
+            ],
+            [
+              "Amazon Kinesis Data Streams",
+              "AWSのストリーミングAPIで、書き手・読み手がそのAPIに合わせられます。",
+              "既存Kafkaアプリをそのまま使う条件には合いません。"
+            ],
+            [
+              "Amazon SQS／Amazon EventBridge",
+              "作業の待ち行列ならSQS、イベントを条件に従い宛先へ配送するならEventBridgeを検討します。",
+              "そのままKafkaログの代替にはなりません。EventBridgeからMSKに配送する用途は、持続的なKafka読み取りとは別です。"
+            ],
+            [
+              "MSK Connect／MSK Replicator",
+              "対応コネクターでKafkaと外部の入出力をつなぐのがConnectです。対応クラスター間でトピック等を複製するのがReplicatorです。",
+              "コネクターの稼働とDR用の複製・切替手順は別です。 MSK間の複製では同一アカウントが必要ですが、別の対応経路として Kafka 2.8.1以降の自己管理クラスターからMSK Provisionedへの移行にも使えます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 設計例：受注の再処理とリージョン障害への備え",
+      "body": "同じ注文を複数処理系で使う設計と、地域障害に備えて読み書きを切り替える設計を分けます。どちらも『データが複製されているから安全』だけでは完了しません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例A：不正検知と集計が別々に再開できる",
+          "items": [
+            "注文IDをキーにして送信し、異なるグループIDで健全性を監視します。グループごとに読み取りの遅れと必要な保持期間を確認します。",
+            "集計だけを読み直すときは新しいグループまたは対象の読取位置を検討し、注文IDとイベントIDで同じ結果を二重に計上しないようにします。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例B：主系と予備系で注文受付を切り替える",
+          "items": [
+            "同一AWSアカウントの対応MSKクラスター間で非同期複製を構成します。別リージョンのProvisioned送信元ではIAMのマルチVPCプライベート接続を有効化します。",
+            "必要なトピックと読取位置の同期を設定します。既存データも必要なら、作成時に初期位置として最初からを選びます。",
+            "予備側に切り替える入口・書き手・読み手を用意して訓練します。同期した読取位置は完全一致を保証せず、未到着と再処理が起き得るため、遅れと重複処理を別に監視します。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：保証の単位を読み違えない",
+      "body": "試験では、順序・認可・耐障害性がどの単位で成り立つかを確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤りやすい判断",
+          "items": [
+            "全トピックの順序が保たれるとは考えません。",
+            "保持期間内の再読取と、外部業務処理が一度だけ成功することを分けます。",
+            "Serverlessで自動容量調整を選んでも、IAMや利用上限の要件はなくなりません。",
+            "同一リージョンで別アカウントのクライアントを接続できることは、Replicatorで別アカウントのMSKを直接複製できることを意味しません。",
+            "非同期のリージョン間複製で、障害時のデータ損失が常にゼロとは判断しません。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon MSK概要",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ブローカー方式",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/broker-instance-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Serverless",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/serverless.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Standardの可用性",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/bestpractices.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Expressの可用性",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/bestpractices-express.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "同一クラスター移行",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-upgrade-standard-to-express.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "移行条件と両方式の費用",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-upgrade-initiate.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "階層型保管",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-tiered-storage.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "マルチVPC接続",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/aws-access-mult-vpc.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クライアントのAZと接続先",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/mvpc-cross-account-user-action.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MSKのIAMでの認可",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/iam-access-control.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCRAMの制限",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-password-limitations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ACL",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-acls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MSK Replicator対応構成",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-replicator-supported-configs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MSK Replicator作成・初期位置",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-replicator-create-console.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "レプリケーションの障害設計",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-replicator-bp-multi-region.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "読取位置の同期",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-replicator-bidirectional-offset-sync.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Apache Kafkaのプロデューサー設定",
+      "url": "https://kafka.apache.org/42/configuration/producer-configs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Apache Kafkaのトピック設定",
+      "url": "https://kafka.apache.org/42/configuration/topic-configs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Apache Kafkaの基本",
+      "url": "https://kafka.apache.org/intro",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MSK料金",
+      "url": "https://aws.amazon.com/msk/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MSK Connect",
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/msk-connect.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EventBridgeからMSKへの配送",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-eventbridge-msk-target/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S33/order-topic.svg",
+      "section": 2,
+      "alt": "注文受付が注文IDをキーにMSKの注文トピックへ送ります。在庫更新と需要集計は異なるコンシューマーグループのため、順序を持つパーティションからそれぞれ独立した位置で読みます。",
+      "caption": "同じ注文IDは同じパーティションに送り、処理目的ごとに別のグループで読み取ります。保存中のデータなら独立して再処理できます。"
+    }
+  ]
+}
