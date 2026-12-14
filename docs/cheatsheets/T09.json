@@ -1,0 +1,753 @@
+{
+  "id": "T09",
+  "status": "complete",
+  "title": {
+    "ja": "データ分析",
+    "en": "Analytics"
+  },
+  "days": [
+    "09",
+    "36"
+  ],
+  "services": [
+    "S32",
+    "S33",
+    "S34",
+    "S35",
+    "S36",
+    "S37",
+    "S38",
+    "S69",
+    "S71",
+    "S72"
+  ],
+  "skills": [
+    "1.1.3",
+    "1.5.1",
+    "1.5.2",
+    "1.5.7"
+  ],
+  "terms": [
+    "Glue",
+    "Athena",
+    "Iceberg",
+    "Lake Formation",
+    "Redshift",
+    "MSK",
+    "EMR",
+    "AppFlow",
+    "QuickSight",
+    "Clean Rooms"
+  ],
+  "holes": [
+    {
+      "id": "glue-catalog",
+      "answer": {
+        "ja": "AWS Glue Data Catalog",
+        "en": "AWS Glue Data Catalog"
+      },
+      "source": "src-glue-catalog"
+    },
+    {
+      "id": "athena-iceberg",
+      "answer": {
+        "ja": "OPTIMIZE",
+        "en": "OPTIMIZE"
+      },
+      "source": "src-athena-iceberg"
+    },
+    {
+      "id": "lf-resource-link",
+      "answer": {
+        "ja": "リソースリンク",
+        "en": "Resource link"
+      },
+      "source": "src-lf-resource-link"
+    },
+    {
+      "id": "clean-rooms-aggregation",
+      "answer": {
+        "ja": "集計分析ルール",
+        "en": "Aggregation analysis rule"
+      },
+      "source": "src-clean-rooms-aggregation"
+    },
+    {
+      "id": "redshift-spectrum",
+      "answer": {
+        "ja": "Redshift Spectrumの外部表",
+        "en": "A Redshift Spectrum external table"
+      },
+      "source": "src-redshift-spectrum"
+    },
+    {
+      "id": "redshift-datashare",
+      "answer": {
+        "ja": "Redshiftデータ共有（Data sharing）",
+        "en": "Redshift data sharing"
+      },
+      "source": "src-redshift-datashare"
+    },
+    {
+      "id": "managed-kafka",
+      "answer": {
+        "ja": "Amazon MSK",
+        "en": "Amazon MSK"
+      },
+      "source": "src-managed-kafka"
+    },
+    {
+      "id": "stream-spark",
+      "answer": {
+        "ja": "EMR Serverlessのストリーミングジョブ",
+        "en": "An EMR Serverless streaming job"
+      },
+      "source": "src-stream-spark"
+    },
+    {
+      "id": "appflow",
+      "answer": {
+        "ja": "Amazon AppFlowのスケジュールフロー",
+        "en": "A scheduled Amazon AppFlow flow"
+      },
+      "source": "src-appflow"
+    },
+    {
+      "id": "spice",
+      "answer": {
+        "ja": "SPICE",
+        "en": "SPICE"
+      },
+      "source": "src-spice"
+    },
+    {
+      "id": "quick-rls",
+      "answer": {
+        "ja": "行レベルセキュリティ（RLS）",
+        "en": "Row-level security (RLS)"
+      },
+      "source": "src-quick-rls"
+    },
+    {
+      "id": "kinesis-lambda",
+      "answer": {
+        "ja": "Kinesis Data StreamsとLambdaのイベントソースマッピング",
+        "en": "Kinesis Data Streams with a Lambda event source mapping"
+      },
+      "source": "kinesis-lambda"
+    }
+  ],
+  "sections": [
+    {
+      "id": "lake",
+      "title": {
+        "ja": "S3のファイルを表として読む",
+        "en": "Read S3 files as tables"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "販売ログをS3に保存します。オブジェクトの保存、ファイルの変換、ファイルをSQLの表として読むための目録は異なる役割です。 データレイクは用途の異なるデータをまとめて蓄え、必要な処理で読み出す基盤です。Glueのクローラーはファイルを調べて目録の項目を登録・更新でき、ファイルを書き換えるものではありません。"
+            ],
+            "en": [
+              "Sales logs land in S3. Object storage, file transformation, and the catalog needed to read those files as SQL tables are distinct. A data lake stores data for multiple uses until a workload needs it. A Glue crawler can inspect files and create or update catalog entries without rewriting the files."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "S3の販売ログをAthenaから列名で検索する。場所と列の型を登録する共有の目録は？"
+                ],
+                [
+                  {
+                    "hole": "glue-catalog"
+                  },
+                  "。目録はデータの場所や構造などの情報を保存する。ファイルをParquetへ書き直す仕事はGlueのETL（抽出・変換・格納）ジョブなどで別に行う。"
+                ]
+              ],
+              [
+                [
+                  "S3上のIceberg表で何度も行を更新したところ、小ファイルが多数生まれた。Athenaで選んだ区分の小ファイルをまとめる操作は？"
+                ],
+                [
+                  {
+                    "hole": "athena-iceberg"
+                  },
+                  "。IcebergはS3のファイル群と表の履歴を管理する形式。古いスナップショットの整理はVACUUMであり、ファイルの統合とは別。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "To query sales logs in S3 by column name from Athena, which shared catalog records table locations and column types?"
+                ],
+                [
+                  {
+                    "hole": "glue-catalog"
+                  },
+                  ". The catalog stores metadata such as locations and structures. Rewriting files as Parquet requires a separate extract, transform and load (ETL) job, such as an AWS Glue job."
+                ]
+              ],
+              [
+                [
+                  "Updates to an Iceberg table in S3 created many small files. Which Athena operation compacts small files in selected portions of the table?"
+                ],
+                [
+                  {
+                    "hole": "athena-iceberg"
+                  },
+                  ". Iceberg is a format that manages files and table history in S3. VACUUM handles old snapshots; it is not file compaction."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "share",
+      "title": {
+        "ja": "共有と共同分析を分ける",
+        "en": "Separate sharing from joint analysis"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "売上部門は別アカウントに配送指標を渡します。一方、競合し得る二社が顧客データを持ち寄る場合は、相手に元の明細を渡さず承認された結果だけを返したいとします。"
+            ],
+            "en": [
+              "Sales shares shipping metrics with another account. Separately, two potential competitors want to combine customer data without giving each other raw records and release only approved results."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Lake Formationで別アカウントから列を共有した。分析側がAthenaから共有元の表を自分の目録の名前で呼ぶために作るものは？"
+                ],
+                [
+                  {
+                    "hole": "lf-resource-link"
+                  },
+                  "。リンクは元の表を指す名前で、データを複製しない。リンクへの権限だけでは共有元の表・列を読めない。"
+                ]
+              ],
+              [
+                [
+                  "共同分析で件数などの集計だけを許し、少人数に該当する結果は返さない。AWS Clean Roomsで利用する分析規則の種類は？"
+                ],
+                [
+                  {
+                    "hole": "clean-rooms-aggregation"
+                  },
+                  "。集計対象・結合・出力の最小人数条件などを選ぶ。集計ルールだけであらゆる再識別を防げるとは考えず、必要なら対応する差分プライバシーの条件を別に評価する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "After Lake Formation shares table columns across accounts, what does an analyst create to query the shared table from Athena under a local catalog name?"
+                ],
+                [
+                  {
+                    "hole": "lf-resource-link"
+                  },
+                  ". The link names the source table without copying it. Access to the link alone does not grant access to the shared table and columns."
+                ]
+              ],
+              [
+                [
+                  "A collaboration may return aggregates such as counts, but must not return results for undersized groups. Which AWS Clean Rooms analysis rule type fits?"
+                ],
+                [
+                  {
+                    "hole": "clean-rooms-aggregation"
+                  },
+                  ". Choose allowed aggregates and joins, and an output threshold for group size. An aggregation rule does not eliminate all re-identification risk; evaluate supported differential privacy controls separately if needed."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "warehouse",
+      "title": {
+        "ja": "S3を読むか、確定済みの倉庫表を共有するか",
+        "en": "Read S3 or share established warehouse tables"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "同じ売上でも、S3に置いた原本と、Redshift内で整えた表は別です。元データの位置、更新の頻度、利用側に渡す権限で比較します。"
+            ],
+            "en": [
+              "Distinguish raw sales data in S3 from prepared tables in Redshift. Compare by source location, update frequency, and the permissions the consumer needs."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "分析担当はRedshiftのSQLからS3の既存ファイルも結合したい。ファイルを内部表へまずロードせずに読む選択肢は？"
+                ],
+                [
+                  {
+                    "hole": "redshift-spectrum"
+                  },
+                  "。目録、S3読取権限とスキャン量を確認する。利用者がRedshiftを使わず単発のS3照会だけを行うならAthenaも候補。"
+                ]
+              ],
+              [
+                [
+                  "提供側のRedshift内部表を別のRedshift環境の分析者へ渡す。毎回コピーを作らず最新の共有データにアクセスさせる方式は？"
+                ],
+                [
+                  {
+                    "hole": "redshift-datashare"
+                  },
+                  "。提供者が共有する資源を選び、利用側が対応する権限でアクセスする。S3の未整形データを外部表で読む話とは異なる。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Analysts working in Redshift SQL want to join existing files in S3. What lets them read those files without loading them into an internal table first?"
+                ],
+                [
+                  {
+                    "hole": "redshift-spectrum"
+                  },
+                  ". Check catalog access, S3 read permissions, and scan volume. Consider Athena if users only need occasional S3 queries and do not use Redshift."
+                ]
+              ],
+              [
+                [
+                  "Share prepared Redshift tables with analysts in another Redshift environment. What provides access to the current shared data without making a copy each time?"
+                ],
+                [
+                  {
+                    "hole": "redshift-datashare"
+                  },
+                  ". The producer chooses what to share; the consumer accesses it with appropriate permissions. This is distinct from using an external table on raw S3 files."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "streaming",
+      "title": {
+        "ja": "イベントの受け口と連続処理を選ぶ",
+        "en": "Choose a stream and continuous processing"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "店舗から売上イベントが届き、速報と翌日の再集計に使います。イベントを受けて保持する仕組みと、集計などを行う処理は別に選びます。"
+            ],
+            "en": [
+              "Stores send sales events for live updates and next-day recalculation. Choose the system that ingests and retains events separately from the processing that aggregates them."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存プロデューサーはKafka APIを使い、Kafkaクライアントを変えずにAWS上でブローカー管理を軽くしたい。受け口は？"
+                ],
+                [
+                  {
+                    "hole": "managed-kafka"
+                  },
+                  "。Kafkaの互換性が条件。AWSネイティブのストリームAPIで構わないならKinesis Data Streamsを比較する。"
+                ]
+              ],
+              [
+                [
+                  "AWSネイティブAPIでイベントをため、必要に応じ再読する。短い変換後に履歴をS3へ追記したい。Kafka互換も常駐Sparkも不要なら？"
+                ],
+                [
+                  {
+                    "hole": "kinesis-lambda"
+                  },
+                  "。Lambdaがストリームから読み、関数がS3へ書く。保持期間内の再読と重複処理を考慮し、S3への出力は業務IDで安全に繰り返せるようにする。"
+                ]
+              ],
+              [
+                [
+                  "既存のSpark Structured Streaming処理で対応するストリームを継続処理したい。クラスターを自前管理しないEMRの方式は？"
+                ],
+                [
+                  {
+                    "hole": "stream-spark"
+                  },
+                  "。選んだリリースのコネクタとネットワーク接続を確認し、再開位置を記録する。S3に確定した履歴を日次で再処理するジョブとは別にする。"
+                ]
+              ],
+              [
+                [
+                  "Salesforceから対応する項目を毎晩S3へ取り込み、独自の取得バッチを保守したくない。対応する管理型転送は？"
+                ],
+                [
+                  {
+                    "hole": "appflow"
+                  },
+                  "。接続先がスケジュールや差分取得に対応するか調べる。イベントを長期間保持して複数の読者が再生するストリーム基盤ではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Existing producers use the Kafka API. They must retain their Kafka clients and reduce broker management on AWS. Which ingestion service fits?"
+                ],
+                [
+                  {
+                    "hole": "managed-kafka"
+                  },
+                  ". Kafka compatibility is a requirement here. Compare Kinesis Data Streams when an AWS-native streaming API is acceptable."
+                ]
+              ],
+              [
+                [
+                  "Retain events through an AWS-native API and reread them when needed. Transform them briefly and append history to S3. Kafka compatibility and continuous Spark processing are not required. What fits?"
+                ],
+                [
+                  {
+                    "hole": "kinesis-lambda"
+                  },
+                  ". Lambda reads from the stream and the function writes to S3. Plan for replay within the retention window and make retries safe using a business identifier."
+                ]
+              ],
+              [
+                [
+                  "Keep an existing Spark Structured Streaming workload processing a supported stream continuously without managing its cluster. Which EMR option fits?"
+                ],
+                [
+                  {
+                    "hole": "stream-spark"
+                  },
+                  ". Check connector and network support for the release and record restart progress. Keep this separate from a daily job that recalculates from retained S3 history."
+                ]
+              ],
+              [
+                [
+                  "Import supported Salesforce fields into S3 every night without maintaining a custom extraction job. Which managed transfer service fits?"
+                ],
+                [
+                  {
+                    "hole": "appflow"
+                  },
+                  ". Check whether the connector supports scheduling and incremental transfer. AppFlow is not a retained stream that independent consumers can replay."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bi",
+      "title": {
+        "ja": "見る画面、データの鮮度、行の権限を分ける",
+        "en": "Separate the display, freshness and row permissions"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "営業全員に同じダッシュボードを共有しますが、閲覧できるのは自部門の行だけです。SAP-C03のAmazon QuickSightは、現在のAWS Quick内のAWS Quick SightというBI機能に当たります。"
+            ],
+            "en": [
+              "Sales staff share a dashboard but may see only rows for their own department. Amazon QuickSight in SAP-C03 refers to the current AWS Quick Sight BI capability within AWS Quick."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "毎朝の確定集計を多数が読み、閲覧のたびに元データへ照会したくない。Quick Sightで取り込んだコピーを読む方式は？"
+                ],
+                [
+                  {
+                    "hole": "spice"
+                  },
+                  "。最後に取り込みが成功した時点のデータを読む。新しい訂正をすぐ読む必要があり、元データ側で負荷を許容できるなら直接クエリを比較する。"
+                ]
+              ],
+              [
+                [
+                  "同じダッシュボードの閲覧者に部門別の行アクセスを与えたい。画面のフィルターではなくデータセットで強制する制御は？"
+                ],
+                [
+                  {
+                    "hole": "quick-rls"
+                  },
+                  "。ユーザー・グループの規則と行を照合する。データセット所有者は全行を参照でき、元のS3やデータベースへの直接アクセスは別に制御する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Many readers use a finalized morning report. Avoid querying the source for every viewer. Which Quick Sight option reads an imported copy?"
+                ],
+                [
+                  {
+                    "hole": "spice"
+                  },
+                  ". Readers see the last successful ingestion. Compare direct query when changes must be visible promptly and the source can handle the load."
+                ]
+              ],
+              [
+                [
+                  "Viewers of one dashboard must see only rows for their department. Which control enforces that in the dataset rather than relying on a display filter?"
+                ],
+                [
+                  {
+                    "hole": "quick-rls"
+                  },
+                  ". Rules match users or groups to rows. Dataset owners can still see all rows, and direct access to S3 or the database must be governed separately."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "src-glue-catalog",
+      "title": {
+        "ja": "Glue：目録・クローラー・ETL",
+        "en": "AWS Glue concepts"
+      },
+      "url": "https://docs.aws.amazon.com/glue/latest/dg/components-overview.html",
+      "locator": "AWS Glue concepts",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-athena-iceberg",
+      "title": {
+        "ja": "Athena：Icebergの最適化",
+        "en": "Athena Iceberg table optimization"
+      },
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-data-optimization.html",
+      "locator": "Athena Iceberg table optimization",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-lf-resource-link",
+      "title": {
+        "ja": "Lake Formation：リンク",
+        "en": "Lake Formation resource links"
+      },
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+      "locator": "Lake Formation resource links",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-clean-rooms-aggregation",
+      "title": {
+        "ja": "AWS Clean Rooms：分析ルールの比較",
+        "en": "AWS Clean Rooms analysis rules"
+      },
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
+      "locator": "AWS Clean Rooms analysis rules",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-redshift-spectrum",
+      "title": {
+        "ja": "Redshift Spectrum：S3の分析",
+        "en": "Redshift Spectrum external tables"
+      },
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/c-using-spectrum.html",
+      "locator": "Redshift Spectrum external tables",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-redshift-datashare",
+      "title": {
+        "ja": "Redshift：データ共有",
+        "en": "Redshift data sharing"
+      },
+      "url": "https://docs.aws.amazon.com/redshift/latest/dg/datashare-overview.html",
+      "locator": "Redshift data sharing",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-managed-kafka",
+      "title": {
+        "ja": "Amazon MSK：Kafkaの管理",
+        "en": "Managed Streaming for Apache Kafka"
+      },
+      "url": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+      "locator": "Managed Streaming for Apache Kafka",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-stream-spark",
+      "title": {
+        "ja": "EMR Serverless：連続処理",
+        "en": "EMR Serverless streaming jobs"
+      },
+      "url": "https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/jobs-streaming.html",
+      "locator": "EMR Serverless streaming jobs",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-appflow",
+      "title": {
+        "ja": "Amazon AppFlow：起動方式",
+        "en": "Amazon AppFlow flow triggers"
+      },
+      "url": "https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html",
+      "locator": "Amazon AppFlow flow triggers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-spice",
+      "title": {
+        "ja": "AWS Quickのデータ更新",
+        "en": "Refreshing Quick Sight data"
+      },
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/refreshing-data.html",
+      "locator": "Refreshing Quick Sight data",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-quick-rls",
+      "title": {
+        "ja": "AWS Quickの行レベルセキュリティ",
+        "en": "Quick Sight user-based row-level security"
+      },
+      "url": "https://docs.aws.amazon.com/quick/latest/userguide/row-level-security.html",
+      "locator": "Quick Sight user-based row-level security",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "kinesis-lambda",
+      "title": {
+        "ja": "Kinesis Data StreamsとLambdaの連携",
+        "en": "Using Lambda with Amazon Kinesis"
+      },
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-create.html",
+      "locator": "Polling and processing records",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope",
+      "title": {
+        "ja": "SAP-C03公式試験ガイド：設計・実装",
+        "en": "SAP-C03 official exam guide: design and implementation"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "locator": "Skills 1.1.3, 1.5.1, 1.5.2 and 1.5.7",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "current-quick",
+      "title": {
+        "ja": "AWS Quickの名称更新",
+        "en": "AWS Quick product naming update"
+      },
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-quick-aws-quick/",
+      "locator": "AWS Quick Sight naming and existing capabilities",
+      "checked": "2026-12-14"
+    }
+  ]
+}
