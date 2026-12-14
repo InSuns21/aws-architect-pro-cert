@@ -343,6 +343,68 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "11-07",
+      "stem": "機器メーカーは、設置先の端末がネットに接続できなくても更新ファイルの出所と改変を検証できるようにしたい。別のデータ経路では、検査委託先が診断記録をいったん中継先に保存してメーカーへ渡す。診断記録は保管中も保護し、暗号化に使う共通の秘密を事前に共有しない。委託先にはAWSアカウントの資格情報を渡せないが、信頼できる手段で得た公開鍵と耐量子暗号に対応するライブラリは利用できる。二つの要件に対し、どの二つを選ぶか。",
+      "options": [
+        "更新ファイルにML-DSAのKMSキーで署名し、端末に信頼できる検証用公開鍵を配布する。端末はその公開鍵と署名でファイルを検証する。",
+        "委託先にメーカーのML-KEM公開鍵を渡し、委託先がカプセル化できたことだけで、配布された更新ファイルの発行元も証明する。",
+        "診断記録の送信接続をすべてハイブリッドTLSにすれば、中継先が復号して保存した診断記録も同じ鍵交換で保護されるとみなす。",
+        "メーカーのML-KEM公開鍵を委託先が確認し、KMSの外でカプセル化する。共通の秘密は送らず、データ暗号文とカプセル化した値を渡す。メーカー側はKMSで同じ秘密を復元し、データの復号に使う。",
+        "メーカー側のML-DSA署名鍵の公開鍵で診断記録を直接暗号化し、同じ署名鍵の秘密鍵で復号する。"
+      ],
+      "correct": [
+        0,
+        3
+      ],
+      "rationales": [
+        "署名に使う秘密鍵を配らず、取得元を確認済みの公開鍵で、出所と改変を接続なしに検証できる。",
+        "受け手の公開鍵を知る第三者もカプセル化できる。鍵カプセル化は共通の秘密を作る仕組みで、発行元の署名にはならない。",
+        "TLSはその接続区間を保護する。中継先が復号してから保存する内容を、その接続の鍵交換が保護し続けるわけではない。",
+        "公開鍵があればカプセル化自体にAWSの資格情報は不要。メーカー側で対応するKMSの非公開鍵を使い、共通の秘密を復元する。この秘密をデータ暗号化に使う処理は鍵カプセル化とは別である。",
+        "ML-DSAの鍵は署名・検証用であり、診断記録を暗号化・復号する公開鍵暗号としては使わない。"
+      ],
+      "en": {
+        "stem": "A device maker must let field units verify the origin and integrity of update files even while offline. In a separate flow, a diagnostics contractor places records in intermediate storage before they reach the manufacturer. Protect the records while stored, without pre-sharing the secret used for data encryption. The contractor cannot receive AWS credentials, but can use trusted public keys and a post-quantum-capable library. Which TWO choices meet the two requirements?",
+        "options": [
+          "Sign updates using an ML-DSA KMS key and distribute a trusted verification public key to field units. Have each unit verify the file using the signature and that public key.",
+          "Provide the manufacturer’s ML-KEM public key to the contractor and treat the ability to encapsulate with it as proof of the origin of distributed updates.",
+          "Use hybrid TLS for every diagnostics transfer and assume the same key exchange also protects records saved in plaintext after the intermediary terminates TLS.",
+          "Have the contractor authenticate the manufacturer’s ML-KEM public key and encapsulate outside KMS. Send the encrypted records and encapsulated value, not the shared secret. Have the manufacturer recover the same secret using KMS and use it to decrypt the records.",
+          "Encrypt the diagnostics records directly using the public part of the manufacturer’s ML-DSA signing key and decrypt them with its private part."
+        ],
+        "rationales": [
+          "Devices can verify origin and integrity offline with an authenticated public key; they do not need the private signing key.",
+          "Anyone with the recipient’s public key can encapsulate. Key encapsulation establishes a shared secret, not a signature proving who issued the file.",
+          "TLS protects a particular transport connection. The handshake does not continue protecting data stored in plaintext after the intermediary terminates the connection.",
+          "Public-key encapsulation does not require AWS credentials. The manufacturer recovers the same secret using its corresponding private KMS key. Encrypting the data with that secret is separate from encapsulation.",
+          "ML-DSA keys are for signing and verification, not asymmetric encryption and decryption of records."
+        ]
+      },
+      "task": "2.2",
+      "sources": [
+        {
+          "title": "SAP-C03公式 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS KMS：ML-DSAとML-KEMのキー仕様",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/symm-asymm-choose-key-spec.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS KMS：Decapsulate APIとカプセル",
+          "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Decapsulate.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS KMS：ハイブリッド耐量子TLS",
+          "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
