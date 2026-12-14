@@ -338,6 +338,53 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "19-07",
+      "task": "3.4",
+      "stem": "通販アプリを動かす EC2 はサービスごとに Auto Scaling グループに所属します。各マシンの CloudWatch agent は運用エラー、監査イベント、監査・調査とも不要と確認済みのデバッグログを CloudWatch Logs に送り、カスタム CPU 指標をマシン別に送ります。監査イベントの原文は既存の確認済み経路で S3 に1年保存します。CloudWatch でのエラー監視を維持しながら、ログの取込量とカスタム CPU の系列数を減らします。CPU はグループ単位の傾向が分かれば十分です。最適な構成はどれですか。",
+      "options": [
+        "CloudWatch Logs の購読フィルターで転送先へデバッグログを送らず、agent は CPU をグループ別に集約し、対象指標の元系列を送らない。",
+        "agent で送信前にデバッグログだけを除き、CPU はグループ別の集約を追加するが、対象指標の元系列は既定のまま送る。",
+        "agent で送信前にデバッグログだけを除き、CPU はグループ別に集約し、対象指標の元系列を送らない。必要な原文は既存経路で保存する。",
+        "CloudWatch Logs の購読フィルターで転送先へデバッグログを送らず、agent では CPU のグループ別集約を追加するだけにする。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "CPUの元系列を減らせますが、購読フィルターはCloudWatch Logsに取り込まれた後に転送を選びます。CloudWatch Logsの取込量は減りません。",
+        "送信前の選別で不要な取込は減ります。一方、集約だけでは元系列も送るため、不要な系列は減りません。",
+        "送信前の選別で不要な取込を減らし、aggregation_dimensions と drop_original_metrics を組み合わせて必要なCPU集約だけを送ります。エラー監視と原文の保管は残します。",
+        "購読フィルターは取込後に働き、集約の追加だけでは元系列は止まりません。いずれの課金対象も要件どおりには減りません。"
+      ],
+      "en": {
+        "stem": "The EC2 instances for a retail application are in one Auto Scaling group per service. Each instance's CloudWatch agent sends operational errors, audit events, and debug logs confirmed unnecessary for both audit and investigation to CloudWatch Logs. It also sends custom CPU metrics per instance. An existing verified path retains original audit events in S3 for one year. Maintain CloudWatch error monitoring while reducing log ingestion volume and the number of custom CPU metric series. CPU trends by Auto Scaling group are sufficient. Which configuration is BEST?",
+        "options": [
+          "Use a CloudWatch Logs subscription filter to exclude debug logs from the destination. Configure the agent to aggregate CPU by group and omit the original series for the selected metric.",
+          "Exclude only debug logs in the agent before sending them. Add CPU aggregation by group but continue to publish the original series for the selected metric by default.",
+          "Exclude only debug logs in the agent before sending them. Aggregate CPU by group and omit the original series for the selected metric. Preserve the required originals via the existing path.",
+          "Use a CloudWatch Logs subscription filter to exclude debug logs from the destination. In the agent, only add CPU aggregation by group."
+        ],
+        "rationales": [
+          "This reduces the number of original CPU series, but the subscription filter selects events for forwarding after CloudWatch Logs ingests them. It does not reduce CloudWatch Logs ingestion volume.",
+          "Filtering before sending reduces unnecessary ingestion. Aggregation alone still sends the original series, so it does not remove the unnecessary series.",
+          "Filtering before sending reduces unnecessary ingestion. Using aggregation_dimensions with drop_original_metrics sends only the required CPU aggregation. Error monitoring and retention of original audit events remain in place.",
+          "The subscription filter acts after ingestion. Adding aggregation alone does not suppress the original series. Neither ingestion volume nor the number of published series is reduced as required."
+        ]
+      },
+      "sources": [
+        {
+          "title": "CloudWatch agentのログ選別とメトリクス集約",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-Configuration-File-Details.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "CloudWatch Logsの購読フィルター",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Subscriptions.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
