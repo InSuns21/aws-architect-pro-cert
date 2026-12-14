@@ -191,6 +191,37 @@
           "type": "note",
           "title": "数値の悪化を見ただけでは、どの呼び出しが詰まったか分からない",
           "text": "タスクのリソース不足と外部依存の応答遅延は別です。稼働全体を数値で把握し、遅い要求の経路やログで原因を絞ります。"
+        },
+        {
+          "type": "paragraph",
+          "title": "サービスの平均から、異常な実行単位へ絞る",
+          "text": "決済の遅れを追跡した結果、候補を変換処理まで絞れました。次に、ECSの同じサービス内の一部のコンテナだけがメモリ不足なのか、EKSの複数のPod（コンテナの配置単位）が同じノード（実行先）で詰まったのかを切り分けます。アプリの呼び出し時間と、実行資源の使用量は別に見ます。"
+        },
+        {
+          "type": "table",
+          "title": "Container Insightsで追加する粒度と見積もり条件",
+          "rows": [
+            [
+              "対象",
+              "どこを見るか",
+              "利用条件と料金の確認"
+            ],
+            [
+              "ECS（FargateまたはEC2）",
+              "まず標準のサービス平均を確認し、一部のタスク・コンテナを調べるなら拡張監視で粒度を下げます。",
+              "クラスターの拡張監視を有効にします。指標によってプラットフォームやエージェントに条件があります。拡張監視はメトリクス数と有効時間で見積もり、ログの保存やアプリのログとは分けます。"
+            ],
+            [
+              "EKS 拡張Classic",
+              "Podとノードを比べ、特定のPodの問題か、同じノードにある複数のPodの問題かを確認します。",
+              "対応するCloudWatch Observabilityアドオンなどを構成します。性能メトリクスの課金単位は観測件数です。"
+            ],
+            [
+              "EKS OpenTelemetry方式",
+              "同じ粒度を使う場合も、必要な指標とラベルが収集されることを確認します。PromQL（時系列データを検索する言語）で調べられます。",
+              "対応アドオン版・設定を確認します。メトリクスの取り込みはデータ量（GB）が課金単位です。PromQLのクエリ利用やアプリのログの費用は別に確認します。"
+            ]
+          ]
         }
       ],
       "rows": [
@@ -257,6 +288,11 @@
           "type": "note",
           "title": "定期テスト成功は全ユーザーの成功を意味しない",
           "text": "固定した経路はあるブラウザーや時間帯に偏ります。実利用とサーバー側、どの観測に基づいた判断かを明確にします。"
+        },
+        {
+          "type": "note",
+          "title": "実利用の影響と、誰もいない時間の動作を別々に確認",
+          "text": "たとえば商品検索のサーバー応答時間が基準内でも、ある端末の画面描画が遅いことがあります。CloudWatch RUM（実利用者監視）で実際のブラウザーの表示時間を端末・ブラウザー別に見ます。利用者のいない明け方は、CloudWatch Syntheticsの定期試験で検索を行い、応答コードだけでなく期待した検索結果が画面に出ることを確認します。RUMの標本がないことや、合成試験だけの成功は、すべての実利用環境の正常を示しません。"
         }
       ],
       "rows": [
@@ -612,6 +648,26 @@
       "title": "Systems Manager Automationの展開制御",
       "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "ECS Container Insightsによる拡張監視",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cloudwatch-container-insights.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EKS Observabilityアドオンと指標の収集方式",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudWatchの方式別料金単位",
+      "url": "https://aws.amazon.com/cloudwatch/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudWatch RUM",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+      "checked": "2026-12-14"
     }
   ]
 }

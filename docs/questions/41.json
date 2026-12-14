@@ -363,6 +363,58 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "41-07",
+      "task": "5.3",
+      "stem": "通販会社は、本番の商品検索ページで、同じブラウザーを使う一部の利用者だけに画面表示の遅れが出ると報告を受けました。サーバーのAPI応答時間の集計は基準内です。運用担当は、実際の利用中にどの端末やブラウザーで遅れたかを確かめます。加えて、利用者がいない明け方にも、試験用の検索語で結果が表示されることを定期的に確認します。ブラウザーに計測コードを入れられ、業務データを使わずに試験できます。どの構成が要件を満たしますか。",
+      "options": [
+        "端末とブラウザーの組み合わせごとにCloudWatch Syntheticsの試験を実行し、失敗率を実利用者への影響として集計します。夜間も同じ試験を続けます。",
+        "CloudWatch RUMで実利用時の表示時間を端末・ブラウザー別に確認します。利用者のいない時間にはCloudWatch Syntheticsで試験用の検索と結果表示を確認します。",
+        "CloudWatch RUMで実利用時の表示時間を端末・ブラウザー別に確認します。利用者のいない時間は、最後に収集した正常なセッションをそのまま合格の根拠にします。",
+        "利用者のいない時間にCloudWatch Syntheticsで試験用の検索と結果表示を確認します。日中はロードバランサーの応答時間を集計し、端末・ブラウザーごとの影響を判定します。"
+      ],
+      "rationales": [
+        "定期試験の構成ごとの結果は比較できますが、実際の端末や回線で何人に影響が出たかは分かりません。",
+        "実利用の表示時間と、未利用時にも再現できる検索を別々に観測します。RUMでは収集対象と標本数を確認し、合成試験では期待する表示内容まで検査します。",
+        "実利用の診断はできますが、以前のセッションは利用者がいなくなった後の動作を証明しません。",
+        "定期試験は要件を満たしますが、サーバーの応答時間には端末での画面処理が含まれません。実ブラウザー側のデータが必要です。"
+      ],
+      "correct": [
+        1
+      ],
+      "en": {
+        "stem": "An online retailer receives reports of slow product-search page rendering from users of a particular browser. Aggregate server-side API response times are within target. Operations wants to identify which devices and browsers experience delays in real sessions. It also wants to verify that search results render for a test term on a schedule, including early morning when there are no users. Browser instrumentation is allowed, and the test can use nonbusiness data. Which design meets the requirements?",
+        "options": [
+          "Run CloudWatch Synthetics tests for different device and browser configurations and use their failure rates to quantify real-user impact. Keep the tests running overnight.",
+          "Use CloudWatch RUM to compare real-session rendering times by device and browser. When no users are present, use CloudWatch Synthetics to search for the test term and verify the rendered results.",
+          "Use CloudWatch RUM to compare real-session rendering times by device and browser. When no users are present, use the most recent successful session as proof that search still works.",
+          "Use CloudWatch Synthetics to search for the test term and verify the rendered results when there are no users. During the day, use aggregate load balancer response times to determine device- and browser-specific impact."
+        ],
+        "rationales": [
+          "Scheduled tests can compare synthetic configurations, but cannot establish how many real users experienced delays on their devices and connections.",
+          "This observes real rendering and provides repeatable tests without user activity. Check coverage and sample counts in RUM, and assert the expected rendered content in the canary.",
+          "This can diagnose real-user impact, but the earlier session does not establish that search still works after activity stops.",
+          "This meets the scheduled-test requirement, but server response time does not include device-side rendering. Real-browser telemetry is needed."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "CloudWatch RUM",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "CloudWatch Synthetics",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
