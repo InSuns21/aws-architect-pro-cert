@@ -24,6 +24,7 @@ def validate(root, tasks, day_ids, service_ids, skill_ids):
         p=folder/(i['id']+'.json')
         if not p.exists():
             assert i['status']=='planned'
+            assert not (root/'plan_done'/('CHEAT-'+i['id'][1:]+'.md')).is_file()
             continue
         d=read(p); assert i['id']==d['id'] and i['status']==d['status'] and d['status'] in ('sample','complete')
         done=root/'plan_done'/('CHEAT-'+i['id'][1:]+'.md')
