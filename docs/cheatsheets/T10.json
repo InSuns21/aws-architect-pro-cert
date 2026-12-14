@@ -56,10 +56,18 @@
     },
     {
       "id": "resource-direct",
-      "source": "eval",
+      "source": "cross",
       "answer": {
         "ja": "両アカウントの評価で許可",
         "en": "An allow from both account evaluations"
+      }
+    },
+    {
+      "id": "vendor-external-id",
+      "source": "externalid",
+      "answer": {
+        "ja": "External ID（外部ID）",
+        "en": "An external ID"
       }
     },
     {
@@ -111,6 +119,14 @@
       }
     },
     {
+      "id": "eks-pod",
+      "source": "pod",
+      "answer": {
+        "ja": "EKS Pod Identity",
+        "en": "EKS Pod Identity"
+      }
+    },
+    {
       "id": "business-action",
       "source": "avp",
       "answer": {
@@ -124,6 +140,22 @@
       "answer": {
         "ja": "AWS Verified Access",
         "en": "AWS Verified Access"
+      }
+    },
+    {
+      "id": "abac",
+      "source": "abac",
+      "answer": {
+        "ja": "属性ベースのアクセス制御（ABAC）",
+        "en": "Attribute-based access control (ABAC)"
+      }
+    },
+    {
+      "id": "analyzer",
+      "source": "analyzer",
+      "answer": {
+        "ja": "IAM Access Analyzerの外部アクセス分析",
+        "en": "IAM Access Analyzer external access analysis"
       }
     }
   ],
@@ -205,6 +237,17 @@
                   },
                   "が必要です。呼出元の権限とバケット側の許可をそろえ、SSE-KMSなら必要な鍵の利用許可も確認します。"
                 ]
+              ],
+              [
+                [
+                  "複数顧客に同じサービスを提供する外部業者が、顧客アカウントのロールを引き受ける。別顧客が業者を誤って他社ロールへ誘導することを防ぎたい。"
+                ],
+                [
+                  {
+                    "hole": "vendor-external-id"
+                  },
+                  "を顧客ごとに業者が発行し、対象ロールの信頼ポリシーで一致を条件にします。外部IDだけで許可せず、信頼する業者の主体も指定します。"
+                ]
               ]
             ],
             "en": [
@@ -250,6 +293,17 @@
                     "hole": "resource-direct"
                   },
                   " is required. Align the caller and bucket permissions, and check key usage permissions if SSE-KMS applies."
+                ]
+              ],
+              [
+                [
+                  "A vendor serves multiple customers and assumes a role in each account. Prevent another customer from inducing the vendor to assume someone else’s role."
+                ],
+                [
+                  {
+                    "hole": "vendor-external-id"
+                  },
+                  " is assigned uniquely by the vendor per customer and required in the role trust policy. Also restrict the trusted vendor principal; the external ID alone does not grant access."
                 ]
               ]
             ]
@@ -430,6 +484,17 @@
                   },
                   "でSTS認証情報に交換し、ロール信頼ポリシーでトークンの発行元と用途、対象リポジトリ等が入る条件を絞ります。"
                 ]
+              ],
+              [
+                [
+                  "対応するAmazon EKSでPodごとにAWS権限を分離し、クラスタごとのOIDCプロバイダーは設けずに管理する。"
+                ],
+                [
+                  {
+                    "hole": "eks-pod"
+                  },
+                  "で対応するサービスアカウントとロールを関連付けます。Pod Identity Agent等の動作前提を満たし、ノード全体に業務権限を与えません。"
+                ]
               ]
             ],
             "en": [
@@ -464,6 +529,17 @@
                     "hole": "external-oidc"
                   },
                   " exchanges the token for STS credentials. Restrict issuer, audience and repository-related claims in the role trust configuration."
+                ]
+              ],
+              [
+                [
+                  "Give workloads in supported Amazon EKS separate AWS permissions per Pod without setting up an OIDC provider per cluster."
+                ],
+                [
+                  {
+                    "hole": "eks-pod"
+                  },
+                  " associates the role with the Kubernetes service account. Meet prerequisites such as the Pod Identity Agent instead of assigning workload permissions to the entire node."
                 ]
               ]
             ]
@@ -549,6 +625,91 @@
                     "hole": "private-entry"
                   },
                   " is the entry point and uses compatible identity and device trust providers. Business permissions such as approving a record remain separate."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tag-scope",
+      "title": {
+        "ja": "タグによる制御と公開の検査",
+        "en": "Tag-based access controls and exposure analysis"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "tag-scope-context",
+          "text": {
+            "ja": [
+              "操作を拒否する規則と、意図しない許可を後から発見する仕組みは違います。複数チームの権限をタグで分ける場合は、タグを誰が変更できるかも決めます。"
+            ],
+            "en": [
+              "A rule that blocks access is distinct from a tool that detects unintended access. When access is separated using tags, decide who can change those tags."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "tag-scope-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "チームが増えても個々の資源ARNを列挙せず、主体と対応資源のチーム属性の一致で既存資源への操作を制御する。"
+                ],
+                [
+                  {
+                    "hole": "abac"
+                  },
+                  "で、対応する操作の条件に主体タグと資源タグの一致を使います。タグの付替えによる権限拡大を防ぎます。"
+                ]
+              ],
+              [
+                [
+                  "管理者は対応資源のポリシーが信頼範囲の外にアクセスを認めていないか調べたい。検出後に担当者が設定を修正する。"
+                ],
+                [
+                  {
+                    "hole": "analyzer"
+                  },
+                  "を使います。検出だけではアクセスを遮断しないため、必要な修正はポリシー等に適用します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "As teams grow, avoid enumerating resource ARNs. Match the team attribute on the principal and the existing resource for supported actions."
+                ],
+                [
+                  {
+                    "hole": "abac"
+                  },
+                  " matches principal and resource tags in policy conditions where supported. Restrict tag changes that could expand access."
+                ]
+              ],
+              [
+                [
+                  "Find supported resource policies that allow access outside the defined zone of trust. An operator will remediate findings."
+                ],
+                [
+                  {
+                    "hole": "analyzer"
+                  },
+                  " can report such grants. Findings do not block access; remediate the policy or configuration separately."
                 ]
               ]
             ]
@@ -656,6 +817,56 @@
       },
       "url": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
       "locator": "Trust providers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "externalid",
+      "title": {
+        "ja": "外部ID",
+        "en": "External ID"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user_externalid.html",
+      "locator": "Third-party cross-account access",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pod",
+      "title": {
+        "ja": "EKS Pod Identity",
+        "en": "EKS Pod Identity"
+      },
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "locator": "Considerations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "abac",
+      "title": {
+        "ja": "ABAC",
+        "en": "ABAC"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+      "locator": "Tag matching",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "analyzer",
+      "title": {
+        "ja": "IAM Access Analyzer",
+        "en": "IAM Access Analyzer"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+      "locator": "External access findings",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cross",
+      "title": {
+        "ja": "クロスアカウントの評価",
+        "en": "Cross-account policy evaluation"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+      "locator": "Cross-account S3 example",
       "checked": "2026-12-14"
     }
   ]
