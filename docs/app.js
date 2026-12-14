@@ -143,6 +143,26 @@ function renderFlash(initialDay){
  select.onchange=()=>reset(false);mode.onchange=()=>reset(false);reset(true);
 }
 function categoryGroups(){const known=new Set(serviceCategories.flatMap(g=>g.serviceIds));const remaining=serviceIndex.filter(s=>!known.has(s.id));return [...serviceCategories,...(remaining.length?[{id:'uncategorized',label:'未分類',description:'',serviceIds:remaining.map(s=>s.id)}]:[])]}
+const serviceEntryCases=[
+ ['別のVPCとつなぐ',[['S03','取引先にアプリだけ公開'],['S02','多数のVPCの経路を中継']]],
+ ['注文を後から処理する',[['S20','作業を預け、担当が引き取る'],['S21','同じ通知を複数の担当に送る'],['S22','内容に応じて宛先を変える']]],
+ ['データを保存する',[['S24','ファイルをオブジェクトとして保管'],['S25','EC2のディスクとして使う'],['S26','複数のサーバーでファイルを共有']]],
+ ['複数アカウントを管理する',[['S52','共通の権限制限を設定'],['S55','誰が何をしたかを記録']]]
+];
+function renderServiceEntryCases(parent,data){
+ const section=add(parent,'section',undefined,{class:'service-entry-cases','aria-labelledby':'service-entry-cases-title'});
+ add(section,'h3','目的から選ぶ',{id:'service-entry-cases-title'});
+ const cases=add(section,'dl');
+ for(const [goal,options] of serviceEntryCases){
+  const row=add(cases,'div');add(row,'dt',goal);
+  const choices=add(row,'dd');const list=add(choices,'ul');
+  for(const [id,reason] of options){
+   const service=data.find(s=>s.id===id);if(!service)continue;
+   const item=add(list,'li');add(item,'a',service.name,{href:'#service-'+id});add(item,'span','：'+reason);
+  }
+ }
+ return section;
+}
 async function renderServices(serviceId,categoryId){
  const p=$('#services');p.replaceChildren();const data=serviceIndex;const groups=categoryGroups();const categoryFor=id=>groups.find(g=>g.serviceIds.includes(id));const group=groups.find(g=>g.id===categoryId);
  const breadcrumbs=add(p,'nav',undefined,{class:'service-breadcrumb','aria-label':'サービスの現在位置'});
@@ -158,15 +178,18 @@ async function renderServices(serviceId,categoryId){
   const notes=serviceDetails[s.id];if(notes){paragraphs(details,notes.overview);if(notes.sections?.length){const toc=add(details,'nav',undefined,{class:'service-detail-toc','aria-label':'サービス解説目次'});const layout=add(details,'div',undefined,{class:'service-detail-content'});const placed=new Set();notes.sections.forEach((sec,i)=>{const id='service-'+s.id+'-section-'+(i+1);const link=add(toc,'button',sec.title,{type:'button'});link.onclick=()=>sectionJump(id);const section=add(layout,'section',undefined,{class:'service-topic'});prose(section,'h3',sec.title,{id,tabindex:'-1'});paragraphs(section,sec.body);lessonBlocks(section,sec.blocks);for(const fig of notes.diagrams||[]){if(fig.section===i+1){figure(section,fig);placed.add(fig.src)}}});for(const fig of notes.diagrams||[])if(!placed.has(fig.src))figure(layout,fig);add(layout,'h3','参考資料');sources(layout,notes.sources)}else{for(const [k,label] of [['understanding','理解'],['memorization','暗記'],['comparisons','比較'],['cases','設計例'],['pitfalls','落とし穴']]){add(details,'h4',label);const ul=add(details,'ul');(notes[k]||[]).forEach(v=>prose(ul,'li',v))}for(const fig of notes.diagrams||[])figure(details,fig);sources(details,notes.sources)}}else{prose(details,'p','理解：'+s.understand);prose(details,'p','暗記：'+s.memorize);add(details,'p','詳細執筆前',{class:'muted'})}return;
  }
  const search=add(p,'input',undefined,{type:'search',placeholder:'全サービスを検索','aria-label':'サービス検索',class:'service-search'});
+ const cases=!categoryId?renderServiceEntryCases(p,data):null;
+ const categoryTitle=!categoryId?add(p,'h3','カテゴリから探す'):null;
  const count=add(p,'p','',{role:'status',class:'muted'});const layout=add(p,'div',undefined,{class:'service-directory'});
  const nav=add(layout,'nav',undefined,{class:'service-category-nav','aria-label':'サービスカテゴリ'});const allLink=add(nav,'a','全カテゴリ',{href:'#services'});if(!categoryId)allLink.setAttribute('aria-current','page');
  for(const g of groups){const a=add(nav,'a',g.label,{href:'#services-category-'+g.id});if(categoryId===g.id)a.setAttribute('aria-current','page')}
  const list=add(layout,'div',undefined,{class:'service-category-content'});
  function names(items){const ul=add(list,'ul',undefined,{class:'service-name-list'});for(const s of items){const li=add(ul,'li');add(li,'a',s.name,{href:'#service-'+s.id});add(li,'small',s.understand)}}
  function draw(){list.replaceChildren();const q=search.value.normalize('NFKC').toLowerCase().trim();const matches=s=>[s.name,s.understand,s.memorize,...aliases.filter(a=>a.id===s.id).map(a=>a.name)].join(' ').normalize('NFKC').toLowerCase().includes(q);
+  if(cases)cases.hidden=!!q;if(categoryTitle)categoryTitle.hidden=!!q;
   if(q){const hits=data.filter(matches);count.textContent=hits.length+'件';if(!hits.length){add(list,'p','該当サービスなし');return}for(const g of groups){const rows=hits.filter(s=>g.serviceIds.includes(s.id));if(!rows.length)continue;add(list,'h3',g.label);names(rows)}return}
   if(categoryId){const rows=group?data.filter(s=>group.serviceIds.includes(s.id)):[];count.textContent=rows.length+'項目';if(!rows.length){add(list,'p','該当サービスなし');return}names(rows);return}
-  count.textContent=groups.length+'カテゴリ / '+data.length+'項目';const ul=add(list,'ul',undefined,{class:'service-category-grid'});for(const g of groups){const items=data.filter(s=>g.serviceIds.includes(s.id));const li=add(ul,'li');const a=add(li,'a',undefined,{href:'#services-category-'+g.id});const heading=add(a,'span',undefined,{class:'service-category-heading'});add(heading,'strong',g.label);add(heading,'span',items.length+'項目',{class:'muted service-category-count'});add(a,'span',g.description,{class:'service-category-description'});add(a,'small',items.slice(0,3).map(s=>s.name).join(' / ')+(items.length>3?' ほか':''));}
+  count.textContent=groups.length+'カテゴリ / '+data.length+'項目';const ul=add(list,'ul',undefined,{class:'service-category-grid'});for(const g of groups){const items=data.filter(s=>g.serviceIds.includes(s.id));const li=add(ul,'li');const a=add(li,'a',undefined,{href:'#services-category-'+g.id});const heading=add(a,'span',undefined,{class:'service-category-heading'});add(heading,'strong',g.label);add(heading,'span',items.length+'項目',{class:'muted service-category-count'});add(a,'span',g.description,{class:'service-category-description'});}
  }
  search.oninput=draw;draw();
 }

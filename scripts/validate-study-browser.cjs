@@ -29,6 +29,16 @@ await page.setViewportSize({width:1280,height:900}); await page.locator('#lesson
 assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasText:'注文ファンアウト'})}).locator('figure').count()>=1);
 await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services > h2#service-title').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
 await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.locator('.service-category-grid li').count()>=10);assert.equal(await page.locator('.service-entry').count(),0);
+const serviceCases=page.getByRole('region',{name:'目的から選ぶ'});
+assert.deepEqual(await serviceCases.locator('dt').allTextContents(),['別のVPCとつなぐ','注文を後から処理する','データを保存する','複数アカウントを管理する']);
+assert.equal(await serviceCases.locator('a').count(),10);
+assert.equal(await page.locator('.service-category-grid a').count(),15);
+const serviceSearch=page.getByRole('searchbox',{name:'サービス検索'});
+await serviceSearch.fill('CloudTrail');await page.locator('.service-name-list a[href="#service-S55"]').waitFor();
+assert(!(await serviceCases.isVisible()));await serviceSearch.fill('');await serviceCases.waitFor();
+await serviceCases.locator('a[href="#service-S22"]').focus();await page.keyboard.press('Enter');
+await page.locator('#service-title').filter({hasText:'EventBridge'}).waitFor();
+await page.goBack();await serviceCases.waitFor();
 await page.locator('.service-category-grid a[href="#services-category-integration"]').click();await page.locator('.service-name-list').waitFor();assert(await page.locator('.service-name-list a[href="#service-S20"]').count()===1);assert.equal(await page.locator('.service-name-list a[href="#service-S01"]').count(),0);
 await page.getByRole('searchbox',{name:'サービス検索'}).fill('DynamoDB');await page.locator('.service-name-list a[href="#service-S30"]').waitFor();assert(await page.locator('.service-category-content h3').count()>=1);
 await page.locator('.service-name-list a[href="#service-S30"]').click();await page.locator('#services > h2#service-title').filter({hasText:'DynamoDB'}).waitFor();assert.equal(await page.locator('.service-breadcrumb a[href="#services-category-database"]').count(),1);
@@ -76,7 +86,7 @@ await page.reload();await page.locator('.flash-prompt').waitFor();
 assert.equal(await page.locator('.flash-prompt').textContent(),fourth);
 assert.deepEqual(await cursor(page),savedCursor);
 await page.setViewportSize({width:360,height:800});await page.goto(base+'#day-02');await page.locator('.lesson-section').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.goto(base+'#day-03');await page.locator('.lesson-section').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.locator('.service-category-grid a[href="#services-category-network"]').click();await page.locator('.service-name-list').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));for(const width of [1280,360]) {
+await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.goto(base+'#day-03');await page.locator('.lesson-section').first().waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await serviceCases.waitFor();assert.equal(await serviceCases.locator('a').count(),10);await page.locator('.service-category-grid a[href="#services-category-network"]').click();await page.locator('.service-name-list').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));for(const width of [1280,360]) {
  await page.setViewportSize({width,height:820});
  for(const [id,figureCount,sectionNumber] of [['S20',2,2],['S21',1,4]]) {
   await page.goto(base+'#service-'+id);
