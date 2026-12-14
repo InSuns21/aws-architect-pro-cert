@@ -1,0 +1,362 @@
+{
+  "id": "S53",
+  "status": "complete",
+  "overview": "AWS Control Towerは、AWS Organizationsの複数アカウントに共通の統制を適用するランディングゾーンを管理します。OUの管理状態、各サービス統合、アカウント登録、統制規則の有効化は別々に確認します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "AWSアカウントをまとめることと、統制基盤を配ることを分けます",
+      "body": "ランディングゾーンは、複数のAWSアカウントを使い始めるときに共通の統制を適用する基盤です。AWS Organizationsはアカウントの階層・請求・組織ポリシーを管理し、AWS Control Towerはその上で初期設定、コントロール（統制規則）、既存・新規アカウントへの適用状況を管理します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "今回の案件",
+          "rows": [
+            [
+              "項目",
+              "条件"
+            ],
+            [
+              "担当",
+              "複数事業部のAWSアカウントを管理する基盤チームです。"
+            ],
+            [
+              "現在の構成",
+              "開発部門と本番を別アカウントに分け、一部の既存アカウントでは独自のAWS Config記録とログ配送を使っています。"
+            ],
+            [
+              "目的",
+              "新規アカウントに同じ基準を適用し、既存業務を止めずに対象を順に広げます。"
+            ],
+            [
+              "制約",
+              "既存ログを突然止めません。一律の操作拒否は、必要な運用を確認してから導入します。"
+            ],
+            [
+              "このページの判断",
+              "独立したOU（Organizational Unit、アカウントのグループ）で試し、予防・検出・作成前検査と、各アカウントの登録状態を分けて確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "管理範囲を、リージョン・OU・ベースラインで確認します",
+      "body": "ベースラインは、共通で必要な構成や権限のひな型です。Control Towerで『管理対象』と表示されることは、すべてのベースライン・ログ・検査が使えることを意味しません。以下はランディングゾーン4.0を基準にします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "バージョンと有効化範囲の要点",
+          "rows": [
+            [
+              "対象",
+              "設定と境界"
+            ],
+            [
+              "ホームリージョンと管理対象リージョン",
+              "ホームリージョンは設定後に変更できません。管理対象リージョンは後で追加・削除できます。『管理しないリージョン』でも操作が自動で拒否されるわけではなく、リージョン拒否は別の設定です。"
+            ],
+            [
+              "4.0の共通構成",
+              "AWS ConfigやCloudTrailなどのサービス統合を選択できます。旧版のように特定のSecurity OUが必ず作成されるとは限りません。サービス統合に使うアカウントは同じ親OUに配置するという条件があります。"
+            ],
+            [
+              "OUを管理対象にする範囲",
+              "4.0では、OUに必要なコントロールを直接設定する方法があります。ベースラインや統制規則の一部が有効なら管理対象になり得ますが、その表示だけではフル登録したとはいえません。"
+            ],
+            [
+              "OUのフル登録",
+              "OU登録ではAWSControlTowerBaselineを使い、対応するアカウントへベースラインを展開します。Config統合はランディングゾーンで有効化しただけでは全メンバーに記録器を配布しません。OUごとにベースラインの状態を確認します。"
+            ],
+            [
+              "検出だけに必要な土台",
+              "4.0では、ランディングゾーン側のConfig統合を有効にしたうえで、対象OUにConfigBaselineを使い、検出的コントロール向けのConfig記録を用意できます。フル登録を必要とする機能とは別です。"
+            ],
+            [
+              "バージョンを上げた後",
+              "ランディングゾーンとOUベースラインには版の互換性があります。OUがUpdate requiredなら新規作成・登録が制限されます。親を更新してもネストしたOUのベースラインが自動で更新されるとは限らないため、順に更新・検証します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "controls",
+      "title": "予防・検出・プロアクティブを、効く場面で選びます",
+      "body": "何を止めるのか、何を検出して後で直すのか、CloudFormationによる作成だけを事前確認するのかを区別します。推奨度（必須、強く推奨、選択制）と実行方式は別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じ条件でも統制する場面が違う",
+          "rows": [
+            [
+              "種類",
+              "適用される場面・注意点"
+            ],
+            [
+              "予防的（preventive）",
+              "組織のSCP（Service Control Policy、主体の権限上限）、RCP（Resource Control Policy、対応資源への権限上限）、宣言型ポリシーなどで、禁止操作の拒否や構成維持を行います。SCPの制約は管理アカウントにはそのまま適用されません。また、上位OUの予防制御は、条件に合う未登録の子OUやアカウントにも継承されます。"
+            ],
+            [
+              "検出的（detective）",
+              "AWS Configの規則などで作成・変更後の状態を評価します。違反の通知と是正は別です。対象リージョン・記録器・ルールが有効でなければ、『違反なし』と判断できません。"
+            ],
+            [
+              "プロアクティブ（proactive）",
+              "AWS CloudFormationフックが資源の作成前に構成を確認し、違反する作成を止めます。フックを通らない直接APIなどを同じように拒否したい場合は別の予防制御が必要です。"
+            ],
+            [
+              "推奨度と4.0での既定",
+              "『必須』は個々のコントロールに付けられた分類です。ランディングゾーン4.0では必須と分類されたコントロールも既定ですべて適用されるわけではありません。Control Catalogで各コントロールの必要条件・対象と有効状態を確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "新規アカウントを作る経路と、追加構成を配る経路を選びます",
+      "body": "少数のアカウントを一つずつ作成する場合と、継続的に多数の申請を受ける場合を分けます。アカウントが作成できたことと、ベースライン・ログ・権限が整ったことも別の完了条件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用途に応じた採否",
+          "rows": [
+            [
+              "用途",
+              "方法と運用責任"
+            ],
+            [
+              "既存の組織と請求・構成ルールだけを管理",
+              "AWS Organizations。組織ポリシーやアカウント階層に集中します。ログ、監視、展開の標準構成は別途設計します。"
+            ],
+            [
+              "標準構成付きの新規アカウント作成",
+              "対応するControl Tower環境でAccount Factoryを使い、対象OUへ新規アカウントを割り当てます。環境と要件に応じてコンソールやService Catalogを使い、作成後に統制とログの到達を確認します。"
+            ],
+            [
+              "継続的な申請・作成・標準カスタマイズをGitで管理",
+              "Account Factory for Terraform（AFT）を比較します。Terraform、版管理、別のAFT管理アカウントが必要です。対応版にはService Catalog経由のほかOrganizations経由の作成方式もあります。後者は3.1以降の自動登録と、controls-onlyではない登録済みOUが前提です。"
+            ],
+            [
+              "作成／登録時に個別の追加構成を配置",
+              "Account Factory Customization（AFC）は対応する設計図から個々のアカウントをカスタマイズします。共通の追加構成を独自の範囲・順序で更新する場合はCloudFormation StackSetsなども比較します。どちらもアカウントや組織ポリシー自体の代替ではありません。"
+            ],
+            [
+              "4.0でConfig統合を使わず必要な予防・事前検査だけを適用",
+              "Account FactoryやOUのフル登録を前提にせず、OrganizationsでOU・アカウントを作成し、必要なコントロールと自動登録の条件を確認します。検出的コントロールを追加したいなら、その時点でConfig統合と対象OUの記録を設計します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "新規の標準化と既存環境の取り込みを別案件として試します",
+      "body": "新規は標準前提で組めますが、既存アカウントに適用すると既存のアクセス、Config、ログ記録、リージョン制約に影響することがあります。一括で移す前に小さな範囲で検証します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "設計例と完了判定",
+          "rows": [
+            [
+              "ケース",
+              "手順と失敗時の扱い"
+            ],
+            [
+              "新しい事業部の開発・本番を分ける",
+              "管理・監査用の責任を事業用アカウントから分離します。開発用OUから設定を試し、新規アカウントを作成して、ログの配送、必要な権限と拒否、対象リージョンの評価を確認します。その後、本番の対象範囲を増やします。"
+            ],
+            [
+              "既存のConfig設定がある買収先を段階編入",
+              "対象リージョンごとの記録器、配送先、ログの保持・鍵、既存の組織ポリシーを先に調査します。既存Configを残す統合は自動登録やConfigBaselineだけでは行えません。AWSの手順に従い対象の事前許可・記録器や配送設定の整合を行い、AWSControlTowerBaselineを適用するOU登録／再登録で取り込みます。登録失敗時は移動を繰り返す前に状態を確認します。"
+            ],
+            [
+              "管理を有効にしたのに新規OU配下に対象外がある",
+              "対象OUを作っただけなのか、必要なベースラインとコントロールが反映済みか、既存の前提条件が失敗していないかを調べます。ログ確認・許可と拒否の試験を完了条件とし、アカウントが見えることだけでは完了にしません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "ドリフトの原因を識別してから修復します",
+      "body": "ドリフト（drift）とは、想定する構成・統制と、現在の状態のずれです。OU移動による継承のずれ、Control Towerが管理する規則の手動変更、個別の資源の変更を同じ修復方法で扱いません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と確認先",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "OrganizationsでOUを移せば既存アカウントも必ず正しく登録される",
+              "3.1以降の自動登録は有効化と対象OUの条件が必要です。以前の移動が原因の継承ドリフトは有効化後もさかのぼって直りません。移動元と移動先の構成が違う場合の影響、既存Configを持つアカウントなどの例外を確認します。"
+            ],
+            [
+              "警告を消すため管理対象SCPを直接編集する",
+              "ルールの定義を標準へ戻す処理と、例外が必要な業務判断を分けます。既存ベースラインの状況に応じ、OU再登録や対応するResetEnabledBaseline／ResetEnabledControlを使います。変更対象・許可・ログを事前に確認し、管理された資産を手作業で上書きし続けません。"
+            ],
+            [
+              "4.0のドリフト通知は古いSNSトピックを監視すればよい",
+              "4.0以降のドリフト通知は管理アカウントのAmazon EventBridgeへ送られます。通知先が必要ならEventBridgeルールからAmazon SNS等へ配送し、管理画面と到着ログを確認します。"
+            ],
+            [
+              "Control Towerだけで全資源のずれを検出できる",
+              "ランディングゾーンや管理下のコントロールの状態と、個々のアプリや資源のずれを分けます。必要に応じAWS ConfigやCloudFormation側のドリフト検出も組み合わせます。Control Tower固有の追加費用がなくても、ログ保存・評価・配布など利用するサービスには料金が発生します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Organizationsはアカウント階層と組織ポリシー、Control Towerは標準構成と適用を管理します。",
+    "ホームリージョン、対象OU、登録済みであることと個々のコントロールの状態を分離します。"
+  ],
+  "sources": [
+    {
+      "title": "公式SAP-C03対象（AWS Control Tower）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式Skill 2.3.1",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Control TowerとOrganizationsの役割",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/organizations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Control Towerの動作",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/how-control-tower-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "リージョンの境界",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/region-how.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "4.0の構成変更とドリフト通知",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/key-changes-lz-v4.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Config統合の有無による機能比較",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/config-integration-feature-comparison.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ベースラインの種類",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/types-of-baselines.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OUの登録方法",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/importing-existing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OUベースラインの版互換",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/table-of-baselines.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "コントロールの方式と推奨度",
+      "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Control Catalog",
+      "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/controls-reference.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "予防的統制の継承",
+      "url": "https://docs.aws.amazon.com/controltower/latest/controlreference/preventive-controls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アカウント作成の方法",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/methods-of-provisioning.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AFTの前提とアカウント作成方式",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/aft-getting-started.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AFCの設計図",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/af-customization-page.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存ConfigのOU登録手順",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/existing-config-resources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "自動登録の条件",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/account-auto-enrollment.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OUの更新と再登録",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/ou-updates.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "統制ドリフトの種類と対応",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/governance-drift.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Control Tower関連料金",
+      "url": "https://aws.amazon.com/controltower/pricing/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S53/governance-rollout.svg",
+      "alt": "AWS Organizationsが開発OUと本番OUの階層を管理し、Control Towerが選んだコントロールとベースラインを適用します。まず開発OUで設定とログを検証し、その後に別工程で本番OUへ展開します。",
+      "caption": "段階展開の例。OUを作っただけでは検出やログは設定されません。対象OUごとに統制状態とログ配送を確認します。",
+      "section": 5
+    }
+  ],
+  "memorization": [
+    "ホームリージョンと管理対象リージョン：ホームリージョンは設定後に変更できません。管理対象リージョンは後で追加・削除できます。『管理しないリージョン』でも操作が自動で拒否されるわけではなく、リージョン拒否は別の設定です。",
+    "4.0の共通構成：AWS ConfigやCloudTrailなどのサービス統合を選択できます。旧版のように特定のSecurity OUが必ず作成されるとは限りません。サービス統合に使うアカウントは同じ親OUに配置するという条件があります。",
+    "OUを管理対象にする範囲：4.0では、OUに必要なコントロールを直接設定する方法があります。ベースラインや統制規則の一部が有効なら管理対象になり得ますが、その表示だけではフル登録したとはいえません。",
+    "OUのフル登録：OU登録ではAWSControlTowerBaselineを使い、対応するアカウントへベースラインを展開します。Config統合はランディングゾーンで有効化しただけでは全メンバーに記録器を配布しません。OUごとにベースラインの状態を確認します。",
+    "検出だけに必要な土台：4.0では、ランディングゾーン側のConfig統合を有効にしたうえで、対象OUにConfigBaselineを使い、検出的コントロール向けのConfig記録を用意できます。フル登録を必要とする機能とは別です。",
+    "バージョンを上げた後：ランディングゾーンとOUベースラインには版の互換性があります。OUがUpdate requiredなら新規作成・登録が制限されます。親を更新してもネストしたOUのベースラインが自動で更新されるとは限らないため、順に更新・検証します。"
+  ],
+  "comparisons": [
+    "既存の組織と請求・構成ルールだけを管理：AWS Organizations。組織ポリシーやアカウント階層に集中します。ログ、監視、展開の標準構成は別途設計します。",
+    "標準構成付きの新規アカウント作成：対応するControl Tower環境でAccount Factoryを使い、対象OUへ新規アカウントを割り当てます。環境と要件に応じてコンソールやService Catalogを使い、作成後に統制とログの到達を確認します。",
+    "継続的な申請・作成・標準カスタマイズをGitで管理：Account Factory for Terraform（AFT）を比較します。Terraform、版管理、別のAFT管理アカウントが必要です。対応版にはService Catalog経由のほかOrganizations経由の作成方式もあります。後者は3.1以降の自動登録と、controls-onlyではない登録済みOUが前提です。",
+    "作成／登録時に個別の追加構成を配置：Account Factory Customization（AFC）は対応する設計図から個々のアカウントをカスタマイズします。共通の追加構成を独自の範囲・順序で更新する場合はCloudFormation StackSetsなども比較します。どちらもアカウントや組織ポリシー自体の代替ではありません。",
+    "4.0でConfig統合を使わず必要な予防・事前検査だけを適用：Account FactoryやOUのフル登録を前提にせず、OrganizationsでOU・アカウントを作成し、必要なコントロールと自動登録の条件を確認します。検出的コントロールを追加したいなら、その時点でConfig統合と対象OUの記録を設計します。"
+  ],
+  "cases": [
+    "新しい事業部の開発・本番を分ける：管理・監査用の責任を事業用アカウントから分離します。開発用OUから設定を試し、新規アカウントを作成して、ログの配送、必要な権限と拒否、対象リージョンの評価を確認します。その後、本番の対象範囲を増やします。",
+    "既存のConfig設定がある買収先を段階編入：対象リージョンごとの記録器、配送先、ログの保持・鍵、既存の組織ポリシーを先に調査します。既存Configを残す統合は自動登録やConfigBaselineだけでは行えません。AWSの手順に従い対象の事前許可・記録器や配送設定の整合を行い、AWSControlTowerBaselineを適用するOU登録／再登録で取り込みます。登録失敗時は移動を繰り返す前に状態を確認します。",
+    "管理を有効にしたのに新規OU配下に対象外がある：対象OUを作っただけなのか、必要なベースラインとコントロールが反映済みか、既存の前提条件が失敗していないかを調べます。ログ確認・許可と拒否の試験を完了条件とし、アカウントが見えることだけでは完了にしません。"
+  ],
+  "pitfalls": [
+    "OrganizationsでOUを移せば既存アカウントも必ず正しく登録される：3.1以降の自動登録は有効化と対象OUの条件が必要です。以前の移動が原因の継承ドリフトは有効化後もさかのぼって直りません。移動元と移動先の構成が違う場合の影響、既存Configを持つアカウントなどの例外を確認します。",
+    "警告を消すため管理対象SCPを直接編集する：ルールの定義を標準へ戻す処理と、例外が必要な業務判断を分けます。既存ベースラインの状況に応じ、OU再登録や対応するResetEnabledBaseline／ResetEnabledControlを使います。変更対象・許可・ログを事前に確認し、管理された資産を手作業で上書きし続けません。",
+    "4.0のドリフト通知は古いSNSトピックを監視すればよい：4.0以降のドリフト通知は管理アカウントのAmazon EventBridgeへ送られます。通知先が必要ならEventBridgeルールからAmazon SNS等へ配送し、管理画面と到着ログを確認します。",
+    "Control Towerだけで全資源のずれを検出できる：ランディングゾーンや管理下のコントロールの状態と、個々のアプリや資源のずれを分けます。必要に応じAWS ConfigやCloudFormation側のドリフト検出も組み合わせます。Control Tower固有の追加費用がなくても、ログ保存・評価・配布など利用するサービスには料金が発生します。"
+  ]
+}
