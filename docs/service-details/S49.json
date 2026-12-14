@@ -1,6 +1,6 @@
 {
   "id": "S49",
-  "status": "sample",
+  "status": "complete",
   "overview": "Amazon GuardDutyは、AWSで記録された操作、通信や実行中の動きなどから、疑わしい活動を継続的に検出し、調査する所見（finding）を出すサービスです。通信の遮断、脆弱性の棚卸し、監査ログの長期保管は別の仕事です。対象データとリージョン、必要な保護プランを確認します。",
   "sections": [
     {
@@ -26,7 +26,7 @@
             ],
             [
               "DNSの問い合わせ記録",
-              "Amazon DNS Resolverの名前解決の記録が手掛かり。すべての名前解決経路が同じ範囲で見えるとは限らないため、使っているリージョン・サービス・構成を確認。"
+              "EC2がAWSのRoute 53 Resolverで行った名前解決を基に分析します。独立のデータ経路なので、利用者がDNSクエリログを保存する機能の有効化は不要です。外部や自前のDNSサーバーだけで解決される問い合わせは、この基礎経路では観測できません。"
             ],
             [
               "所見（finding）",
@@ -64,6 +64,10 @@
             [
               "添付ボリュームと保存オブジェクトの検査",
               "EC2のマルウェア保護は対象のEBSボリューム、S3のマルウェア保護は対象オブジェクト。実行中の挙動の検出とは別に有効化範囲と料金を確認します。"
+            ],
+            [
+              "復旧前のバックアップ",
+              "Malware Protection for Backupで、対応するEBSスナップショット、EC2のAMI（起動用イメージ）、AWS Backupの対応復旧点を別に検査できます。検査は復元や除去ではありません。"
             ]
           ]
         }
@@ -96,7 +100,7 @@
             ],
             [
               "Dry run（試行）とLive",
-              "試行では規則が一致した回数などのCloudWatch指標を見ますが、所見は生成されません。本番の通知経路はLiveの設定・対応を別に確認。"
+              "試行は14日で失効します。一致した場合だけCloudWatch指標が出て、所見は作りません。指標なしだけで異常なしとは判断せず、本番の通知はLiveの設定と経路を確認します。"
             ]
           ]
         }
@@ -301,6 +305,16 @@
     {
       "title": "AWS Architecture Icons",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Custom Detection RulesのDry run期間・指標",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/custom-detection-rules-managing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "バックアップのマルウェア検査と対象",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-backup-how-it-works.html",
       "checked": "2026-12-14"
     }
   ],

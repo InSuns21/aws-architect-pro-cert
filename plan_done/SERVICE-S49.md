@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-14 JST）
+- S49計画・索引GuardDuty・本文Amazon GuardDuty・公式SAP-C03をclaim前/PR前に照合。独立全7節、11一次資料。基礎の独立信号、保護計画、Runtime、相関・抑制、Custom Detection Rules試行、S3独立検査、バックアップ検査を区別。
+- FLASH-12連携候補：S3 data eventsと本文スキャン、独立スキャン/検出器、Dry run14日/指標だけ、復旧点の検査と復元・除去。共有カードは未変更。
+- REFERENCES.mdの公開案内を説明観点のみに参照、仕様はAWS一次資料、転載なし。
+- 公式AWS Architecture Icons 2026-07-31のGuardDuty / EventBridge 64pxを埋込み（SHA-256 f336f781d32fb90f55fedba5521c7393e5f2b607cca79ef1a6c56dba9ab146a0 / 7e8eed6f3d27692c6abbfa2b04095760b727ba23a37d54129ef3530c001a9a1d）。
+- 全計画・構文・差分と、Chrome 1280/360で7節表・公式図・目次・Day12、横溢れ/JS例外なし。最終Validate/Study browser成功をマージ条件とする。
