@@ -74,3 +74,5 @@
 AWS教材での適用例（説明用、実サービス仕様を追加するものではない）:
 - 「適切な構成で可用性を確保する」ではなく、対象の障害、許容停止時間、復旧手順、採用案と他案の差を、一次資料とケースの条件に基づいて説明する。
 - 「設定する」と「自動で処理される」を区別し、AWS側と利用者側の責任を明示する。日英設問の条件・主体・選択肢・全肢解説の同値性を保つ。試験で必要な正式名称は残す。
+
+- CHEAT plans own the individual cheatsheet JSON, diagrams and their own index entry; follow docs/cheatsheets/README.md and keep fixed context independent of hidden answers.

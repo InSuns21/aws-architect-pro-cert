@@ -1,0 +1,190 @@
+{
+  "id": "T01",
+  "status": "sample",
+  "title": {
+    "ja": "イベント駆動・メッセージング",
+    "en": "Event-driven messaging"
+  },
+  "days": [
+    "02"
+  ],
+  "services": [
+    "S20"
+  ],
+  "skills": [
+    "1.1.1"
+  ],
+  "terms": [
+    "SQS",
+    "FIFO",
+    "冪等性"
+  ],
+  "holes": [
+    {
+      "id": "group-order",
+      "answer": {
+        "ja": "メッセージグループID",
+        "en": "message group ID"
+      },
+      "source": "fifo"
+    },
+    {
+      "id": "producer-dedup-window",
+      "answer": {
+        "ja": "5分",
+        "en": "5 minutes"
+      },
+      "source": "recovery"
+    },
+    {
+      "id": "consumer-hide",
+      "answer": {
+        "ja": "可視性タイムアウト",
+        "en": "visibility timeout"
+      },
+      "source": "recovery"
+    }
+  ],
+  "sections": [
+    {
+      "id": "queue-order",
+      "title": {
+        "ja": "注文を並べる単位",
+        "en": "Ordering orders"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "text": {
+            "ja": [
+              "キューは処理を待つ仕事を預かります。Amazon SQS FIFOで顧客ごとに注文順を保ち、顧客間の順序は問いません。"
+            ],
+            "en": [
+              "A queue holds work until a consumer can process it. In Amazon SQS FIFO, orders must stay in sequence for each customer, but ordering across customers is not required."
+            ]
+          },
+          "id": "queue-context"
+        },
+        {
+          "type": "table",
+          "headers": {
+            "ja": [
+              "設計の条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Design condition",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "顧客ごとに順序を保ち、顧客間は並行処理したい。"
+                ],
+                [
+                  {
+                    "hole": "group-order"
+                  },
+                  "に顧客IDを設定する。"
+                ]
+              ],
+              [
+                [
+                  "FIFOキューで送信側が同じ重複排除IDを使って再試行する。SQSが重複送信を抑える期間。"
+                ],
+                [
+                  {
+                    "hole": "producer-dedup-window"
+                  },
+                  "。この期間を過ぎた送信は新しいメッセージとして扱われ得る。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Preserve each customer’s order sequence and allow processing across customers in parallel."
+                ],
+                [
+                  "Use the customer ID as the ",
+                  {
+                    "hole": "group-order"
+                  },
+                  "."
+                ]
+              ],
+              [
+                [
+                  "A producer retries sending to a FIFO queue with the same deduplication ID. How long does SQS suppress duplicate sends?"
+                ],
+                [
+                  {
+                    "hole": "producer-dedup-window"
+                  },
+                  ". A send after that window can be treated as a new message."
+                ]
+              ]
+            ]
+          },
+          "id": "group-choice"
+        },
+        {
+          "id": "group-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "すべての注文を同じグループにすると、顧客をまたいで順序を付けることになります。この例では顧客間の順序は不要で、各グループのメッセージを別々に処理できます。"
+            ],
+            "en": [
+              "Putting all orders in one group imposes ordering across customers. That constraint is unnecessary here; messages in separate groups can be processed independently."
+            ]
+          }
+        },
+        {
+          "id": "consumer-processing",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "ワーカーが受信直後に停止し、メッセージを削除しなかった場合、",
+              {
+                "hole": "consumer-hide"
+              },
+              "が切れると別のワーカーが取得できます。受信後に一時的に見えないことは、処理成功を意味しません。"
+            ],
+            "en": [
+              "A worker stops after receiving a message but before deleting it. Another worker can receive it after the ",
+              {
+                "hole": "consumer-hide"
+              },
+              " expires. Temporary invisibility does not mean processing succeeded."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "fifo",
+      "title": {
+        "ja": "SQS FIFOの順序",
+        "en": "SQS FIFO ordering"
+      },
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/using-messagegroupid-property.html",
+      "checked": "2026-12-14",
+      "locator": "Using the message group ID"
+    },
+    {
+      "id": "recovery",
+      "title": {
+        "ja": "SQSの障害からの再開",
+        "en": "SQS outage recovery"
+      },
+      "locator": "Producer and consumer considerations",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/designing-for-outage-recovery-scenarios.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
