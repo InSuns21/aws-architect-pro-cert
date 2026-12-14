@@ -1,0 +1,377 @@
+{
+  "id": "S50",
+  "status": "complete",
+  "overview": "Amazon Inspectorは、対応するAWSワークロードで、ソフトウェアの脆弱性や好ましくないネットワーク到達性を検出し、対応の手掛かりを提供します。検査対象、修正を行う仕組み、設定評価や脅威検知を分けて設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "脆弱性を見つける役割と、対応する役割を分けます",
+      "body": "Amazon Inspectorは、対象のソフトウェア部品や一部のネットワーク到達性を調べ、対応の手掛かりとなる所見（finding）を出します。脆弱性は安全性を損なう弱点です。スキャンが脆弱性を報告したことは、侵害されたことや、自動で修正されたことを意味しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "今回の案件",
+          "rows": [
+            [
+              "項目",
+              "条件"
+            ],
+            [
+              "担当",
+              "通販サイトのセキュリティ運用担当です。"
+            ],
+            [
+              "現在の構成",
+              "本番APIの一部はAmazon EC2にあり、コンテナはAmazon ECRへ保存し、通知用にはAWS Lambdaを使います。"
+            ],
+            [
+              "目的",
+              "デプロイ時だけでなく、新しい脆弱性の公開後も影響を調べ、チーム別に修正を割り当てます。"
+            ],
+            [
+              "制約",
+              "本番の停止を避けます。検出から修正までの担当を明確にし、未スキャンを『異常なし』と判断しません。"
+            ],
+            [
+              "このページの判断",
+              "Inspectorで対象ごとのスキャンを構成し、GuardDutyの脅威検知やSecurity Hub CSPMの構成評価と組み合わせます。修正は運用担当や配布パイプラインで行います。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "EC2・ECR・Lambdaで、何をいつ調べるかを見分けます",
+      "body": "『Inspectorを有効にする』という指示だけでは、監視する資産や期間が決まりません。OS（Operating System、基本ソフト）やランタイム（実行環境）などの対応を、対象ごとに確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "スキャン対象と前提",
+          "rows": [
+            [
+              "対象",
+              "仕様と設計上の違い"
+            ],
+            [
+              "EC2インスタンスのエージェント方式",
+              "AWS Systems Managerで管理するインスタンスからソフトウェアの一覧を収集します。エージェントが正常か、役割・通信・インベントリが揃うかを確認します。強化EC2スキャンは対応する設定でInspector VM Scannerを使用します。"
+            ],
+            [
+              "EC2インスタンスのエージェントなし方式",
+              "ハイブリッドスキャンで、管理外・古い一覧などの条件を満たす対象をAmazon EBSのスナップショットから調べます。対応OS・ファイルシステム・ボリューム数や合計容量に制約があり、すべての管理外インスタンスが対象ではありません。"
+            ],
+            [
+              "ECRのベーシックと拡張",
+              "Amazon ECR（Elastic Container Registry）のベーシックはOSの検査をプッシュ時または手動で実施します。Inspectorを使う拡張スキャンはOSと対応言語パッケージを対象とし、プッシュ時または継続を選びます。両方のフィルターが一致した場合は継続が優先します。"
+            ],
+            [
+              "ECRの再スキャン期間",
+              "継続では新しいCVE（Common Vulnerabilities and Exposures、公開脆弱性の共通識別子）にも反応しますが、設定したプッシュ日・再スキャン期間の条件が適用されます。2026年10月15日以降の新規有効化では、プッシュ日からの期間と、最終利用日からの期間は既定で各7日です。どちらかが範囲内なら継続します。再スキャン側は最終取得日に変更でき、既存アカウントの設定が一律に変わるわけではありません。ARCHIVEDのイメージはスキャン対象外です。"
+            ],
+            [
+              "Lambda標準・コード",
+              "標準は関数やレイヤーに利用者が追加した外部ライブラリなどを調べます。コードスキャンは自作コードの弱点を調べる追加機能で、標準の有効化が前提です。対応ランタイム、$LATEST、90日以内の実行または更新などの対象条件を確認します。"
+            ],
+            [
+              "AMIのスキャン",
+              "Amazon Machine Image（AMI）はEC2を起動するためのひな型です。別途有効にしたAMIスキャンは、対応する自アカウント所有AMIをEBSスナップショットから調べます。ひな型を調べても、起動後の実機に追加されたパッケージを調べたことにはなりません。"
+            ],
+            [
+              "コードリポジトリ",
+              "Code Securityは接続・設定したリポジトリの自作コード、依存部品、IaC（Infrastructure as Code、基盤構成をコードで表す方法）を調べる別機能です。Lambdaコードスキャンと同じ機能ではなく、このCode Securityの所見はSecurity Hub CSPMとの統合には送られません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ツール名でなく、探す手掛かりと次の作業で選びます",
+      "body": "同じEC2でも、未修正の部品を探すとき、稼働中の不審な挙動を調べるとき、構成が基準に合うか確認するときでは情報源が違います。複数の所見を関連付けることと、元のスキャンを実行することも別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どんな問いに答えるか",
+          "rows": [
+            [
+              "問い",
+              "使うサービスと境界"
+            ],
+            [
+              "対象資産の弱点や好ましくないネットワーク到達性があるか",
+              "Amazon Inspector。ソフトウェア等の所見を出し、対処の手掛かりを提供します。侵害の確認やパッチ適用の代わりにはなりません。"
+            ],
+            [
+              "不正利用の疑いがある挙動はあるか",
+              "Amazon GuardDuty。AWSログ等の情報や有効な保護プランを使い脅威を検出します。パッケージの脆弱性一覧の代わりにはなりません。"
+            ],
+            [
+              "設定が基準に合うか、複数サービスの所見をまとめたい",
+              "AWS Security Hub CSPM（Cloud Security Posture Management）は構成をセキュリティ基準で評価し、Inspector等から対応した所見を集約します。AWS Security Hubは複数のセキュリティ情報を関連付け、優先度付けに使います。集約だけでInspectorの対象が増えるわけではありません。"
+            ],
+            [
+              "管理対象OSにパッチを適用したい",
+              "AWS Systems Manager Patch Managerで承認済みの更新を管理対象に適用し、業務影響と再起動を計画します。コンテナは新たなイメージをビルドして配布し、Lambdaは対応部品やレイヤーを更新して再配布します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "所見とスキャンの対象範囲を併せて監視します",
+      "body": "組織管理者は、担当チームが使うリージョン・アカウント・資産種別を把握してからスキャンを有効化します。検出を中央で見る権限と、メンバーアカウントへの有効化設定を分けて扱います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "組織運用の手順",
+          "rows": [
+            [
+              "段階",
+              "確認すること"
+            ],
+            [
+              "統制と委任",
+              "AWS OrganizationsのInspectorポリシーで対象アカウント・組織単位・リージョンのスキャン種別を構成できます。このポリシーが管理する種別は委任管理者やメンバーの個別変更より優先されます。委任管理者も利用リージョンで設定し、所見と対象範囲を確認します。"
+            ],
+            [
+              "対象の抜けを発見",
+              "所見の件数とCoverage（スキャン対象と現在の状態）を一緒に確認します。OS・ライブラリやLambda実行環境の非対応、除外タグ、ECRの期間切れ、SSMの管理状態などを区別します。"
+            ],
+            [
+              "影響と修正の優先度",
+              "深刻度だけでなく、業務の重要度、対外公開、修正の有無、運用中の版かを見ます。EC2/ECRで表示されるruntime reachability（実行時到達可能性）は観測やイメージ設定に基づく手掛かりで、ネットワーク到達性、利用の証明、重大度そのものとは別です。"
+            ],
+            [
+              "通知から再確認まで",
+              "Amazon EventBridgeで担当者への通知やチケット作成を連携し、修正は承認済みの手順で適用します。対象版と業務動作、スキャンが再開・継続しているかを確認して終了します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "稼働中のEC2と、配布済みのイメージを別々に直します",
+      "body": "通販サイトで古いパッケージが見つかったとします。同じライブラリでも、どこで動作しているかで修正手順と確認先を変えます。Security Hub CSPMに集めるだけでは、修正の完了を証明できません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "業務ケースと確認手順",
+          "rows": [
+            [
+              "ケース",
+              "設計・失敗時の見分け方"
+            ],
+            [
+              "本番EC2のOSパッケージ",
+              "Inspectorで対象EC2が現にスキャン中かを確認し、脆弱な版と対象を特定します。管理対象ならPatch Manager等を用い、少数で更新・再起動・業務確認してから展開します。対象外・通信不可なら管理や経路を復旧し、検査できないまま正常扱いしません。"
+            ],
+            [
+              "公開APIのコンテナと通知Lambda",
+              "本番のECRリポジトリで拡張・継続を選び、既存イメージと実運用中の版が対象かを確認します。新たな部品でイメージを作り直し、配布後に実行中のイメージの内容識別子（ダイジェスト）を照合します。Lambdaの依存部品は関数またはレイヤーの新しい版を配布し、その後の対象範囲と所見を確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "未検出・除外・閉鎖は、修正の証明ではありません",
+      "body": "監査や引き継ぎで見るのは所見の数だけではありません。見たい資産が調べられ、実行中のソフトウェアが変わったことを確認したうえで、修正済みと判断します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験で取り違えやすい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "継続スキャンなら全イメージを無期限に再検査する",
+              "ECRでは有効なイメージ、対象リポジトリ、プッシュ日と再スキャン期間の設定を確認します。最終利用日を使う方式では、マルチアーキテクチャのイメージはその追跡に非対応なので、プッシュ日や取得日基準を検討します。"
+            ],
+            [
+              "閉鎖や抑制になった所見は必ず修復済み",
+              "資産の削除、終了、対象資格の失効でも所見が閉じられます。抑制は表示・扱いのルールで、弱点を取り除きません。対象版、最新スキャン、実際の修正と動作を別に確認します。"
+            ],
+            [
+              "runtime reachabilityのNOT_REACHABLEは安全の証明",
+              "EC2では検査時のプロセス等、ECRではイメージ設定に基づく手掛かりです。ECRは検査のためにコンテナを起動しません。検査外の時点や別の読み込み方まで否定できず、実行時の証明や重大度の変更にはなりません。"
+            ],
+            [
+              "所見がないのでInspector分の費用もない",
+              "費用は対象資産の監視・検査方式に従います。稼働EC2、ECRの初回／再検査、Lambda標準／コード等を区別して見積もり、料金を下げるためだけに重要資産を未検査にしません。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Inspectorは対象資産の弱点を所見にします。修正や侵害の確認とは別です。",
+    "所見の数とスキャンの対象範囲を併せて見ます。未検査は異常なしを意味しません。"
+  ],
+  "sources": [
+    {
+      "title": "公式SAP-C03対象（Amazon Inspector）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03 Skill 2.3.6",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Inspector概要",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EC2スキャンと対応条件",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Inspectorのスキャン種類",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-resources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECRスキャンの既定と対象",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ecr.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECR再スキャン期間と最終利用日",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning_resources_configure_duration_setting_ecr.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECRのベーシック・拡張スキャン",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECRフィルターの適用順",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-filters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda対象と90日条件",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-lambda.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda標準スキャン",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning_resources_lambda.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambdaコードスキャン",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning_resources_lambda_code.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AMIスキャン",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-machine-images.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "コードリポジトリのCode Security",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/code-security-assessments.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hub CSPMへの統合と例外",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/securityhub-integration.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security HubとSecurity Hub CSPMの区別",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "GuardDutyの連携",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_integrations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Patch Managerの対象操作",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "複数アカウント管理とポリシー",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/managing-multiple-accounts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Inspector委任管理のリージョン設定",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/designating-admin.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "実行時到達可能性",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/findings-understanding-runtime-reachability.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "所見の処理と閉鎖",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/findings-understanding.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Coverageの確認",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/assessing-coverage.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EventBridgeでの通知連携",
+      "url": "https://docs.aws.amazon.com/inspector/latest/user/findings-managing-automating-responses.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Inspectorの料金",
+      "url": "https://aws.amazon.com/inspector/pricing/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S50/scan-and-remediate.svg",
+      "alt": "EC2、ECRのイメージ、Lambdaの対象資産をInspectorが調べ、対応する所見をSecurity Hub CSPMへ集約します。運用担当は別の修正手順で対象を更新し、業務動作とスキャン状態を確認します。",
+      "caption": "現行ワークロードのスキャンから所見の確認、修正の実施まで。所見集約は修正を実行しません。",
+      "section": 4
+    }
+  ],
+  "memorization": [
+    "EC2インスタンスのエージェント方式：AWS Systems Managerで管理するインスタンスからソフトウェアの一覧を収集します。エージェントが正常か、役割・通信・インベントリが揃うかを確認します。強化EC2スキャンは対応する設定でInspector VM Scannerを使用します。",
+    "EC2インスタンスのエージェントなし方式：ハイブリッドスキャンで、管理外・古い一覧などの条件を満たす対象をAmazon EBSのスナップショットから調べます。対応OS・ファイルシステム・ボリューム数や合計容量に制約があり、すべての管理外インスタンスが対象ではありません。",
+    "ECRのベーシックと拡張：Amazon ECR（Elastic Container Registry）のベーシックはOSの検査をプッシュ時または手動で実施します。Inspectorを使う拡張スキャンはOSと対応言語パッケージを対象とし、プッシュ時または継続を選びます。両方のフィルターが一致した場合は継続が優先します。",
+    "ECRの再スキャン期間：継続では新しいCVE（Common Vulnerabilities and Exposures、公開脆弱性の共通識別子）にも反応しますが、設定したプッシュ日・再スキャン期間の条件が適用されます。2026年10月15日以降の新規有効化では、プッシュ日からの期間と、最終利用日からの期間は既定で各7日です。どちらかが範囲内なら継続します。再スキャン側は最終取得日に変更でき、既存アカウントの設定が一律に変わるわけではありません。ARCHIVEDのイメージはスキャン対象外です。",
+    "Lambda標準・コード：標準は関数やレイヤーに利用者が追加した外部ライブラリなどを調べます。コードスキャンは自作コードの弱点を調べる追加機能で、標準の有効化が前提です。対応ランタイム、$LATEST、90日以内の実行または更新などの対象条件を確認します。",
+    "AMIのスキャン：Amazon Machine Image（AMI）はEC2を起動するためのひな型です。別途有効にしたAMIスキャンは、対応する自アカウント所有AMIをEBSスナップショットから調べます。ひな型を調べても、起動後の実機に追加されたパッケージを調べたことにはなりません。",
+    "コードリポジトリ：Code Securityは接続・設定したリポジトリの自作コード、依存部品、IaC（Infrastructure as Code、基盤構成をコードで表す方法）を調べる別機能です。Lambdaコードスキャンと同じ機能ではなく、このCode Securityの所見はSecurity Hub CSPMとの統合には送られません。"
+  ],
+  "comparisons": [
+    "対象資産の弱点や好ましくないネットワーク到達性があるか：Amazon Inspector。ソフトウェア等の所見を出し、対処の手掛かりを提供します。侵害の確認やパッチ適用の代わりにはなりません。",
+    "不正利用の疑いがある挙動はあるか：Amazon GuardDuty。AWSログ等の情報や有効な保護プランを使い脅威を検出します。パッケージの脆弱性一覧の代わりにはなりません。",
+    "設定が基準に合うか、複数サービスの所見をまとめたい：AWS Security Hub CSPM（Cloud Security Posture Management）は構成をセキュリティ基準で評価し、Inspector等から対応した所見を集約します。AWS Security Hubは複数のセキュリティ情報を関連付け、優先度付けに使います。集約だけでInspectorの対象が増えるわけではありません。",
+    "管理対象OSにパッチを適用したい：AWS Systems Manager Patch Managerで承認済みの更新を管理対象に適用し、業務影響と再起動を計画します。コンテナは新たなイメージをビルドして配布し、Lambdaは対応部品やレイヤーを更新して再配布します。"
+  ],
+  "cases": [
+    "本番EC2のOSパッケージ：Inspectorで対象EC2が現にスキャン中かを確認し、脆弱な版と対象を特定します。管理対象ならPatch Manager等を用い、少数で更新・再起動・業務確認してから展開します。対象外・通信不可なら管理や経路を復旧し、検査できないまま正常扱いしません。",
+    "公開APIのコンテナと通知Lambda：本番のECRリポジトリで拡張・継続を選び、既存イメージと実運用中の版が対象かを確認します。新たな部品でイメージを作り直し、配布後に実行中のイメージの内容識別子（ダイジェスト）を照合します。Lambdaの依存部品は関数またはレイヤーの新しい版を配布し、その後の対象範囲と所見を確認します。"
+  ],
+  "pitfalls": [
+    "継続スキャンなら全イメージを無期限に再検査する：ECRでは有効なイメージ、対象リポジトリ、プッシュ日と再スキャン期間の設定を確認します。最終利用日を使う方式では、マルチアーキテクチャのイメージはその追跡に非対応なので、プッシュ日や取得日基準を検討します。",
+    "閉鎖や抑制になった所見は必ず修復済み：資産の削除、終了、対象資格の失効でも所見が閉じられます。抑制は表示・扱いのルールで、弱点を取り除きません。対象版、最新スキャン、実際の修正と動作を別に確認します。",
+    "runtime reachabilityのNOT_REACHABLEは安全の証明：EC2では検査時のプロセス等、ECRではイメージ設定に基づく手掛かりです。ECRは検査のためにコンテナを起動しません。検査外の時点や別の読み込み方まで否定できず、実行時の証明や重大度の変更にはなりません。",
+    "所見がないのでInspector分の費用もない：費用は対象資産の監視・検査方式に従います。稼働EC2、ECRの初回／再検査、Lambda標準／コード等を区別して見積もり、料金を下げるためだけに重要資産を未検査にしません。"
+  ]
+}
