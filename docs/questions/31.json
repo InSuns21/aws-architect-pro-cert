@@ -328,6 +328,125 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "31-07",
+      "stem": "オンライン書店の注文APIは、同じAWSリージョンの複数のアベイラビリティーゾーン（AZ）にあるEC2で動く。現在はログイン後のセッションを各サーバーのメモリに置く。サーバーが交換されても、別のサーバーでセッションの有効期限と明示的な失効を判定したい。注文状態はDynamoDBにあり、注文の確定を返す直前に接続が切れる場合がある。本人が同じ注文識別子で翌日まで再試行しても、同じ注文を二重に確定せず、以前の結果を返したい。どの二つを選ぶか。",
+      "options": [
+        "DynamoDBでセッションを共有し、各サーバーがベーステーブルを強い整合性で読み、有効期限と失効を確認する。TTLによる期限切れ項目の削除は掃除にだけ使う。",
+        "ALBでセッション固定を使い、失効情報はログインしたサーバーのメモリにだけ持つ。サーバーが変わっても同じCookieを送れば、そのサーバーの情報を再利用できるとみなす。",
+        "利用者を含む注文識別子の処理済み記録と注文の確定を、未処理を条件にDynamoDBの同一トランザクションで記録する。再試行時に同じ注文内容であることを照合して記録済みの結果を返す。",
+        "注文の確定だけをDynamoDBに書き、ソフトウェアの再試行用トークン `ClientRequestToken` を同じ値にする。翌日まで同じ注文に使えば処理済み記録は不要とみなす。",
+        "検索表示用キャッシュに注文識別子と結果を書き、注文の確定は別の書き込みで実行する。キャッシュに結果がない場合は、注文が未確定とみなす。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "サーバーの交換から状態を分離できる。強い読み取りで完了済みの失効を反映し、期限をコードで判定する。DynamoDBのTTL削除は期限到達時に即時には行われない。",
+        "セッション固定は要求を同じサーバーに送りやすくするだけ。サーバーが失われれば、そのメモリの状態を別のサーバーは読めない。",
+        "処理済み記録と注文の状態が一緒に確定するため、片方だけが確定する状態を防げる。再試行を受ける期間は処理済み記録を保持し、注文内容の違う再利用は拒否する。",
+        "DynamoDBトランザクションの同一トークンによる冪等性は10分間であり、翌日までの再試行をカバーしない。",
+        "キャッシュは消失し得る。さらに2回の書き込みの間で処理が止まると、注文が確定しても結果を記録できず二重確定を防げない。"
+      ],
+      "en": {
+        "stem": "An online bookstore runs its ordering API on EC2 instances in multiple Availability Zones (AZs) in one AWS Region. Sessions currently live in each server's memory. After an instance is replaced, another server must check both expiration and explicit revocation. Order state lives in DynamoDB. The connection may drop just before the API acknowledges a committed order. If the same customer retries with the same order identifier through the following day, return the original outcome without committing the order twice. Which TWO actions meet these requirements?",
+        "options": [
+          "Share sessions in DynamoDB. Have each server use a strongly consistent base-table read and check expiration and revocation. Use TTL only to remove expired items eventually.",
+          "Enable ALB stickiness and store revocation only in the login server's memory. Assume the same cookie can recover that server's state after a replacement.",
+          "Store a processing record keyed by customer and order identifier and commit the order in the same DynamoDB transaction, conditional on it not being processed. On retry, verify that the order contents match and return the recorded outcome.",
+          "Write only the order commit to DynamoDB and reuse the same ClientRequestToken on retries. Assume this protects the order through the next day without a processing record.",
+          "Store the order identifier and outcome in a display cache, and commit the order in a separate write. Treat a cache miss as proof the order was not committed."
+        ],
+        "rationales": [
+          "This separates session state from server replacement. A strong read reflects completed revocation and the application enforces expiration. DynamoDB TTL does not delete the item at the instant it expires.",
+          "Stickiness directs requests to a server but does not transfer its local memory to a replacement.",
+          "The processing marker and the order commit succeed together. Retain the marker for the retry window, and reject reuse with different order content.",
+          "The same token makes a DynamoDB transaction idempotent for 10 minutes, not through the following day.",
+          "The cache can lose the record. A failure between separate writes can leave a committed order with no record of its outcome, allowing a duplicate."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "DynamoDBの有効期限（TTL）",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "DynamoDBの読み取り整合性",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "DynamoDBのトランザクションと再試行",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "31-08",
+      "stem": "商品検索のAmazon EKSクラスターは、複数のAZに既存のマネージドノードグループを持つ。セキュリティ審査済みのこのグループだけにアプリを配置する。検索Pod（Kubernetes上の実行単位）にはCPU要求量とCPU使用率指標が設定済みで、CPU負荷と必要なPod数の関係は実測済み。突発的な需要に合わせてPod数を増減し、新しいPodが配置されない原因が既存ノードのCPU容量不足なら、自動でノードも増やしたい。EC2の起動上限とノードグループの最大台数には余裕がある。どの構成が最適か。",
+      "options": [
+        "Horizontal Pod Autoscaler（HPA、Pod数を指標に応じて変える仕組み）だけを追加し、配置できないPodの数に合わせてノード台数も同じHPAで変える。",
+        "Deploymentのレプリカ数を固定し、Cluster Autoscaler（Podを配置するノード容量を変える仕組み）だけで、配置済みPodのCPU使用率に合わせてPodを増やす。",
+        "HPAをCPU使用率で構成し、Nodeの平均CPU使用率だけでEC2 Auto Scalingを行う。ノードに配置できないPodはこの指標に必ず反映されるとみなす。",
+        "HPAでCPU使用率に応じたPod数を調整し、Cluster Autoscalerに対象ノードグループを指定する。配置可能なノードが不足している場合に、そのグループを増やせる設定にする。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "HPAはDeploymentなどの希望レプリカ数を変える。Podを置く機械を追加しないため、空き容量不足は残る。",
+        "Cluster Autoscalerは配置条件を見てノード数を調整する。CPU負荷でDeploymentの希望レプリカ数を変える仕組みではない。",
+        "稼働中のノードのCPU使用率と、新しいPodのCPU要求量を収容できるかは別。配置されていないPodの負荷は、稼働中の平均CPU使用率に必ず反映されるわけではない。",
+        "HPAは実行単位の数、Cluster Autoscalerはその配置先の容量を担当する。対象グループがPodの要求量や配置条件を満たし、台数上限やEC2の容量に阻まれないことを確認する。"
+      ],
+      "en": {
+        "stem": "An Amazon EKS cluster for catalog search has existing managed node groups across multiple AZs. Application pods may run only in these security-approved groups. The search pods have CPU requests and CPU utilization metrics, and testing has established a relationship between CPU load and needed replica count. Change pod count with bursts of demand, and add nodes automatically when insufficient node CPU prevents new pods from being scheduled. The EC2 limits and node group maximums have headroom. Which design is BEST?",
+        "options": [
+          "Add only a Horizontal Pod Autoscaler (HPA) and have it change node count based on the number of unscheduled pods.",
+          "Fix the Deployment replica count and use only Cluster Autoscaler to add pods as the CPU utilization of scheduled pods rises.",
+          "Configure HPA based on CPU utilization and scale EC2 solely on average node CPU utilization. Assume an unscheduled pod is always reflected in this metric.",
+          "Use HPA to adjust replica count based on CPU utilization. Configure Cluster Autoscaler to manage the approved node groups and expand a group when schedulable node capacity is insufficient."
+        ],
+        "rationales": [
+          "HPA changes desired replica count for resources such as a Deployment. It does not add nodes, so capacity can still fall short.",
+          "Cluster Autoscaler adjusts node count based on placement needs. It does not change Deployment replica count in response to application CPU load.",
+          "Actual CPU utilization on existing nodes and the ability to fit a new pod's CPU request are separate. Unscheduled pods do not necessarily increase average node CPU utilization.",
+          "HPA controls the number of work units, while Cluster Autoscaler manages placement capacity. Confirm the approved groups can satisfy the pods' resource and placement requirements and are not held back by configured maximums or EC2 capacity."
+        ]
+      },
+      "task": "1.1",
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "EKSのHorizontal Pod Autoscaler",
+          "url": "https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "EKS Cluster Autoscalerの動作と要件",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/cas.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Kubernetes: requests and limits",
+          "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
