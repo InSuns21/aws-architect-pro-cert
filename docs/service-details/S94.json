@@ -1,0 +1,340 @@
+{
+  "id": "S94",
+  "status": "complete",
+  "overview": "Amazon Security Lakeは、対応するクラウドや社内のセキュリティ記録を共通の項目で扱えるようにし、自分のAWSアカウントのAmazon S3に保管するサービスです。何を記録するか、どこに保つか、誰がどの方法で読むか、誰が脅威を検出するかを別々に設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "共通で調べたい記録と、残すべき原本を分ける",
+      "body": "複数部門のAWSアカウントで、同じ調査担当がAPI操作、ネットワークの通信、脅威検出結果を関連付けたいとします。各サービスの出力は項目名も形式も異なります。発生元の記録を残したまま、調査用に項目を揃える狙いでSecurity Lakeを使います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割の境界",
+          "rows": [
+            [
+              "用語・部品",
+              "役割と担当"
+            ],
+            [
+              "Open Cybersecurity Schema Framework（OCSF）",
+              "たとえば操作主体・時刻・宛先を同じ考え方で表せる共通仕様。元ログの全項目が同じ意味になると決めず、変換先のマッピングを確認。"
+            ],
+            [
+              "Apache ParquetとS3",
+              "Parquetは列単位に読みやすいファイル形式。Security Lakeは対応AWSソースを変換し、アカウントのリージョン別S3に保管。"
+            ],
+            [
+              "データソース",
+              "CloudTrail管理イベント、S3・Lambdaのデータイベント、VPC Flow Logs、Route 53 Resolverの問い合わせログ、Security Hub CSPMの検出結果など対応データを選択。"
+            ],
+            [
+              "カスタムソース",
+              "組織内機器などの記録は送信システム側でOCSF・Parquetと配置条件をそろえる。AWS側の標準変換をそのまま期待しない。"
+            ],
+            [
+              "購読者（subscriber）",
+              "指定されたソースのデータを利用するアカウント。新規ファイルを読む場合と、テーブルをSQLで照会する場合を別に登録する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "検出と保存は別",
+          "text": "GuardDutyは脅威を検出し、Inspectorは脆弱性を確認します。AWS Configは構成と準拠を評価し、Security Hub CSPMはセキュリティ結果を集約します。Security Lakeは記録を揃えて保存する側です。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "組織・リージョン・取得条件を設定する",
+      "body": "調査担当が中央にいても、すべてのリージョンから自動でログが来るわけではありません。組織の担当、収集ソース、保存先、購読の範囲を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "初期設定の要点",
+          "rows": [
+            [
+              "対象",
+              "条件・境界"
+            ],
+            [
+              "委任管理",
+              "AWS Organizationsの管理アカウントが一つのメンバーアカウントを委任管理者に指定。その管理者がメンバー収集、新規参加アカウントの対象ソースなどを設定する。"
+            ],
+            [
+              "CloudTrail管理イベント",
+              "読み取り・書き込みを記録中のマルチリージョン組織証跡が前提。既存ファイルを読み直さず独立したイベント経路を使う。S3・Lambdaのデータイベントは別ソースとして選ぶ。"
+            ],
+            [
+              "リージョン",
+              "有効化したリージョンごとに保管バケットを持つ。ロールアップは、選択したリージョンのデータを指定先へ複製する任意設定。複製の権限とデータ所在、料金を事前に合わせる。"
+            ],
+            [
+              "カスタムソース",
+              "ソース側で対応するOCSFクラスとバージョン、Parquet、区切るディレクトリやオブジェクトの条件を満たす。Glueクローラー（データの表構造を見つける処理）が対象を登録できる権限・形式を設計。"
+            ],
+            [
+              "購読の上限",
+              "購読者ごとにソースを選ぶ。公式の上限は1購読者につき標準・カスタムを合わせて10ソース。登録リージョンと対象表を別々に確認。"
+            ],
+            [
+              "保持とObject Lock",
+              "保持とストレージクラス移行はリージョンごとにSecurity Lakeの設定から管理。管理バケットではS3 Object Lockを使えない。改変防止が必要な原本の保管先は別にする。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "クォータを越える前に",
+          "text": "全部門・全リージョンを一つの購読へまとめず、サービスの上限、ソースの必要性と契約を照合します。収集が必要なものと、不要な重複を見直すことは別判断です。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "新着ファイルの取り込みか、SQLでの調査か",
+      "body": "外部の監視基盤は新規ファイルが届くたびに取り込みます。内部の監査担当は原本をコピーせず、許可済みの記録だけを集計します。同じS3上のデータでも利用方法と権限は異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "購読とアクセスの採否",
+          "rows": [
+            [
+              "方法",
+              "選ぶ状況",
+              "前提・しないこと"
+            ],
+            [
+              "データアクセス（Data access）",
+              "外部の監視基盤が指定ソースのS3オブジェクトを処理し、新着はSQSを確認するかHTTPSで知らせたい。",
+              "アカウント・外部ID・対象ソースを指定。通知はオブジェクトの所在などを知らせるもので、受信権限とデータ読取権限・復号権限は別。"
+            ],
+            [
+              "クエリアクセス（Query access）",
+              "担当者が許されたソースのLake FormationテーブルをAthena等で照会。ファイルを丸ごと引き渡す要件ではない。",
+              "Security LakeがAWS Resource Access Manager（AWS RAM、アカウントをまたぐリソース共有）を通じたテーブル共有を作る。購読側で必要な共有受け入れ、リソースリンク（参照先へのカタログ上の別名）と読み取り・出力先の権限を確認。"
+            ],
+            [
+              "リージョン別の購読",
+              "越境制限があり、各地域の監査担当から地域内で調べる。",
+              "購読者は登録先リージョンの選択ソースに限定。横断調査は、転送契約と費用を確認した許可範囲のロールアップを別に比較。"
+            ],
+            [
+              "改変防止の原本経路",
+              "長期保管中は原本の改変・削除を法令・契約上抑える。",
+              "Security Lakeの変換済み管理バケットにObject Lockは使えない。原本の取得・証跡の保全は別の専用経路にし、どの記録が原本かを決める。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "地域ごとの照会と、新着監視の二つで設計を考える",
+      "body": "ある組織では運用監視と監査の担当が別です。監査対象の原データを持つ場所と、調査用に許すアクセスを分け、作業後の検証も設計に含めます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：国内の規制対象ログを地域内で監査",
+          "ordered": true,
+          "items": [
+            "対象アカウント、リージョン、必要なCloudTrail属性とネットワーク記録を決める。元の組織証跡と正規化した調査用の役割を分ける。",
+            "国内の許可リージョンでSecurity Lakeを有効化。国外へのロールアップは設定しない。国内でも集約時には契約と復号権限を確認し、権限がない担当には共有しない。",
+            "クエリアクセスを必要なソースに設定。担当者が許可された表だけをごく短い時間範囲で照会できるか、保管期限と必要な原本を確認する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例2：運用監視基盤へ新規イベントだけ渡す",
+          "ordered": true,
+          "items": [
+            "運用監視に必要なVPC Flow Logsのソースだけにデータアクセスを登録し、取り込み先が使えるSQSまたはHTTPS通知を選ぶ。",
+            "通知受信、S3からの取得、復号、変換フォーマット確認を別々に試す。通知の一件を監視成功とせず、未処理・遅延・重複を確認する。",
+            "脅威判定と対応は利用側に残る。契約が変わりSQL調査だけでよくなったら、データアクセスを一律に広げず、クエリアクセスで必要なデータだけ共有する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "証跡・権限・料金の重複を点検する",
+      "body": "よくある失敗は、元の証跡の役割を見失うことと、一つの購読だけで無制限にデータを読めると考えることです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "取り違えと確認先",
+          "rows": [
+            [
+              "誤った前提",
+              "確認すること"
+            ],
+            [
+              "Security Lakeを有効にすると管理証跡がいらない",
+              "管理イベントの収集自体にも前提となる組織証跡がある。CloudTrail原本・検出結果・変換済みデータは用途が別。"
+            ],
+            [
+              "アカウントIDと通知先だけ指定すれば全ログを読む",
+              "対象リージョン、選択ソース、通知/読取/復号権限を個別に確認。購読だけで任意の行レベル権限が付くわけではない。"
+            ],
+            [
+              "元のS3保管先があるから越境しない",
+              "ロールアップは複製を増やす。ふだんの耐障害化・共有と、データ所在地への準拠は別に確認。"
+            ],
+            [
+              "取り込み料が同じなら全ログを集めるほど得",
+              "ソース別の取り込み、正規化、S3保存・複製、通知、検索で読む量を分けて見積もる。法令や業務に必要な元記録は削除対象としない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "料金の見方",
+          "text": "CloudTrail由来と他のAWSサービス由来の取り込み、データ変換、S3・クエリなどの付帯費用を区別します。データ量は正規化後のサイズだけでは見積もれないので、公式価格の課金単位と実績を確認します。 カスタムソースの持ち込み自体にはSecurity Lakeの追加料金はありませんが、送り手の変換処理、Glue、S3、転送、照会などの関連費は別です。"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S94/subscriber-paths.svg",
+      "alt": "対象ソースがSecurity Lakeを経て正規化され、同じリージョンのS3に保存。データアクセスは許可されたS3オブジェクトと新着通知、クエリアクセスは許可されたLake Formationテーブルの共有で利用します。",
+      "caption": "同じ保管に対し、左は許可オブジェクトを読む方式、右は共有テーブルを照会する方式です。新着通知は読み取り許可そのものではありません。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象サービス：Amazon Security Lake",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03分野2の2.3.2・2.4.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeの役割とS3保管",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/what-is-security-lake.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeのソースと変換",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/source-management.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対応するAWSのソース",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/internal-sources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailイベントの種類と組織証跡の前提",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/cloudtrail-event-logs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Organizationsの委任管理と新規アカウント",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/multi-account-management.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeのカスタムソース要件",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/custom-sources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "カスタムソースの登録とGlueクローラー権限",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/adding-custom-sources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "リージョン別の管理",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/manage-regions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ロールアップリージョンと複製",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/add-rollup-region.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeの購読方式とソース上限",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "データアクセス：S3読取と新着通知",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/create-subscriber-data-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クエリアクセス：Lake FormationとAWS RAM",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/create-query-subscriber-procedures.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeのリージョン別保存期間・Object Lock",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/lifecycle-management.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3 Object Lockの仕組み",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hub CSPMのサービス連携",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-internal-providers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon Security Lakeの料金",
+      "url": "https://aws.amazon.com/security-lake/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Lakeの費用の見積もり",
+      "url": "https://docs.aws.amazon.com/security-lake/latest/userguide/estimating-costs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "understanding": [
+    "部門のAPI操作、DNS問い合わせ、通信記録を同じ考え方で照会する。Security Lakeは対応するAWSイベントをOpen Cybersecurity Schema Framework（OCSF、セキュリティ記録の共通項目）に変換し、Apache Parquet（列単位で読みやすい形式）で自分のS3に置く。",
+    "対応するAWSソースはサービス側が整形する。サードパーティー製品や社内システムをカスタムソースにするときは、送り手がOCSFとParquetへ変換し、配置ルールや容量条件を満たす。",
+    "共通データで調査しても、GuardDutyの脅威検出、Inspectorの脆弱性評価、Configの構成評価、CloudTrail原文の保持は代替しない。"
+  ],
+  "memorization": [
+    "組織の管理アカウントがメンバーの委任管理者を1アカウント指定する。組織管理アカウントそのものは委任管理者にできない。新規アカウントの自動収集は対象ソースとリージョンを設定する。",
+    "CloudTrail管理イベントを取り込むには、読み取りと書き込みを記録中のマルチリージョン組織証跡が必要。証跡の既存S3ファイルを読み直すのではなく、独立したイベント経路を受信。管理・S3データ・Lambdaデータは別ソース。",
+    "カスタムソースは送り手がOCSF、Parquet、パーティションなどを満たし、送り込みとGlueカタログの読み取り・更新の権限を設定。任意JSONの受領だけでは変換されない。",
+    "購読者は登録したリージョンの選択ソースだけを利用。複数リージョンを一つの窓口で読むなら、許される範囲だけをロールアップリージョンへ複製。購読者1件につき最大10ソース。",
+    "データアクセス（Data access）は許可されたS3オブジェクトの取得。新規オブジェクトの通知にはHTTPSまたはSQSを使える。通知とオブジェクト読取権限は同じではない。",
+    "クエリアクセス（Query access）はLake FormationのテーブルをAWS RAMで共有し、Athena等で照会。購読側の共有受け入れ、必要なリソースリンク、IAM/テーブル権限、クエリ出力先の権限を確認。",
+    "保持と階層の移行はリージョン単位でSecurity Lake側から設定。Security Lake管理バケットはS3 Object Lock非対応で、既定保持の有効化は正規化ログ配送の妨げになる。改変防止の証跡は別経路・別バケット。"
+  ],
+  "comparisons": [
+    "CloudTrail組織証跡：API操作の原記録。Security Lake：一部の操作・通信・検出結果を共通項目へ揃える。原本と編集できない保管契約は代替しない。",
+    "GuardDuty・Inspector・Security Hub CSPM：見つける、評価する、検出結果を集約する。Security Lakeは調査に必要な保存・照会用のデータ基盤。",
+    "データアクセスはSIEMの新着取り込み、クエリアクセスは対応テーブルを調査する担当。どちらも対象リージョンとソースを狭め、同じ保持と鍵の制約を見る。",
+    "リージョンごとの購読はデータ所在地を維持しやすく、許可されたロールアップは横断照会を簡単にする代わりに複製先・料金・遅れを増やす。"
+  ],
+  "cases": [
+    "国内2リージョンの医療運用ログを国内の監査担当へ。国外へのロールアップを設定せず、国内リージョンごとのクエリアクセスを許可。後で国内集約が契約上可能なら限定して複製する。",
+    "サービスの運用SOCが新規VPCフローログをSIEMへ取り込みたい。対象ソースだけにデータアクセスを付け、SQSまたはHTTPS通知とS3読取の権限・処理失敗を確認。",
+    "組織の操作原本を改変防止付きで保管しつつ共通調査も行う。組織証跡の原本と正規化済みSecurity Lakeを別に持ち、管理バケットにObject Lockを後付けしない。"
+  ],
+  "pitfalls": [
+    "Security Lakeを有効にするだけでGuardDutyのような脅威の検出・自動修正が始まるとは考えない。",
+    "組織証跡に元のオブジェクトがあることとSecurity Lakeの対象ソースでイベントを取り込むことは別。",
+    "SQSの通知を受け取れてもS3のオブジェクトを読めるとは限らない。認可と暗号化の両方を検証する。",
+    "ロールアップは保存ポリシーの例外ではない。許可のないリージョンへの複製はしない。",
+    "対象ソースを絞っても利用者単位の任意の行制限が自動で付くとは限らない。必要な粒度のアクセス制御を別途設計・試験する。"
+  ]
+}
