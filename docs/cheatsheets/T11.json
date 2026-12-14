@@ -27,6 +27,7 @@
   "skills": [
     "2.1.4",
     "2.2.1",
+    "2.2.2",
     "2.2.3",
     "2.2.4",
     "2.5.1",
@@ -612,6 +613,152 @@
           }
         }
       ]
+    },
+    {
+      "id": "tls-certificates",
+      "title": {
+        "ja": "TLS証明書：誰が発行元を信頼し、誰が更新するか",
+        "en": "TLS certificates: who trusts the issuer and who renews"
+      },
+      "blocks": [
+        {
+          "id": "tls-identities",
+          "type": "note",
+          "text": {
+            "ja": [
+              "TLSは通信を暗号化し、サーバー証明書は接続先の名前と公開鍵を結び付けます。CA（認証局）は証明書を発行します。インターネット向けかどうかだけでなく、接続する端末がどの発行元を信頼できるかを決めます。"
+            ],
+            "en": [
+              "TLS encrypts connections; a server certificate binds the server’s name to a public key. A certificate authority (CA) issues the certificate. Do not choose the issuer just by whether the listener is public: ask which authorities the clients can trust."
+            ]
+          }
+        },
+        {
+          "id": "tls-choice",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "運用条件",
+              "選択と理由"
+            ],
+            "en": [
+              "Operating constraints",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "公開ALBのHTTPSリスナーで自社ドメインを公開する。一般のブラウザーに自社ルート証明書を配布できない。公開DNSは自社で管理できる。"
+                ],
+                [
+                  {
+                    "hole": "public-listener-cert"
+                  },
+                  "をALBと同じリージョンで要求し、DNSのCNAMEでドメイン管理権を検証してHTTPSリスナーへ関連付ける。ACMの管理更新には、検証レコードと利用状態を維持する。"
+                ]
+              ],
+              [
+                [
+                  "内部ALBのポータルを管理端末からだけ使用する。社内の認証局だけを信頼し、端末の信頼ストア（信頼する発行元の一覧）を組織で配布できる。ACMで対象のプライベートCAを利用できる。"
+                ],
+                [
+                  {
+                    "hole": "private-listener-trust"
+                  },
+                  "を使う。端末に信頼ルートを配布し、サーバーのホスト名と証明書チェーンを検証できるようにする。ACMのプライベート証明書には公開証明書のドメイン検証を行わない。"
+                ]
+              ],
+              [
+                [
+                  "外部認証局で発行した証明書をACMにインポートし、ALBに関連付けた。発行元の証明書が期限を迎える。誰が配備済み証明書を更新するか。"
+                ],
+                [
+                  "この場合は",
+                  {
+                    "hole": "imported-renewal-owner"
+                  },
+                  "する。関連付けただけでACMの管理更新の対象にはならない。同じARNに再インポートすれば既存の関連付けを維持できる。"
+                ]
+              ],
+              [
+                [
+                  "HTTPSリスナーに有効な証明書があり、決められたTLSバージョンをクライアントとの接続で許可・制限したい。証明書を入れ替えず、どの設定を確認するか。"
+                ],
+                [
+                  {
+                    "hole": "ssl-policy-version"
+                  },
+                  "を確認する。証明書はサーバーの身元を示し、許可するプロトコルと暗号スイートはリスナーのポリシーで選ぶ。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A public ALB HTTPS listener serves a company domain. The company cannot install its own root certificate in public browsers, but it controls public DNS."
+                ],
+                [
+                  "Request ",
+                  {
+                    "hole": "public-listener-cert"
+                  },
+                  " in the ALB’s Region, validate domain control with a DNS CNAME, and attach it to the HTTPS listener. Retain the validation record and keep the certificate in use for managed renewal."
+                ]
+              ],
+              [
+                [
+                  "A portal behind an internal ALB is used only by managed devices. The organization requires its private trust chain, can distribute client trust stores and can use its Private CA from ACM."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "private-listener-trust"
+                  },
+                  ". Distribute the trusted root to clients so they can verify the certificate chain and server hostname. ACM does not require public-certificate domain validation for private certificates."
+                ]
+              ],
+              [
+                [
+                  "A certificate issued by an external CA was imported into ACM and attached to an ALB. It is approaching expiration. Who updates the deployed certificate?"
+                ],
+                [
+                  "In this case, ",
+                  {
+                    "hole": "imported-renewal-owner"
+                  },
+                  ". Attaching it does not enable managed renewal. Reimporting to the same ARN preserves its associations."
+                ]
+              ],
+              [
+                [
+                  "The HTTPS listener has a valid certificate, but must allow or restrict specified TLS versions for client connections. What setting should be verified without replacing the certificate?"
+                ],
+                [
+                  "Check ",
+                  {
+                    "hole": "ssl-policy-version"
+                  },
+                  ". The certificate identifies the server; the listener’s policy selects allowed protocols and cipher suites."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "tls-renewal",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ACM経由で発行したプライベート証明書は、統合サービスで使用中か、エクスポート済みであれば、条件を満たすとACMが更新を試みます。統合サービスへの関連付けでは更新版の反映も管理されますが、エクスポートして自前サーバーで使う場合は、更新版を再エクスポートして手動または自動化で配備し直します。Private CAのAPIで直接発行した管理外の証明書はACMが自動更新しません。KMSで保存時暗号化や耐量子TLSを設定しても、ALB証明書の発行・検証・更新は別です。"
+            ],
+            "en": [
+              "ACM attempts to renew a private certificate that it issued if it meets eligibility conditions, including use by an integrated service or prior export. An integrated service can receive the renewed certificate automatically. If you exported the certificate for your own servers, re-export and redeploy the renewed certificate manually or through automation. ACM does not automatically renew an unmanaged certificate issued directly through the Private CA API. KMS encryption at rest or post-quantum TLS does not issue, validate, or renew an ALB certificate."
+            ]
+          }
+        }
+      ]
     }
   ],
   "holes": [
@@ -718,6 +865,38 @@
         "en": "a Step Functions Standard task-token callback"
       },
       "source": "callback"
+    },
+    {
+      "id": "public-listener-cert",
+      "answer": {
+        "ja": "ACMの公開証明書",
+        "en": "a public ACM certificate"
+      },
+      "source": "acm-dns"
+    },
+    {
+      "id": "private-listener-trust",
+      "answer": {
+        "ja": "AWS Private CAが署名するACMのプライベート証明書",
+        "en": "an ACM private certificate signed by AWS Private CA"
+      },
+      "source": "acm-private"
+    },
+    {
+      "id": "imported-renewal-owner",
+      "answer": {
+        "ja": "証明書の所有者が更新し、ACMへ再インポート",
+        "en": "the certificate owner renews and reimports it into ACM"
+      },
+      "source": "acm-import"
+    },
+    {
+      "id": "ssl-policy-version",
+      "answer": {
+        "ja": "ALBのTLSセキュリティポリシー",
+        "en": "the ALB TLS security policy"
+      },
+      "source": "alb-policy"
     }
   ],
   "sources": [
@@ -839,6 +1018,76 @@
       },
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
       "locator": "Wait for a callback with a task token",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "acm-dns",
+      "title": {
+        "ja": "公開証明書のDNS検証と更新",
+        "en": "DNS validation and renewal of public certificates"
+      },
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/dns-renewal-validation.html",
+      "locator": "In-use certificate and publicly resolvable ACM CNAME",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "acm-private",
+      "title": {
+        "ja": "ACMプライベート証明書",
+        "en": "ACM private certificates"
+      },
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/private-certificates.title.html",
+      "locator": "Private certificate trust and validation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "acm-import",
+      "title": {
+        "ja": "ACMのインポートと再インポート",
+        "en": "ACM imports and reimports"
+      },
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html",
+      "locator": "No managed renewal; retaining associations on reimport",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "alb-policy",
+      "title": {
+        "ja": "ALB TLSセキュリティポリシー",
+        "en": "ALB TLS security policies"
+      },
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+      "locator": "Protocol and cipher choices",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "alb-cert",
+      "title": {
+        "ja": "ALB HTTPSリスナーの証明書",
+        "en": "ALB HTTPS listener certificate"
+      },
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html",
+      "locator": "Default certificate and TLS policy",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "acm-private-renew",
+      "title": {
+        "ja": "ACMプライベート証明書の更新責任",
+        "en": "ACM private certificate renewal"
+      },
+      "url": "https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html",
+      "locator": "Private CA permissions and renewal eligibility",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pca-direct",
+      "title": {
+        "ja": "Private CAでの直接発行",
+        "en": "Direct issuance from Private CA"
+      },
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/PcaIssueCert.html",
+      "locator": "Unmanaged direct issuance and no automatic renewal",
       "checked": "2026-12-14"
     }
   ]
