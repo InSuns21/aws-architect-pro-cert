@@ -84,6 +84,13 @@ for t in tasks:
     assert x['id']==expected,id
     if kind=='lesson':
         assert x['summary']; sources(x['sources'])
+        if 'caseStudy' in x:
+            case = x['caseStudy']
+            fields = ('title', 'owner', 'current', 'goal', 'decision')
+            assert isinstance(case, dict) and set(case) == {*fields, 'constraints'}, (id, 'invalid lesson case fields')
+            assert all(isinstance(case[f], str) and case[f].strip() for f in fields), (id, 'empty lesson case')
+            assert isinstance(case['constraints'], list), (id, 'lesson constraints must be an array')
+            strings(case['constraints'])
         diagrams(x['diagrams'],f"diagrams/{expected}/")
         if complete:
             assert len(x['sections'])>=6 and sum(bool(s.get('rows')) for s in x['sections'])>=2,id
