@@ -1,0 +1,363 @@
+{
+  "id": "S110",
+  "status": "complete",
+  "overview": "IAM Roles Anywhereは、社内や他のクラウドで動くプログラムが、X.509証明書と対応する秘密鍵を使ってAWSの一時的な認証情報を得る仕組みです。長期のIAMアクセスキーを配らず、認証局の信頼、選べるロール、発行後に行える操作を別々に制御します。",
+  "understanding": [
+    "工場の集計プログラムは自社サーバーで動き、AWSの所定の保管先だけに結果を書き込みます。プログラムはEC2のように実行基盤からIAMロールを受け取れません。人のシングルサインオンではなく、機械が社内の証明書で自分を示し、その都度、期限付きのAWS認証情報を取得する構成がIAM Roles Anywhereです。",
+    "通信には二段階あります。最初は証明書で一時的な認証情報を受け取る操作。次は受け取った認証情報でS3などを操作する段階です。",
+    "サーバーを廃止する日には、新しい認証情報が発行されないことと、すでに発行済みの一時情報をどう扱うかを別に確認します。"
+  ],
+  "memorization": [
+    "セッションの長さ：要求とプロファイルの秒数の小さい方。要求省略ならプロファイル。設定範囲は15分～12時間、プロファイル既定1時間。計算結果がロールの最大期間を超えるとエラー。",
+    "手動の証明書失効リスト（CRL）：CRLはCertificate Revocation List。使わせない証明書を記す署名済みの一覧。CAで更新するたびに再取込する。サービスはインポートしたCRLの期限を自動判定しない。",
+    "自動失効確認：信頼アンカーで明示的に有効化（既定オフ）。確認対象の配布点からCRLを取得し、署名・期限・失効有無を確認。対象の配布点で取得できず、以前に取得した有効なCRLもなければ、新規発行を拒否する。",
+    "発行済みの一時情報：証明書失効・信頼アンカー無効化だけで既発行の一時情報が直ちに消える保証はない。",
+    "別名ARN：ARNはAWSリソースを識別する名前。信頼アンカーやプロファイルの別名を `CreateSession` に選べる。",
+    "AWS PrivateLink：IAM Roles AnywhereのインターフェイスVPCエンドポイントを利用できる。",
+    "記録と秘密鍵：CloudTrailで対応するAPIの履歴を確認し、対象サービスの操作ログと分ける。"
+  ],
+  "comparisons": [
+    "AWS外のCI実行基盤。信頼する発行元からジョブのOIDCトークンを取得できる。：IAMのOIDCフェデレーション。OpenID Connect（OIDC）は、発行元が署名したトークンで実行主体を示す規格。リポジトリやジョブの条件を制約できるなら、機械証明書の管理を追加せずに済む場合がある。",
+    "EC2やECS内のプログラム。：EC2のIAMロール、ECSのタスクロール。既存の実行基盤から一時情報を取得し、外部の認証局を追加しない。",
+    "従業員がAWSへアクセスする。：IAM Identity Center。従業員の認証・所属とアカウントの割り当てが目的。機械証明書の認証とは異なる。"
+  ],
+  "cases": [
+    "工場の集計だけを許す：集計専用のCAまたは検証できる証明書属性を用意し、指定アンカーと属性を信頼条件にする。 プロファイルで集計用ロールを選び、所定の保存先への書き込みだけを許可する。期限内に更新し、再試行が二重処理にならないようにする。 想定外の証明書・別の保存先が拒否されることも検証し、ネットワーク断で更新できない場合の停止手順を定める。",
+    "認証局を交代する：新旧のCAと個別の正規ARNを確認し、移行期間だけ必要な信頼を明示する。別名を動かす前に新CAで発行・実行できることを確認。 クライアントを順に切り替え、旧経路での新規発行を止める。発行済みの期限と、緊急時に取り消す範囲を確認する。"
+  ],
+  "pitfalls": [
+    "IAMユーザーの長期アクセスキーを持たない設計でも、証明書の秘密鍵や一時情報は保護する。",
+    "信頼アンカーは認証局を選ぶ。プロファイルとロール信頼ポリシーの制限を省略しない。",
+    "プロファイルは元のロール権限を増やさない。",
+    "証明書の失効で新規発行を止めることと、発行済みのセッションを停止することは別。",
+    "別名ARNの向き先変更では、正規ARNを条件にしたロールの信頼は変わらない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. AWSの外で動く機械に長期アクセスキーを配らない",
+      "body": "工場の集計プログラムは自社サーバーで動き、AWSの所定の保管先だけに結果を書き込みます。プログラムはEC2のように実行基盤からIAMロールを受け取れません。人のシングルサインオンではなく、機械が社内の証明書で自分を示し、その都度、期限付きのAWS認証情報を取得する構成がIAM Roles Anywhereです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "四つの部品",
+          "rows": [
+            [
+              "部品",
+              "意味",
+              "工場の例"
+            ],
+            [
+              "X.509証明書",
+              "公開鍵と持ち主の情報に発行者が署名した電子証明書。認証局（Certificate Authority、CA）が発行し、持ち主は対応する秘密鍵で署名する。",
+              "集計サーバー専用の証明書。別環境と秘密鍵を共用しない。"
+            ],
+            [
+              "信頼アンカー（trust anchor）",
+              "どの認証局を信頼するかの設定。AWS Private CAの参照や、外部認証局の証明書を使える。",
+              "集計サーバー用に許可した社内の認証局を登録。"
+            ],
+            [
+              "プロファイル（profile）",
+              "選べるIAMロール、セッションの期限や、追加の権限制限などを指定する設定。",
+              "集計用ロールだけを選べるようにする。"
+            ],
+            [
+              "IAMロール",
+              "誰が一時的に借りられるかを信頼ポリシーで、借りた後に何ができるかを権限ポリシー等で定める。",
+              "結果の書き込みに必要な範囲だけを許可。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. 証明書を示すだけではAWS操作を許可されない",
+      "body": "通信には二段階あります。最初は証明書で一時的な認証情報を受け取る操作。次は受け取った認証情報でS3などを操作する段階です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "接続から操作まで",
+          "items": [
+            "機械が秘密鍵で `CreateSession` リクエストに署名し、証明書を添える。補助ツール（credential helper）を使えば、対応するAWS SDKやAWS CLIから資格情報を取得できる。秘密鍵そのものは送信しない。",
+            "IAM Roles Anywhereが署名と、登録されたCAまでの証明書のつながりを検証する。プロファイルと、要求したロールが信頼する相手や条件を評価する。",
+            "AWS Security Token Service（AWS STS）が発行するアクセスキーID、シークレットアクセスキー、セッショントークンと期限を受け取る。",
+            "アプリは受け取った一時情報で対象サービスへリクエストする。宛先のポリシーや組織の明示的な拒否は引き続き有効。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "信頼と権限",
+          "rows": [
+            [
+              "設定",
+              "効く範囲",
+              "覚えること"
+            ],
+            [
+              "ロールの信頼ポリシー",
+              "ロールを借りる段階",
+              "サービス主体 `rolesanywhere.amazonaws.com` に `sts:AssumeRole`、`sts:TagSession`、`sts:SetSourceIdentity` を許可。`aws:SourceArn` を意図した信頼アンカーに絞り、必要に応じて証明書属性も制約する。"
+            ],
+            [
+              "証明書の属性",
+              "本人の区別・権限の条件",
+              "発行者、主体、SAN（Subject Alternative Name。証明書に記録できる追加の識別名）をポリシー条件に使える。認証局で属性を発行・管理する過程も信頼境界に入る。"
+            ],
+            [
+              "プロファイルのセッションポリシー",
+              "一時情報で操作する段階",
+              "ロールの元の権限を狭めるために使う。ロールにない権限を与える設定ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operational",
+      "title": "3. 期限・失効・停止を分けて運用する",
+      "body": "サーバーを廃止する日には、新しい認証情報が発行されないことと、すでに発行済みの一時情報をどう扱うかを別に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "期限と失効",
+          "rows": [
+            [
+              "項目",
+              "仕様",
+              "設計判断"
+            ],
+            [
+              "セッションの長さ",
+              "要求とプロファイルの秒数の小さい方。要求省略ならプロファイル。設定範囲は15分～12時間、プロファイル既定1時間。計算結果がロールの最大期間を超えるとエラー。",
+              "ロール上限まで自動で短縮して成功すると思わない。必要な処理時間を見積もり、短くして更新できるようにする。"
+            ],
+            [
+              "手動の証明書失効リスト（CRL）",
+              "CRLはCertificate Revocation List。使わせない証明書を記す署名済みの一覧。CAで更新するたびに再取込する。サービスはインポートしたCRLの期限を自動判定しない。",
+              "失効を記録しても取り込んだリストが古いままなら反映されない。"
+            ],
+            [
+              "自動失効確認",
+              "信頼アンカーで明示的に有効化（既定オフ）。確認対象の配布点からCRLを取得し、署名・期限・失効有無を確認。対象の配布点で取得できず、以前に取得した有効なCRLもなければ、新規発行を拒否する。",
+              "配布点の稼働も監視する。LDAPなど対象外の配布点を無視する場合と、対象の配布点に到達できず拒否する場合は別。"
+            ],
+            [
+              "発行済みの一時情報",
+              "証明書失効・信頼アンカー無効化だけで既発行の一時情報が直ちに消える保証はない。",
+              "急ぐときは影響を確認し、ロールの既存セッション取り消しや適用範囲を絞った明示的拒否を別に判断する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "4. 名前・経路・監査証跡を設計する",
+      "body": "認証局の切替でクライアントの設定変更を減らすことと、新しい認証局を引き続き許可することは別です。ネットワーク経路が閉じていることと、秘密鍵・要求属性が正当であることも区別します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "運用上の仕組み",
+          "rows": [
+            [
+              "論点",
+              "動作",
+              "注意点"
+            ],
+            [
+              "別名ARN",
+              "ARNはAWSリソースを識別する名前。信頼アンカーやプロファイルの別名を `CreateSession` に選べる。",
+              "ロールの `aws:SourceArn` に入るのは元の正規ARN。別名を移しても信頼ポリシーの許可は付け替わらない。切替前後の信頼と疎通を確認。"
+            ],
+            [
+              "AWS PrivateLink",
+              "IAM Roles AnywhereのインターフェイスVPCエンドポイントを利用できる。",
+              "社内からならVPCまでの接続、DNS、ポート許可が別に必要。`CreateSession` のエンドポイントポリシーでは、証明書認証前の評価のため `Principal` は `*` を使い、許すアンカーや対応する証明書属性を条件にする。公開経路や対象S3の経路は別に検討。"
+            ],
+            [
+              "記録と秘密鍵",
+              "CloudTrailで対応するAPIの履歴を確認し、対象サービスの操作ログと分ける。",
+              "認証の成功だけでは結果の書き込みを証明できない。秘密鍵とセッショントークンをログに出さず、発行・保護・更新・失効を運用する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. 似た認証方式との選び分け",
+      "body": "『一時的なAWS認証情報が必要』だけでは解法が決まりません。誰が接続し、既存の信頼できる証明手段が何かを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "利用者と選択肢",
+          "rows": [
+            [
+              "前提",
+              "候補",
+              "選択理由"
+            ],
+            [
+              "AWS外のプログラム。信頼するCAから機械証明書を発行できる。",
+              "IAM Roles Anywhere",
+              "機械の証明書をAWSの短期認証情報に交換できる。秘密鍵の保護とCA運用は残る。"
+            ],
+            [
+              "AWS外のCI実行基盤。信頼する発行元からジョブのOIDCトークンを取得できる。",
+              "IAMのOIDCフェデレーション",
+              "OpenID Connect（OIDC）は、発行元が署名したトークンで実行主体を示す規格。リポジトリやジョブの条件を制約できるなら、機械証明書の管理を追加せずに済む場合がある。"
+            ],
+            [
+              "EC2やECS内のプログラム。",
+              "EC2のIAMロール、ECSのタスクロール",
+              "既存の実行基盤から一時情報を取得し、外部の認証局を追加しない。"
+            ],
+            [
+              "従業員がAWSへアクセスする。",
+              "IAM Identity Center",
+              "従業員の認証・所属とアカウントの割り当てが目的。機械証明書の認証とは異なる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 設計例：工場サーバーと認証局の切替",
+      "body": "単に長期キーを消しただけで安全とは言えません。新規発行できる範囲、借りたロールでできる操作、障害時に止まる範囲を確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "工場の集計だけを許す",
+          "items": [
+            "集計専用のCAまたは検証できる証明書属性を用意し、指定アンカーと属性を信頼条件にする。",
+            "プロファイルで集計用ロールを選び、所定の保存先への書き込みだけを許可する。期限内に更新し、再試行が二重処理にならないようにする。",
+            "想定外の証明書・別の保存先が拒否されることも検証し、ネットワーク断で更新できない場合の停止手順を定める。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "認証局を交代する",
+          "items": [
+            "新旧のCAと個別の正規ARNを確認し、移行期間だけ必要な信頼を明示する。別名を動かす前に新CAで発行・実行できることを確認。",
+            "クライアントを順に切り替え、旧経路での新規発行を止める。発行済みの期限と、緊急時に取り消す範囲を確認する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：一時情報の発行と実際の操作を切り分ける",
+      "body": "『有効な証明書がある』『信頼アンカーがある』『ロールがある』のどれか一つだけで、必要な操作が可能になるわけではありません。きちんと境界を確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤認しやすい点",
+          "items": [
+            "IAMユーザーの長期アクセスキーを持たない設計でも、証明書の秘密鍵や一時情報は保護する。",
+            "信頼アンカーは認証局を選ぶ。プロファイルとロール信頼ポリシーの制限を省略しない。",
+            "プロファイルは元のロール権限を増やさない。",
+            "証明書の失効で新規発行を止めることと、発行済みのセッションを停止することは別。",
+            "別名ARNの向き先変更では、正規ARNを条件にしたロールの信頼は変わらない。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03の対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM Roles Anywhere概要",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "導入",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "信頼モデル・証明書属性・CRL",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CreateSessionと期限",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/authentication-create-session.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "一時情報を取得する補助ツール",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別名ARNと正規ARN",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/resource-aliases.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCエンドポイント",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/vpc-interface-endpoints.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "失効とセッション停止",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/security_iam_troubleshoot.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ロールの既存セッション停止",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CreateProfile API",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/APIReference/API_CreateProfile.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMポリシー評価",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMのOIDCフェデレーション",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM Roles Anywhereの権限表",
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_rolesanywhere.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM Roles Anywhereログ",
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/logging-using-cloudtrail.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S110/certificate-to-session.svg",
+      "section": 2,
+      "alt": "工場のアプリが秘密鍵で署名し、証明書を添えてIAM Roles Anywhereを呼び出す。一時的な認証情報が戻り、アプリがその情報でS3の許可された範囲だけを操作する。",
+      "caption": "証明書を提示する先はIAM Roles Anywhereです。S3などには、別段階で短期認証情報を使って接続します。"
+    }
+  ]
+}
