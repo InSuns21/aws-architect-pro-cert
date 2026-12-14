@@ -326,5 +326,75 @@ const makeFixture = () => ({
       await page.close();
       console.log(width,'CloudWatch Logs Essentials rename: previous A3 '+mode+' preserved');
     }
+
+    const a2Paper = require('../docs/mocks/A2.json');
+    const a2Index = a2Paper.questions.findIndex(q=>q.id==='A2-50');
+    const mockCore = require('../docs/mock.js');
+    assert(a2Index >= 0);
+    for (const width of [360,1280]) for (const preexistingResult of [false,true]) {
+      const p=await browser.newPage({viewport:{width,height:850}});
+      const errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.clock.install({time:now});
+      const saved=mockCore.create(a2Paper,now.getTime()-60_000);
+      saved.position=a2Index; saved.answers['A2-50']=[0]; saved.marked=['A2-50'];
+      const oldResult=mockCore.finish(saved,saved.startedAt+30_000);
+      if (preexistingResult) await p.addInitScript(state=>{
+        if (!localStorage.getItem('sap03-mock-v1-A2')) localStorage.setItem('sap03-mock-v1-A2',JSON.stringify(state));
+      },oldResult);
+      await p.goto(base+'#mock-A2');
+      const panel=p.locator('#mock');
+      const edition=panel.locator('.mock-edition-notice');
+      const teachingNote=panel.locator('.mock-current-spec');
+      const click=(name)=>panel.getByRole('button',{name,exact:true}).click();
+      const stored=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('sap03-mock-v1-A2')));
+      if (!preexistingResult) {
+        await edition.filter({hasText:'作成時のサービス仕様'}).waitFor();
+        await panel.getByRole('link',{name:'模試 A（新版）',exact:true}).waitFor();
+        assert.equal(await teachingNote.count(),0);
+        assert.equal(await panel.getByText(/vCenter|エージェントレス|A2-50/).count(),0);
+        await p.locator('#question-lang').selectOption('en');
+        await edition.filter({hasText:'service assumptions used when it was written'}).waitFor();
+        assert.equal(await teachingNote.count(),0);
+        await click('開始');
+        await panel.getByRole('button',{name:new RegExp('^設問 '+(a2Index+1)+'、')}).click();
+        await panel.locator('input[name="mock-A2-50"]').first().check();
+        await click('見直し');
+        assert.equal(await edition.count(),0);
+        assert.equal(await teachingNote.count(),0);
+        assert.equal(await panel.getByText(/Agentless replication in AWS Transform MGN is no longer available/).count(),0);
+        const underway=await stored();
+        await p.reload();
+        assert(await panel.locator('input[name="mock-A2-50"]').first().isChecked());
+        assert.equal(await panel.getByRole('button',{name:'見直し',exact:true}).getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await stored(),underway);
+        await click('提出');
+        assert.equal(await teachingNote.count(),0);
+        await click('提出を確定');
+      }
+      await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      const previous=await stored();
+      if (preexistingResult) assert.deepEqual(previous,oldResult);
+      assert.equal(await edition.count(),0);
+      assert.equal(await teachingNote.count(),1);
+      assert(!await teachingNote.isVisible());
+      const review=panel.locator('details.mock-result').nth(a2Index);
+      await review.locator('summary').click();
+      assert(await teachingNote.isVisible());
+      assert.equal(await teachingNote.getByRole('link').getAttribute('href'),'https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html');
+      await p.locator('#question-lang').selectOption('ja');
+      await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      await review.locator('summary').click();
+      await teachingNote.getByText(/新規導入には利用できません/).waitFor();
+      await p.locator('#question-lang').selectOption('en');
+      await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      await review.locator('summary').click();
+      await teachingNote.getByText(/no longer available for new deployments/).waitFor();
+      assert.deepEqual(await stored(),previous);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);
+      await p.close();
+      console.log(width,'A2 note only: '+(preexistingResult?'submitted result preserved':'pre-start warning, no hints, resume and score'));
+    }
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
