@@ -426,7 +426,7 @@
       "options": [
         "予約IDを保って待機時間をばらつかせ、応答の締切内だけ再試行します。外部APIと入庫処理は同じ実行枠を使い、外部APIに障害が続く間も新規依頼をその枠に受け付けます。",
         "予約IDを保って締切内だけ再試行し、障害が続けば外部APIを一時遮断します。入庫処理は優先キューに入れますが、実行枠は外部呼び出しと共用します。",
-        "期限と回数を制限して同じ予約IDで一時エラーを再試行します。異常が続けば外部呼び出しを止めて代替応答し、少数の試行で回復を確かめます。入庫処理は別の実行枠を使います。",
+        "期限と回数を制限し、待機時間をばらつかせて、同じ予約IDで一時エラーを再試行します。異常が続けば外部呼び出しを止めて代替応答し、少数の試行で回復を確かめます。入庫処理は別の実行枠を使います。",
         "入庫処理の実行枠は分離し、外部サービスの障害が続けば呼び出しを一時遮断します。429は再試行せず、最初の一時エラーでも利用者には直ちに代替応答を返します。"
       ],
       "rationales": [
@@ -440,7 +440,7 @@
         "options": [
           "Keep the booking ID and retry with jitter only within the response deadline. Let external calls share execution slots with receiving, and keep accepting external requests into that pool through a sustained failure.",
           "Keep the booking ID, limit retries to the deadline, and temporarily block calls during a sustained failure. Use a priority queue for receiving, but share execution slots with external calls.",
-          "Retry transient errors with the same booking ID, bounded by time and attempt count. During a sustained failure, stop external calls, return fallback responses, and probe recovery with limited traffic. Give receiving a separate pool.",
+          "Retry transient errors with the same booking ID and jittered delays, bounded by time and attempt count. During a sustained failure, stop external calls, return fallback responses, and probe recovery with limited traffic. Give receiving a separate pool.",
           "Separate execution slots for receiving and block external calls during sustained failures. Do not retry any HTTP 429 response; return the fallback immediately even for the first transient error."
         ],
         "rationales": [
