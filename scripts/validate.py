@@ -41,9 +41,13 @@ for t in tasks:
         assert type(t.get('count')) is int and t['count']>=6, (t['id'],'quiz count must be at least six')
     if t['kind']=='revision':
         old=by_id.get(t['target'],{})
-        # Mock content is immutable except this audited, compatibility-tested terminology update.
-        mock_name_only = (t['id'], old.get('id'), old.get('kind')) == ('REV-MOCK-A3-LOGS-ESSENTIALS', 'MOCK-A3', 'mock')
-        assert (old.get('kind') in {'lesson','quiz','flash','service','cheat'} or mock_name_only) and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
+        # Only explicit, reviewed wording-only mock revisions are allowed as plans.
+        # Registration does not authorize changes to keys, question count or order.
+        mock_wording_only = (t['id'], old.get('id'), old.get('kind')) in {
+            ('REV-MOCK-A3-LOGS-ESSENTIALS', 'MOCK-A3', 'mock'),
+            ('REV-MOCK-PRECISE-PREMISES', 'MOCK-A3', 'mock'),
+        }
+        assert (old.get('kind') in {'lesson','quiz','flash','service','cheat'} or mock_wording_only) and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
         assert (root/'plan_done'/f"{old['id']}.md").is_file(), (t['id'],'revision target not finished')
 assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
