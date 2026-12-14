@@ -333,6 +333,130 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "20-07",
+      "task": "4.1",
+      "stem": "小売チェーンは、コンテナ化済みのHTTPアプリと、自社VM上のPostgreSQLをAWSへ移します。アプリやDBのエンジンは変更せず、必要な拡張機能はAmazon RDS for PostgreSQLでサポートされると評価済みです。アプリは永続データをDBだけに保存します。運用チームはホストOSとDBの基盤保守を減らしたい一方、最小権限と業務の整合確認は自分たちで続けます。最も適切な設計はどれですか。",
+      "options": [
+        "既存イメージをAmazon ECSのEC2起動タイプへ移し、DBはAmazon RDSへ移す。ワーカーホストのOSパッチは従来どおり自社で管理し、稼働を試験する。",
+        "既存イメージをAmazon ECS on AWS Fargateで実行し、DBをAmazon RDSへ移す。利用者側でイメージ更新、DBロール、互換性とバックアップからの復元を試験する。",
+        "既存イメージをAmazon ECS on AWS Fargateで実行し、DBはAmazon EC2へ再ホストする。DBのOS更新と復元手順を自社で続ける。",
+        "既存イメージをAmazon ECS on AWS Fargateで実行し、DBをAmazon RDSへ移す。管理サービスを使うため、アプリのDB権限の絞り込みと業務復元試験を省略する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "DBの基盤保守は減りますが、自社が管理するEC2ワーカーホストのOS運用は残ります。したがって、両方を減らす要件を満たしません。",
+        "既存構造を維持して、コンテナ実行基盤とDB基盤の保守を移すリプラットフォームです。イメージ、DBアクセス、復元後の業務確認はAWSに移りません。",
+        "コンテナホストの保守は減りますが、DBをEC2へ再ホストするとDB用OSおよびDB基盤の保守が残ります。",
+        "製品の組合せは可能ですが、マネージドであってもアプリの権限や業務データの復元確認は利用者が担当します。"
+      ],
+      "en": {
+        "stem": "A retail chain is moving a containerized HTTP application and PostgreSQL running on its own VMs to AWS. Keep the application and database engine unchanged. An assessment confirms that Amazon RDS for PostgreSQL supports the required extensions. The application stores persistent data only in the database. The operations team wants less host OS and database infrastructure maintenance, while retaining responsibility for least privilege and business data validation. Which design is BEST?",
+        "options": [
+          "Run the existing image on the Amazon ECS EC2 launch type and migrate the database to Amazon RDS. Continue patching worker host operating systems and test operation.",
+          "Run the existing image on Amazon ECS with AWS Fargate and migrate the database to Amazon RDS. Keep responsibility for updating images and testing database roles, compatibility, and recovery from backups.",
+          "Run the existing image on Amazon ECS with AWS Fargate but rehost the database to Amazon EC2. Continue database OS updates and recovery procedures internally.",
+          "Run the existing image on Amazon ECS with AWS Fargate and migrate the database to Amazon RDS. Because these are managed services, omit least-privilege database access and business recovery testing."
+        ],
+        "rationales": [
+          "Database infrastructure maintenance decreases, but the team still manages the EC2 worker host operating systems. The design does not reduce both responsibilities.",
+          "This is replatforming: retain the application structure while offloading infrastructure maintenance. Image updates, database access, and validating business recovery remain customer responsibilities.",
+          "Container host maintenance decreases, but rehosting the database to EC2 leaves the database OS and underlying database operations with the team.",
+          "The services can be combined as described, but managed services do not remove the customer's responsibilities for application access controls and validating recovery of business data."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ECS/Fargateの責任共有",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-shared-model.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon RDSの管理範囲",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon RDSの時点復元",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "移行方式（7Rs）とReplatform",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "20-08",
+      "task": "4.1",
+      "stem": "部品卸売会社は、注文確定と納品書の生成を一つのアプリで運用しています。利用者の注文APIは同じURLを維持し、最初は納品書の生成だけを移します。納品書は注文確定後に非同期で生成でき、1件の処理時間は短い一方、利用者へ見せる納品書の確定レコードは注文IDごとに一つで、再試行で二重登録してはいけません。新しい生成処理を止めても、確定済み注文と未処理の生成要求を失わないために採るべき二つはどれですか。",
+      "options": [
+        "注文を確定する旧処理を唯一の更新元にし、注文と後で配信するイベントの記録を同じDBトランザクションで保存する。イベント配信は再試行できるようにする。",
+        "旧アプリと新サービスの両方が注文を書き込む。ALBの重みを旧側100%に戻せば、二つのDBの確定済み注文も一致するとみなす。",
+        "短い生成処理をAmazon SQSからAWS Lambdaへ渡し、注文IDを使って生成物の確定を一度に制限する。停止時もキューとイベントの記録を保持し、後で再試行できるようにする。",
+        "注文DBへの確定とイベントのSQS送信を別操作にするが、送信失敗時は注文を再び確定する。納品書の重複はキューの削除で防ぐ。",
+        "利用者が使う同じ注文APIを全て新サービスへ向け、注文も納品書も一度に置き換える。問題が出たら更新前のDBスナップショットへ戻す。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "同じトランザクションの記録（トランザクショナルアウトボックス）なら、注文確定時に配信用記録も失われません。再配信があっても消費者側の重複対策と組み合わせられます。",
+        "経路の変更で二つのDBの確定済みデータは同期されず、二重の書込み責任も残ります。",
+        "短い非同期の処理にはキューとLambdaを使えます。再配送に備え、注文IDに対応する確定レコードを一意キーと条件付き書込みで守り、未処理要求を保持します。",
+        "二操作の途中失敗で、注文だけ確定したり同じ注文を繰り返したりします。キューの削除だけでは同じ納品書の確定を一度に制限できません。",
+        "同じURLでも入替範囲が大きく、以前の時点へDBを戻すと切替後の確定済み注文や未処理要求が失われます。"
+      ],
+      "en": {
+        "stem": "A parts distributor runs order confirmation and delivery-note generation in one application. Keep the order API URL unchanged and move only delivery-note generation first. Notes can be generated asynchronously after an order is confirmed, and each generation is short. Only one finalized delivery-note record may be published per order ID, even after retries. Which TWO actions preserve confirmed orders and pending note requests if the new generation process is stopped?",
+        "options": [
+          "Keep the legacy order workflow as the only order writer. Save the order and a record of the event to publish later in the same database transaction. Make event publication retryable.",
+          "Let the old application and the new service both write orders. Assume changing the ALB weight back to 100% legacy also reconciles committed orders in the two databases.",
+          "Pass short generation work from Amazon SQS to AWS Lambda. Use the order ID to finalize output only once, and preserve the queue and event records when processing is stopped so it can retry later.",
+          "Commit the order and send the SQS event as separate operations. Commit the order again if sending fails. Prevent duplicate delivery notes by deleting the message from the queue.",
+          "Point the entire existing order API to the new service and replace ordering and note generation together. Restore the pre-update database snapshot if a problem occurs."
+        ],
+        "rationales": [
+          "A record in the same transaction, called a transactional outbox, prevents an order from committing without a durable publication record. A consumer can still handle repeat deliveries explicitly.",
+          "Routing does not synchronize committed data in separate databases or resolve competing write ownership.",
+          "SQS and Lambda fit short asynchronous work. Use an order-ID key and a conditional write to enforce a single finalized record, and preserve outstanding requests for retries.",
+          "A failure between the operations can leave a committed order without an event or repeat the order. Queue deletion alone cannot enforce business-effect uniqueness.",
+          "Using the same URL does not reduce the replacement scope. Restoring an earlier database snapshot can discard orders committed after the cutover and outstanding requests."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Task 4.1",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "段階置換の設計（Strangler fig）",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "配信待ち記録を同時確定するTransactional outbox",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS LambdaでのAmazon SQSの受信と重複",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }

@@ -38,6 +38,33 @@
             "使われていない集計は、夜間依存や必要な保管を確認してから廃止する。余裕があり互換性が取れる別の機能は管理サービス化も比較できるが、移行のために期限ぎりぎりで一斉刷新しない。"
           ],
           "ordered": true
+        },
+        {
+          "type": "paragraph",
+          "title": "例：アプリを変えず、基盤保守を減らす",
+          "text": "出版社とは別に、既にコンテナで動くカタログと自主管理のPostgreSQLを持つ機器販売会社を考えます。アプリの動きは維持し、毎月行っているサーバーの基本ソフト（OS）の更新作業を減らしたいとします。コンテナの常駐処理とDBの機能はそのまま必要なので、アプリの作り直しではなく、運用をどこまで任せられるかを比較します。"
+        },
+        {
+          "type": "table",
+          "title": "運用を引き受ける側と残る確認",
+          "rows": [
+            [
+              "候補",
+              "採否の決め手"
+            ],
+            [
+              "EC2へ再ホスト",
+              "元のOSやDB拡張が管理型サービスと互換でない場合などに選びます。OSとDB基盤も自社で運用するため、両方の保守を手放す目的には合いません。"
+            ],
+            [
+              "ECS on Fargate＋RDSへリプラットフォーム",
+              "対応する既存イメージと同じDBエンジンを使い、コンテナホストはFargate、DB基盤はRDSへ任せます。アプリとイメージの更新、DBアクセス権、拡張・接続・処理結果の互換性、バックアップから業務を戻せることは自社で確認します。"
+            ],
+            [
+              "アプリをサービスに分け直す",
+              "呼出し方、データの所有者や作業単位まで変えたい場合はリファクタリングを比較します。元のインターフェースを維持し、保守だけを減らす要件では、作り直しの工数と混乱を増やします。"
+            ]
+          ]
         }
       ]
     },
@@ -223,6 +250,33 @@
             "通信を戻すときは、DNS（名前から接続先を求める仕組み）のキャッシュが期限中は残ることを踏まえる。数分で切り替える条件なら、同じアプリ入口で経路を切り替える案と接続の残り方を試験する。"
           ],
           "ordered": true
+        },
+        {
+          "type": "paragraph",
+          "title": "例：注文を確定する機能と、控えを作る機能を分ける",
+          "text": "部材会社の注文アプリには、注文の確定と納品書の生成があります。注文APIのURLは変えず、まず納品書だけを独立させます。納品書に数分の遅れは許されますが、注文が確定した後に生成の依頼が消えたり、同じ書類を二重に確定したりしてはいけません。"
+        },
+        {
+          "type": "table",
+          "title": "切り出す機能の境界と失敗時の扱い",
+          "rows": [
+            [
+              "判断",
+              "設計する内容"
+            ],
+            [
+              "注文を書き込むのは旧側だけ",
+              "注文と『後で送る生成依頼』の記録を同じDBトランザクションで保存します。保存した記録を後から配信するトランザクショナルアウトボックスなら、注文だけ確定して依頼の記録がない状態を避けられます。"
+            ],
+            [
+              "短い生成処理を非同期にする",
+              "キュー（Amazon SQS）に渡した依頼をAWS Lambdaで処理します。一回の処理が短く、実行環境に重要データを置かない場合に向きます。注文IDを一意キーにして、条件付き書込みで確定レコードを一つに保ちます。再試行をゼロにする仕組みではありません。"
+            ],
+            [
+              "停止・戻しと長い処理の境界",
+              "新しい生成だけを停止できるよう、注文受付を残し、未処理の依頼と配信記録を保持します。長い処理やOS機能・常時待受に依存するなら、Lambdaの種類と制限を確かめ、必要に応じてECSの長時間実行側を比較します。入口だけを戻す操作で確定済みデータは元に戻りません。"
+            ]
+          ]
         }
       ]
     },
@@ -277,6 +331,12 @@
       "alt": "元データベースの既存行と変更ログをDMSからAmazon RDSへ反映。切替前に元の書き込みを止め、最終同期と照合後に新しい書き込み先にする。",
       "caption": "既存データと切替前までの更新をそろえる。図示した方向のDMSタスクでは、新環境の書き込みは旧環境に戻らない。",
       "section": 3
+    },
+    {
+      "src": "diagrams/20/replatform-and-extract-outbox.svg",
+      "section": 5,
+      "alt": "旧アプリが唯一の注文書込み元。注文と配信待ち記録を同じDB取引で保存し、配信処理がSQSへ送る。Lambdaは注文IDで書類の確定記録を一つにする。",
+      "caption": "段階置換では新しい書類生成だけを止められます。注文の正本と保留中の依頼は残します。"
     }
   ],
   "sources": [
@@ -389,6 +449,36 @@
       "title": "DMS Schema Conversionの変換評価レポート",
       "url": "https://docs.aws.amazon.com/dms/latest/userguide/assessment-reports.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon ECS/Fargateの責任共有",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-shared-model.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon RDSの管理範囲",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon RDSの時点復元",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "配信待ち記録を同時確定するTransactional outbox",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS LambdaでのAmazon SQSの受信と重複",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DynamoDBの条件付き書込み",
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-14"
     }
   ]
 }
