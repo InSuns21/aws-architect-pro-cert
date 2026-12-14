@@ -1,0 +1,336 @@
+{
+  "id": "S116",
+  "status": "complete",
+  "overview": "CloudFront FunctionsとLambda@Edgeは、CloudFrontの配信経路の決まった箇所で処理を追加します。各要求で動く利用者側の処理と、キャッシュにないときだけ動く配信元側の処理を区別し、応答を決める条件はキャッシュの共有範囲にも反映します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "利用者と配信元のどちら側で処理するか",
+      "body": "配信サイトは言語ごとに別の本文を返します。一方、参照元を識別する広告IDが変わっても本文は変わりません。必要なのは、速く返すために要求をまとめることと、利用者へ別言語の本文を誤って返さないことです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "配信経路の用語",
+          "rows": [
+            [
+              "用語",
+              "意味と判定"
+            ],
+            [
+              "ビューワー（viewer）",
+              "CloudFrontに要求を送るブラウザーなどの利用者側クライアント。"
+            ],
+            [
+              "オリジン（origin、配信元）",
+              "CloudFrontがキャッシュで返せないときなどに応答を取得するS3やWebアプリ。"
+            ],
+            [
+              "キャッシュキー（cache key）",
+              "保存済み応答を選ぶための識別情報。URL等の変数を何でも足すのではなく、応答が違う条件だけを選ぶ。"
+            ],
+            [
+              "キャッシュビヘイビア（cache behavior）",
+              "URLパスの条件などから選ばれた配信設定のまとまり。使うオリジン、キャッシュや関数の関連付けを決める。URIを書き換えても選択済みのビヘイビアや既定配信先は自動では選び直さない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "キャッシュヒット・ミス",
+          "text": "保存済みを返せればヒット、取得のため配信元へ進めばミスと呼びます。配信元リクエストの処理はヒット時には呼ばれません。すべての利用者リクエストで必要な処理をそこだけに置かないようにします。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "起点となるイベントと実行環境を覚える",
+      "body": "何を付け足したいかを考える前に、キャッシュを調べる前か後か、配信元への通信があるときだけでよいかを整理します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "イベントとキャッシュの関係",
+          "rows": [
+            [
+              "イベント",
+              "CloudFront Functions",
+              "Lambda@Edge",
+              "動く位置"
+            ],
+            [
+              "viewer request（利用者の要求）",
+              "対応",
+              "対応",
+              "キャッシュ確認の前に動く。軽いリダイレクト・URL整形や、要求ごとに必要な検証を置く。"
+            ],
+            [
+              "origin request（配信元への要求）",
+              "非対応",
+              "対応",
+              "配信元へ要求を送るとき。保存済み応答のヒットでは動かない。"
+            ],
+            [
+              "origin response（配信元からの応答）",
+              "非対応",
+              "対応",
+              "配信元応答を受けたとき。オリジンの400以上の応答でも実行される。"
+            ],
+            [
+              "viewer response（利用者への応答）",
+              "対応",
+              "対応",
+              "対応する応答を利用者へ返す直前。オリジンが400以上を返した場合には呼ばれない。Lambda@EdgeのこのイベントではHTTP状態コードを変えられない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "実行と配備の制約",
+          "rows": [
+            [
+              "項目",
+              "CloudFront Functions",
+              "Lambda@Edge"
+            ],
+            [
+              "言語と実行",
+              "JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ファイルやHTTPリクエスト本文は読めない。ネットワーク呼出しはruntime 2.0の対応メソッドで条件付き（下記）。",
+              "対応するNode.jsやPython。外部サービスへの通信や追加ライブラリを検討できる。通常のLambdaとは別の実行制約で、VPC接続・環境変数などは使えない（予約済み環境変数は例外）。"
+            ],
+            [
+              "設定と配備",
+              "CloudFront上でテスト、公開（LIVE）して配信に関連付ける。KeyValueStore参照やオリジン変更補助を使うならJavaScript runtime 2.0。",
+              "米国東部（バージニア北部、us-east-1）で作成し、番号付きバージョンを関連付ける。$LATESTやエイリアスではない。CloudFrontが配信側へ複製。"
+            ],
+            [
+              "本文を扱うとき",
+              "要求本文は不可。",
+              "Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。これは関数に見える本文の上限。読み取りのみなら元の全本文がオリジンへ送られる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "同一ビヘイビアでの併用",
+          "text": "各イベントには関数を一つだけ関連付けます。同じキャッシュビヘイビアでは、viewer requestにFunctions、viewer responseにLambda@Edgeといった利用者側イベントでの方式混在も不可です。Functionsのviewer側とLambda@Edgeのorigin側の組み合わせは可能です。"
+        },
+        {
+          "type": "note",
+          "title": "2026年11月追加：Functionsからの通信",
+          "text": "runtime 2.0で、viewer request／viewer responseから同じ配信に登録されたオリジンを指定して呼び出せます。応答を待つcf.fetchと、応答を待たずに通知するcf.beaconを合わせて1実行につき1回、応答待ちの上限は1秒。任意の外部ホストへ接続できず、無料料金プランやTest API／コンソールのテストでも使えません。以前の『ネットワーク不可』を現在の一律の制限としないでください。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "軽い要求整形、配信元の選択、業務処理を分ける",
+      "body": "会員向け配信で地域に合った公開カタログを返します。一方、会員ごとの残高は認証済みの利用者にだけ返す必要があります。軽い表示選択と正本が必要な業務処理を分離し、違う応答を共有しないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件が変わると選択が変わる",
+          "rows": [
+            [
+              "要件",
+              "判断"
+            ],
+            [
+              "標準の応答ヘッダーを固定で付ける",
+              "CloudFrontの応答ヘッダーポリシーで表せるならコードを追加しない。要求情報で動的に計算する場合にエッジ関数を検討。"
+            ],
+            [
+              "URLの整形や設定を引いて言語を選ぶ",
+              "CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、更新頻度の低い設定に使う。最新データが必要で、同じ配信の登録済みオリジンへの単発照会で足りるならcf.fetchも比較する。言語によって内容が違うならキーにも反映。"
+            ],
+            [
+              "ミス時だけ、外部の判断や要求本文で配信元を選ぶ",
+              "本文が必要、あるいは複数回・未登録先への外部照会ならFunctionsの通信補助では足りない。Lambda@Edgeのorigin requestやオリジン側を検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。"
+            ],
+            [
+              "既に設定されている配信元を、要求情報で軽く選ぶ",
+              "CloudFront Functionsのviewer requestでもruntime 2.0の補助メソッドで可能。すべての対象要求で選択処理が動くが、ヒットならキャッシュ済み応答が優先。ミス時だけでよく複雑処理が必要ならLambda@Edge。"
+            ],
+            [
+              "業務データの更新や長い処理",
+              "オリジン側のアプリや通常のLambdaへ。Lambda@Edgeは通常のLambdaと同じデプロイ制約やVPC接続を前提にできない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "オリジン選択とキャッシュの分離",
+          "text": "選んだオリジンを切り替えるだけでは、その選択条件でキャッシュが分離されません。言語や権限で応答が異なる場合は、明示したキー、別ビヘイビアやキャッシュしない設計を選びます。"
+        },
+        {
+          "type": "note",
+          "title": "VPCオリジンを選ぶ場合",
+          "text": "VPC（Virtual Private Cloud、AWS上の自社用ネットワーク）の内部にある配信元をCloudFront VPCオリジンとして既に登録していれば、FunctionsのselectRequestOriginByIdで選べます。updateRequestOriginではVPCオリジンを変更できません。VPCオリジンはLambda@Edgeのorigin request／origin responseトリガーもサポートしません。直接のLambda VPC接続の可否とは別です。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "配信を速くしながら誤配信を防ぐ設計",
+      "body": "例として言語別の手順書を配信します。外部の広告登録は同じリンクに計測用の値を追加しますが、資料そのものは広告値で変わりません。これに対して日本語版と英語版は必ず別の本文です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件から採否を説明する",
+          "rows": [
+            [
+              "状況",
+              "構成"
+            ],
+            [
+              "広告値だけの違いでキャッシュミスが増える",
+              "広告値を応答の選定条件にしない。必要なら記録経路だけへ送り、キャッシュキーから除く。FunctionsでURLを整形する場合は、変換により本文が変わらない条件を事前確認する。"
+            ],
+            [
+              "言語で配信元を変えるが、URLは共通",
+              "viewer requestのFunctionsで言語を少数の区分に揃え、キーにも入れる。runtime 2.0の配信元選択を使う場合は、実配信でミス時の接続先とヒット時の本文の両方を確認。"
+            ],
+            [
+              "会員別の最新残高を返す",
+              "共有キャッシュで他会員の結果を再利用しない。オリジン側で本人と権限を検証し、応答は共有キャッシュしない設計を選択。エラー応答にも必要なヘッダーを付けるならviewer responseだけに任せない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "試験で再現する条件",
+          "text": "同じURLで異なる言語や会員を入れ替え、既にキャッシュがある場合とない場合でテストします。FunctionsのTest画面はコードの実行エラーを検査しますが、オリジン変更が反映されたことまでは確認しません。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "イベントの実行境界を、要件の境界と照合する",
+      "body": "診断するときは、関数が公開されたこと、対象ビヘイビアで呼ばれたこと、CloudFrontが意図した応答を返したことを分けて検証します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "覚えておくと誤らないこと",
+          "items": [
+            "CloudFront Functionsはorigin requestイベントを持たないが、runtime 2.0のviewer requestでオリジンを変更する補助機能がある。",
+            "URI変更は選択済みビヘイビアを変えない。単なる書き換えを配信元の切替とみなさない。",
+            "各要求で認証する要件を、ミス時だけのorigin requestへ置かない。トークンを検査する場合も、有効範囲とオリジン側の認可・キャッシュの境界を別に確認。",
+            "オリジンが400以上を返すとviewer responseは呼び出されない。エラー専用要件ではオリジンまたは対応するLambda@Edge origin responseを検討。",
+            "実行回数（各対象要求／キャッシュミス等）と、呼出し時間・メモリ、配信元費用の区別を入れて見積もる。"
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "利用者側の要求処理はキャッシュ確認前、配信元側の要求処理は配信元へ進む場合のみ。",
+    "オリジンを選ぶ条件と、キャッシュで別応答を共有しない条件をそれぞれ設計する。"
+  ],
+  "memorization": [
+    "viewer request（利用者の要求）：対応：対応：キャッシュ確認の前に動く。軽いリダイレクト・URL整形や、要求ごとに必要な検証を置く。",
+    "origin request（配信元への要求）：非対応：対応：配信元へ要求を送るとき。保存済み応答のヒットでは動かない。",
+    "origin response（配信元からの応答）：非対応：対応：配信元応答を受けたとき。オリジンの400以上の応答でも実行される。",
+    "viewer response（利用者への応答）：対応：対応：対応する応答を利用者へ返す直前。オリジンが400以上を返した場合には呼ばれない。Lambda@EdgeのこのイベントではHTTP状態コードを変えられない。",
+    "言語と実行：JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ファイルやHTTPリクエスト本文は読めない。ネットワーク呼出しはruntime 2.0の対応メソッドで条件付き（下記）。：対応するNode.jsやPython。外部サービスへの通信や追加ライブラリを検討できる。通常のLambdaとは別の実行制約で、VPC接続・環境変数などは使えない（予約済み環境変数は例外）。",
+    "設定と配備：CloudFront上でテスト、公開（LIVE）して配信に関連付ける。KeyValueStore参照やオリジン変更補助を使うならJavaScript runtime 2.0。：米国東部（バージニア北部、us-east-1）で作成し、番号付きバージョンを関連付ける。$LATESTやエイリアスではない。CloudFrontが配信側へ複製。",
+    "本文を扱うとき：要求本文は不可。：Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。これは関数に見える本文の上限。読み取りのみなら元の全本文がオリジンへ送られる。",
+    "Functionsのruntime 2.0では同一配信の登録済みオリジンへ、fetch/beacon合計で1実行1回。無料プラン・テスト実行は非対応。"
+  ],
+  "comparisons": [
+    "標準の応答ヘッダーを固定で付ける：CloudFrontの応答ヘッダーポリシーで表せるならコードを追加しない。要求情報で動的に計算する場合にエッジ関数を検討。",
+    "URLの整形や設定を引いて言語を選ぶ：CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、更新頻度の低い設定に使う。最新データが必要で、同じ配信の登録済みオリジンへの単発照会で足りるならcf.fetchも比較する。言語によって内容が違うならキーにも反映。",
+    "ミス時だけ、外部の判断や要求本文で配信元を選ぶ：本文が必要、あるいは複数回・未登録先への外部照会ならFunctionsの通信補助では足りない。Lambda@Edgeのorigin requestやオリジン側を検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。",
+    "既に設定されている配信元を、要求情報で軽く選ぶ：CloudFront Functionsのviewer requestでもruntime 2.0の補助メソッドで可能。すべての対象要求で選択処理が動くが、ヒットならキャッシュ済み応答が優先。ミス時だけでよく複雑処理が必要ならLambda@Edge。",
+    "業務データの更新や長い処理：オリジン側のアプリや通常のLambdaへ。Lambda@Edgeは通常のLambdaと同じデプロイ制約やVPC接続を前提にできない。"
+  ],
+  "cases": [
+    "広告値だけの違いでキャッシュミスが増える：広告値を応答の選定条件にしない。必要なら記録経路だけへ送り、キャッシュキーから除く。FunctionsでURLを整形する場合は、変換により本文が変わらない条件を事前確認する。",
+    "言語で配信元を変えるが、URLは共通：viewer requestのFunctionsで言語を少数の区分に揃え、キーにも入れる。runtime 2.0の配信元選択を使う場合は、実配信でミス時の接続先とヒット時の本文の両方を確認。",
+    "会員別の最新残高を返す：共有キャッシュで他会員の結果を再利用しない。オリジン側で本人と権限を検証し、応答は共有キャッシュしない設計を選択。エラー応答にも必要なヘッダーを付けるならviewer responseだけに任せない。"
+  ],
+  "pitfalls": [
+    "CloudFront Functionsはorigin requestイベントを持たないが、runtime 2.0のviewer requestでオリジンを変更する補助機能がある。",
+    "URI変更は選択済みビヘイビアを変えない。単なる書き換えを配信元の切替とみなさない。",
+    "各要求で認証する要件を、ミス時だけのorigin requestへ置かない。トークンを検査する場合も、有効範囲とオリジン側の認可・キャッシュの境界を別に確認。",
+    "オリジンが400以上を返すとviewer responseは呼び出されない。エラー専用要件ではオリジンまたは対応するLambda@Edge origin responseを検討。",
+    "実行回数（各対象要求／キャッシュミス等）と、呼出し時間・メモリ、配信元費用の区別を入れて見積もる。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S116/cache-hit-miss-events.svg",
+      "alt": "CloudFrontで利用者の要求を処理してからキャッシュを確認する。ヒットでは配信元を通らず、ミスのときだけ配信元の要求・応答を処理して利用者へ返す。",
+      "caption": "キャッシュヒットは配信元側の関数を通りません。利用者応答イベントにはエラー時の制約があります。",
+      "section": 2
+    }
+  ],
+  "sources": [
+    {
+      "title": "二方式の違い",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "全エッジ関数のイベント・制限",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda@Edgeのイベント",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-cloudfront-trigger-events.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda@Edge固有制限",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFront Functions固有制約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-function-restrictions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "オリジン変更の補助メソッド",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-origin-modification.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "キャッシュキーを理解する",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "応答ヘッダーポリシー",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-response-headers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFront KeyValueStore",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFront・Functions・Lambda@Edge料金",
+      "url": "https://aws.amazon.com/cloudfront/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03のCloudFront範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCオリジンの対応条件とLambda@Edgeの制約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026-11-18のCloudFront Functions通信機能追加",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-functions-network-calls/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Functionsのネットワーク呼出し補助と条件",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
