@@ -191,6 +191,46 @@
           "type": "note",
           "title": "同じ総数でも、一台当たりは変わる",
           "text": "毎分1,200件が等しく配られるなら、4台では一台300件、6台では200件です。総数は増設しても1,200件のままです。実際は正常な処理先と準備中の台数を確認して測ります。"
+        },
+        {
+          "type": "table",
+          "title": "同じ台数を維持したまま故障を自動復旧する（5.4.4）",
+          "rows": [
+            [
+              "故障と前提",
+              "選ぶ設定と復旧単位"
+            ],
+            [
+              "EC2は動作中だが、検索アプリの準備確認に失敗します。正常な転送先は残っています。",
+              "ALBのターゲットグループで検索アプリの準備確認パスを調べ、異常先への新規転送を止めます。EC2 Auto ScalingグループにもELBの正常性チェックを明示的に有効化し、アプリ起動に必要な猶予を設定すると、ELBの異常判定をEC2の置換に使えます。既定のEC2チェックだけでは、プロセスの故障を拾えないことがあります。"
+            ],
+            [
+              "Amazon ECSの検索サービスで、コンテナやロードバランサーが異常を検出しました。",
+              "ECSサービスは希望タスク数を維持し、異常なタスクを置き換えます。コンテナやターゲットグループの検査と起動猶予、代替タスクを起動できる容量を用意します。単発のRunTaskにはサービスの希望数を維持する置換はありません。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Lambdaの直接非同期呼び出し：受理後に失敗したイベントを扱う",
+          "rows": [
+            [
+              "条件",
+              "試行と運用"
+            ],
+            [
+              "画像登録の通知をLambda Event Functionへ直接、非同期で送信します。",
+              "呼出元は受理と業務完了を区別します。関数が例外やタイムアウトを返した場合、Lambdaは既定で追加で2回試行します。必要ならこの追加試行回数を設定します。"
+            ],
+            [
+              "同時実行枠などによるスロットリングやLambdaサービスのシステムエラーが起きました。",
+              "Lambdaはイベントをキューへ戻し、間隔を伸ばして再試行します。関数エラー用の追加試行回数だけではこの再試行を制限できないため、処理に間に合う最大イベント経過時間を設定します。"
+            ],
+            [
+              "期限超過・試行終了後も、担当者が失敗を調査して再処理できるようにします。",
+              "失敗時の送信先へ実行記録を渡し、到達を監視します。成功したイベントでも重複して届き得るため、同じイベントIDを使い、確定済みの処理を繰り返さないようにします。SQSなどを読み取るイベントソースマッピングは別の経路であり、この設定をそのまま適用しません。"
+            ]
+          ]
         }
       ]
     },
@@ -391,6 +431,31 @@
       "title": "AWS ConfigからEventBridgeへの通知の扱い",
       "url": "https://docs.aws.amazon.com/eventbridge/latest/ref/events-ref-config.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon ECSサービスの異常タスク置換",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon ECS単発タスク",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/standalone-tasks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda非同期呼び出しのエラーと再試行",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda非同期呼び出しのエラー処理設定",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-configuring.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambda非同期呼び出しの記録と送信先",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+      "checked": "2026-12-14"
     }
   ]
 }

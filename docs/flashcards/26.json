@@ -353,6 +353,90 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "26-F21",
+      "prompt": "EC2は稼働中ですが、ALBの準備確認パスに失敗しています。ALBのターゲットグループを作っただけで、EC2 Auto ScalingグループもそのEC2を置換しますか。",
+      "answer": "置換するには、グループでELBの正常性チェックを有効にします。起動猶予後はELBの異常判定をEC2の置換に使えます。",
+      "distinction": "ALBは正常な別ターゲットへの転送を担当します。既定のEC2状態検査と、アプリの異常による置換は別です。",
+      "task": "5.4",
+      "serviceIds": [
+        "S11",
+        "S119"
+      ],
+      "sources": [
+        {
+          "title": "EC2 Auto Scalingの正常性確認",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "26-F22",
+      "prompt": "ECSで単発のRunTaskを4回実行しました。1つが異常終了したら、ECSサービスと同じように残りを4個に保ちますか。",
+      "answer": "保ちません。希望数を維持して異常タスクを置換するのはECSサービスです。",
+      "distinction": "単発タスクで再実行が必要なら、利用側の制御が別に必要です。",
+      "task": "5.4",
+      "serviceIds": [
+        "S16"
+      ],
+      "sources": [
+        {
+          "title": "Amazon ECSサービスの異常タスク置換",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ECS単発タスク",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/standalone-tasks.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "26-F23",
+      "prompt": "Lambdaへの直接非同期呼び出しで、関数エラーの追加試行を0にするとスロットリングやLambdaシステムエラーも再試行されなくなりますか。",
+      "answer": "なりません。関数エラーの回数設定とは別に、スロットリングやシステムエラーはキューで再試行されます。最大イベント経過時間で期限を設定します。",
+      "distinction": "他のサービスを読み取るイベントソースマッピングの動作とは別です。",
+      "task": "5.4",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda非同期呼び出しのエラーと再試行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Lambda非同期呼び出しのエラー処理設定",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-configuring.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "26-F24",
+      "prompt": "Lambdaが直接非同期で受理したイベントが、混雑で一度も関数に渡る前に期限切れになりました。調査用の記録を残すには何を設定しますか。",
+      "answer": "失敗時の送信先を設定します。最大イベント経過時間を超えた場合や試行を使い切った場合の実行記録を受け取ります。",
+      "distinction": "受理応答は完了を示しません。成功したイベントの重複到着も、結果確定時の条件で別に扱います。",
+      "task": "5.4",
+      "serviceIds": [
+        "S15"
+      ],
+      "sources": [
+        {
+          "title": "Lambda非同期呼び出しの記録と送信先",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Lambda非同期呼び出しのエラーと再試行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
