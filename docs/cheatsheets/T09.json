@@ -150,7 +150,7 @@
           "type": "paragraph",
           "text": {
             "ja": [
-              "販売ログをS3に保存します。オブジェクトの保存、ファイルの変換、ファイルをSQLの表として読むための目録は異なる役割です。 データレイクは用途の異なるデータをまとめて蓄え、必要な処理で読み出す基盤です。Glueのクローラーはファイルを調べて目録の項目を登録・更新でき、ファイルを書き換えるものではありません。"
+              "販売ログをS3に保存します。オブジェクトの保存、ファイルの変換、ファイルをSQLの表として読むための目録は異なる役割です。データレイクは用途の異なるデータをまとめて蓄え、必要な処理で読み出す基盤です。Glueのクローラーはファイルを調べて目録の項目を登録・更新でき、ファイルを書き換えるものではありません。"
             ],
             "en": [
               "Sales logs land in S3. Object storage, file transformation, and the catalog needed to read those files as SQL tables are distinct. A data lake stores data for multiple uses until a workload needs it. A Glue crawler can inspect files and create or update catalog entries without rewriting the files."
@@ -185,13 +185,13 @@
               ],
               [
                 [
-                  "S3上のIceberg表で何度も行を更新したところ、小ファイルが多数生まれた。Athenaで選んだ区分の小ファイルをまとめる操作は？"
+                  "S3上のIceberg表で何度も行を更新したところ、小ファイルが多数生まれた。Athenaでパーティション列の条件で選んだ範囲の小ファイルをまとめる操作は？"
                 ],
                 [
                   {
                     "hole": "athena-iceberg"
                   },
-                  "。IcebergはS3のファイル群と表の履歴を管理する形式。古いスナップショットの整理はVACUUMであり、ファイルの統合とは別。"
+                  "。IcebergはS3のファイル群と表の履歴を管理する形式。古いスナップショットの整理はVACUUMであり、ファイルの統合とは別。WHERE句に指定できるのはパーティション列だけ。"
                 ]
               ]
             ],
@@ -209,13 +209,13 @@
               ],
               [
                 [
-                  "Updates to an Iceberg table in S3 created many small files. Which Athena operation compacts small files in selected portions of the table?"
+                  "Updates to an Iceberg table in S3 created many small files. Which Athena operation compacts small files in a range selected by partition-column predicates?"
                 ],
                 [
                   {
                     "hole": "athena-iceberg"
                   },
-                  ". Iceberg is a format that manages files and table history in S3. VACUUM handles old snapshots; it is not file compaction."
+                  ". Iceberg is a format that manages files and table history in S3. VACUUM handles old snapshots; it is not file compaction. Only partition columns may appear in the WHERE predicate."
                 ]
               ]
             ]
@@ -270,7 +270,7 @@
               ],
               [
                 [
-                  "共同分析で件数などの集計だけを許し、少人数に該当する結果は返さない。AWS Clean Roomsで利用する分析規則の種類は？"
+                  "共同分析で件数などの集計だけを許し、少人数の結果を除外する。承認した任意のSQLを持ち込むのではなく、許可する集計関数と結合を設定する。AWS Clean Roomsで選ぶ規則は？"
                 ],
                 [
                   {
@@ -294,7 +294,7 @@
               ],
               [
                 [
-                  "A collaboration may return aggregates such as counts, but must not return results for undersized groups. Which AWS Clean Rooms analysis rule type fits?"
+                  "Permit only aggregates such as counts and suppress small groups. Configure allowed aggregate functions and joins rather than bringing preapproved arbitrary SQL. Which AWS Clean Rooms rule fits?"
                 ],
                 [
                   {
@@ -440,7 +440,7 @@
               ],
               [
                 [
-                  "AWSネイティブAPIでイベントをため、必要に応じ再読する。短い変換後に履歴をS3へ追記したい。Kafka互換も常駐Sparkも不要なら？"
+                  "AWSネイティブAPIでイベントを保持・再読し、短い変換の後S3へ追記する。既存Lambda関数コードをそのまま使い、取り出し用の常駐処理を置かない。Kafka互換も長時間のSpark処理も不要なら？"
                 ],
                 [
                   {
@@ -486,7 +486,7 @@
               ],
               [
                 [
-                  "Retain events through an AWS-native API and reread them when needed. Transform them briefly and append history to S3. Kafka compatibility and continuous Spark processing are not required. What fits?"
+                  "Retain and replay events using an AWS-native API and append results to S3 after a short transformation. Reuse the existing Lambda function code and do not run an always-on consumer. Kafka compatibility and long-running Spark jobs are not required. What fits?"
                 ],
                 [
                   {
@@ -625,8 +625,8 @@
         "ja": "Athena：Icebergの最適化",
         "en": "Athena Iceberg table optimization"
       },
-      "url": "https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-data-optimization.html",
-      "locator": "Athena Iceberg table optimization",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/optimize-statement.html",
+      "locator": "OPTIMIZE and WHERE restrictions",
       "checked": "2026-12-14"
     },
     {
@@ -645,8 +645,8 @@
         "ja": "AWS Clean Rooms：分析ルールの比較",
         "en": "AWS Clean Rooms analysis rules"
       },
-      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules.html",
-      "locator": "AWS Clean Rooms analysis rules",
+      "url": "https://docs.aws.amazon.com/clean-rooms/latest/userguide/analysis-rules-aggregation.html",
+      "locator": "Aggregates, joins, output constraints",
       "checked": "2026-12-14"
     },
     {
@@ -725,7 +725,7 @@
         "ja": "Kinesis Data StreamsとLambdaの連携",
         "en": "Using Lambda with Amazon Kinesis"
       },
-      "url": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-create.html",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html",
       "locator": "Polling and processing records",
       "checked": "2026-12-14"
     },
