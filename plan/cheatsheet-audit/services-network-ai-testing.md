@@ -1,0 +1,24 @@
+# チートシート対象サービスの本文監査：ネットワーク・AI/ML・試験
+
+照合日: 2026-12-14。[公式対象一覧](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html) の3分類16項目。名称やサービスリンクではなく、日英の条件と設計選択の理由を確認。T02は #741 によるWebSocket関連補強まで照合。ここでの確認は各サービスの判断例1件以上であり、全技能・全詳細機能の証明ではない。
+
+| 公式項目 | 判定と位置 | 本文で再現できる設計判断 | AWS一次資料 |
+| --- | --- | --- | --- |
+| Amazon API Gateway | 確認: T02/ingress · api-rest、socket-subscription-flow / T06/transform · rest-body-template | 要求本文の変換とパラメーター変換、接続時の認証と注文ごとの認可、SNS起点の配信を比べる。 | [REST本文変換](https://docs.aws.amazon.com/apigateway/latest/developerguide/models-mappings.html)・[WebSocketの接続](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html) |
+| Amazon CloudFront | 確認: T05/dns-and-edge · http-cache / T02/edge-routing · simple-rewrite、origin-rewrite | HTTP画像のキャッシュキーと固定TCP入口を分け、軽量なエッジ変更と配信元リクエストの処理を別に設計。 | [キャッシュキー](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html) |
+| Amazon Route 53 | 確認: T06/resolver · inbound-dns、outbound-dns、same-name-results / T02/edge-routing · dns-latency | DNSの問い合わせ送信方向と内部・公開の名前を分離。NXDOMAINとNODATA、遅延別のDNS応答と固定入口は別。 | [公開DNSへのフォールバック](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html) |
+| Amazon VPC | 確認: T05/vpc-boundaries · public-subnet、tracked-return、subnet-deny、sg-not-route | ルート表、セキュリティグループ、ネットワークACLの責任を分け、到達可能な往復経路を確認する。 | [VPCルート表](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html) |
+| Amazon VPC Lattice | 確認: T05/private-endpoints · lattice-apps / T02/release-and-network · lattice-denial-reason | 広いIP経路ではなくサービスを接続し、サービスの認可と接続経路を区別。ログの認可拒否理由で根拠を確認する。 | [サービスネットワーク](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-networks.html)・[アクセスログ](https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html) |
+| AWS Cloud WAN | 確認: T05/connected-networks · global-policy | 複数リージョンの経路を共通ポリシーで管理し、セグメントで本番と検証を分離。例外の共有先をポリシーで許可。 | [Cloud WANの概要](https://docs.aws.amazon.com/network-manager/latest/cloudwan/what-is-cloudwan.html) |
+| AWS Direct Connect | 確認: T06/links · transit-vif、T06/failure · diverse-location | トランジット仮想インターフェイスの用途、複数DXロケーションと接続装置で故障範囲を分ける条件。 | [仮想インターフェイス](https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html)・[最大回復性](https://docs.aws.amazon.com/directconnect/latest/UserGuide/max-resiliency-set-up.html) |
+| AWS Global Accelerator | 確認: T05/dns-and-edge · tcp-entry / T02/edge-routing · static-entry | 固定IPと正常先への新規TCP接続。HTTPキャッシュや既存TCPセッションの移動は提供しない。 | [Global Acceleratorの仕組み](https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html) |
+| AWS Network Firewall | 確認: T11/traffic · stateful-return / T05/inspection · symmetric-path | 状態を持つ検査で復路を同一の検査経路に通す。アプライアンスモードとHTTPレイヤのWAFを切り分ける。 | [Network Firewallのルーティング](https://docs.aws.amazon.com/network-firewall/latest/developerguide/route-tables.html) |
+| AWS PrivateLink | 確認: T05/private-endpoints · overlap-api | CIDRが重複する両VPCを相互接続せず、NLB配下の特定TCPサービスだけをエンドポイントで公開。 | [PrivateLinkの概要](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html) |
+| AWS Transit Gateway | 確認: T05/connected-networks · network-hub / T05/inspection · symmetric-path | 集約先のルート表関連付け・伝播で監視VPC共有と製品間遮断を分け、各VPCの往復経路も設計。 | [Transit Gatewayのルート表](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html) |
+| AWS VPN | 確認: T06/links · ipsec-tunnels | Site-to-Site接続の両IPsecトンネルを設定し、一方の停止を回復可能な経路にする。 | [Site-to-Site VPNの仕組み](https://docs.aws.amazon.com/vpn/latest/s2svpn/how_it_works.html) |
+| ELB | 確認: T02/ingress · http-routing、tcp-routing、inspect-geneve | HTTPパスでの配信、TCP受付、仮想アプライアンス検査の違いからALB、NLB、GWLBを選ぶ。 | [ELBの仕組み](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html) |
+| Amazon Bedrock | 確認: T04/model-access · regional-profile、T04/retrieval · hybrid-search / T16/ml-quality · latency | モデル処理が許される地理範囲、検索で使う情報の種類、応答時間と根拠の品質を独立に判断。 | [地理範囲指定の推論](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html)・[本番指標](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html) |
+| Amazon SageMaker AI | 確認: T04/inference · async-s3、batch-job / T16/ml-quality · model-drift | 非同期受付と蓄積済みデータの一括処理、既存利用者向けModel Monitorによる分布変化と精度評価の違い。 | [配備方式](https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html)・[Model Monitorの利用可否](https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-availability-change.html) |
+| AWS Fault Injection Service | 確認: T14/verification · fis-stop | 対象と実行権限を絞って予定した故障を起こし、CloudWatchアラームで中止する。中止は業務復旧や後片付けを保証しない。 | [FISの停止条件](https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html) |
+
+ネットワーク13、AI/ML 2、試験1を確認。技能側のCDN詳細やAI品質の追加補強は、D3/D5の監査表で別に扱う。
