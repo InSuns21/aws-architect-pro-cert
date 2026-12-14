@@ -338,6 +338,58 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "18-07",
+      "task": "3.3",
+      "stem": "企業は、対応する対象リソースの作成時に、費用を負担する部門のCostCenterタグを必須にする。正式な配備はCloudFormationを使い、必須キーの定義は組織のタグポリシーで一元管理する。担当者は別の運用ロールで、作成時のタグ指定とタグ条件に対応するAPIをCLIから直接呼ぶこともある。CloudFormation用の実行ロールと運用ロールは分かれている。既存資源のタグ漏れはすでにAWS Configで検出している。両方の作成経路でタグなしの作成を防ぐにはどの構成がよいか。",
+      "options": [
+        "対象のCloudFormationスタックで必須キー検査のHookをWARNにする。直接作成はSCPを対象アカウントに適用し、運用ロールの要求にCostCenterがなければ拒否する。",
+        "対象のCloudFormationスタックで必須キー検査のHookをFAILにする。直接作成はSCPを対象アカウントに適用し、運用ロールの要求にCostCenterがなければ拒否する。",
+        "対象のCloudFormationスタックで必須キー検査のHookをFAILにする。直接作成はAWS Configがタグ漏れを検出したら担当者へ通知する。",
+        "対象のCloudFormationスタックで必須キー検査のHookをWARNにする。直接作成はAWS Configがタグ漏れを検出したら担当者へ通知する。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "直接のAPI呼び出しはSCPで防げるが、WARNは欠落を警告するだけでCloudFormationの配備を止めない。",
+        "CloudFormationでは組織が定義する必須キーの欠落をFAILで止める。直接の作成には、対象の操作にタグ条件を使ったSCPを適用する。",
+        "CloudFormationの配備は止められるが、Configが既存資源のタグ漏れを報告する時点では直接作成は終わっている。",
+        "警告と事後通知は不足を把握する手段だが、どちらの経路でもタグなしの作成を拒否しない。"
+      ],
+      "en": {
+        "stem": "A company requires a CostCenter tag identifying the paying department when supported resources are created. Standard deployments use CloudFormation, with required keys maintained centrally in the organization's tag policy. Operators also use a separate operations role to call creation APIs directly from the CLI; these APIs support tagging on creation and tag conditions. The CloudFormation execution role and the operations role are separate. AWS Config already identifies existing resources that are missing tags. Which design prevents untagged creation through both paths?",
+        "options": [
+          "Configure the required-tag hook in WARN mode for the target CloudFormation stacks. For direct creation, apply an SCP to the member account and deny requests from the operations role when CostCenter is missing.",
+          "Configure the required-tag hook in FAIL mode for the target CloudFormation stacks. For direct creation, apply an SCP to the member account and deny requests from the operations role when CostCenter is missing.",
+          "Configure the required-tag hook in FAIL mode for the target CloudFormation stacks. For direct creation, notify the operators when AWS Config detects a missing tag.",
+          "Configure the required-tag hook in WARN mode for the target CloudFormation stacks. For direct creation, notify the operators when AWS Config detects a missing tag."
+        ],
+        "rationales": [
+          "The SCP can prevent direct untagged creation, but WARN only reports the missing key and lets the CloudFormation deployment proceed.",
+          "FAIL blocks CloudFormation deployments missing a centrally defined required key. An SCP with a tag condition on supported creation actions covers the direct path.",
+          "CloudFormation deployment can be blocked, but direct creation has already occurred by the time AWS Config reports the missing tag.",
+          "Warnings and later notifications help identify missing keys, but neither prevents creation without the tag."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Organizations：タグポリシーの基本規則と必須キー規則",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS Organizations：IaCに必須タグキーを適用",
+          "url": "https://docs.aws.amazon.com/organizations/latest/userguide/enforce-required-tag-keys-iac.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS Config：マネージドルール required-tags",
+          "url": "https://docs.aws.amazon.com/config/latest/developerguide/required-tags.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
