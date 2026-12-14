@@ -1,0 +1,315 @@
+{
+  "id": "S49",
+  "status": "sample",
+  "overview": "Amazon GuardDutyは、AWSで記録された操作、通信や実行中の動きなどから、疑わしい活動を継続的に検出し、調査する所見（finding）を出すサービスです。通信の遮断、脆弱性の棚卸し、監査ログの長期保管は別の仕事です。対象データとリージョン、必要な保護プランを確認します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "疑わしい動きを見つけ、その根拠を調べる",
+      "body": "複数のAWSアカウントを運用する会社で、本番の管理ロールが通常と異なる内容の操作をしました。担当は通知を受けたら本人の変更記録と照合し、必要なら権限を止めます。GuardDutyを入れただけでアカウント操作が取り消されるわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "基本の信号と前提",
+          "rows": [
+            [
+              "基礎データ",
+              "何の手掛かりか"
+            ],
+            [
+              "AWS CloudTrail管理イベント",
+              "AWSの管理API操作を示します。GuardDutyは基礎分析に利用する独立したデータを使うため、利用側がCloudTrail証跡を新設することはGuardDutyの前提ではありません。監査保存・追加調査の証跡構成は別に用意します。"
+            ],
+            [
+              "VPCフローログ相当の通信メタデータ",
+              "仮想ネットワーク（Virtual Private Cloud、VPC）での送信元・宛先等の記録。GuardDutyは自分の経路で参照するため、ログの格納先を新規作成して渡す必要はありません。通信内容をすべて検査するという意味ではありません。"
+            ],
+            [
+              "DNSの問い合わせ記録",
+              "Amazon DNS Resolverの名前解決の記録が手掛かり。すべての名前解決経路が同じ範囲で見えるとは限らないため、使っているリージョン・サービス・構成を確認。"
+            ],
+            [
+              "所見（finding）",
+              "関係するリソース、観測した活動や重大度を示します。誤検知や正当な例外を含み得るため、調査なしに権限停止や削除を決めません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "基礎データ源と追加の保護プランを分ける",
+      "body": "同じアカウントにS3、Kubernetesのクラスタ、EC2があり、アカウントの管理操作に加えて、それぞれに特有の活動を確認したいとします。基礎の検出を有効にしただけで、オブジェクトの読み出しや実行中のプロセスまで全部見えるわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "保護プランが見る信号",
+          "rows": [
+            [
+              "目的",
+              "保護プランと区別"
+            ],
+            [
+              "S3オブジェクトへの不審なアクセス",
+              "S3 ProtectionでCloudTrailのS3データイベントを分析します。オブジェクト本体をスキャンするMalware Protection for S3とは別。"
+            ],
+            [
+              "Kubernetesへの管理操作",
+              "EKS ProtectionはKubernetes API等のEKS監査ログを分析。コンテナ内の実行イベントを自動で取得する仕組みではありません。"
+            ],
+            [
+              "実行中のワークロードの振る舞い",
+              "Runtime Monitoringで対応するEKS、ECS/Fargate、EC2からエージェント経由で実行イベントを観測。エージェントの状態を見て、有効化しただけで収集できたと思わないようにします。"
+            ],
+            [
+              "添付ボリュームと保存オブジェクトの検査",
+              "EC2のマルウェア保護は対象のEBSボリューム、S3のマルウェア保護は対象オブジェクト。実行中の挙動の検出とは別に有効化範囲と料金を確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "detections",
+      "title": "複数信号の相関と、任意ルールの確認を分ける",
+      "body": "運用者は一つの兆候だけを見ても、同じ時間帯の変更や他アカウントの活動を追い直す必要があります。GuardDutyの組み込みの相関と、自社で選んだ着目条件を有効にすることを混同しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検出方法と検証の使い分け",
+          "rows": [
+            [
+              "機能",
+              "現行の扱い"
+            ],
+            [
+              "Extended Threat Detection（拡張脅威検出）",
+              "GuardDutyを有効にしたリージョンで既定有効な相関分析。複数所見等をつないで優先して調べるケースを示します。追加データが無い構成で、対象の活動すべてが見えるわけではありません。"
+            ],
+            [
+              "抑制規則（suppression rules）",
+              "自動でアーカイブされた所見は拡張脅威検出の相関から除外されます。過度に広い抑制を入れず、正当な例外の範囲と変更履歴を確認します。"
+            ],
+            [
+              "Custom Detection Rules",
+              "AWSが用意した選択式の規則ライブラリーを利用。2026年9月の発表ではCloudTrail管理イベント用から始まり、現行公式ガイドにはRuntime Monitoringイベント用もあります。自由記述のルールや通信遮断と混同しません。"
+            ],
+            [
+              "Dry run（試行）とLive",
+              "試行では規則が一致した回数などのCloudWatch指標を見ますが、所見は生成されません。本番の通知経路はLiveの設定・対応を別に確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "検出、脆弱性、集約、通信の制御は別",
+      "body": "同じEC2に古いライブラリがあり、別件で不審なクラウド操作にも注意が必要です。脆弱性の存在を調べること、疑わしい挙動を観測すること、ネットワーク上でアクセスを止めることには別の機能を使います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰が何を調べるか",
+          "rows": [
+            [
+              "要求",
+              "採用候補と限界"
+            ],
+            [
+              "疑わしい行動を継続検知",
+              "Amazon GuardDuty。実際の操作・通信等の信号から所見を出す。脆弱なパッケージの全件一覧やアクセス強制は別サービス。"
+            ],
+            [
+              "パッケージやイメージの既知脆弱性を把握",
+              "Amazon Inspector。対象の脆弱性やEC2の到達性などを確認。現在の振る舞いを検知するGuardDutyに置き換えるものではありません。"
+            ],
+            [
+              "複数製品の結果を統合",
+              "AWS Security Hub系の対応機能で、GuardDutyやInspectorからの所見を集約。GuardDutyのデータ源や保護プランの有無まで集約だけで代替できません。"
+            ],
+            [
+              "既定のアクセスを遮断",
+              "AWS WAFやAWS Network Firewall、IAMやリソースポリシーなど要件に合う制御を別途設定。所見の通知・連携は、遮断設定を行ったことと同じではありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "所見の通知と、独立スキャンの結果を区別する",
+      "body": "会社は不審なAPI操作を当番に通知し、外部の取引先から届くファイルは別に検査したいとします。S3マルウェア保護だけを導入したアカウントは、GuardDuty全体を導入したアカウントと通知の種類が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "2つの業務構成",
+          "rows": [
+            [
+              "状況",
+              "構成と確認"
+            ],
+            [
+              "本番の管理操作を調査",
+              "GuardDuty所見をAmazon EventBridgeへ流し、当番に通知。時刻、リージョン、主体をCloudTrailなどで照合します。対応の自動化は承認や例外・復旧方法を整備したものだけに限定。"
+            ],
+            [
+              "取引先から受け取るファイルを検査",
+              "Malware Protection for S3を対象バケットに設定。スキャン結果はEventBridgeで受け、必要ならオブジェクトへ結果をタグ付けします。独立機能として使う場合、GuardDuty検出器がないのでGuardDuty所見は出ません。"
+            ],
+            [
+              "読取り制御を自動化したい",
+              "タグや状態に基づいて未検査ファイルや判断保留の扱いを別に設計します。マルウェア保護がファイルを自動削除・修復する前提にせず、権限と隔離・救済手順を用意します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "組織で有効化してもリージョンの対象を確認する",
+      "body": "セキュリティ担当を一つのAWSアカウントに集約しても、監視対象のリージョン・メンバーに保護プランが入っているかは別問題です。新規アカウントや利用リージョンを増やした際に、運用の空白を残さないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "集約の前に見る範囲",
+          "rows": [
+            [
+              "設定",
+              "確認点"
+            ],
+            [
+              "GuardDuty検出器",
+              "リージョンごとに有効化。あるリージョンで検出を有効にしただけで、全リージョンの実行中のワークロードを監視できるとは限りません。"
+            ],
+            [
+              "組織の委任管理者",
+              "複数メンバーの有効化・保護プランを管理する役割を設定。新規メンバーの追加方針と対象リージョンの実状態を確認します。"
+            ],
+            [
+              "通知・外部保管",
+              "EventBridgeやSecurity Hubなどの連携先を決めます。長期保管や原ログの証跡は別に設計し、通知を一か所に集めたことだけを検出範囲の証拠にしません。"
+            ],
+            [
+              "費用",
+              "基礎データ分析や各保護プランの課金単位を比較。不要な重複を避けつつ、停止したとき取りこぼすデータを確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "アラートなしと安全を区別する",
+      "body": "運用担当が『今日は通知ゼロ』と報告しました。しかし、有効化していないプラン、試行モードのままの規則、所見の抑制、通知設定の故障では原因が異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "点検で見るポイント",
+          "rows": [
+            [
+              "誤認",
+              "手を入れる箇所"
+            ],
+            [
+              "CloudTrail証跡を入れないと基礎検出は一切できない",
+              "GuardDutyは独立した基礎データを使います。組織の監査保存と調査用の証跡は別に維持。"
+            ],
+            [
+              "Runtime Monitoringにすればエージェント確認は不要",
+              "対象カバレッジ・エージェントの稼働・データ到達を確認します。"
+            ],
+            [
+              "単独のS3マルウェアスキャンに所見がないので未実行",
+              "独立設定ではEventBridgeのスキャン結果と対応するオブジェクトタグを見ます。"
+            ],
+            [
+              "所見を出したので通信も停止した",
+              "検知は観測です。事前に認められた制御手順または担当による判断で遮断・復旧を実施します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "GuardDutyは疑わしい活動の検出と所見。遮断や脆弱性棚卸しとは別。",
+    "基礎データと追加の保護プラン、原ログの別保存を区別。"
+  ],
+  "memorization": [
+    "基礎：CloudTrail管理イベント、VPCフロー、Amazon DNS Resolver。",
+    "検出器はリージョン単位。",
+    "S3 ProtectionはS3データイベント、Malware Protection for S3はオブジェクト検査。",
+    "EKS Protectionは監査ログ、Runtime Monitoringはエージェントで実行イベント。",
+    "拡張脅威検出は自動アーカイブ所見を相関から除外。",
+    "Custom Detection RulesのDry runでは所見なし。",
+    "S3保護独立運用はEventBridge結果あり、GuardDuty所見なし。"
+  ],
+  "comparisons": [
+    "GuardDutyの不審な挙動、Inspectorの既知脆弱性、Security Hubでの集約、WAF/FWでの制御は別。",
+    "独立S3スキャン結果と検出器の所見は同一ではない。"
+  ],
+  "cases": [
+    "不審な管理操作の所見を当番へ送り、承認履歴と原ログから判断。",
+    "外部受領S3オブジェクトのスキャン結果で業務側の読取・保留を制御。"
+  ],
+  "pitfalls": [
+    "通知が無いことは脅威無しの証明ではない。",
+    "所見通知だけでは遮断されない。",
+    "所見の抑制は相関への影響を確認。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象（Amazon GuardDuty）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "GuardDutyの基礎データ源",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "GuardDuty Runtime Monitoring",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/runtime-monitoring.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3マルウェア保護の結果・独立動作",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/how-malware-protection-for-s3-gdu-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Extended Threat Detectionの信号と抑制",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty-extended-threat-detection.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026年9月Custom Detection Rules公式発表",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/09/guardduty-optional-detection-rules/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Custom Detection Rulesのデータ源とモード",
+      "url": "https://docs.aws.amazon.com/guardduty/latest/ug/custom-detection-rules.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "GuardDuty料金",
+      "url": "https://aws.amazon.com/guardduty/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S49/findings-and-scan-events.svg",
+      "alt": "GuardDutyの所見と独立S3マルウェアスキャン結果は別の通知。EventBridgeから当番や業務ルールに渡し、遮断や隔離は設計した手順で判断する。",
+      "caption": "通知経路の例。GuardDuty所見、独立スキャン結果、運用担当の判断を分けます。",
+      "section": 5
+    }
+  ]
+}
