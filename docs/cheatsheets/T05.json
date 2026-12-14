@@ -1,0 +1,855 @@
+{
+  "id": "T05",
+  "title": {
+    "ja": "VPC・ネットワーク",
+    "en": "VPC and networking"
+  },
+  "status": "sample",
+  "days": [
+    "06",
+    "07",
+    "32"
+  ],
+  "services": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S10",
+    "S48",
+    "S63",
+    "S64",
+    "S93",
+    "S103",
+    "S116",
+    "S118"
+  ],
+  "terms": [
+    "VPC",
+    "CIDR",
+    "NACL",
+    "DNS64",
+    "NAT64",
+    "IPAM",
+    "PrivateLink",
+    "Transit Gateway",
+    "Cloud WAN",
+    "Resolver",
+    "CloudFront",
+    "Global Accelerator"
+  ],
+  "skills": [
+    "1.3.1",
+    "1.3.4",
+    "1.4.1",
+    "1.4.2",
+    "1.4.3",
+    "1.4.4",
+    "1.4.5"
+  ],
+  "holes": [
+    {
+      "id": "public-subnet",
+      "source": "routes",
+      "answer": {
+        "ja": "インターネットゲートウェイへのルート",
+        "en": "A route to an internet gateway"
+      }
+    },
+    {
+      "id": "tracked-return",
+      "source": "filters",
+      "answer": {
+        "ja": "追加不要",
+        "en": "No additional rule"
+      }
+    },
+    {
+      "id": "subnet-deny",
+      "source": "acl",
+      "answer": {
+        "ja": "ネットワークACL",
+        "en": "A network ACL"
+      }
+    },
+    {
+      "id": "native-v6",
+      "source": "ipv6",
+      "answer": {
+        "ja": "Egress-only Internet Gateway",
+        "en": "An egress-only internet gateway"
+      }
+    },
+    {
+      "id": "mixed-v6",
+      "source": "ipv6",
+      "answer": {
+        "ja": "64:ff9b::/96",
+        "en": "64:ff9b::/96"
+      }
+    },
+    {
+      "id": "zonal-nat",
+      "source": "nat",
+      "answer": {
+        "ja": "各AZの同一AZ内NAT Gateway",
+        "en": "A zonal NAT gateway in each workload AZ"
+      }
+    },
+    {
+      "id": "s3-route",
+      "source": "endpoint",
+      "answer": {
+        "ja": "ゲートウェイエンドポイント",
+        "en": "An S3 gateway endpoint"
+      }
+    },
+    {
+      "id": "overlap-api",
+      "source": "privatelink",
+      "answer": {
+        "ja": "AWS PrivateLinkのインターフェイスエンドポイント",
+        "en": "A PrivateLink interface endpoint"
+      }
+    },
+    {
+      "id": "address-pool",
+      "source": "ipam",
+      "answer": {
+        "ja": "VPC IP Address Manager（IPAM）",
+        "en": "VPC IP Address Manager (IPAM)"
+      }
+    },
+    {
+      "id": "network-hub",
+      "source": "tgw",
+      "answer": {
+        "ja": "Transit Gateway",
+        "en": "Transit Gateway"
+      }
+    },
+    {
+      "id": "global-policy",
+      "source": "wan",
+      "answer": {
+        "ja": "AWS Cloud WANのセグメント",
+        "en": "AWS Cloud WAN segments"
+      }
+    },
+    {
+      "id": "nontransitive",
+      "source": "peering",
+      "answer": {
+        "ja": "到達できない",
+        "en": "No"
+      }
+    },
+    {
+      "id": "dns-out",
+      "source": "resolver",
+      "answer": {
+        "ja": "Route 53 Resolverのアウトバウンドエンドポイント",
+        "en": "A Route 53 Resolver outbound endpoint"
+      }
+    },
+    {
+      "id": "http-cache",
+      "source": "cf",
+      "answer": {
+        "ja": "Amazon CloudFront",
+        "en": "Amazon CloudFront"
+      }
+    },
+    {
+      "id": "tcp-entry",
+      "source": "ga",
+      "answer": {
+        "ja": "AWS Global Accelerator",
+        "en": "AWS Global Accelerator"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "vpc-boundaries",
+      "title": {
+        "ja": "経路と許可を分ける",
+        "en": "Separate routes and permissions"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "vpc-boundaries-context",
+          "text": {
+            "ja": [
+              "VPCはAWS上のネットワークです。サブネットは単一のアベイラビリティーゾーン（AZ、障害を分離する区画）内のアドレス範囲です。ルート表は宛先への次の行き先、セキュリティグループとネットワークACLは通してよい通信を決めます。"
+            ],
+            "en": [
+              "A VPC is a network in AWS. A subnet is an address range in one Availability Zone (AZ), a fault-isolation boundary. Route tables decide the next hop; security groups and network ACLs decide which traffic is permitted."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "vpc-boundaries-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "サブネットを公開として分類する条件は何か。EC2自身は公開IPv4を持たない。"
+                ],
+                [
+                  {
+                    "hole": "public-subnet"
+                  },
+                  "が分類条件です。ただし外部IPv4との直接通信にはインスタンスの公開IPv4等も必要です。"
+                ]
+              ],
+              [
+                [
+                  "EC2の受信HTTPSをセキュリティグループで許可した。応答通信のためだけに送信ルールを加える必要はあるか。"
+                ],
+                [
+                  {
+                    "hole": "tracked-return"
+                  },
+                  "です。セキュリティグループは接続の状態を追跡するため、許可された要求への応答を通します。"
+                ]
+              ],
+              [
+                [
+                  "あるサブネット全体で特定IPv4範囲を明示拒否する。応答に必要な一時ポートも確認したい。"
+                ],
+                [
+                  {
+                    "hole": "subnet-deny"
+                  },
+                  "を使います。番号順で最初に一致した規則を適用し、通信の状態を覚えないので往復を別々に許可します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "What makes a subnet public if its EC2 instance has no public IPv4 address?"
+                ],
+                [
+                  {
+                    "hole": "public-subnet"
+                  },
+                  " makes the subnet public. Direct internet IPv4 traffic also requires a public IPv4 address on the instance."
+                ]
+              ],
+              [
+                [
+                  "An EC2 security group allows inbound HTTPS. Is a separate outbound rule needed solely for the response?"
+                ],
+                [
+                  {
+                    "hole": "tracked-return"
+                  },
+                  " is needed. Security groups track connection state and allow responses to permitted requests."
+                ]
+              ],
+              [
+                [
+                  "Explicitly deny an IPv4 range at the subnet boundary and account for ephemeral return ports."
+                ],
+                [
+                  {
+                    "hole": "subnet-deny"
+                  },
+                  " supports explicit deny, evaluates rules by number, and needs separate allowances for request and return traffic."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "outbound-paths",
+      "title": {
+        "ja": "IPv6とインターネット出口",
+        "en": "IPv6 and internet egress"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "outbound-paths-context",
+          "text": {
+            "ja": [
+              "IPv6だけのアプリでも、接続先がIPv6を持つ場合とIPv4しか持たない場合では通信経路が違います。DNSで名前を引く操作とパケットのアドレス変換も別です。"
+            ],
+            "en": [
+              "IPv6-only applications need different paths to native IPv6 and IPv4-only destinations. Resolving a name and translating a packet address are separate operations."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "outbound-paths-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "非公開のIPv6アプリがネイティブIPv6の外部APIに接続する。外部からの新規接続は経路の機能で拒む。"
+                ],
+                [
+                  {
+                    "hole": "native-v6"
+                  },
+                  "への `::/0` を使います。NAT64でのIPv4変換は不要です。"
+                ]
+              ],
+              [
+                [
+                  "IPv6のみのEC2がDNS名でIPv4専用の公開APIを呼ぶ。変換用経路の宛先は何か。"
+                ],
+                [
+                  {
+                    "hole": "mixed-v6"
+                  },
+                  "をパブリックNAT Gatewayへ向けます。DNS64がAレコードから合成したアドレスをNAT64で変換します。NATからインターネットへのIPv4経路も必要です。"
+                ]
+              ],
+              [
+                [
+                  "既存構成はゾーン型NAT Gateway。複数AZのEC2がそれぞれのAZの障害だけに影響されるよう、同じ形式で出口を再設計する。"
+                ],
+                [
+                  {
+                    "hole": "zonal-nat"
+                  },
+                  "をそのAZの送信元サブネットから使います。全AZが同じゾーン型NATを共有すると、そのAZの障害に依存します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A private IPv6 application calls a native IPv6 API. The route's gateway must prevent new inbound connections."
+                ],
+                [
+                  {
+                    "hole": "native-v6"
+                  },
+                  " is the target for `::/0`. No NAT64 conversion is needed."
+                ]
+              ],
+              [
+                [
+                  "An IPv6-only EC2 instance calls an IPv4-only public API by DNS name. What destination prefix belongs on the translation route?"
+                ],
+                [
+                  {
+                    "hole": "mixed-v6"
+                  },
+                  " routes to a public NAT gateway. DNS64 synthesizes an address from the A record; NAT64 translates it. The NAT gateway also needs internet IPv4 routing."
+                ]
+              ],
+              [
+                [
+                  "The existing NAT gateway is zonal. Keep the zonal type while avoiding dependency on another AZ for internet egress."
+                ],
+                [
+                  {
+                    "hole": "zonal-nat"
+                  },
+                  " serves its local subnets. Sharing one zonal NAT gateway makes all workloads dependent on that gateway's AZ."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "private-endpoints",
+      "title": {
+        "ja": "AWSサービスと他社APIへの非公開接続",
+        "en": "Private access to AWS services and partner APIs"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "private-endpoints-context",
+          "text": {
+            "ja": [
+              "同じVPCからS3の公開サービス名を使う場合と、他社が提供する内部APIだけを非公開で使う場合を比べます。VPCエンドポイントで通信経路を変更してもIAMや資源側の許可は別に確認します。"
+            ],
+            "en": [
+              "Compare a VPC using the standard S3 service name with a VPC consuming only a partner’s internal API. Changing the network path with a VPC endpoint does not replace IAM or resource permissions."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "private-endpoints-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同一リージョンのVPCからS3にアクセスする。インターネットやNATは使わず、この経路をオンプレミスへ延長する必要もない。"
+                ],
+                [
+                  {
+                    "hole": "s3-route"
+                  },
+                  "をS3用に作成し、使用するサブネットのルート表に関連付けます。"
+                ]
+              ],
+              [
+                [
+                  "提供会社にはNLB配下のTCP APIが一つある。利用会社とCIDRが重複し、API以外は通信させない。"
+                ],
+                [
+                  {
+                    "hole": "overlap-api"
+                  },
+                  "を利用側に作ります。提供側は対応するエンドポイントサービスを公開し、VPC全体を相互接続しません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A VPC accesses S3 in its own Region without internet or NAT, and this path need not extend to on-premises."
+                ],
+                [
+                  {
+                    "hole": "s3-route"
+                  },
+                  " is associated with the route tables of the source subnets."
+                ]
+              ],
+              [
+                [
+                  "A provider has one TCP API behind an NLB. The consumer’s CIDR overlaps and no other traffic may cross."
+                ],
+                [
+                  {
+                    "hole": "overlap-api"
+                  },
+                  " belongs in the consumer VPC. The provider exposes an endpoint service, not whole-VPC connectivity."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "connected-networks",
+      "title": {
+        "ja": "アドレスの計画と複数VPCの接続",
+        "en": "Address planning and connecting VPCs"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "connected-networks-context",
+          "text": {
+            "ja": [
+              "CIDRはネットワークが使うIPアドレス範囲の表し方です。範囲の重複を防ぐ作業と、利用を許した範囲へ経路を作る作業は別です。"
+            ],
+            "en": [
+              "CIDR describes a range of network addresses. Preventing address overlap is separate from putting routes in place for authorized traffic."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "connected-networks-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "複数リージョン・アカウントにVPCを追加する。二重払い出しを避け、空き範囲を一元把握したい。"
+                ],
+                [
+                  {
+                    "hole": "address-pool"
+                  },
+                  "でアドレスプールを管理します。既存の重複範囲が自動で改番されるわけではありません。"
+                ]
+              ],
+              [
+                [
+                  "単一リージョンの多数のVPCから共通監視VPCに到達させたい。製品VPC同士は通信させない。"
+                ],
+                [
+                  {
+                    "hole": "network-hub"
+                  },
+                  "で接続を集約し、関連付け・伝播とルート表を分けます。個々のVPC側の往復経路と通信許可も設定します。"
+                ]
+              ],
+              [
+                [
+                  "複数リージョンの接続を一つのポリシーで管理し、本番と検証の経路を別に保つ。"
+                ],
+                [
+                  {
+                    "hole": "global-policy"
+                  },
+                  "で経路を分離します。共有が必要な宛先だけポリシーで許し、全接続先が相互到達する前提にしません。"
+                ]
+              ],
+              [
+                [
+                  "A–BとB–Cを個別のVPC Peeringで接続済み。AからCへB経由で到達できるか。"
+                ],
+                [
+                  {
+                    "hole": "nontransitive"
+                  },
+                  "のがPeeringの制約です。重複しない範囲ならA–Cを直接接続するか、経路を集約する方式を採ります。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Multiple Regions and accounts add VPCs. Avoid duplicate allocations and track free space centrally."
+                ],
+                [
+                  {
+                    "hole": "address-pool"
+                  },
+                  " manages address pools. It does not automatically renumber existing overlapping ranges."
+                ]
+              ],
+              [
+                [
+                  "Many VPCs in one Region must reach a shared monitoring VPC, but product VPCs must not talk to one another."
+                ],
+                [
+                  {
+                    "hole": "network-hub"
+                  },
+                  " centralizes connections. Separate route tables, associations and propagation, and configure return routes and permissions in the VPCs."
+                ]
+              ],
+              [
+                [
+                  "Manage connections in multiple Regions with one policy, keeping production and test routes separate."
+                ],
+                [
+                  {
+                    "hole": "global-policy"
+                  },
+                  " separate routing domains. Share only required destinations in policy instead of assuming full reachability."
+                ]
+              ],
+              [
+                [
+                  "A–B and B–C are separately peered. Can A reach C through B?"
+                ],
+                [
+                  {
+                    "hole": "nontransitive"
+                  },
+                  "; VPC peering is not transitive. With non-overlapping ranges, peer A–C directly or use a routing hub."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dns-and-edge",
+      "title": {
+        "ja": "名前解決と利用者向けの入口",
+        "en": "Name resolution and client entry points"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "dns-and-edge-context",
+          "text": {
+            "ja": [
+              "名前解決は名前から宛先を求める仕組みで、通信経路そのものではありません。公開サービスの入口では、HTTP配信を最適化したいのか、固定の宛先で通信を受けたいのかも区別します。"
+            ],
+            "en": [
+              "DNS resolves a name to a destination; it does not establish the traffic path. For a public entry point, distinguish optimizing HTTP delivery from accepting connections at a fixed destination."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "dns-and-edge-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "VPC内のアプリから社内DNSだけが知る名前を解決する。VPCと社内DNSの間に既に通信経路がある。"
+                ],
+                [
+                  {
+                    "hole": "dns-out"
+                  },
+                  "と対象ドメインの転送ルールを使います。社内側からAWS内の名前を問い合わせる向きにはインバウンドを検討します。"
+                ]
+              ],
+              [
+                [
+                  "同じ公開画像を世界各地から繰り返しHTTPで取得する。配信元への取り直しを減らす。"
+                ],
+                [
+                  {
+                    "hole": "http-cache"
+                  },
+                  "でキャッシュします。同じ内容の要求を適切なキャッシュキーでまとめます。TCPの固定IP入口とは別です。"
+                ]
+              ],
+              [
+                [
+                  "端末は独自TCPで新規接続を張る。導入時に登録した固定IPは、リージョン障害時に変更できない。キャッシュは不要。"
+                ],
+                [
+                  {
+                    "hole": "tcp-entry"
+                  },
+                  "を使い、対応するリージョンの正常エンドポイントへ新規接続を振り分けます。既存のTCP接続を別の接続先へ移す保証はありません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An application in a VPC must resolve names known only to on-premises DNS. Network reachability already exists."
+                ],
+                [
+                  {
+                    "hole": "dns-out"
+                  },
+                  " and a domain forwarding rule send queries out. For queries from on premises into AWS, consider an inbound endpoint."
+                ]
+              ],
+              [
+                [
+                  "Users worldwide repeatedly fetch identical public images over HTTP. Reduce repeat origin fetches."
+                ],
+                [
+                  {
+                    "hole": "http-cache"
+                  },
+                  " caches the files. Requests for equivalent content should share a cache key. This is not the same as a fixed-IP TCP front door."
+                ]
+              ],
+              [
+                [
+                  "Devices open new connections using a custom TCP protocol. Their IPs can be configured at rollout, but not changed during a Region failure. No caching is needed."
+                ],
+                [
+                  {
+                    "hole": "tcp-entry"
+                  },
+                  " uses fixed entry IPs and sends new connections to healthy supported endpoints. It does not guarantee migration of an existing TCP connection."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "routes",
+      "title": {
+        "ja": "ルート表",
+        "en": "Route tables"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html",
+      "checked": "2026-12-14",
+      "locator": "Subnet route tables"
+    },
+    {
+      "id": "filters",
+      "title": {
+        "ja": "セキュリティグループ",
+        "en": "Security groups"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+      "checked": "2026-12-14",
+      "locator": "Security group basics"
+    },
+    {
+      "id": "acl",
+      "title": {
+        "ja": "ネットワークACL",
+        "en": "Network ACLs"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+      "checked": "2026-12-14",
+      "locator": "Network ACL basics"
+    },
+    {
+      "id": "ipv6",
+      "title": {
+        "ja": "DNS64・NAT64",
+        "en": "DNS64 and NAT64"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+      "checked": "2026-12-14",
+      "locator": "Routing and DNS64 settings"
+    },
+    {
+      "id": "nat",
+      "title": {
+        "ja": "NAT Gatewayの基本",
+        "en": "NAT gateway basics"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+      "checked": "2026-12-14",
+      "locator": "Availability Zones"
+    },
+    {
+      "id": "endpoint",
+      "title": {
+        "ja": "S3ゲートウェイエンドポイント",
+        "en": "S3 gateway endpoints"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "checked": "2026-12-14",
+      "locator": "Considerations"
+    },
+    {
+      "id": "privatelink",
+      "title": {
+        "ja": "PrivateLinkの提供・利用",
+        "en": "PrivateLink provider and consumer"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html",
+      "checked": "2026-12-14",
+      "locator": "Endpoint services"
+    },
+    {
+      "id": "ipam",
+      "title": {
+        "ja": "IPAM",
+        "en": "IPAM"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/",
+      "checked": "2026-12-14",
+      "locator": "What is IPAM?"
+    },
+    {
+      "id": "tgw",
+      "title": {
+        "ja": "Transit Gatewayルート表",
+        "en": "Transit Gateway route tables"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-route-tables.html",
+      "checked": "2026-12-14",
+      "locator": "Route tables"
+    },
+    {
+      "id": "wan",
+      "title": {
+        "ja": "Cloud WANポリシー",
+        "en": "Cloud WAN policies"
+      },
+      "url": "https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-network.html",
+      "checked": "2026-12-14",
+      "locator": "Creating a core network policy"
+    },
+    {
+      "id": "peering",
+      "title": {
+        "ja": "VPC Peering制約",
+        "en": "VPC peering limitations"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/peering/invalid-peering-configurations.html",
+      "checked": "2026-12-14",
+      "locator": "Transitive peering configurations"
+    },
+    {
+      "id": "resolver",
+      "title": {
+        "ja": "Resolver転送",
+        "en": "Resolver forwarding"
+      },
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-outbound-queries.html",
+      "checked": "2026-12-14",
+      "locator": "Outbound forwarding"
+    },
+    {
+      "id": "cf",
+      "title": {
+        "ja": "CloudFrontのキャッシュ",
+        "en": "CloudFront caching"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+      "checked": "2026-12-14",
+      "locator": "Cache key"
+    },
+    {
+      "id": "ga",
+      "title": {
+        "ja": "Global Acceleratorの仕組み",
+        "en": "How Global Accelerator works"
+      },
+      "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
+      "checked": "2026-12-14",
+      "locator": "Static IP addresses and endpoint routing"
+    }
+  ]
+}
