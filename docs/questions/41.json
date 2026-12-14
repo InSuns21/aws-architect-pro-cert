@@ -415,6 +415,63 @@
           "checked": "2026-12-14"
         }
       ]
+    },
+    {
+      "id": "41-08",
+      "task": "5.4",
+      "correct": [
+        2
+      ],
+      "stem": "物流会社の予約APIは、外部の配送予定APIを呼び出します。短時間の429（要求が多すぎる）が出ても利用者を待たせられる時間内で成功させたい一方、外部APIが数分止まる場合は早く代替応答を返す必要があります。同じサーバーで動く社内の入庫処理は外部APIを使わず、外部呼び出しが実行枠を使い切っても止めてはいけません。外部側は同じ予約IDでの再試行を重複登録しない仕様です。どの設計が最適ですか。",
+      "options": [
+        "予約IDを保って待機時間をばらつかせ、応答の締切内だけ再試行します。外部APIと入庫処理は同じ実行枠を使い、外部APIに障害が続く間も新規依頼をその枠に受け付けます。",
+        "予約IDを保って締切内だけ再試行し、障害が続けば外部APIを一時遮断します。入庫処理は優先キューに入れますが、実行枠は外部呼び出しと共用します。",
+        "期限と回数を制限して同じ予約IDで一時エラーを再試行します。異常が続けば外部呼び出しを止めて代替応答し、少数の試行で回復を確かめます。入庫処理は別の実行枠を使います。",
+        "入庫処理の実行枠は分離し、外部サービスの障害が続けば呼び出しを一時遮断します。429は再試行せず、最初の一時エラーでも利用者には直ちに代替応答を返します。"
+      ],
+      "rationales": [
+        "再試行は短い障害に使えますが、長引く障害でも外部呼び出しが共有枠を使うため、入庫処理を保護できません。",
+        "優先キューで待ち順を変えても、外部呼び出しが稼働枠を占有すると使える枠がなくなります。",
+        "一時エラー、長引く障害と回復、別処理への波及を別の制御で扱います。再試行の待機はばらつかせ、サービスの待機指示があれば締切内で尊重します。",
+        "長引く障害と実行枠の保護はできますが、締切内に成功できる一時的な429も即座にあきらめるため、短時間の混雑を吸収できません。"
+      ],
+      "en": {
+        "stem": "A logistics company's booking API calls an external delivery scheduling API. For brief HTTP 429 responses, it should try to succeed within the user's response deadline. If the external service stays down for minutes, it must return a fallback promptly. An internal receiving workflow runs on the same servers, does not call the external API, and must keep running even if external calls exhaust their execution slots. The external service deduplicates retries made with the same booking ID. Which design is best?",
+        "options": [
+          "Keep the booking ID and retry with jitter only within the response deadline. Let external calls share execution slots with receiving, and keep accepting external requests into that pool through a sustained failure.",
+          "Keep the booking ID, limit retries to the deadline, and temporarily block calls during a sustained failure. Use a priority queue for receiving, but share execution slots with external calls.",
+          "Retry transient errors with the same booking ID, bounded by time and attempt count. During a sustained failure, stop external calls, return fallback responses, and probe recovery with limited traffic. Give receiving a separate pool.",
+          "Separate execution slots for receiving and block external calls during sustained failures. Do not retry any HTTP 429 response; return the fallback immediately even for the first transient error."
+        ],
+        "rationales": [
+          "Retries can absorb brief failures, but external calls continue using the shared pool during extended failures and can starve receiving.",
+          "Queue priority changes dispatch order, but receiving still has no available slots if external calls occupy the pool.",
+          "Separate controls handle brief errors, sustained failure and recovery, and impact on another workload. Add jitter to retry delays, honoring server retry guidance if it fits within the deadline.",
+          "This handles sustained failures and protects receiving, but immediately falls back on a transient 429 that might have succeeded within the deadline."
+        ]
+      },
+      "sources": [
+        {
+          "title": "SAP-C03 Task 5.4",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "タイムアウト・再試行・待機とジッター",
+          "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "サーキットブレーカー",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "障害を局所化する分離",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10-bp03.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
