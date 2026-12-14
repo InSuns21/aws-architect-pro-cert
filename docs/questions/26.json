@@ -333,6 +333,110 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "26-07",
+      "stem": "画像検索APIはALBの後ろのEC2 Auto Scalingグループで動いています。1台の検索プロセスが止まりましたが、EC2の状態検査は正常です。残りのターゲットは正常で、平均の要求数は低く、希望台数は変更したくありません。次期環境では同じAPIをECSへ移し、停止した実行単位の補充をどちらの環境でも自動化します。どの組み合わせが適切ですか。",
+      "options": [
+        "現環境はALBの準備確認パスと、起動猶予を設けたAuto ScalingグループのELB正常性チェックを使う。次期はアプリの正常性を監視するECSサービスと希望タスク数を設定する。",
+        "現環境はALBの準備確認パスだけを追加し、Auto ScalingグループはEC2の状態検査を使い続ける。次期はアプリの正常性を監視するECSサービスと希望タスク数を設定する。",
+        "現環境はALBの準備確認パスと、起動猶予を設けたAuto ScalingグループのELB正常性チェックを使う。次期は必要数を一度だけRunTaskで起動し、ロードバランサーの正常性チェックで補充する。",
+        "現環境は処理先ごとの要求数でターゲット追跡を設定し、EC2の状態検査を維持する。次期はアプリの正常性を監視するECSサービスと希望タスク数を設定する。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "ALBは異常先を新規転送から外し、ELBの結果を受け取るAuto ScalingがEC2を置換します。ECSサービスは異常タスクを置換し、希望数を維持します。",
+        "新規転送を止めてもAuto ScalingはELBの異常判定を使いません。EC2自体が正常なら自動置換が始まらないことがあります。",
+        "現在のEC2の復旧には適切です。しかし単発タスクには希望数を維持するサービスのスケジューラーがなく、ロードバランサーの判定だけでECSがタスクを補充することはありません。",
+        "要求数に基づく容量調整は、負荷が低くても起きる個別アプリの故障を検出して同じ台数へ戻す仕組みではありません。"
+      ],
+      "en": {
+        "stem": "An image-search API runs on an EC2 Auto Scaling group behind an ALB. One search process stops, but the EC2 status checks pass. The other targets are healthy, the average request rate is low, and the desired instance count must not change. The next environment will move the API to ECS. Both environments must automatically replace failed execution units. Which combination meets these requirements?",
+        "options": [
+          "Use an ALB readiness endpoint and enable ELB health checks on the Auto Scaling group with a startup grace period. In the next environment, configure an ECS service with application health checks and a desired task count.",
+          "Add only an ALB readiness endpoint and keep using EC2 status checks on the Auto Scaling group. In the next environment, configure an ECS service with application health checks and a desired task count.",
+          "Use an ALB readiness endpoint and enable ELB health checks on the Auto Scaling group with a startup grace period. In the next environment, start the required tasks once with RunTask and rely on load balancer health checks to replace them.",
+          "Configure target tracking using requests per target and retain EC2 status checks. In the next environment, configure an ECS service with application health checks and a desired task count."
+        ],
+        "rationales": [
+          "The ALB stops sending new requests to the unhealthy target, and Auto Scaling uses the ELB health result to replace the instance. The ECS service replaces unhealthy tasks to maintain its desired count.",
+          "Stopping new requests does not make the Auto Scaling group use ELB health results. Automatic replacement might not start while EC2 itself remains healthy.",
+          "The EC2 design meets the recovery requirement, but standalone tasks have no service scheduler maintaining a desired count. A load balancer health result alone does not cause ECS to replace those tasks.",
+          "Scaling on request volume is not a health check that detects an individual application failure and restores capacity at the same desired count, especially when load is low."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "EC2 Auto Scalingの正常性確認",
+          "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ECSサービスの異常タスク置換",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ECS単発タスク",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/standalone-tasks.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "26-08",
+      "stem": "画像登録サービスは通常のLambda Event FunctionをInvoke APIのEvent指定で直接非同期に呼び出します。画像IDごとに結果を一度だけ確定し、Lambdaの非同期キューに入ってから15分を超えたイベントは新しく処理せず、処理されなかったイベントは担当者が後から調べます。一時的な関数エラーと、同時実行が足りずに発生したスロットリングが観測されています。どの設計が適切ですか。",
+      "options": [
+        "関数エラーの追加試行を2回に限定すれば、スロットリング時も同じ回数で終わる。失敗時の送信先を設定し、同じ画像IDで書き込む。",
+        "最大イベント経過時間を15分に設定し、失敗時の送信先を設定する。受理済みのイベントは一度しか関数へ届かないので、画像IDによる重複対策はしない。",
+        "最大イベント経過時間を15分に設定し、画像IDを条件とした書き込みを使う。呼出元が受け取った受理応答から期限超過と試行終了を区別できるので、失敗時の送信先は構成しない。",
+        "最大イベント経過時間を15分に設定し、関数エラー用の試行回数は別に設定する。失敗時の送信先へ実行記録を渡し、画像IDの結果が未確定の場合だけ確定する。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "関数エラー用の試行回数は、スロットリング時のキュー再試行に同じようには適用されません。期限を既定のままにすると15分の要件を満たさず、IDを使うだけでは上書きを防げません。",
+        "正常に処理されても同じイベントが繰り返し届くことがあります。期限と送信先だけでは、結果の重複確定を防げません。",
+        "受理応答は結果を知らせません。Lambdaが再試行を終えた場合や処理前に期限が切れた場合を後から調査するには、失敗の記録を別に受け取ります。",
+        "スロットリング等のキュー再試行もイベントの期限で制限し、期限超過や試行を使い切った記録を別に受け取れます。条件付きの確定は関数実行が一度だけになる保証とは別です。"
+      ],
+      "en": {
+        "stem": "An image registration service invokes a regular Lambda Event Function directly using the Invoke API with invocation type Event. Results must be committed once per image ID, events that have spent more than 15 minutes in Lambda's asynchronous queue must not start processing, and operators need to investigate events that were not processed. The service sees both transient function errors and throttling caused by insufficient concurrency. Which design meets these requirements?",
+        "options": [
+          "Limit additional function-error attempts to two so throttled events also stop after two attempts. Configure an on-failure destination and use the same image ID for each write.",
+          "Set maximum event age to 15 minutes and configure an on-failure destination. Accepted events reach the function only once, so do not deduplicate by image ID.",
+          "Set maximum event age to 15 minutes and use a conditional write keyed by image ID. Do not configure an on-failure destination because the invocation acceptance response distinguishes expiry from exhausted attempts.",
+          "Set maximum event age to 15 minutes and configure function-error retry attempts separately. Deliver invocation records to an on-failure destination and commit a result only if none exists for the image ID."
+        ],
+        "rationales": [
+          "The function-error attempt limit does not govern retries of throttled events in the queue in the same way. Leaving the event age at its default does not meet the 15-minute requirement, and using the same ID alone does not prevent overwrites.",
+          "The same event can arrive again even after successful processing. Event age and a destination do not prevent duplicate commits.",
+          "Acceptance is not a processing result. Collect a failure record separately to investigate exhausted attempts or events that expired before processing.",
+          "The event age also bounds queued retries after throttling. A destination captures records for expired events or exhausted attempts. Conditional commits do not guarantee a single function execution."
+        ]
+      },
+      "task": "5.4",
+      "sources": [
+        {
+          "title": "Lambda非同期呼び出しのエラーと再試行",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Lambda非同期呼び出しのエラー処理設定",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-configuring.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Lambda非同期呼び出しの記録と送信先",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
