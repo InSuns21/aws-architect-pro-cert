@@ -93,7 +93,7 @@
             ],
             [
               "言語と実行",
-              "JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ネットワーク、ファイル、HTTPリクエスト本文にアクセス不可。",
+              "JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ファイルやHTTPリクエスト本文は読めない。ネットワーク呼出しはruntime 2.0の対応メソッドで条件付き（下記）。",
               "対応するNode.jsやPython。外部サービスへの通信や追加ライブラリを検討できる。通常のLambdaとは別の実行制約で、VPC接続・環境変数などは使えない（予約済み環境変数は例外）。"
             ],
             [
@@ -104,7 +104,7 @@
             [
               "本文を扱うとき",
               "要求本文は不可。",
-              "Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。超過分が切り詰められる。"
+              "Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。これは関数に見える本文の上限。読み取りのみなら元の全本文がオリジンへ送られる。"
             ]
           ]
         },
@@ -112,6 +112,11 @@
           "type": "note",
           "title": "同一ビヘイビアでの併用",
           "text": "各イベントには関数を一つだけ関連付けます。同じキャッシュビヘイビアでは、viewer requestにFunctions、viewer responseにLambda@Edgeといった利用者側イベントでの方式混在も不可です。Functionsのviewer側とLambda@Edgeのorigin側の組み合わせは可能です。"
+        },
+        {
+          "type": "note",
+          "title": "2026年11月追加：Functionsからの通信",
+          "text": "runtime 2.0で、viewer request／viewer responseから同じ配信に登録されたオリジンを指定して呼び出せます。応答を待つcf.fetchと、応答を待たずに通知するcf.beaconを合わせて1実行につき1回、応答待ちの上限は1秒。任意の外部ホストへ接続できず、無料料金プランやTest API／コンソールのテストでも使えません。以前の『ネットワーク不可』を現在の一律の制限としないでください。"
         }
       ]
     },
@@ -134,11 +139,11 @@
             ],
             [
               "URLの整形や設定を引いて言語を選ぶ",
-              "CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、関数から外部APIを呼ぶ代替ではない。言語によって内容が違うならキーにも反映。"
+              "CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、更新頻度の低い設定に使う。最新データが必要で、同じ配信の登録済みオリジンへの単発照会で足りるならcf.fetchも比較する。言語によって内容が違うならキーにも反映。"
             ],
             [
               "ミス時だけ、外部の判断や要求本文で配信元を選ぶ",
-              "Lambda@Edgeのorigin requestを検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。"
+              "本文が必要、あるいは複数回・未登録先への外部照会ならFunctionsの通信補助では足りない。Lambda@Edgeのorigin requestやオリジン側を検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。"
             ],
             [
               "既に設定されている配信元を、要求情報で軽く選ぶ",
@@ -224,14 +229,15 @@
     "origin request（配信元への要求）：非対応：対応：配信元へ要求を送るとき。保存済み応答のヒットでは動かない。",
     "origin response（配信元からの応答）：非対応：対応：配信元応答を受けたとき。オリジンの400以上の応答でも実行される。",
     "viewer response（利用者への応答）：対応：対応：対応する応答を利用者へ返す直前。オリジンが400以上を返した場合には呼ばれない。Lambda@EdgeのこのイベントではHTTP状態コードを変えられない。",
-    "言語と実行：JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ネットワーク、ファイル、HTTPリクエスト本文にアクセス不可。：対応するNode.jsやPython。外部サービスへの通信や追加ライブラリを検討できる。通常のLambdaとは別の実行制約で、VPC接続・環境変数などは使えない（予約済み環境変数は例外）。",
+    "言語と実行：JavaScript。短時間・軽い処理向け（コード10KB／メモリ2MB）。ファイルやHTTPリクエスト本文は読めない。ネットワーク呼出しはruntime 2.0の対応メソッドで条件付き（下記）。：対応するNode.jsやPython。外部サービスへの通信や追加ライブラリを検討できる。通常のLambdaとは別の実行制約で、VPC接続・環境変数などは使えない（予約済み環境変数は例外）。",
     "設定と配備：CloudFront上でテスト、公開（LIVE）して配信に関連付ける。KeyValueStore参照やオリジン変更補助を使うならJavaScript runtime 2.0。：米国東部（バージニア北部、us-east-1）で作成し、番号付きバージョンを関連付ける。$LATESTやエイリアスではない。CloudFrontが配信側へ複製。",
-    "本文を扱うとき：要求本文は不可。：Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。超過分が切り詰められる。"
+    "本文を扱うとき：要求本文は不可。：Include Bodyを有効にした要求イベントのみ。参照できる本文はviewer requestで40KB、origin requestで1MBまで。これは関数に見える本文の上限。読み取りのみなら元の全本文がオリジンへ送られる。",
+    "Functionsのruntime 2.0では同一配信の登録済みオリジンへ、fetch/beacon合計で1実行1回。無料プラン・テスト実行は非対応。"
   ],
   "comparisons": [
     "標準の応答ヘッダーを固定で付ける：CloudFrontの応答ヘッダーポリシーで表せるならコードを追加しない。要求情報で動的に計算する場合にエッジ関数を検討。",
-    "URLの整形や設定を引いて言語を選ぶ：CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、関数から外部APIを呼ぶ代替ではない。言語によって内容が違うならキーにも反映。",
-    "ミス時だけ、外部の判断や要求本文で配信元を選ぶ：Lambda@Edgeのorigin requestを検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。",
+    "URLの整形や設定を引いて言語を選ぶ：CloudFront Functionsのviewer request。KeyValueStoreは設定を実行時に読むための仕組みで、更新頻度の低い設定に使う。最新データが必要で、同じ配信の登録済みオリジンへの単発照会で足りるならcf.fetchも比較する。言語によって内容が違うならキーにも反映。",
+    "ミス時だけ、外部の判断や要求本文で配信元を選ぶ：本文が必要、あるいは複数回・未登録先への外部照会ならFunctionsの通信補助では足りない。Lambda@Edgeのorigin requestやオリジン側を検討。ネットワーク先が応答できること、含められる本文サイズ、呼出しの遅延費を確認。要求ごとの認可や、会員別残高の共有キャッシュには使わない。",
     "既に設定されている配信元を、要求情報で軽く選ぶ：CloudFront Functionsのviewer requestでもruntime 2.0の補助メソッドで可能。すべての対象要求で選択処理が動くが、ヒットならキャッシュ済み応答が優先。ミス時だけでよく複雑処理が必要ならLambda@Edge。",
     "業務データの更新や長い処理：オリジン側のアプリや通常のLambdaへ。Lambda@Edgeは通常のLambdaと同じデプロイ制約やVPC接続を前提にできない。"
   ],
@@ -314,6 +320,16 @@
     {
       "title": "VPCオリジンの対応条件とLambda@Edgeの制約",
       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026-11-18のCloudFront Functions通信機能追加",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudfront-functions-network-calls/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Functionsのネットワーク呼出し補助と条件",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/helper-functions-network-calls.html",
       "checked": "2026-12-14"
     }
   ]
