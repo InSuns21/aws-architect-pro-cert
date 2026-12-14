@@ -1,0 +1,386 @@
+{
+  "id": "S45",
+  "status": "complete",
+  "overview": "AWS KMSは、暗号鍵の管理、鍵を使える主体の制御、暗号化・復号や署名などの操作を提供します。保存データの暗号化、鍵そのものの管理と利用、通信の暗号化は別の役割です。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "ファイルとデータ鍵を分けて守ります",
+      "body": "配送記録の本体すべてをAWS Key Management Service（AWS KMS）に送って暗号化する必要はありません。どこで本文を暗号化し、誰がデータ鍵の利用を許可するかを先に決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "今回の案件",
+          "rows": [
+            [
+              "項目",
+              "条件"
+            ],
+            [
+              "担当",
+              "監査向け配送記録を保管する会社の基盤担当です。"
+            ],
+            [
+              "現在の構成",
+              "業務アカウントに保存された記録を、別の監査アカウントの担当者が調べます。通信はHTTPSで行います。"
+            ],
+            [
+              "目的",
+              "監査担当に対象記録だけを読ませ、鍵の管理担当と業務記録の閲覧担当を分離します。"
+            ],
+            [
+              "制約",
+              "暗号化を維持したまま保管します。鍵管理者だけという理由で本文の閲覧を許さず、監査アカウントには書き込みを許しません。"
+            ],
+            [
+              "このページの判断",
+              "Amazon S3の保存時暗号化には顧客管理のKMSキーを使います。S3の読み取り許可とKMSの復号許可を別々に設定します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "エンベロープ暗号化の順序と、暗号化の対象を区別します",
+      "body": "以下はアプリ自身で暗号化してからS3へ保存する別の例です。S3が暗号化を実行する方式と、アプリが暗号化した本文をS3に置く方式では、鍵を要求する主体が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "処理の順序と、どこに何を残すか",
+          "rows": [
+            [
+              "方式・手順",
+              "具体的にすること"
+            ],
+            [
+              "1. データ鍵を要求",
+              "対称暗号化用のKMSキーを指定してGenerateDataKeyを呼ぶと、データ鍵の平文と、KMSキーで暗号化済みのデータ鍵が返ります。データ鍵は本文を暗号化する鍵です。"
+            ],
+            [
+              "2. 本文を暗号化",
+              "アプリが平文データ鍵で本文を暗号化します。平文データ鍵を使い終わったらメモリから消去し、暗号文の本文と暗号化済みデータ鍵を保存します。KMSキーの鍵素材自体は取り出しません。"
+            ],
+            [
+              "3. 復号",
+              "暗号化済みデータ鍵をKMSのDecryptで復号し、そのデータ鍵で本文を復号します。同じ暗号化コンテキスト（暗号文に結びつける秘密でない属性）を、指定していた場合は復号にも渡します。コンテキストはCloudTrailに記録され得るため秘密を入れません。"
+            ],
+            [
+              "使い分け：KMS APIと大きな本文",
+              "対称キーのEncryptに直接渡せる平文は最大4,096バイトです。大きなファイルにはデータ鍵で本文を暗号化するエンベロープ暗号化を使います。自前の暗号処理を避けたい場合はAWS Encryption SDKや対応する保存サービスの暗号化を比較します。"
+            ],
+            [
+              "使い分け：TLS",
+              "TLS（Transport Layer Security）は通信中のデータと接続相手を保護します。クライアントからKMSへ接続する際、対応クライアントならKMS APIの耐量子ハイブリッドTLSを検討できますが、それだけではS3内に保存した本文を暗号化しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "authorization",
+      "title": "鍵の管理、利用、共有と拒否を別に設計します",
+      "body": "鍵ポリシーはKMSキーに付く権限の規則です。IAM（Identity and Access Management）ポリシーはロールなど呼出主体に許す操作の規則です。どちらかに復号と書くことだけでは、すべての構成で許可にはなりません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "どの規則が誰に何を許すか",
+          "rows": [
+            [
+              "仕組み",
+              "許可・拒否の判断"
+            ],
+            [
+              "同一アカウント",
+              "鍵ポリシーで対象主体を直接許可できます。IAMポリシーで許可を委ねる場合は、鍵ポリシーが、そのアカウントにIAMを使った権限付与を許していることを確認します。明示的拒否は許可に優先します。"
+            ],
+            [
+              "別アカウント（直接許可）",
+              "鍵所有側の鍵ポリシーに利用可能な操作を記載し、利用側のIAMロールにも対応する操作と鍵のARN（Amazon Resource Name、資源の識別名）で許可します。S3の読取許可はこれらとは別に確認します。"
+            ],
+            [
+              "別アカウント（AWS RAM）",
+              "顧客管理キーをAWS Resource Access Manager（AWS RAM）で共有できます。AWS RAMは元のdefaultを変えず、選んだ許可から別のAWS_RAM鍵ポリシーを作成します。利用側IAMの許可はなお必要で、defaultの明示的拒否は優先します。共有を外しても、別の鍵ポリシーやGrantによる許可は残り得ます。"
+            ],
+            [
+              "Grant（鍵の利用に対する個別許可）",
+              "鍵を使う操作を絞って委譲する仕組みです。Grant自体は許可を追加するもので、拒否規則ではありません。作成直後にまだ反映していなければ、CreateGrantが返すGrantトークンを対応呼び出しに渡します。削除時の伝播遅延や別の許可経路も確認します。"
+            ],
+            [
+              "サービス経由のみに限定",
+              "対応するサービスが利用者の代理でKMSを呼ぶ条件はkms:ViaServiceで絞れます。サービスがAWS資源のために作るGrantに制限するkms:GrantIsForAWSResourceとは目的が違います。"
+            ],
+            [
+              "管理と利用",
+              "設定変更の許可だけで復号できるわけではありません。ただし鍵ポリシーやGrantを書き換える権限は間接的に利用権を付けられます。承認・操作監査を分け、復号までを無条件に管理者へ許しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "管理の主体、鍵の置き場所、暗号の用途を選びます",
+      "body": "同じ見た目の暗号化でも、別アカウントと共有できるか、専用機器を運用するか、本人確認や署名をしたいかで採用案を変えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択条件と残る運用",
+          "rows": [
+            [
+              "要件",
+              "採用案・制約"
+            ],
+            [
+              "AWSサービスの保存時暗号化だけ",
+              "サービスのAWS所有キーやAWS管理キーで要件を満たす場合は、利用者の設定・鍵運用を減らせます。AWS管理キーは利用者がキーポリシーを変更できません。S3のSSE-KMSを別アカウントで共有するなら、顧客管理KMSキーを選びます。"
+            ],
+            [
+              "鍵ポリシー・監査・キー利用境界を自社で管理",
+              "標準KMSキーストアの顧客管理キーを使い、鍵とAPIの料金、権限設定・ローテーション・削除手順を管理します。物理暗号装置の専有要件がなければ、CloudHSM運用を追加しません。"
+            ],
+            [
+              "専用のハードウェア暗号装置で直接暗号操作",
+              "AWS CloudHSMはHSM（Hardware Security Module、鍵を保護して暗号演算する装置）を専有します。KMSとの連携を維持するならCloudHSMキーストアを比較します。KMS連携側で作れるのは対称暗号化KMSキーで、直接CloudHSMを使う場合と同じ用途を提供するわけではありません。"
+            ],
+            [
+              "社外の鍵管理装置による鍵の利用制御が必須",
+              "External key store（外部キーストア、XKS）を候補にします。KMS側と外部鍵の二重の暗号処理を行い、外部側と接続の遅延・可用性も自社が負担します。鍵素材を一度インポートするだけでは、毎回の社外承認を強制できません。"
+            ],
+            [
+              "署名、共通の秘密の確立、TLS",
+              "ML-DSA（Module-Lattice-Based Digital Signature Algorithm）は電子署名、ML-KEM（Module-Lattice-Based Key-Encapsulation Mechanism）は共通の秘密の確立に使います。ML-KEMキーのカプセル化・復元はアプリで使う操作で、KMS API接続そのものを保護するTLS設定や証明書管理（AWS Certificate Manager）とは別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "監査の別アカウント読み取りと、別リージョン復旧を設計します",
+      "body": "監査担当が普段読むケースと、アプリが災害復旧先で暗号文を読み直すケースを別に考えます。同じキーのように使える場合でも、暗号文が届き、対象操作が許可されるまで復旧は完了しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "業務ケースと採否",
+          "rows": [
+            [
+              "ケース",
+              "設計・確認・失敗時の扱い"
+            ],
+            [
+              "監査担当は記録を読むだけ",
+              "同じリージョンの顧客管理キーをAmazon S3のSSE-KMS（Server-Side Encryption with AWS KMS keys）で使い、S3側は対象物への閲覧だけ、KMS側は必要な復号だけを許可します。KMSを直接呼ばせないなら、対応するS3からの代理呼び出しに限定します。監査担当の許可・別ロールへの拒否を両方試し、403時は事前に収集を設定したS3のデータイベントとKMSの操作記録を照合します。"
+            ],
+            [
+              "アプリが暗号化したデータを別リージョンで復旧",
+              "対応するマルチリージョンKMSキーの主キーと複製を事前に用意し、暗号化済みデータ鍵と暗号文を両方コピーします。関係するキーは鍵素材・キーIDを共有し、復旧先のキーで現地復号できますが、鍵ポリシー・Grant・エイリアスは各リージョンで管理します。暗号化コンテキストと復旧ロールの権限を含め、元リージョンへ接続しない復元を試します。"
+            ],
+            [
+              "S3自身が暗号化するオブジェクトを別リージョンへ複製",
+              "S3のレプリケーションと暗号化オブジェクトの複製を構成し、復号・再暗号化に必要な権限と宛先リージョンの鍵を指定します。S3自身のSSE-KMSを、マルチリージョンキーだけで自動的に暗号文のまま復旧させる方式と考えません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "鍵の更新・切り替え・削除は別です",
+      "body": "保存値が読めるか判断するには、どのKMSキーで保護したか、どの鍵素材の版か、必要な利用権限が残っているかを確認します。費用のための設定変更も、許可条件に影響する場合があります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "よくある誤認を条件で見分ける",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "ローテーションすると古いデータが読めなくなる",
+              "対応する顧客管理の対称KMSキーのローテーションは、同じキー内で鍵素材を追加し、以前の暗号文を直ちに再暗号化しません。自動ローテーションはAWS生成の対応対称キーが対象で、インポートした対応対称キーはオンデマンド更新の条件が別です。非対称・HMAC・カスタムキーストアのキーを同じように自動更新できません。"
+            ],
+            [
+              "エイリアスを新しいKMSキーに変えれば過去のデータも保護し直せる",
+              "エイリアスはKMSキーへの別名です。将来の処理先は変更できますが、既存暗号文の鍵は自動で切り替わりません。再暗号化や旧キーの保持が必要です。一般に顧客管理キーの削除待機期間は7〜30日ですが、削除待ちの間も鍵を暗号処理に使えません。"
+            ],
+            [
+              "S3 Bucket Keyは料金だけに影響する",
+              "SSE-KMSのKMS呼び出し費を減らせますが、S3が使う暗号化コンテキストの既定がオブジェクトARNからバケットARNに変わります。オブジェクト単位の条件を使っている既存ポリシーを検証し、DSSE-KMS（KMSを使う二層の保存時暗号化）には使えないことを確認します。"
+            ],
+            [
+              "鍵を共有しても設定は従来のdefaultだけ見ればよい",
+              "AWS RAMの別鍵ポリシーとGrantも確認します。直接許可は細かい条件・明示的拒否、AWS RAMは複数アカウントへ統一した許可で比較し、実際に使える操作を利用側で試します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "本文を暗号化するデータ鍵と、そのデータ鍵を保護するKMSキーを分けます。",
+    "サービスの保存時暗号化と、アプリが暗号化済みデータを保存する場合とでは、KMSを呼ぶ主体が異なります。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象一覧（AWS KMS）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式Skill 2.2の試験範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "GenerateDataKey",
+      "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_GenerateDataKey.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Encrypt APIのサイズ上限",
+      "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "暗号化コンテキスト",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "耐量子ハイブリッドTLS",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "キーポリシーとIAMの許可",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/control-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クロスアカウント利用",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS RAMによる共有",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-sharing-ram.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Grantとトークン",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/grants.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMSの条件キー",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "キーポリシーと管理権限",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "キーストア比較",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-store-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMキーストアの制約",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/manage-cmk-keystore.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "外部キーストア",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "鍵仕様（ML-DSA・ML-KEM）",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/symm-asymm-choose-key-spec.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "マルチリージョンキーの仕組み",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/mrk-how-it-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMSローテーション",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "オンデマンドローテーション",
+      "url": "https://docs.aws.amazon.com/kms/latest/APIReference/API_RotateKeyOnDemand.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "キー削除",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SSE-KMSの利用",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3 Bucket Key",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMSで暗号化したS3オブジェクトの複製",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS KMSの料金",
+      "url": "https://aws.amazon.com/kms/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3のCloudTrailデータイベント",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S45/cross-account-read.svg",
+      "alt": "監査アカウントのロールが業務アカウントのS3オブジェクトを読み、S3が監査ロールの代理で同じリージョンのKMSキーを使います。S3の読み取り許可、鍵所有側の鍵ポリシー、利用側IAMをそれぞれ確認します。",
+      "caption": "別アカウントでSSE-KMSの記録を読む例。データと鍵の権限を個別に許可し、KMSの直接呼び出しは許可しません。",
+      "section": 5
+    }
+  ],
+  "memorization": [
+    "同一アカウント：鍵ポリシーで対象主体を直接許可できます。IAMポリシーで許可を委ねる場合は、鍵ポリシーが、そのアカウントにIAMを使った権限付与を許していることを確認します。明示的拒否は許可に優先します。",
+    "別アカウント（直接許可）：鍵所有側の鍵ポリシーに利用可能な操作を記載し、利用側のIAMロールにも対応する操作と鍵のARN（Amazon Resource Name、資源の識別名）で許可します。S3の読取許可はこれらとは別に確認します。",
+    "別アカウント（AWS RAM）：顧客管理キーをAWS Resource Access Manager（AWS RAM）で共有できます。AWS RAMは元のdefaultを変えず、選んだ許可から別のAWS_RAM鍵ポリシーを作成します。利用側IAMの許可はなお必要で、defaultの明示的拒否は優先します。共有を外しても、別の鍵ポリシーやGrantによる許可は残り得ます。",
+    "Grant（鍵の利用に対する個別許可）：鍵を使う操作を絞って委譲する仕組みです。Grant自体は許可を追加するもので、拒否規則ではありません。作成直後にまだ反映していなければ、CreateGrantが返すGrantトークンを対応呼び出しに渡します。削除時の伝播遅延や別の許可経路も確認します。",
+    "サービス経由のみに限定：対応するサービスが利用者の代理でKMSを呼ぶ条件はkms:ViaServiceで絞れます。サービスがAWS資源のために作るGrantに制限するkms:GrantIsForAWSResourceとは目的が違います。",
+    "管理と利用：設定変更の許可だけで復号できるわけではありません。ただし鍵ポリシーやGrantを書き換える権限は間接的に利用権を付けられます。承認・操作監査を分け、復号までを無条件に管理者へ許しません。"
+  ],
+  "comparisons": [
+    "AWSサービスの保存時暗号化だけ：サービスのAWS所有キーやAWS管理キーで要件を満たす場合は、利用者の設定・鍵運用を減らせます。AWS管理キーは利用者がキーポリシーを変更できません。S3のSSE-KMSを別アカウントで共有するなら、顧客管理KMSキーを選びます。",
+    "鍵ポリシー・監査・キー利用境界を自社で管理：標準KMSキーストアの顧客管理キーを使い、鍵とAPIの料金、権限設定・ローテーション・削除手順を管理します。物理暗号装置の専有要件がなければ、CloudHSM運用を追加しません。",
+    "専用のハードウェア暗号装置で直接暗号操作：AWS CloudHSMはHSM（Hardware Security Module、鍵を保護して暗号演算する装置）を専有します。KMSとの連携を維持するならCloudHSMキーストアを比較します。KMS連携側で作れるのは対称暗号化KMSキーで、直接CloudHSMを使う場合と同じ用途を提供するわけではありません。",
+    "社外の鍵管理装置による鍵の利用制御が必須：External key store（外部キーストア、XKS）を候補にします。KMS側と外部鍵の二重の暗号処理を行い、外部側と接続の遅延・可用性も自社が負担します。鍵素材を一度インポートするだけでは、毎回の社外承認を強制できません。",
+    "署名、共通の秘密の確立、TLS：ML-DSA（Module-Lattice-Based Digital Signature Algorithm）は電子署名、ML-KEM（Module-Lattice-Based Key-Encapsulation Mechanism）は共通の秘密の確立に使います。ML-KEMキーのカプセル化・復元はアプリで使う操作で、KMS API接続そのものを保護するTLS設定や証明書管理（AWS Certificate Manager）とは別です。"
+  ],
+  "cases": [
+    "監査担当は記録を読むだけ：同じリージョンの顧客管理キーをAmazon S3のSSE-KMS（Server-Side Encryption with AWS KMS keys）で使い、S3側は対象物への閲覧だけ、KMS側は必要な復号だけを許可します。KMSを直接呼ばせないなら、対応するS3からの代理呼び出しに限定します。監査担当の許可・別ロールへの拒否を両方試し、403時は事前に収集を設定したS3のデータイベントとKMSの操作記録を照合します。",
+    "アプリが暗号化したデータを別リージョンで復旧：対応するマルチリージョンKMSキーの主キーと複製を事前に用意し、暗号化済みデータ鍵と暗号文を両方コピーします。関係するキーは鍵素材・キーIDを共有し、復旧先のキーで現地復号できますが、鍵ポリシー・Grant・エイリアスは各リージョンで管理します。暗号化コンテキストと復旧ロールの権限を含め、元リージョンへ接続しない復元を試します。",
+    "S3自身が暗号化するオブジェクトを別リージョンへ複製：S3のレプリケーションと暗号化オブジェクトの複製を構成し、復号・再暗号化に必要な権限と宛先リージョンの鍵を指定します。S3自身のSSE-KMSを、マルチリージョンキーだけで自動的に暗号文のまま復旧させる方式と考えません。"
+  ],
+  "pitfalls": [
+    "ローテーションすると古いデータが読めなくなる：対応する顧客管理の対称KMSキーのローテーションは、同じキー内で鍵素材を追加し、以前の暗号文を直ちに再暗号化しません。自動ローテーションはAWS生成の対応対称キーが対象で、インポートした対応対称キーはオンデマンド更新の条件が別です。非対称・HMAC・カスタムキーストアのキーを同じように自動更新できません。",
+    "エイリアスを新しいKMSキーに変えれば過去のデータも保護し直せる：エイリアスはKMSキーへの別名です。将来の処理先は変更できますが、既存暗号文の鍵は自動で切り替わりません。再暗号化や旧キーの保持が必要です。一般に顧客管理キーの削除待機期間は7〜30日ですが、削除待ちの間も鍵を暗号処理に使えません。",
+    "S3 Bucket Keyは料金だけに影響する：SSE-KMSのKMS呼び出し費を減らせますが、S3が使う暗号化コンテキストの既定がオブジェクトARNからバケットARNに変わります。オブジェクト単位の条件を使っている既存ポリシーを検証し、DSSE-KMS（KMSを使う二層の保存時暗号化）には使えないことを確認します。",
+    "鍵を共有しても設定は従来のdefaultだけ見ればよい：AWS RAMの別鍵ポリシーとGrantも確認します。直接許可は細かい条件・明示的拒否、AWS RAMは複数アカウントへ統一した許可で比較し、実際に使える操作を利用側で試します。"
+  ]
+}
