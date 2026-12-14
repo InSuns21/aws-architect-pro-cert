@@ -16,17 +16,13 @@
     "S03",
     "S04",
     "S05",
-    "S06",
-    "S07",
     "S08",
     "S10",
     "S48",
-    "S63",
-    "S64",
     "S93",
     "S103",
-    "S116",
-    "S118"
+    "S118",
+    "S09"
   ],
   "terms": [
     "VPC",
@@ -40,7 +36,10 @@
     "Cloud WAN",
     "Resolver",
     "CloudFront",
-    "Global Accelerator"
+    "Global Accelerator",
+    "VPC Lattice",
+    "Network Firewall",
+    "AWS WAF"
   ],
   "skills": [
     "1.3.1",
@@ -74,6 +73,14 @@
       "answer": {
         "ja": "ネットワークACL",
         "en": "A network ACL"
+      }
+    },
+    {
+      "id": "sg-not-route",
+      "source": "filters",
+      "answer": {
+        "ja": "往復の到達可能な経路",
+        "en": "Reachable forward and return paths"
       }
     },
     {
@@ -117,6 +124,14 @@
       }
     },
     {
+      "id": "lattice-apps",
+      "source": "lattice",
+      "answer": {
+        "ja": "Amazon VPC Lattice",
+        "en": "Amazon VPC Lattice"
+      }
+    },
+    {
       "id": "address-pool",
       "source": "ipam",
       "answer": {
@@ -149,6 +164,14 @@
       }
     },
     {
+      "id": "local-vs-overlap",
+      "source": "routes",
+      "answer": {
+        "ja": "localルート",
+        "en": "The local route"
+      }
+    },
+    {
       "id": "dns-out",
       "source": "resolver",
       "answer": {
@@ -170,6 +193,22 @@
       "answer": {
         "ja": "AWS Global Accelerator",
         "en": "AWS Global Accelerator"
+      }
+    },
+    {
+      "id": "symmetric-path",
+      "source": "inspect",
+      "answer": {
+        "ja": "検査VPCアタッチメントのアプライアンスモード",
+        "en": "Appliance mode on the inspection VPC attachment"
+      }
+    },
+    {
+      "id": "web-filter",
+      "source": "waf",
+      "answer": {
+        "ja": "AWS WAF",
+        "en": "AWS WAF"
       }
     }
   ],
@@ -240,6 +279,17 @@
                   },
                   "を使います。番号順で最初に一致した規則を適用し、通信の状態を覚えないので往復を別々に許可します。"
                 ]
+              ],
+              [
+                [
+                  "経路のない二つのサブネット間で、接続元のセキュリティグループを接続先の受信ルールに参照できる構成を採った。接続できるよう、別に何が必要か。"
+                ],
+                [
+                  {
+                    "hole": "sg-not-route"
+                  },
+                  "です。参照は接続元を許す条件であり、経路は作りません。NACLの許可も別です。"
+                ]
               ]
             ],
             "en": [
@@ -274,6 +324,17 @@
                     "hole": "subnet-deny"
                   },
                   " supports explicit deny, evaluates rules by number, and needs separate allowances for request and return traffic."
+                ]
+              ],
+              [
+                [
+                  "In a configuration supporting security-group references, an inbound rule names the source security group, but there is no working path. What else is required?"
+                ],
+                [
+                  {
+                    "hole": "sg-not-route"
+                  },
+                  " are required. A reference authorizes a source; it creates no route and does not override NACLs."
                 ]
               ]
             ]
@@ -443,6 +504,17 @@
                   },
                   "を利用側に作ります。提供側は対応するエンドポイントサービスを公開し、VPC全体を相互接続しません。"
                 ]
+              ],
+              [
+                [
+                  "複数アカウントのVPCにHTTPサービスがあり、アプリ間の検出、要求の振分け、IAMに基づく認可を共通化したい。任意のIP宛先への経路は不要。"
+                ],
+                [
+                  {
+                    "hole": "lattice-apps"
+                  },
+                  "を使い、サービスネットワークにサービスと利用VPCを関連付け、認可ポリシーを構成します。単一の提供APIを出すだけのPrivateLinkや、IP経路を接続するTGWとは目的が異なります。"
+                ]
               ]
             ],
             "en": [
@@ -466,6 +538,17 @@
                     "hole": "overlap-api"
                   },
                   " belongs in the consumer VPC. The provider exposes an endpoint service, not whole-VPC connectivity."
+                ]
+              ],
+              [
+                [
+                  "HTTP services in several accounts need shared discovery, request routing, and IAM-based authorization. Arbitrary IP routes are not required."
+                ],
+                [
+                  {
+                    "hole": "lattice-apps"
+                  },
+                  " provides a service network associated with services and consumer VPCs, with configured auth policies. This differs from exposing a single provider API with PrivateLink or routing networks via TGW."
                 ]
               ]
             ]
@@ -550,6 +633,17 @@
                   },
                   "のがPeeringの制約です。重複しない範囲ならA–Cを直接接続するか、経路を集約する方式を採ります。"
                 ]
+              ],
+              [
+                [
+                  "同一VPCの別サブネットには重複しない範囲を割り当てた。一方、別VPCには同じCIDRを使った。VPC内の既定の宛先経路はどれか。"
+                ],
+                [
+                  {
+                    "hole": "local-vs-overlap"
+                  },
+                  "です。同じVPCのCIDR内を結びますが、別VPCの同じ範囲を識別するものではありません。重複するVPC間の直接Peeringは不可です。"
+                ]
               ]
             ],
             "en": [
@@ -595,6 +689,17 @@
                     "hole": "nontransitive"
                   },
                   "; VPC peering is not transitive. With non-overlapping ranges, peer A–C directly or use a routing hub."
+                ]
+              ],
+              [
+                [
+                  "Subnets inside one VPC use non-overlapping ranges. A different VPC reuses the same CIDR. What default route handles destinations inside the first VPC?"
+                ],
+                [
+                  {
+                    "hole": "local-vs-overlap"
+                  },
+                  " handles that VPC's CIDR, not the identical ranges of another VPC. Direct peering between overlapping VPCs is not allowed."
                 ]
               ]
             ]
@@ -702,6 +807,91 @@
                     "hole": "tcp-entry"
                   },
                   " uses fixed entry IPs and sends new connections to healthy supported endpoints. It does not guarantee migration of an existing TCP connection."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "inspection",
+      "title": {
+        "ja": "検査を通る経路と検査対象",
+        "en": "Inspection path and traffic type"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "inspection-context",
+          "text": {
+            "ja": [
+              "集中検査では、保護する通信をどの層で検査するかと、往復の経路が同じ検査装置を通るかを別々に決めます。"
+            ],
+            "en": [
+              "For centralized inspection, decide which layer to inspect and whether both directions of a flow traverse the same inspection device."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "inspection-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Transit Gatewayで検査用VPCのステートフルな装置を使う。装置は接続の状態を覚えるので、往路と復路を同じ検査経路へ送る必要がある。"
+                ],
+                [
+                  {
+                    "hole": "symmetric-path"
+                  },
+                  "と往復を検査先へ向ける経路を構成します。モードを有効にするだけでは検査先への経路は作られません。"
+                ]
+              ],
+              [
+                [
+                  "CloudFrontの公開WebアプリでHTTPリクエストを検査し、悪意ある入力や高頻度のアクセスを制限する。VPC内の任意通信は対象外。"
+                ],
+                [
+                  {
+                    "hole": "web-filter"
+                  },
+                  "でWeb ACLを適用します。VPC内のネットワーク全体を検査するAWS Network Firewallや、検査装置へ流すGateway Load Balancerとは用途が異なります。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A TGW inspection VPC contains stateful appliances. Both directions must traverse the same inspection path."
+                ],
+                [
+                  {
+                    "hole": "symmetric-path"
+                  },
+                  " is used together with routes directing both directions to inspection. Enabling the mode alone creates no inspection routes."
+                ]
+              ],
+              [
+                [
+                  "Inspect HTTP requests at a public CloudFront web application for malicious content and excessive rates. Arbitrary VPC traffic is out of scope."
+                ],
+                [
+                  {
+                    "hole": "web-filter"
+                  },
+                  " applies a web ACL. AWS Network Firewall inspects VPC network traffic, while Gateway Load Balancer distributes traffic to inspection appliances."
                 ]
               ]
             ]
@@ -850,6 +1040,36 @@
       "url": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html",
       "checked": "2026-12-14",
       "locator": "Static IP addresses and endpoint routing"
+    },
+    {
+      "id": "lattice",
+      "title": {
+        "ja": "サービスネットワークと認可",
+        "en": "Service networks and authorization"
+      },
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-networks.html",
+      "checked": "2026-12-14",
+      "locator": "Create a service network and manage access"
+    },
+    {
+      "id": "inspect",
+      "title": {
+        "ja": "Transit Gatewayのアプライアンスモード",
+        "en": "Transit Gateway appliance mode"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+      "checked": "2026-12-14",
+      "locator": "Appliance mode"
+    },
+    {
+      "id": "waf",
+      "title": {
+        "ja": "CloudFrontでのAWS WAF",
+        "en": "AWS WAF and CloudFront"
+      },
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/cloudfront-waf-use-cases.html",
+      "checked": "2026-12-14",
+      "locator": "Viewer request inspection"
     }
   ]
 }
