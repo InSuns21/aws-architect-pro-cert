@@ -1,0 +1,329 @@
+{
+  "id": "S98",
+  "status": "sample",
+  "overview": "AWS Verified Accessは、社員や委託先から社内アプリ・特定の接続先へのアクセスを、利用者の身元や端末の状態に応じて制御するサービスです。仮想プライベートネットワーク（VPN）で社内ネットワーク全体に入れてから守るのではなく、必要な接続先ごとに入口で判定します。入口を通すことと、アプリ内で注文を変更できることは別です。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "誰を、どのアプリの入口まで通すか",
+      "body": "販売会社は、委託先に注文の照会画面だけを使わせたいと考えています。アプリは外部から直接つながらない仮想ネットワーク（Virtual Private Cloud、VPC）内にあります。ゼロトラストとは、接続元が社内でも無条件に信用せず、利用者や端末を確かめて許可する考え方です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Verified Accessを構成する4つの役割",
+          "rows": [
+            [
+              "構成要素",
+              "注文照会での役割"
+            ],
+            [
+              "インスタンス",
+              "入口のアクセス要求を評価します。勤務先を確かめる提供元と端末の状態を確かめる提供元を関連付けます。"
+            ],
+            [
+              "信頼プロバイダー（trust provider）",
+              "社内の認証サービスから氏名・所属などを、端末管理サービスから管理状態などを取得します。"
+            ],
+            [
+              "グループ",
+              "同じ条件を適用する入口を束ねます。例：全委託先アプリで「登録済み端末」を要求する。"
+            ],
+            [
+              "エンドポイント",
+              "個別のアプリや接続先への入口です。注文照会だけに固有の所属条件を追加できます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "身元情報と許可規則をわける",
+      "body": "同じ会社の委託先でも、注文の担当者と在庫だけを見る担当者がいます。本人確認の結果は判断材料です。実際に通すかは、Cedar（アクセス条件を書くポリシー言語）で表すグループと入口の規則が決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "確認項目と判定結果",
+          "rows": [
+            [
+              "条件",
+              "結果・確認ポイント"
+            ],
+            [
+              "利用者の信頼情報",
+              "1インスタンスに利用者の信頼プロバイダーは1つ。AWS IAM Identity Centerまたは対応するOpenID Connect（OIDC。外部の認証サービスから身元を確認する仕組み）などの対応方式から選びます。端末の信頼プロバイダーは複数関連付けできます。"
+            ],
+            [
+              "グループだけ設定",
+              "グループの文書で許可される必要があります。許可に一致しなければ拒否します。"
+            ],
+            [
+              "入口にも規則を追加",
+              "グループと入口の両文書で許可が必要です。入口の許可はグループの拒否を上書きしません。"
+            ],
+            [
+              "各文書内の判定",
+              "適用される permit（許可）が1つ以上あり、適用される forbid（拒否）がない場合に許可します。"
+            ],
+            [
+              "条件の検証",
+              "登録時の構文確認では、所属名や端末属性の値が実際に届くことまでは検証しません。許可・拒否の両サンプルで試験します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "connections",
+      "title": "ブラウザーの入口とデータベースの接続は別",
+      "body": "照会担当はブラウザーで画面を見るだけですが、保守担当は既存のデータベース用クライアントで接続します。VPNなしという共通条件でも、接続方式とクライアント端末への配布物が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "使う入口と端末側の要件",
+          "rows": [
+            [
+              "要求",
+              "構成・前提"
+            ],
+            [
+              "ブラウザーからHTTPS",
+              "独自のアプリ名に合う証明書をAWS Certificate Manager（ACM）に用意し、Domain Name System（DNS）でその名前をVerified Accessの入口に向けます。内部ロードバランサーへの転送に使うHTTP/HTTPSは裏側の別設定です。"
+            ],
+            [
+              "特定のAmazon RDSへのTCP接続",
+              "Transmission Control Protocol（TCP）で接続するRDS用エンドポイントを作ります。対象はRDSインスタンス、クラスター、またはDBプロキシ。データベース自体の認証・権限は別に残します。"
+            ],
+            [
+              "TCPを使う利用者の端末",
+              "Connectivity Clientと管理者の設定ファイルを配布します。端末のIPv6機能は有効にしますが、インターネット回線がIPv4専用でも動作します。接続中は継続して認可されます。"
+            ],
+            [
+              "現在の提供状況",
+              "TCP、Secure Shell（SSH）、Remote Desktop Protocol（RDP）などの非HTTP(S)アクセスは2025年2月に一般提供。対応する入口・リージョン・端末を個別に調べます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "入口、ネットワーク、アプリ内操作を比較する",
+      "body": "販売会社は、注文照会担当には対象アプリ一つだけを公開し、管理部門の旧来ツールには複数のサブネットへの到達も残します。さらに、Web画面を開いた利用者が注文を編集できるかは別に制御します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を許すかで方式を分ける",
+          "rows": [
+            [
+              "判断の対象",
+              "採用候補と採否"
+            ],
+            [
+              "対象アプリへの接続",
+              "Verified Access。社内ユーザーの身元や端末を評価してアプリや接続先へ。ブラウザー接続なら端末に専用クライアントを求めない構成を選べます。"
+            ],
+            [
+              "利用者からプライベートネットワークへの到達",
+              "AWS Client VPN。経路とネットワーク範囲ごとの認可規則で必要な宛先を絞ります。所定の一アプリだけの入口制御とは設計単位が異なります。"
+            ],
+            [
+              "画面を開いた後の注文編集",
+              "アプリ側が操作・注文ごとに判定・実施します。Amazon Verified PermissionsでCedarの判断を集約しても、実際に変更を拒否するのはアプリです。"
+            ],
+            [
+              "AWS上の設定変更",
+              "AWS Identity and Access Management（IAM）。誰がVerified Accessの設定を変更できるかを制御するもので、注文照会の入口の条件にはしません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "委託先への照会画面と管理者用DBを分離する",
+      "body": "照会画面と顧客データベースを同じ社内ネットワークに置いても、外から通す入口と許す操作を分離します。標準の安全条件を共通化し、業務に固有の条件だけを追加すると、変更の影響範囲を確認しやすくなります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じ企業での2つの設計",
+          "rows": [
+            [
+              "対象",
+              "具体策",
+              "条件が変われば"
+            ],
+            [
+              "注文照会画面",
+              "ブラウザー→Verified AccessのWeb入口→内部ロードバランサー→アプリ。グループは管理済み端末、入口は注文照会担当を要求。ロードバランサーのセキュリティグループ（通信許可規則）には入口からの必要な通信だけを認めます。",
+              "委託先ごとに見える注文を変えるなら、社内ネットワークへの到達ではなくアプリ内のデータ単位の権限を設計します。"
+            ],
+            [
+              "保守担当のデータベース接続",
+              "管理端末でConnectivity Clientにサインインし、Verified Accessが提供するDNS名へDBクライアントで接続。保守グループに限定し、RDS側では読取・更新などDBユーザーの権限を分けます。",
+              "端末にクライアントを配布できないなら、無条件に公開せず、制御済みの管理端末を貸与するなど接続要件を再検討します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "許可されないときの切り分けと運用費",
+      "body": "接続失敗の報告があっても、すぐに許可範囲を広げないようにします。入口の判定が拒否だったか、判定後の転送・ログインに失敗したかで、調べる設定も担当も違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "症状から調べる境界",
+          "rows": [
+            [
+              "症状・見積もり",
+              "最初に確かめること"
+            ],
+            [
+              "許可が出ない",
+              "アクセスログを有効にして許可・拒否を確認。信頼情報に必要な所属・端末属性が届くか、グループと入口の条件が矛盾していないかを分けます。保存先はCloudWatch Logs、Amazon S3、Amazon Data Firehoseなど。信頼情報をログに含める設定は別です。"
+            ],
+            [
+              "許可は出るが目的の操作に失敗",
+              "名前解決、証明書、入口と内部の通信許可、アプリやDBの認証・操作権限を段階的に調べます。Verified Accessの許可でバックエンドが公開されるわけではありません。"
+            ],
+            [
+              "だれが設定変更したか知りたい",
+              "利用者のアクセスログとは別に、AWS CloudTrailでAWS API操作を追跡します。"
+            ],
+            [
+              "費用を比べたい",
+              "公式料金ではHTTP(S)はアプリ時間とデータ処理、非HTTP(S)は入口時間と接続が主要な課金軸。ログ保存・端末管理・別サービス費は切り分けます。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "身元・端末の条件でアプリの入口を許可する。アプリ内の操作やDB権限までは置き換えない。",
+    "インスタンスに信頼情報の提供元を関連付け、グループで共通条件、エンドポイントで必要なら個別条件を追加する。"
+  ],
+  "memorization": [
+    "利用者の信頼プロバイダーは1インスタンスに1つ。端末の信頼プロバイダーは複数可能。",
+    "グループとエンドポイントの両文書があれば双方の許可が必要。",
+    "適用されるpermitがないかforbidがあれば文書は拒否。",
+    "Webの入口のアプリ用DNS名と証明書は対応させる。",
+    "TCP用のConnectivity Clientは端末内IPv6スタックを要するがIPv6インターネットは不要。",
+    "RDS専用入口ではTCP、DBインスタンス・クラスター・プロキシを選べる。"
+  ],
+  "comparisons": [
+    "Client VPNは経路とネットワークへの到達、Verified Accessは定めた入口で信頼情報に基づき評価。",
+    "Verified Permissionsはアプリ内の操作の判断を支える。Verified Accessは接続を制御する。"
+  ],
+  "cases": [
+    "委託先が管理端末とブラウザーで注文照会する。内部アプリは直接公開せず入口で所属と端末条件を照合。",
+    "保守担当がConnectivity Client経由で対象のRDSに接続。DB側でも接続ユーザーの操作権限を制限。"
+  ],
+  "pitfalls": [
+    "エンドポイントのpermitだけではグループの拒否を上書きしない。",
+    "TCPには専用クライアントを導入するが、IPv6回線を新設する必要はない。",
+    "アクセスログは利用者の接続判断、CloudTrailは設定を変えたAPI操作の監査。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03 試験対象サービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verified Accessの構成と信頼プロバイダー",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/how-it-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "利用者の信頼プロバイダー",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/user-trust.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Cedarポリシーの評価",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/auth-policies-policy-eval.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "用意できるエンドポイントと構成",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/verified-access-endpoints.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "内部ロードバランサーへの接続要件",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/create-load-balancer-endpoint.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Web入口・証明書・DNSの設定",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/getting-started.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "RDSエンドポイントのTCP要件",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/create-rds-endpoint.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Connectivity Clientの要件",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/connectivity-client.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "非HTTP(S)の一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2025/02/aws-verified-access-zero-trust-resources-non-https-protocols/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アクセスログ・配信先",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/access-logs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailを含む監視手段",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/monitoring-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verified Access料金",
+      "url": "https://aws.amazon.com/verified-access/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Client VPNのネットワーク認可",
+      "url": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/cvpn-working-rules.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verified Permissionsとアプリ側の認可",
+      "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verified Access設定とIAM",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/security_iam_service-with-iam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Verified Accessのクォータ",
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/verified-access-quotas.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S98/entry-boundaries.svg",
+      "alt": "委託先のブラウザーからVerified Accessの入口を経て内部ロードバランサーへつなぐ流れ。入口は利用者と端末の情報で判定する。",
+      "caption": "注文照会のWeb経路。接続の判定は入口で、注文の参照・変更を許すかは後段のアプリで決めます。",
+      "section": 5
+    }
+  ]
+}
