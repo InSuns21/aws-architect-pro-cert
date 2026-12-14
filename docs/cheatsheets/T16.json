@@ -2,6 +2,7 @@
   "id": "T16",
   "status": "complete",
   "skills": [
+    "3.4.5",
     "5.3.1",
     "5.3.2",
     "5.3.3",
@@ -118,6 +119,62 @@
         "en": "SageMaker Model Monitor"
       },
       "source": "src-model-drift"
+    },
+    {
+      "id": "filter-before-ingest",
+      "answer": {
+        "ja": "アプリまたは収集エージェントで送信前に選別",
+        "en": "Filter at the application or collector before ingestion"
+      },
+      "source": "agent-filter-before-send"
+    },
+    {
+      "id": "archive-cross-account",
+      "answer": {
+        "ja": "クロスアカウントのログサブスクリプションとFirehoseでS3へ配送",
+        "en": "Cross-account log subscription with Firehose delivery to S3"
+      },
+      "source": "logs-firehose-archive"
+    },
+    {
+      "id": "aggregate-metric-cardinality",
+      "answer": {
+        "ja": "サービス・環境など少数の値へ指標を集約",
+        "en": "Aggregate metrics using bounded dimensions such as service and environment"
+      },
+      "source": "logs-dimension-cost"
+    },
+    {
+      "id": "archive-retention-sla",
+      "answer": {
+        "ja": "CloudWatch Logsは30日、S3では一年保持と復元条件に合うライフサイクル",
+        "en": "Keep 30 days in CloudWatch Logs and use S3 lifecycle settings for one-year retention and the retrieval objective"
+      },
+      "source": "log-export-boundary"
+    },
+    {
+      "id": "agent-stage-traces",
+      "answer": {
+        "ja": "AgentCoreの分散トレースを工程別スパンで確認",
+        "en": "Inspect stage spans in AgentCore distributed traces"
+      },
+      "source": "agent-otel"
+    },
+    {
+      "id": "agent-approval-wait",
+      "answer": {
+        "ja": "同じ照合IDで承認依頼と決定時刻を記録し、待ち時間を別に計測",
+        "en": "Correlate approval-request and decision timestamps and measure the wait separately"
+      },
+      "source": "agent-custom-telemetry"
+    },
+    {
+      "id": "agent-health-vs-quality",
+      "answer": {
+        "ja": "業務の完了条件と根拠を評価し、動作指標と比較",
+        "en": "Evaluate task completion and supporting evidence separately from operational metrics"
+      },
+      "source": "agent-evaluation-terms"
     }
   ],
   "sections": [
@@ -309,6 +366,139 @@
                 ]
               ]
             ]
+          }
+        },
+        {
+          "id": "log-cost-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "複数アカウントの注文サービスで、現場はエラーを30日間検索し、監査担当は承認記録の原文を一年間保管します。詳細なデバッグログは監査対象に含まれません。何を取り込むか、どれを転送するか、何を指標にまとめるか、どこまで即座に調べられる必要があるかを先に決めます。"
+            ],
+            "en": [
+              "Order services run across multiple accounts. Operators search errors for 30 days; auditors need original approval records for one year. Verbose debug messages are not audit records. Decide what to ingest, what to forward, what to aggregate into metrics, and what needs immediate querying."
+            ]
+          }
+        },
+        {
+          "id": "logging-cost-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "取り込み・転送・保存の選び方"
+            ],
+            "en": [
+              "Premise and goal",
+              "Ingestion, forwarding, aggregation, and retention"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "CloudWatch Logsの取り込み量を減らしたい。アプリごとに不要と確認済みのデバッグログだけが増え、監査記録とエラーは残す必要がある。どこで選別する？"
+                ],
+                [
+                  {
+                    "hole": "filter-before-ingest"
+                  },
+                  "。例えばCloudWatch Agentのフィルターで除外する。取り込み後のサブスクリプションフィルターは転送内容を選ぶ設定であり、既に受け取った原文の取り込み料金は減らさない。"
+                ]
+              ],
+              [
+                [
+                  "同じリージョンのアプリ用アカウントのStandardロググループから監査用の承認記録を継続して中央監査アカウントのS3へ保存する。現場は元のCloudWatch Logsでエラー検索を続け、S3保管先の原文は監査側だけが読めるようにしたい。"
+                ],
+                [
+                  {
+                    "hole": "archive-cross-account"
+                  },
+                  "。送信元ロググループと論理的な宛先を同じリージョンに置き、宛先ポリシーと配送権限を確認する。監査対象の原文は除外せず、S3側の読み取り権限と暗号化、配送失敗・欠落確認を別に設計する。送信元でも監査原文を隠す必要があるなら、運用ログと監査ログを別のロググループへ送り、読み取り権限を分ける。"
+                ]
+              ],
+              [
+                [
+                  "エラー発生率をサービス・環境ごとに追いたい。一意のリクエストIDごとの時系列は不要だが、個別調査ではログを引ける必要がある。"
+                ],
+                [
+                  {
+                    "hole": "aggregate-metric-cardinality"
+                  },
+                  "。値の種類（カーディナリティ）が多い要求IDをメトリクスの分類軸にしない。必要な照合IDは保護したログ側に残し、集約後も要求数の母数とエラー数を同じ期間で見られるようにする。"
+                ]
+              ],
+              [
+                [
+                  "現場は直近30日だけを即時検索し、監査は原文を一年維持するが古い記録は復元待ちを許す。継続配信はすでに確立されている。検索・保存・取り出しをどう分ける？"
+                ],
+                [
+                  {
+                    "hole": "archive-retention-sla"
+                  },
+                  "。取り込み、転送、検索で読む量、保存、復元にかかる費用を別々に比べる。監査保管先に欠落がなく許容時間内に取り出せることを先に試す。日次エクスポートを継続配信の代用にしない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Reduce CloudWatch Logs ingestion. Only confirmed unnecessary debug messages increased; audit records and errors must remain. Where should filtering happen?"
+                ],
+                [
+                  {
+                    "hole": "filter-before-ingest"
+                  },
+                  " For example, filter with the CloudWatch Agent. A subscription filter selects what is forwarded after ingestion; it does not reduce the ingestion charge for data already received."
+                ]
+              ],
+              [
+                [
+                  "Continuously archive approval records from a Standard log group in an application account to S3 in a central audit account in the same Region. Operators still query errors in the original CloudWatch Logs, and only auditors may read the originals in the S3 archive."
+                ],
+                [
+                  {
+                    "hole": "archive-cross-account"
+                  },
+                  " Keep the source log group and logical destination in the same Region, and check the destination policy and delivery permissions. Retain required originals, restrict access to the archive and encrypt its objects, and monitor for failed or missing delivery. If operators must also be unable to read audit originals at the source, send audit and operational logs to separate log groups with separate read permissions."
+                ]
+              ],
+              [
+                [
+                  "Track error rates by service and environment. Investigators need to look up individual requests in logs, but there is no need for a distinct time series per request ID."
+                ],
+                [
+                  {
+                    "hole": "aggregate-metric-cardinality"
+                  },
+                  " Avoid high-cardinality dimensions such as request IDs. Keep correlation IDs in protected logs and ensure the aggregates preserve the error counts and total requests for the same period."
+                ]
+              ],
+              [
+                [
+                  "Operations need immediate searches only for the latest 30 days. Audit must retain originals for one year and can wait to retrieve older logs. Continuous delivery already works. How should querying, retention, and retrieval be separated?"
+                ],
+                [
+                  {
+                    "hole": "archive-retention-sla"
+                  },
+                  " Compare ingestion, forwarding, query scans, storage, and retrieval charges separately. Verify archive completeness and retrieval within the deadline before reducing online retention. Do not substitute periodic export for continuous delivery."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "archive-flow",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T16/log-cost-archive.svg",
+          "alt": {
+            "ja": "アプリ用アカウントで送信前に不要なデバッグのみ選別し、CloudWatch Logsへ取り込む。監査対象ログをクロスアカウントサブスクリプションから監査用アカウントのFirehoseへ送り、S3へ原文を保存。矢印はログデータの流れ。",
+            "en": "Filter only unnecessary debug messages before ingestion in the application account. Deliver required audit records from CloudWatch Logs through a cross-account subscription into Firehose and then S3 in the audit account. Arrows show log data flow."
+          },
+          "caption": {
+            "ja": "取り込み量に効くのはCloudWatch Logsへ送る前の選別です。取り込み後は転送するイベントと中央保存の期限を別々に決めます。",
+            "en": "Only pre-ingestion filtering reduces ingestion volume. After ingestion, choose downstream events and central retention independently."
           }
         }
       ]
@@ -628,6 +818,104 @@
               ]
             ]
           }
+        },
+        {
+          "id": "agent-workflow-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "社内の注文訂正エージェントは、資料を検索し、モデルで判断し、ツールで確認します。変更処理だけは担当者の承認後に進みます。ブラウザーで遅いことが分かっても、検索・モデル・ツール・承認のどこが詰まったかは分かりません。業務要求の照合ID（同じ仕事の記録を結ぶ識別子）で工程を結び、本文を不用意に観測データへ追加しないようにします。"
+            ],
+            "en": [
+              "An order-correction agent retrieves documents, invokes a model, and checks details with tools. Changes proceed only after a reviewer approves. A slow browser does not tell whether retrieval, inference, a tool, or approval is the bottleneck. Correlate stages by a work ID without casually copying payloads into telemetry."
+            ]
+          }
+        },
+        {
+          "id": "agent-workflow-diagnosis",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "観測方法と次の判断"
+            ],
+            "en": [
+              "Premise and goal",
+              "Measurement and next decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "注文訂正の待ち時間が伸びた。モデル単体の推論時間はほぼ同じで、検索かツール呼び出しの再試行かを一件ごとに切り分けたい。ブラウザーの実利用計測やモデルの平均時間だけでは足りない。"
+                ],
+                [
+                  {
+                    "hole": "agent-stage-traces"
+                  },
+                  "。スパンは工程一つの所要時間・状態を表す観測記録。OpenTelemetry（観測データの共通仕様）でモデル、検索、各ツールの時間・成否・再試行回数を結び付ける。自動で出ない業務工程はアプリ側で計測する。"
+                ]
+              ],
+              [
+                [
+                  "モデル・検索・ツールの時間は変わらず、申請から訂正の完了だけが遅い。承認は別の担当者が非同期で行う。モデルの異常と人間の待ち時間をどう分ける？"
+                ],
+                [
+                  {
+                    "hole": "agent-approval-wait"
+                  },
+                  "。承認済み・否認・期限切れ・未承認を区別し、完了率やツール再試行と合わせて見る。承認待ちはモデル遅延やドリフトではない。アクセスを限定した原文の承認証跡は監査用に保持する。"
+                ]
+              ],
+              [
+                [
+                  "ツール呼出しの成功率と応答時間は変わらないが、訂正が正しく終わらない事例が増えた。再試行やモデルの速度だけでなく、どんな基準で異常を判断する？"
+                ],
+                [
+                  {
+                    "hole": "agent-health-vs-quality"
+                  },
+                  "。対象の処理種別をそろえ、承認を経て正しい内容で確定した割合や、必要資料を参照したかを測る。失敗例の工程を調べるが、品質低下だけでモデルドリフトと断定しない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Order corrections now take longer; model inference is largely unchanged. Separate retrieval latency from tool retries per request. Real-user timings and average model latency are not enough."
+                ],
+                [
+                  {
+                    "hole": "agent-stage-traces"
+                  },
+                  " A span represents the duration and outcome of a stage. Use OpenTelemetry, a common telemetry standard, to correlate model, retrieval, and tool timings, outcomes, and retry counts. Instrument business stages not emitted automatically."
+                ]
+              ],
+              [
+                [
+                  "Model, retrieval, and tool timings have not changed, but time from request to correction completion increased. Human reviewers approve asynchronously. How do you separate model issues from approval wait?"
+                ],
+                [
+                  {
+                    "hole": "agent-approval-wait"
+                  },
+                  " Distinguish approval, denial, expiration, and pending states; inspect them with completion rates and tool retries. Human waiting is not model latency or drift. Keep original approval evidence in the restricted audit store."
+                ]
+              ],
+              [
+                [
+                  "Tool-call success and response times are unchanged, but more corrections end incorrectly. Beyond retries and model speed, what measure identifies the issue?"
+                ],
+                [
+                  {
+                    "hole": "agent-health-vs-quality"
+                  },
+                  " Compare like task categories. Measure correct completion after approval and whether required evidence was used. Inspect failed stages without assuming that quality degradation alone proves model drift."
+                ]
+              ]
+            ]
+          }
         }
       ]
     }
@@ -782,6 +1070,116 @@
       "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-availability-change.html",
       "checked": "2026-12-14",
       "locator": "Availability and alternatives for new customers"
+    },
+    {
+      "id": "agent-filter-before-send",
+      "title": {
+        "ja": "CloudWatch Agentの送信前ログフィルター",
+        "en": "CloudWatch Agent pre-ingestion log filters"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-Configuration-File-Details.html",
+      "checked": "2026-12-14",
+      "locator": "Logs collection filters; excluded events are not sent to CloudWatch"
+    },
+    {
+      "id": "logs-firehose-archive",
+      "title": {
+        "ja": "別アカウントへのサブスクリプションとS3保存",
+        "en": "Cross-account Firehose subscriptions and S3 storage"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html",
+      "checked": "2026-12-14",
+      "locator": "Cross-account logical destination, Firehose and S3; permission steps"
+    },
+    {
+      "id": "logs-dimension-cost",
+      "title": {
+        "ja": "ログから作る指標の分類軸",
+        "en": "Metric filters and CloudWatch dimension cardinality"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntaxForMetricFilters.html",
+      "checked": "2026-12-14",
+      "locator": "High-cardinality dimensions increase costs; request ID example"
+    },
+    {
+      "id": "log-export-boundary",
+      "title": {
+        "ja": "S3エクスポートと連続配送の違い",
+        "en": "CloudWatch Logs export vs continuous archiving"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3Export.html",
+      "checked": "2026-12-14",
+      "locator": "Do not use regular export as a continuous archive"
+    },
+    {
+      "id": "cloudwatch-log-costs",
+      "title": {
+        "ja": "CloudWatchの費用の分析と最適化",
+        "en": "Analyze and reduce CloudWatch costs"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_billing.html",
+      "checked": "2026-12-14",
+      "locator": "Logs volume, retention, query usage and custom metric charges"
+    },
+    {
+      "id": "s3-log-lifecycle",
+      "title": {
+        "ja": "S3ライフサイクルの保管と取り出し",
+        "en": "S3 lifecycle transition and retrieval constraints"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+      "checked": "2026-12-14",
+      "locator": "Transitions, retrieval and fee considerations"
+    },
+    {
+      "id": "agent-otel",
+      "title": {
+        "ja": "AgentCoreの工程別観測",
+        "en": "AgentCore observability telemetry"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-telemetry.html",
+      "checked": "2026-12-14",
+      "locator": "OpenTelemetry-compatible spans, model and tool latency"
+    },
+    {
+      "id": "agent-custom-telemetry",
+      "title": {
+        "ja": "AgentCoreの追加観測の設定",
+        "en": "Instrument additional telemetry with AgentCore"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html",
+      "checked": "2026-12-14",
+      "locator": "Custom instrumentation and telemetry policies; approval timestamps are an application design"
+    },
+    {
+      "id": "agent-evaluation-terms",
+      "title": {
+        "ja": "AgentCoreの評価と業務完了",
+        "en": "AgentCore evaluation terminology and task success"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-terminology.html",
+      "checked": "2026-12-14",
+      "locator": "Trace, tool call, and quality evaluation"
+    },
+    {
+      "id": "domain3-cost-observability",
+      "title": {
+        "ja": "公式分野3：観測費用最適化",
+        "en": "Official domain 3: cost-effective observability"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-14",
+      "locator": "Skill 3.4.5"
+    },
+    {
+      "id": "aws-icons",
+      "title": {
+        "ja": "公式AWS Architecture Icons",
+        "en": "Official AWS Architecture Icons"
+      },
+      "checked": "2026-12-14",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "locator": "Official package dated 2026-07-31"
     }
   ],
   "days": [
