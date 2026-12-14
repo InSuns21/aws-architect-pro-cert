@@ -1,0 +1,410 @@
+{
+  "id": "S57",
+  "status": "complete",
+  "overview": "Amazon CloudWatchは、サービスのメトリクスやログを集め、検索・可視化・アラームに使う監視サービスです。利用者の品質を測る指標、原因の調査、監査用の独立した保管を分けて設計します。",
+  "understanding": [
+    "通販サイトの当番には、利用者に影響が出たときに知らせ、決済・在庫・出荷のどの段階で異常が起きたかを調べる仕事があります。Amazon CloudWatchで数値・ログを観測し、アラームで必要な人に知らせます。サービス間を渡る一件の処理を追う情報はトレースとして扱います。全部を一つの平均値で表すと、少数の失敗や一部の処理の異常を見落とします。",
+    "処理を毎分知らせる稼働信号が途切れれば障害の疑いがあります。一方、失敗が起きたときだけ数値を書く系列では、受け取らないことが通常です。欠損は収集されていない値であり、アプリが実際に0を記録したことではありません。",
+    "役割を分けた組織では、運用担当はログを横断参照し、監査担当は事業側の削除や保持変更に依存しない控えを管理します。同じ『中央で見る』でも、相手のログを表示することと別の保存先にデータを置くことは異なります。"
+  ],
+  "memorization": [
+    "評価期間とM/N：1回の集計期間を決め、N回のうちM回がしきい値を超えると条件が成立します。M回は連続でなくても構いません。 1分値で直近5回のうち3回を超過とする設定と、5分ごとの平均が超過する設定は別です。",
+    "欠損データ：不足時にしきい値超過として扱う、正常とする、現在状態を維持する、データ不足を示す等を選びます。利用できる実測点がそろう場合は欠損の指定を使わないことがあります。 稼働信号が途切れたケースと、障害時だけ出力する失敗件数で使い分けます。",
+    "高解像度・分位値：対応する高解像度カスタムメトリクスは秒単位で保存でき、アラーム周期も秒単位を選べます。p95は95%の観測値がその値以下に入る境界です。 少量の観測のp95で安易に判断しません。低サンプルでの評価設定も検討します。",
+    "複合アラーム：複数アラームの状態を組み合わせます。通知は可能ですが、複合アラーム自体はEC2操作やAuto Scalingを実行しません。 依存基盤の障害時に同じ原因の通知をまとめます。容量を自動で調整するアラームと区別します。",
+    "異常検出と絶対値：履歴から学ぶ通常範囲を使って季節性のある観測値の逸脱を見つけられます。 通常より悪いことと、契約上の応答時間を超過したことは別です。守るべき絶対値は固定のしきい値でも監視します。",
+    "Logs Insights：ログを検索・集計し、発生した要求や遅延を調べます。頻出の識別子には対応するフィールドインデックスを比較します。 基本は読み込む圧縮前の量で費用が変わります。表示を10件に絞っても、調査対象のロググループや時間を絞らなければ読み取り量は必ずしも減りません。",
+    "メトリクスフィルター：入力されるログのパターンを数値に変え、継続して使うメトリクスにします。 既存のメトリクスがなければアプリから計測値を送る方式も比較します。既存履歴を定期検索する機能ではありません。",
+    "Log Alarms：対応するログクエリを定期実行し、クエリが返した集計値をM/N条件で評価します。中間のカスタムメトリクスを毎回作る必要はありません。 調査のための一回検索、メトリクスフィルターを介した時系列化、定期クエリでの直接評価は別です。検索範囲、遅延、権限、費用を確認します。",
+    "ログクラス：Standardは全機能、Essentials（旧Infrequent Access）は頻繁に使わないログ向けの一部機能です。Deliveryは対応するLambdaログを外部の保存先へ届ける用途です。 EssentialsでStandardと同じ検索コマンドやフィールドインデックス、購読などを使えると思いません。ロググループを作った後はクラスを変更できないため、必要な機能を先に確認します。 StandardとEssentialsで違うのは取り込み料金で、保存とLogs Insightsの単価は同じです。"
+  ],
+  "comparisons": [
+    "注文失敗率の上昇を検知して調査：CloudWatchメトリクス、アラーム、Logs Insights。利用者の成否を捉える指標と、調査するログを組み合わせます。",
+    "誰がAWS APIで設定を変えたか：AWS CloudTrail。管理操作や対応するデータイベントの記録を確認します。CloudWatch Logsに送る構成でも、記録元はCloudTrailです。",
+    "設定がいつ変わり、規則を満たしたか：AWS Config。対応資源の設定履歴と規則による評価を使います。ログ調査やSLOの代用ではありません。",
+    "注文の途中で、どの外部呼出しに時間を使ったか：AWS X-Ray、OpenTelemetry等のトレース。要求の相関と区間の時間を調べます。必要な計測、集約、機密情報の管理は設計します。"
+  ],
+  "cases": [
+    "例1：要求が多い日に利用者側の品質で通知する：SLI（Service Level Indicator、実際の品質を測る指標）を『入口で成功し、かつ目標時間内だった注文の割合』と決めます。SLO（Service Level Objective、一定の期間で守る指標の目標）には期限と割合を定めます。 許容される失敗の余裕をエラーバジェットと呼びます。短時間と長時間の両方で余裕の消費が速いときに連絡し、単なるCPU波形ではなく利用者への影響に基づいて判断します。 欠損は0とせず、稼働信号・注文数・遅延を別に確認します。遅い注文の経路はトレース、原因の詳細はログを調べます。",
+    "例2：運用の横断参照と監査S3を分ける：運用担当にはOAMで必要なログに限定した参照を構成します。別の監査要件では購読→Firehose→S3で新着ログの控えを残します。 配信と保存の失敗を監視し、通常の運用ロールが監査用のオブジェクトや暗号鍵を削除できないようにします。保管期間を明示し、過去分の移行と復元を別の日程で検証します。"
+  ],
+  "pitfalls": [
+    "データが来ないことを、値が0であることと同一にしません。",
+    "OAMの共有を、監査アカウントへの保持用コピーとみなしません。",
+    "アプリの復旧や品質確認は通知を作るだけでは成立しません。",
+    "同じ集計名でも、ディメンションや監視期間が異なる値はそのまま比較しません。",
+    "ログ検索の結果件数を抑えただけで、元データの読み取り量も抑えられたとは判断しません。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. 注文が止まったことと、その理由を別に調べます",
+      "body": "通販サイトの当番には、利用者に影響が出たときに知らせ、決済・在庫・出荷のどの段階で異常が起きたかを調べる仕事があります。Amazon CloudWatchで数値・ログを観測し、アラームで必要な人に知らせます。サービス間を渡る一件の処理を追う情報はトレースとして扱います。全部を一つの平均値で表すと、少数の失敗や一部の処理の異常を見落とします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "観測データの単位",
+          "rows": [
+            [
+              "用語",
+              "意味",
+              "注文システムでの例"
+            ],
+            [
+              "メトリクス（metric）",
+              "時間とともに測った数値の系列です。名前空間は系列の分類、ディメンションは一つの系列を区別する属性です。",
+              "サービス・操作・リージョンなどで数値を区別し、まとめ方を決めます。注文IDごとに系列を作るのではなく、注文IDはログで追います。"
+            ],
+            [
+              "ログ（log）",
+              "処理中の事実を記録したデータです。ロググループは保存期間・アクセス管理などの設定単位、ログストリームは一つの出力元に属する記録の並びです。",
+              "複数サービスのログから注文の識別子、時刻、結果を突き合わせます。"
+            ],
+            [
+              "トレース（trace）",
+              "一つの要求が通過した処理を時刻とつながりで記録します。区間を表す情報をスパン（span）と呼びます。",
+              "入口、在庫、決済のどこで遅延したかを一件ずつ確認します。"
+            ],
+            [
+              "アラーム（alarm）",
+              "観測値の条件を評価し、状態の変化などを契機として通知等を行う仕組みです。",
+              "可視化するダッシュボードとは別に、誰にいつ知らせるか決めます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. メトリクスとアラーム：欠損、集計、通知を区別します",
+      "body": "処理を毎分知らせる稼働信号が途切れれば障害の疑いがあります。一方、失敗が起きたときだけ数値を書く系列では、受け取らないことが通常です。欠損は収集されていない値であり、アプリが実際に0を記録したことではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "アラーム条件",
+          "rows": [
+            [
+              "設定",
+              "覚えること",
+              "例と注意"
+            ],
+            [
+              "評価期間とM/N",
+              "1回の集計期間を決め、N回のうちM回がしきい値を超えると条件が成立します。M回は連続でなくても構いません。",
+              "1分値で直近5回のうち3回を超過とする設定と、5分ごとの平均が超過する設定は別です。"
+            ],
+            [
+              "欠損データ",
+              "不足時にしきい値超過として扱う、正常とする、現在状態を維持する、データ不足を示す等を選びます。利用できる実測点がそろう場合は欠損の指定を使わないことがあります。",
+              "稼働信号が途切れたケースと、障害時だけ出力する失敗件数で使い分けます。"
+            ],
+            [
+              "高解像度・分位値",
+              "対応する高解像度カスタムメトリクスは秒単位で保存でき、アラーム周期も秒単位を選べます。p95は95%の観測値がその値以下に入る境界です。",
+              "少量の観測のp95で安易に判断しません。低サンプルでの評価設定も検討します。"
+            ],
+            [
+              "複合アラーム",
+              "複数アラームの状態を組み合わせます。通知は可能ですが、複合アラーム自体はEC2操作やAuto Scalingを実行しません。",
+              "依存基盤の障害時に同じ原因の通知をまとめます。容量を自動で調整するアラームと区別します。"
+            ],
+            [
+              "異常検出と絶対値",
+              "履歴から学ぶ通常範囲を使って季節性のある観測値の逸脱を見つけられます。",
+              "通常より悪いことと、契約上の応答時間を超過したことは別です。守るべき絶対値は固定のしきい値でも監視します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "logs",
+      "title": "3. CloudWatch Logs：調査と定期通知、保管を分けます",
+      "body": "障害調査では、分かっている注文IDと時間帯から、必要なロググループだけを探します。長期保管は保存期間とアクセス条件を決めた上で、調査と別に費用を管理します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ログ機能と判断",
+          "rows": [
+            [
+              "機能",
+              "適用条件",
+              "制約・料金"
+            ],
+            [
+              "Logs Insights",
+              "ログを検索・集計し、発生した要求や遅延を調べます。頻出の識別子には対応するフィールドインデックスを比較します。",
+              "基本は読み込む圧縮前の量で費用が変わります。表示を10件に絞っても、調査対象のロググループや時間を絞らなければ読み取り量は必ずしも減りません。"
+            ],
+            [
+              "メトリクスフィルター",
+              "入力されるログのパターンを数値に変え、継続して使うメトリクスにします。",
+              "既存のメトリクスがなければアプリから計測値を送る方式も比較します。既存履歴を定期検索する機能ではありません。"
+            ],
+            [
+              "Log Alarms",
+              "対応するログクエリを定期実行し、クエリが返した集計値をM/N条件で評価します。中間のカスタムメトリクスを毎回作る必要はありません。",
+              "調査のための一回検索、メトリクスフィルターを介した時系列化、定期クエリでの直接評価は別です。検索範囲、遅延、権限、費用を確認します。"
+            ],
+            [
+              "ログクラス",
+              "Standardは全機能、Essentials（旧Infrequent Access）は頻繁に使わないログ向けの一部機能です。Deliveryは対応するLambdaログを外部の保存先へ届ける用途です。",
+              "EssentialsでStandardと同じ検索コマンドやフィールドインデックス、購読などを使えると思いません。ロググループを作った後はクラスを変更できないため、必要な機能を先に確認します。 StandardとEssentialsで違うのは取り込み料金で、保存とLogs Insightsの単価は同じです。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "旧名称とストレージ階層",
+          "text": "2026年12月から読み取り系APIのクラス表示は旧 `INFREQUENT_ACCESS` から `ESSENTIALS` に変わります。新規作成時の入力には旧値と新値のどちらも使えます。今あるロググループの機能や料金が改名によって変わるわけではありません。CloudWatch Logs Intelligent Tieringのアクセス頻度に応じたストレージ階層化とは別であり、保持期間やログクラスと混同しません。"
+        }
+      ]
+    },
+    {
+      "key": "cross-account",
+      "title": "4. アカウントをまたぐ参照と、原本から独立した保管",
+      "body": "役割を分けた組織では、運用担当はログを横断参照し、監査担当は事業側の削除や保持変更に依存しない控えを管理します。同じ『中央で見る』でも、相手のログを表示することと別の保存先にデータを置くことは異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "中央で扱う三つの方式",
+          "rows": [
+            [
+              "用途",
+              "構成",
+              "設計判断"
+            ],
+            [
+              "同一リージョンの横断調査",
+              "Observability Access Manager（OAM、監視側が複数アカウントの観測情報を参照する仕組み）を使います。監視側の受け口と送信元のリンクを設定します。",
+              "参照だけなら独立のS3コピーを作りません。元の保存期間と権限に依存します。"
+            ],
+            [
+              "中央CloudWatchでの分析",
+              "AWS Organizations内のCloudWatch Logs中央集約で、対象ログを指定したアカウント・リージョンのCloudWatch Logsへコピーします。",
+              "組織と設定を確認します。CloudWatchメトリクスの中央集約は別機能です。新着の対象を確認し、過去データが自動で揃うとは見なしません。"
+            ],
+            [
+              "監査S3への新着の配信",
+              "送信元CloudWatch Logsの購読フィルターで、受領アカウントの論理宛先とAmazon Data Firehoseを経由してS3へ配送します。",
+              "ロググループと論理宛先は同リージョンですが、対応するFirehoseは別リージョンに置けます。S3の保持・鍵・削除権限、失敗の監視、必要な過去分は別に管理します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. CloudWatchを、監査・構成記録・一件の追跡と区別します",
+      "body": "アクセスの履歴、設定の変化、業務機能の遅延は違う問いに答えます。ログを別のサービスに運んで同じ画面から見ることは、元の記録を作る仕組みの代わりにはなりません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を知りたいか",
+          "rows": [
+            [
+              "知りたいこと",
+              "適切な仕組み",
+              "選ぶ理由"
+            ],
+            [
+              "注文失敗率の上昇を検知して調査",
+              "CloudWatchメトリクス、アラーム、Logs Insights",
+              "利用者の成否を捉える指標と、調査するログを組み合わせます。"
+            ],
+            [
+              "誰がAWS APIで設定を変えたか",
+              "AWS CloudTrail",
+              "管理操作や対応するデータイベントの記録を確認します。CloudWatch Logsに送る構成でも、記録元はCloudTrailです。"
+            ],
+            [
+              "設定がいつ変わり、規則を満たしたか",
+              "AWS Config",
+              "対応資源の設定履歴と規則による評価を使います。ログ調査やSLOの代用ではありません。"
+            ],
+            [
+              "注文の途中で、どの外部呼出しに時間を使ったか",
+              "AWS X-Ray、OpenTelemetry等のトレース",
+              "要求の相関と区間の時間を調べます。必要な計測、集約、機密情報の管理は設計します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 設計例：注文受付の信頼性と監査用の保管",
+      "body": "当番の通知には利用者の体験を反映し、運用中の調査と監査の原本保持を同じ目的としません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：要求が多い日に利用者側の品質で通知する",
+          "items": [
+            "SLI（Service Level Indicator、実際の品質を測る指標）を『入口で成功し、かつ目標時間内だった注文の割合』と決めます。SLO（Service Level Objective、一定の期間で守る指標の目標）には期限と割合を定めます。",
+            "許容される失敗の余裕をエラーバジェットと呼びます。短時間と長時間の両方で余裕の消費が速いときに連絡し、単なるCPU波形ではなく利用者への影響に基づいて判断します。",
+            "欠損は0とせず、稼働信号・注文数・遅延を別に確認します。遅い注文の経路はトレース、原因の詳細はログを調べます。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：運用の横断参照と監査S3を分ける",
+          "items": [
+            "運用担当にはOAMで必要なログに限定した参照を構成します。別の監査要件では購読→Firehose→S3で新着ログの控えを残します。",
+            "配信と保存の失敗を監視し、通常の運用ロールが監査用のオブジェクトや暗号鍵を削除できないようにします。保管期間を明示し、過去分の移行と復元を別の日程で検証します。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "AIの観測",
+          "text": "Bedrockの呼び出し回数・制限・遅延が正常でも、取得した文書やAI回答の品質は低い場合があります。Day25のように、許可された評価用サンプルで業務上の成功・回答品質・入力構成の変化を別に確かめます。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：アラーム、調査、保存の境界を見ます",
+      "body": "似た名称が並ぶ場合は、必要なのが新しい計測値、通知、後から調べる証跡、独立した保存先のどれかを考えます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "典型的な混同",
+          "items": [
+            "データが来ないことを、値が0であることと同一にしません。",
+            "OAMの共有を、監査アカウントへの保持用コピーとみなしません。",
+            "アプリの復旧や品質確認は通知を作るだけでは成立しません。",
+            "同じ集計名でも、ディメンションや監視期間が異なる値はそのまま比較しません。",
+            "ログ検索の結果件数を抑えただけで、元データの読み取り量も抑えられたとは判断しません。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "メトリクスとディメンション",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アラームと通知",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "M/Nと評価周期",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-evaluation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "欠損の評価",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "分位と少数観測",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/percentiles-with-low-samples.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "複合アラーム",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-combining.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "異常検出",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SLO・消費速度",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Logs Insights",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クラス・Essentials改名",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クラス別コマンド",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_AnalyzeLogData_Classes.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Intelligent Tiering",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cwl_intelligent_tier.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Log Alarms",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-log.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "メトリクスフィルター",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "OAMによる参照",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudWatch Logsの中央集約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "メトリクスの中央集約",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatchMetrics_Centralization.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クロスアカウント購読からFirehose",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrail",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Config",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS X-Ray",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S57/reference-vs-copy.svg",
+      "section": 4,
+      "alt": "業務側のCloudWatch Logsを監視担当はOAMを経て参照します。監査用には新着ログを購読でFirehoseへ配送し、監査アカウントのS3に別の控えを保存します。",
+      "caption": "監視側の参照と、監査側へ新着ログの控えを届ける配信は別です。監査用S3の保持や暗号鍵は独立して設定します。"
+    }
+  ]
+}
