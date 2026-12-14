@@ -308,6 +308,145 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "25-07",
+      "stem": "決済会社では、各事業アカウントのCloudWatch Logsを監視アカウントからOAMで参照しています。監査部門は、これから発生する対象ログを継続的に監査アカウントのS3へ書き込み、事業側が原本を削除しても、監査担当が管理する暗号鍵と保管方針で控えを維持したいと考えています。ロググループは東京リージョンにあります。承認済みのFirehoseと監査バケットは大阪リージョンにあり、新しいFirehoseは設けません。以前の履歴はこの配信に含めません。要件を満たす構成はどれですか。",
+      "options": [
+        "東京で監査側のOAM sinkにログを共有し、大阪の監査バケットに保存時暗号化とライフサイクルを設定します。監査ではOAMが参照するログを使用します。",
+        "大阪でFirehoseを参照する監査側の論理宛先を作り、東京のロググループから直接その宛先を指定します。大阪のS3と監査鍵への許可をFirehoseに付与します。",
+        "東京のロググループを定期的に東京のS3へエクスポートし、大阪の監査バケットへ転送します。新着ログの継続配送は、履歴のエクスポートで代替します。",
+        "東京で監査側の論理宛先を作り、大阪の承認済みFirehoseを参照させます。東京の送信元から購読し、大阪のS3への書き込みと監査鍵の利用をFirehoseへ許可します。"
+      ],
+      "correct": [
+        3
+      ],
+      "rationales": [
+        "OAMでは発生元のデータを参照します。ポリシーを設定したS3には独立した控えが作られません。",
+        "論理宛先は送信元ロググループと同じリージョンでなければなりません。異なるリージョンに置けるのは論理宛先が参照する配信先リソースです。",
+        "既存履歴の別移行には使えますが、定期エクスポートは新着ログを継続して明示済みのFirehoseで配信する方式ではありません。",
+        "同一リージョン条件は東京のロググループと東京の論理宛先で満たします。大阪のFirehoseが監査側の鍵を用いてS3に配信し、元ログと独立した保持を設定できます。"
+      ],
+      "en": {
+        "stem": "A payment company uses CloudWatch cross-account observability (OAM) to view CloudWatch Logs from business accounts. Auditors need a continuous feed of matching new logs into Amazon S3 in the audit account, under an audit-managed encryption key and retention policy, even if a business account deletes its original logs. The source log groups are in the Tokyo Region. The approved Firehose delivery stream and audit bucket are in the Osaka Region; no new Firehose stream may be created. Historical logs are out of scope for this feed. Which configuration meets these requirements?",
+        "options": [
+          "Share the logs with an audit OAM sink in Tokyo and configure encryption at rest and Lifecycle on the audit bucket in Osaka. Use the logs visible through OAM for auditing.",
+          "Create an audit logical destination in Osaka that points to Firehose. Point the subscription on the Tokyo log groups directly at that destination, and authorize Firehose to use the Osaka bucket and audit key.",
+          "Periodically export the Tokyo log groups to an S3 bucket in Tokyo and transfer the exports to the Osaka audit bucket. Use historical export instead of continuous delivery of new logs.",
+          "Create an audit logical destination in Tokyo that points to the approved Firehose stream in Osaka. Subscribe from the Tokyo source log groups and authorize Firehose to write to the Osaka bucket and use the audit key."
+        ],
+        "rationales": [
+          "OAM provides access to the source data. It does not create an independent copy in the S3 bucket that has the retention policy.",
+          "A logical destination must be in the same Region as its source log group. The delivery resource referenced by that destination can be in a different Region.",
+          "Export can be used to move historical logs separately, but periodic exports do not deliver new logs continuously through the specified Firehose stream.",
+          "The Tokyo source groups and Tokyo logical destination meet the same-Region requirement. Firehose in Osaka writes to S3 using the audit key, so retention is independent of the original logs."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "公式分野5：Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "クロスアカウント・クロスリージョンのFirehose購読",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "購読フィルターのリージョン条件",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CreateSubscriptionFilterFirehose.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "既存CloudWatch LogsのS3エクスポート",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3ExportTasks.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "FirehoseのS3とKMSの許可",
+          "url": "https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "S3ライフサイクル",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "既存の監視共有と中央集約の違い",
+          "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Cross-Account-Methods.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "25-08",
+      "stem": "社内AIは読み取り専用ツールで運用手順を探し、出典付きで回答します。新しいモデルを配備した週に、新規部門が利用を始め、質問の種類の比率も変わりました。HTTP 200の割合と応答時間は変わりませんが、間違った手順を案内したという報告があります。本番の質問や回答は保存できません。承認済みの架空の固定サンプルには期待する手順ID・版・回答根拠があり、旧版と新版を同じ模擬ツールで実行できます。質問の構成変化とモデル変更による品質差を区別し、どこで失敗したかを調べる方法はどれですか。",
+      "options": [
+        "HTTP成功率と応答時間を部門別に見ます。HTTP 200をツール呼出しの成功とし、応答時間が同じなら回答の品質も同じとします。",
+        "許可された質問区分の件数を集計します。固定サンプルを同じ資料・模擬ツール・採点基準で両モデルに実行し、手順IDと版の一致および回答根拠を別々に採点します。",
+        "許可された質問区分の件数を集計します。旧版と新版にそれぞれ異なる質問を与え、各週の回答の平均評価を、モデル変更だけの影響として比較します。",
+        "固定サンプルを両モデルへ入力し、出力の長さとHTTP成功率だけを比較します。どちらも変化がなければ、回答の失敗は部門構成の変化によるものとします。"
+      ],
+      "correct": [
+        1
+      ],
+      "rationales": [
+        "同じHTTP成功率や速度でも、誤った手順の取得や、回答に根拠が含まれない失敗は起こり得ます。",
+        "区分の集計で入力構成の変化を見ます。比較条件を揃えた評価で、ツールが正しい資料を返したかと回答が根拠に沿うかを分けて測れます。",
+        "質問の構成もモデルも同時に変えたため、平均評価の差をモデル変更だけに帰せません。",
+        "成功コードと出力の長さだけでは、取得結果や最終回答の正しさを評価できず、原因も絞れません。"
+      ],
+      "en": {
+        "stem": "An employee AI assistant retrieves operational procedures through a read-only tool and cites its sources. A new department began using the assistant in the week a new model was deployed, changing the mix of question categories. HTTP 200 rates and response times are unchanged, but users report incorrect procedures. Production questions and replies cannot be retained. An approved, fixed synthetic set specifies the expected procedure ID, version, and supporting evidence. Both models can be run against the same mock tool. Which method separates the change in question mix from model-related quality changes and helps locate the failure?",
+        "options": [
+          "Track HTTP success rates and response times by department. Count HTTP 200 as a successful tool call and treat unchanged response times as unchanged answer quality.",
+          "Aggregate counts for approved question categories. Run both models on the fixed set with the same documents, mock tool, and scoring criteria. Score the procedure ID and version match separately from whether the answer is supported by the evidence.",
+          "Aggregate counts for approved question categories. Give each model different questions and use the difference in weekly average answer scores as the effect of the model change alone.",
+          "Run the fixed set through both models and compare only output length and HTTP success rates. If both are unchanged, attribute incorrect answers to the change in department mix."
+        ],
+        "rationales": [
+          "Unchanged HTTP success and latency do not rule out retrieving the wrong procedure or producing an unsupported answer.",
+          "Category counts show a shift in the input mix. A controlled evaluation can distinguish whether the tool returned the correct document and whether the answer follows the evidence.",
+          "Both the model and the question mix changed, so the difference in average scores cannot be attributed to the model change alone.",
+          "Success codes and output length measure neither retrieval correctness nor answer quality and cannot isolate the cause."
+        ]
+      },
+      "task": "5.3",
+      "sources": [
+        {
+          "title": "公式分野5：Task 5.3",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AgentCore評価の種類",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-types.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "期待結果との比較",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/ground-truth-evaluations.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AgentCoreオンデマンド評価",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/on-demand-evaluations.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AgentCoreの評価指標",
+          "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/built-in-evaluators-overview.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "データ分布・実測品質の区別",
+          "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
