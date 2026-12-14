@@ -1,0 +1,309 @@
+{
+  "id": "S101",
+  "status": "complete",
+  "overview": "AWS Transform MGN（旧 AWS Application Migration Service）は、既存サーバーのOS・アプリ・ディスクの変更を複製し、アプリの設計を変えずにAmazon EC2へ移す仕組みです。テスト起動、本番の切替、複製の終了を別々に判断します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "既存アプリを組み替えずにサーバーごと移す",
+      "body": "工場の計画システムは設備データを受け取る古いWindowsアプリを使っています。施設閉鎖の期限までに設計を変える余裕がなく、今のOS・アプリをAWS上のEC2で動かしたいとします。このような移行はリホスト（rehost）と呼ばれます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "役割分担",
+          "rows": [
+            [
+              "構成",
+              "担当と役割"
+            ],
+            [
+              "移行元とAWS Replication Agent",
+              "利用者が対応OSやディスクを確認し、適用可能なAWSの複製用ソフトウェアを入れる。初回同期後はディスクのブロック単位の変更を送る。"
+            ],
+            [
+              "中継領域（staging area）",
+              "AWS上の中継サブネット。MGNが複製サーバーなどを使ってデータを蓄える。ここは利用者が本番アプリを使う移行先ではない。"
+            ],
+            [
+              "テスト・本番用Amazon EC2",
+              "起動設定で決めた移行先に、それぞれの起動操作に応じて作る。ネットワーク、権限、名前解決、外部連携と業務の確認を利用者が行う。"
+            ],
+            [
+              "AWS TransformとMGN",
+              "AWS Transformは既存環境の調査・グループ化・移行計画などを支援し、MGNは移行時のデータ複製・起動を担う。旧称の資料にあるMGNは別サービスではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年6月の名称変更",
+          "text": "AWS Application Migration Service（MGN）はAWS Transform MGNへ改称されました。旧称が残る公式URLや図素材でも、ここでは現行名で整理します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "接続の役割と新規に採用できる方式",
+      "body": "移行元を稼働させながらデータを送るには、管理用とデータ用の経路をそれぞれ用意します。TCPポートを開ければ業務通信も成立する、という設計にはしません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "よく混同する仕様",
+          "rows": [
+            [
+              "項目",
+              "判断で使う情報"
+            ],
+            [
+              "エージェント方式",
+              "新規導入で選ぶ方式。各移行元のAWS Replication Agentが、書込みのあったディスクブロックを継続的に送る。対象OS、容量、ディスク、対応リージョンは事前確認。"
+            ],
+            [
+              "旧vCenterのエージェントレス方式",
+              "VMware vCenterクライアントがVMを検出し、定期スナップショットから変更を送る方式。公式個別ガイドでは新規導入への提供が終了。新規案件で『各VMに導入できないのでこの方式を選ぶ』とはしない。"
+            ],
+            [
+              "データ用TCP 1500",
+              "移行元エージェントからAWSの中継領域の複製サーバーへデータを送る。移行後のアプリが使うポートではない。"
+            ],
+            [
+              "管理用TCP 443",
+              "移行元と中継側から地域のMGN管理エンドポイントへ接続。中継側のAmazon S3アクセスなど、構成ごとの接続先も確認。"
+            ],
+            [
+              "起動の設定",
+              "移行元サーバーを追加するとEC2起動テンプレート等が作られる。テスト・切替前に起動先のサブネット、セキュリティグループ、インスタンスタイプ等を確認。"
+            ],
+            [
+              "料金",
+              "移行元サーバーごとにMGN自体の無料期間は2,160時間（連続利用で90日）。複製中やテスト・切替後に使うEC2、EBS、スナップショット等の料金は別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "遅れを測る",
+          "text": "初回コピーの完了だけでなく、複製の経過時間の遅れ（lag）と未送信の書込み量（backlog）も確認します。回線が遅い、または移行元の書込みが多いと、短時間で追いつくとは限りません。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "サーバー移行、データ移行、障害復旧を分ける",
+      "body": "移す単位と目的が異なれば、どの仕組みで移行・復旧するかも変わります。停止時間だけでなく、移行後に運用したい形を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を変えるかで選択する",
+          "rows": [
+            [
+              "業務条件",
+              "採る仕組みと採らない理由"
+            ],
+            [
+              "拠点閉鎖。今のOSとアプリを保つ",
+              "MGNでサーバーをEC2に移行。DBだけをマネージド化してOS管理を終える要件ならサーバーごと移す設計にしない。"
+            ],
+            [
+              "DBだけを移し、旧OSの運用を廃止",
+              "AWS DMS（Database Migration Service）で対応データを移行。異種エンジンならスキーマと手続き等の変換も別に確認。DMSはアプリを含むOSディスクの移設ではない。"
+            ],
+            [
+              "共有ファイルだけ移す",
+              "AWS DataSyncで対応するファイルやオブジェクトを転送。起動用OSまで移すならこれだけでは足りない。"
+            ],
+            [
+              "災害に備えて複製を続け、障害時に復旧して戻す",
+              "AWS Elastic Disaster Recovery（DRS）で復旧・フェイルバック（復旧先で動く業務を元の運用先に戻す）の手順を準備。MGNの移行完了後は複製を継続する前提ではない。"
+            ],
+            [
+              "VMware移行全体の順序を計画したい",
+              "依存調査・移行グループやウェーブ（同じ時期に切り替えるまとまり）はAWS Transformで整理し、実際のサーバーデータの複製はMGNで実施。調査用コレクターと複製エージェントは別。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "先に試し、本番の書込みは片側だけにする",
+      "body": "倉庫の出荷アプリとDBを移します。60分の切替枠は確保できますが、在庫を引き当てる書込みを旧・新の両方で受け付けることはできません。成功の基準は、EC2の起動ではなく新側で受注・引当・外部連携が成立することです。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "担当者が確認する順序",
+          "items": [
+            "業務が依存するサーバーの組を調べ、隔離した移行先でテスト起動。実注文への通知や旧本番DBへの書込みをテスト側から発生させない。合格後に切替可能（Ready for cutover）へ進める。",
+            "本番作業では旧側の書込みを止め、複製の遅れと未送信の書込みを確認し、切替用EC2を起動する。起動しただけでは入口は切り替わらないため、アプリと接続先を試験してからDNSやロードバランサーなどの入口を更新する。",
+            "運用確認後に切替完了（Finalize cutover）。移行元からの複製が停止し、複製に使ったリソースが終了する。Finalizeは切替用EC2を削除する操作ではない。"
+          ]
+        },
+        {
+          "type": "table",
+          "title": "切替を止める判断",
+          "rows": [
+            [
+              "問題",
+              "判断"
+            ],
+            [
+              "新側が営業時間の業務を開始する前に疎通が失敗",
+              "新側を入口にせず、旧側への書込みを再開できる条件を確認の上、旧側の運用に戻す。"
+            ],
+            [
+              "新側で確定済みの注文がある",
+              "DNSを戻すだけでは新側の注文は旧側に戻らない。整合・逆方向のデータ移動や再処理の手順を事前に定め、確認できない間は双方の同時書込みを避ける。"
+            ],
+            [
+              "日中に書込みが増え、切替枠に同期が間に合わない",
+              "移行の分割や帯域の追加・繁忙時間外を比較し、再測定して枠を確保。複製の健全性だけで業務停止時間を保証しない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "移行中の状態と、業務が使えることを混同しない",
+      "body": "切替失敗時にどのデータを使うかが曖昧だと、起動状態は戻せても業務は戻せません。移行前に連携先と書込みの責任者を決めておきます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "試験で見分けること",
+          "items": [
+            "中継領域は複製用。本番へ送るアプリ通信や利用者の接続先は別に用意する。",
+            "テスト起動（Test）と本番切替の起動（Cutover）は別で、テストを業務の正本に昇格させる手順ではない。",
+            "画面の切替状態を戻す（Revert）は業務上の逆同期ではない。Finalizeは複製を止め、中継領域側の複製データを破棄する（切替用EC2の業務ディスクは対象外）ので早まらない。",
+            "OSとディスクをそのまま移す案で、DBのエンジン変換、業務整合性、ライセンス、接続先の変更まで済むと見なさない。"
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "MGNは再設計をせずEC2へサーバーを移すリホストに使う。",
+    "ステージング（複製の中継領域）と起動先のネットワーク・設定を分ける。"
+  ],
+  "memorization": [
+    "エージェント方式：新規導入で選ぶ方式。各移行元のAWS Replication Agentが、書込みのあったディスクブロックを継続的に送る。対象OS、容量、ディスク、対応リージョンは事前確認。",
+    "旧vCenterのエージェントレス方式：VMware vCenterクライアントがVMを検出し、定期スナップショットから変更を送る方式。公式個別ガイドでは新規導入への提供が終了。新規案件で『各VMに導入できないのでこの方式を選ぶ』とはしない。",
+    "データ用TCP 1500：移行元エージェントからAWSの中継領域の複製サーバーへデータを送る。移行後のアプリが使うポートではない。",
+    "管理用TCP 443：移行元と中継側から地域のMGN管理エンドポイントへ接続。中継側のAmazon S3アクセスなど、構成ごとの接続先も確認。",
+    "起動の設定：移行元サーバーを追加するとEC2起動テンプレート等が作られる。テスト・切替前に起動先のサブネット、セキュリティグループ、インスタンスタイプ等を確認。",
+    "料金：移行元サーバーごとにMGN自体の無料期間は2,160時間（連続利用で90日）。複製中やテスト・切替後に使うEC2、EBS、スナップショット等の料金は別。",
+    "切替の起動で複製は終わらない。運用確認後のFinalizeで複製が停止し中継資源が終了。"
+  ],
+  "comparisons": [
+    "拠点閉鎖。今のOSとアプリを保つ：MGNでサーバーをEC2に移行。DBだけをマネージド化してOS管理を終える要件ならサーバーごと移す設計にしない。",
+    "DBだけを移し、旧OSの運用を廃止：AWS DMS（Database Migration Service）で対応データを移行。異種エンジンならスキーマと手続き等の変換も別に確認。DMSはアプリを含むOSディスクの移設ではない。",
+    "共有ファイルだけ移す：AWS DataSyncで対応するファイルやオブジェクトを転送。起動用OSまで移すならこれだけでは足りない。",
+    "災害に備えて複製を続け、障害時に復旧して戻す：AWS Elastic Disaster Recovery（DRS）で復旧・フェイルバック（復旧先で動く業務を元の運用先に戻す）の手順を準備。MGNの移行完了後は複製を継続する前提ではない。",
+    "VMware移行全体の順序を計画したい：依存調査・移行グループやウェーブ（同じ時期に切り替えるまとまり）はAWS Transformで整理し、実際のサーバーデータの複製はMGNで実施。調査用コレクターと複製エージェントは別。"
+  ],
+  "cases": [
+    "新側が営業時間の業務を開始する前に疎通が失敗：新側を入口にせず、旧側への書込みを再開できる条件を確認の上、旧側の運用に戻す。",
+    "新側で確定済みの注文がある：DNSを戻すだけでは新側の注文は旧側に戻らない。整合・逆方向のデータ移動や再処理の手順を事前に定め、確認できない間は双方の同時書込みを避ける。",
+    "日中に書込みが増え、切替枠に同期が間に合わない：移行の分割や帯域の追加・繁忙時間外を比較し、再測定して枠を確保。複製の健全性だけで業務停止時間を保証しない。"
+  ],
+  "pitfalls": [
+    "中継領域は複製用。本番へ送るアプリ通信や利用者の接続先は別に用意する。",
+    "テスト起動（Test）と本番切替の起動（Cutover）は別で、テストを業務の正本に昇格させる手順ではない。",
+    "画面の切替状態を戻す（Revert）は業務上の逆同期ではない。Finalizeは複製を止め、中継領域側の複製データを破棄する（切替用EC2の業務ディスクは対象外）ので早まらない。",
+    "OSとディスクをそのまま移す案で、DBのエンジン変換、業務整合性、ライセンス、接続先の変更まで済むと見なさない。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S101/replication-to-cutover.svg",
+      "alt": "稼働中の移行元から中継領域への複製と、テスト・本番用EC2の起動を示す。利用者の入口切替はデータの複製とは別",
+      "caption": "データの複製と、テスト／本番EC2の起動、業務入口の切替を別々に行います。",
+      "section": 2
+    }
+  ],
+  "sources": [
+    {
+      "title": "ネットワーク前提",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/preparing-environments.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "複製の仕組み",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/Replication-Related-FAQ.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "エージェント方式",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/Agent-Related-FAQ.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "vCenterエージェントレス新規導入終了",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "起動設定",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/launch-settings.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "移行元追加・料金",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/adding-servers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "移行状態とFinalize",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/migration-dashboard.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "切替状態を戻す",
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/revert-finalize-cutover.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "名称変更",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/06/aws-transform-mgn-rebrand/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://aws.amazon.com/application-migration-service/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対象と使用例",
+      "url": "https://aws.amazon.com/application-migration-service/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "地域とクォータ",
+      "url": "https://docs.aws.amazon.com/general/latest/gr/mgn.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03の対象サービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Transformによる切替",
+      "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-vmware-ms-cutover.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS DMSの役割",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS DataSyncの役割",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DRSの役割",
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
