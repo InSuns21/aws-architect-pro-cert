@@ -338,6 +338,58 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "39-07",
+      "task": "3.3",
+      "stem": "動画制作会社では二部門がAmazon S3の汎用バケットを共有し、オブジェクト名の先頭を catalog/ と broadcast/ に分けています。経理は部門ごとの保管料と対象リクエスト料金の推計を、既存のCUR 2.0を読む月次SQLに取り込みたいと考えています。バケットは分けず、独自の使用量収集を追加しません。部門に帰属できない料金も残し、同じ料金を二度数えない設計はどれですか。",
+      "options": [
+        "Storage Lensの高度版で指標を請求へ公開し、S3の分割コスト配分データと資源IDをCUR 2.0に含めます。部門集計には元のバケット費も配分行に加えます。",
+        "Storage Lensの高度版で指標を請求へ公開し、Cost Categoriesの分割ルールを使います。CUR 2.0にある分割後の金額と元のバケット費を別に照合します。",
+        "Storage Lensの高度版で指標を請求へ公開し、S3の分割コスト配分データと資源IDをCUR 2.0に含めます。部門別の配分行と未配分行を別に集計し、元のバケット費と照合します。",
+        "Storage Lensの高度版で指標を請求へ公開し、Cost Categoriesの分割ルールを使います。CUR 2.0にある分割後の金額と元のバケット費を部門集計に加えます。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "必要な内訳は出力できますが、配分した料金と元のバケット料金を部門別の合計に入れると、同じ料金を二度数えます。",
+        "集計と照合を分ける考えは妥当です。ただし、Cost Categoriesの分割後の金額はカテゴリ詳細とCSVで確認するもので、CUR 2.0にプレフィックス別の分割行は出ません。",
+        "Storage Lensがプレフィックスごとの指標を公開し、請求側が保管料と対象のTier 1/2リクエスト料金を配分します。配分できない費用も残し、元明細は照合にだけ使います。",
+        "Cost Categoriesの分割後の金額はCUR 2.0に入りません。別の手段で取得しても、内訳に元明細を足すと二重計上になります。"
+      ],
+      "en": {
+        "stem": "Two departments at a video production company share one Amazon S3 general purpose bucket. Object keys start with catalog/ or broadcast/ for the respective departments. Finance needs estimated storage and eligible request costs per department in existing monthly SQL queries against CUR 2.0. Do not split the bucket or add a custom usage collector. Keep unattributed costs and avoid double-counting. Which design meets these requirements?",
+        "options": [
+          "Publish metrics to billing from an advanced Storage Lens dashboard and include S3 split cost allocation data and resource IDs in CUR 2.0. Add the original bucket charges to allocated rows in departmental totals.",
+          "Publish metrics to billing from an advanced Storage Lens dashboard and use Cost Categories split-charge rules. Reconcile the post-split costs in CUR 2.0 against the original bucket charges separately.",
+          "Publish metrics to billing from an advanced Storage Lens dashboard and include S3 split cost allocation data and resource IDs in CUR 2.0. Aggregate departmental allocations and unattributed rows separately, then reconcile them against the original bucket charges.",
+          "Publish metrics to billing from an advanced Storage Lens dashboard and use Cost Categories split-charge rules. Add the post-split costs in CUR 2.0 and the original bucket charges to departmental totals."
+        ],
+        "rationales": [
+          "This exports the required breakdown, but including allocated amounts and original bucket charges in departmental totals counts some costs twice.",
+          "Separating allocation from reconciliation is sound. However, Cost Categories split amounts appear on its details page and CSV, not as prefix breakdowns in CUR 2.0.",
+          "Storage Lens publishes prefix metrics and billing allocates storage and eligible Tier 1/2 request charges. Keep unattributed amounts and use original charges for reconciliation only.",
+          "Cost Categories split amounts are not included in CUR 2.0. Even if obtained separately, adding original charges to their breakdown would double-count them."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon S3：Storage LensとCURのプレフィックス別費用",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-lens-cost-and-usage-reports.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS Data Exports：分割コスト配分データの有効化",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/enabling-split-cost-allocation-data.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS Data Exports：S3の元明細・配分先・未配分の照合",
+          "url": "https://docs.aws.amazon.com/cur/latest/userguide/example-split-cost-allocation-data-s3.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }

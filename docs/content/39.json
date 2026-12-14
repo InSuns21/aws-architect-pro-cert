@@ -122,6 +122,51 @@
             "担当者が金額を把握するだけなら通知や表示で足ります。実際に他部門へ費用を振り替えるなら、分類できない費用、端数の丸め、返金・割引を含める基準も合意し、配分後の合計を元の金額と照合します。"
           ],
           "ordered": true
+        },
+        {
+          "type": "paragraph",
+          "title": "別の配分例：AWSが計算する利用内訳を使う",
+          "text": "番組部門と販売部門は、一つのAmazon S3汎用バケットを、部門別のプレフィックス（オブジェクト名の先頭部分）に分けています。インターネットへの通信も共通NATゲートウェイ（内部の処理がインターネットへ出るために送信元アドレスを変える仕組み）を経由します。経理は共有費を一律に半分にせず、AWSが使用場所や発生元を区別できる料金はその内訳を使い、区別できない費用は別に残します。"
+        },
+        {
+          "type": "table",
+          "title": "請求明細に分割行を出す方法と、カテゴリ画面で分ける方法",
+          "rows": [
+            [
+              "何を分けるか",
+              "使う方法と対象外"
+            ],
+            [
+              "汎用S3バケット内のプレフィックスごとの費用",
+              "S3の利用状況を集計するS3 Storage Lensの高度版で、選んだ深さのプレフィックスの指標を請求へ公開します。管理アカウントまたは単独アカウントでS3のSplit Cost Allocation Data（分割コスト配分データ、SDCA）を有効にし、CUR 2.0に分割データと資源IDを含めます。AWSは保管料と対象のTier 1/2リクエスト料金を、選んだ範囲内で最も深く一致するプレフィックスへ配分します。"
+            ],
+            [
+              "共用NATゲートウェイの利用元別の費用",
+              "Amazon VPCのNetworking Flexible Cost Allocation（FCA、共有ネットワーク費用の配分）で、対象料金と集計単位を指定します。NATにポリシーを関連付けてShowback（費用の内訳表示）を有効にし、管理アカウントまたは単独アカウントでネットワークのSDCAを選び、CUR 2.0に分割データと資源IDを出します。対象経路の転送料・処理料を配分します。NATの時間料金は配分対象ではありません。"
+            ],
+            [
+              "共用EC2で動く複数の処理",
+              "ECSタスクやEKSのPodごとに配分した明細には、利用しているサービスのSDCAを使います。AWS PCS（大規模な計算をまとめるサービス）では、対応するSlurmのジョブも対象です。"
+            ],
+            [
+              "社内基準で共有費を振り替える",
+              "Cost CategoriesのSplit chargeの配分額はカテゴリ詳細とCSVに出ますが、CUR 2.0の元明細やSDCAの分割行には反映されません。社内基準で元明細から振替を再現する必要があれば、計算規則と振替表を別に残します。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "元の請求明細と配分された内訳を二重に計上しない",
+          "items": [
+            "元のバケットやNATの費用は請求明細に残ります。配分対象の費目は、配分行と未配分行を足して元行と照合し、部門集計に元行を重ねません。バケット直下の費用などプレフィックスへ配れない分は未配分に残ります。リージョン間レプリケーションのリクエスト料金など、配分対象でない費目も確認します。",
+            "他のVPCがTransit Gateway（TGW）を通って共通NATからインターネットに出る場合、EC2などの詳細な単位を指定しても、発生元はVPCやAWSアカウントの単位で報告されます。NATが送信先としてTGWへ転送する通信は対象外です。設定前の利用にはさかのぼって適用されません。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "NAT用サブネットの通信制限には例外がある",
+          "text": "FCAは通常、請求先や通信経路を変更せずに料金の内訳を記録します。ただし、NAT用サブネットのネットワークACL（サブネット単位の通信ルール）が送信元の外向き通信を拒否する場合は、拒否より前に計測するためNATの転送料や処理料が増える場合があります。通信費を下げる経路の選択は第4節で比較します。"
         }
       ]
     },
@@ -198,6 +243,11 @@
             "S3画像はゲートウェイ型へ分け、外部APIだけNATを通します。すでに二つの稼働AZを固定し、それぞれの外向き経路を管理するなら、各AZのゾーンNATを比較します。今後のAZ追加に経路管理を自動で追従させることが優先ならRegional NAT Gatewayの自動モードが候補です。障害中と展開中に通信を続けられるかを確認します。"
           ],
           "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "料金を下げる経路と、発生元に費用を配る方法は別",
+          "text": "S3への通信をNATから分けるのは、NATを通る通信量を減らす設計です。共用NATの料金を部署別に説明する場合は、経路を変えるのではなく、第2節の分割コスト配分データを使います。"
         }
       ],
       "rows": [
@@ -451,6 +501,36 @@
     {
       "title": "Amazon Aurora料金：Standard／I/O-Optimizedとインスタンス・保存・I/O",
       "url": "https://aws.amazon.com/rds/aurora/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon S3：Storage LensとCURのプレフィックス別費用",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-lens-cost-and-usage-reports.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Data Exports：分割コスト配分データの有効化",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/enabling-split-cost-allocation-data.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Data Exports：S3の元明細・配分先・未配分の照合",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/example-split-cost-allocation-data-s3.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon VPC：NATゲートウェイの料金配分と粒度",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/networking-flex-cost-allocation-natgw.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon VPC：Networking Flexible Cost Allocationの適用条件",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/networking-flexible-cost-allocation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Data Exports：分割コスト配分データの対象資源",
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html",
       "checked": "2026-12-14"
     }
   ]
