@@ -886,6 +886,157 @@
           }
         }
       ]
+    },
+    {
+      "id": "codedeploy-platforms",
+      "title": {
+        "ja": "CodeDeployと配備先ごとの切替",
+        "en": "CodeDeploy and release cutover by platform"
+      },
+      "blocks": [
+        {
+          "id": "codedeploy-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "リポジトリでソースを管理するCodeCommit、成果物を作るCodeBuild、工程をつなぐCodePipelineとは別に、CodeDeployは指定した版の成果物を配備します。異常を何で検知し、どこへの通信を戻すかは配備先によって異なります。"
+            ],
+            "en": [
+              "CodeCommit stores source, CodeBuild builds artifacts and CodePipeline coordinates stages. CodeDeploy deploys a specified revision. What detects failures and where traffic rolls back depend on the platform."
+            ]
+          }
+        },
+        {
+          "id": "codedeploy-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "社内サーバーとEC2に同じ成果物を配る。対応OSのサーバーにCodeDeployエージェントを導入済みで、既存のサーバーを順に更新できる。"
+                ],
+                [
+                  {
+                    "hole": "deploy-site-in-place"
+                  },
+                  "を使い、一部ずつ既存サーバーを更新します。CodeDeployのサーバー向けブルー／グリーン（新旧を別に用意して通信先を切り替える方式）はEC2限定なので、社内サーバーを含むこの構成には使いません。"
+                ]
+              ],
+              [
+                [
+                  "逆に全台がEC2で、予備の容量を確保できる。本番通信の切替前に、新しいサーバー群で起動と業務処理を確認する。"
+                ],
+                [
+                  {
+                    "hole": "deploy-ec2-switch"
+                  },
+                  "を使います。新群に成果物を配置して確認し、ロードバランサーの通信先を変更します。配備失敗時の自動ロールバックを設定しても、別途実行したDBの変更までは元に戻りません。"
+                ]
+              ],
+              [
+                [
+                  "利用者が本番エイリアス（特定の公開バージョンを指す名前）を呼ぶ。新バージョンへ最初は一部だけ流し、エラーを観測したい。"
+                ],
+                [
+                  {
+                    "hole": "deploy-lambda-alias"
+                  },
+                  "を使います。CodeDeployで公開済みの新旧バージョン間の配分を変え、異常時の停止・ロールバック条件にCloudWatchアラームを設定します。既存バージョンの中身は上書きしません。"
+                ]
+              ],
+              [
+                [
+                  "現在のECSサービスはCODE_DEPLOYコントローラー、ALB（Application Load Balancer）、2つのターゲットグループを利用中。今回のリリースでは配備基盤を変えず、新タスク群に切り替える。"
+                ],
+                [
+                  {
+                    "hole": "deploy-ecs-existing"
+                  },
+                  "を使います。AppSpec（Application Specification）は対象のタスク定義の版と、必要に応じて配備途中の検証処理を指定します。CodeDeployは予備のターゲットグループに新タスク群を登録し、準備が整うと設定に従って本番通信を切り替えます。なお、同じCodeDeploy方式でもNetwork Load Balancerを使う構成では一括切替のみです。"
+                ]
+              ],
+              [
+                [
+                  "新設ECSサービスでALBの本番ルールと2つのターゲットグループを用意できる。新旧を検証して切り替えるが、別のCodeDeploy配備グループは運用したくない。"
+                ],
+                [
+                  {
+                    "hole": "deploy-ecs-native"
+                  },
+                  "を選びます。ECSサービスの設定で検証処理やCloudWatchアラームを管理し、新しいサービス設定の版（service revision）へ切り替えます。既存のCODE_DEPLOY構成を移す場合は、リスナールール、配備時の検証処理、パイプラインを見直します。AppSpecをそのまま流用する切替ではありません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Deploy the same artifact to on-premises servers and EC2. Supported servers already run the CodeDeploy agent, and the team can update existing hosts in batches."
+                ],
+                [
+                  {
+                    "hole": "deploy-site-in-place"
+                  },
+                  " update existing servers in batches. CodeDeploy's server blue/green mode (prepare a separate environment and switch traffic) works only with EC2, so it does not cover the on-premises hosts."
+                ]
+              ],
+              [
+                [
+                  "Instead, all hosts are on EC2 and spare capacity is available. The team must test startup and business behavior on a replacement fleet before routing production traffic to it."
+                ],
+                [
+                  {
+                    "hole": "deploy-ec2-switch"
+                  },
+                  " provides a separate fleet. Install and validate the revision there, then switch the load balancer. Even with automatic rollback on deployment failure, separately applied database changes are not undone."
+                ]
+              ],
+              [
+                [
+                  "Clients invoke a production alias, a name pointing to a published version. Send only an initial share of traffic to the new version and monitor errors."
+                ],
+                [
+                  {
+                    "hole": "deploy-lambda-alias"
+                  },
+                  " shifts traffic between published versions. Configure CloudWatch alarms for stopping and rolling back on detected failures. The contents of an existing version are not overwritten."
+                ]
+              ],
+              [
+                [
+                  "The existing ECS service uses the CODE_DEPLOY controller, an Application Load Balancer (ALB) and two target groups. This release must switch to new tasks without migrating the deployment system."
+                ],
+                [
+                  {
+                    "hole": "deploy-ecs-existing"
+                  },
+                  " carry the release. AppSpec (Application Specification) identifies the task definition revision and any optional lifecycle checks. CodeDeploy registers the replacement tasks with the secondary target group and shifts production traffic as configured once the tasks are ready. A Network Load Balancer with this CodeDeploy controller supports only all-at-once shifting."
+                ]
+              ],
+              [
+                [
+                  "A new ECS service can use an ALB production rule and two target groups. The team must validate old and new versions and switch between them without operating a separate CodeDeploy deployment group."
+                ],
+                [
+                  {
+                    "hole": "deploy-ecs-native"
+                  },
+                  " meets the requirement. Define lifecycle checks and CloudWatch alarms in the ECS service configuration, and switch to a new service revision. When migrating an existing CODE_DEPLOY service, adapt listener rules, lifecycle checks and the pipeline; this is not a switch that reuses AppSpec unchanged."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
     }
   ],
   "holes": [
@@ -1055,6 +1206,46 @@
       "answer": {
         "ja": "障害のある宛先への呼出しを遮断し、他の処理は継続",
         "en": "Stop calls to the failing destination and keep other work running"
+      }
+    },
+    {
+      "id": "deploy-site-in-place",
+      "source": "deploy-platforms",
+      "answer": {
+        "ja": "CodeDeployのインプレース配備",
+        "en": "CodeDeploy in-place deployments"
+      }
+    },
+    {
+      "id": "deploy-ec2-switch",
+      "source": "deploy-platforms",
+      "answer": {
+        "ja": "EC2のCodeDeployブルー／グリーン配備",
+        "en": "A CodeDeploy blue/green deployment on EC2"
+      }
+    },
+    {
+      "id": "deploy-lambda-alias",
+      "source": "deploy-lambda",
+      "answer": {
+        "ja": "Lambdaエイリアスでのカナリア配備",
+        "en": "A canary deployment through a Lambda alias"
+      }
+    },
+    {
+      "id": "deploy-ecs-existing",
+      "source": "deploy-ecs",
+      "answer": {
+        "ja": "既存のCodeDeploy配備グループとAppSpec",
+        "en": "The existing CodeDeploy deployment group and AppSpec"
+      }
+    },
+    {
+      "id": "deploy-ecs-native",
+      "source": "deploy-ecs-migrate",
+      "answer": {
+        "ja": "ECSコントローラーとBLUE_GREEN方式",
+        "en": "The ECS controller with the BLUE_GREEN strategy"
       }
     }
   ],
@@ -1267,6 +1458,66 @@
       },
       "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html",
       "locator": "Transient failures and idempotency",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-platforms",
+      "title": {
+        "ja": "CodeDeployの配備先別方式",
+        "en": "CodeDeploy deployment types by compute platform"
+      },
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/welcome.html",
+      "locator": "EC2/On-Premises, Lambda and Amazon ECS; deployment types",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-rollback",
+      "title": {
+        "ja": "CodeDeployのロールバック",
+        "en": "CodeDeploy rollback and redeployment"
+      },
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html",
+      "locator": "Automatic and manual rollback; previous revision and external changes",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-ecs",
+      "title": {
+        "ja": "既存ECSのCodeDeploy方式",
+        "en": "Existing ECS CodeDeploy deployment model"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html",
+      "locator": "Replacement task set, target groups, test traffic, alarms",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-ecs-native",
+      "title": {
+        "ja": "ECSサービスで管理する配備方式",
+        "en": "Deployment strategies managed by ECS"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_service-options.html",
+      "locator": "ECS controller and ROLLING, BLUE_GREEN, LINEAR and CANARY strategies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-ecs-migrate",
+      "title": {
+        "ja": "CodeDeploy方式からECS方式への移行",
+        "en": "Migrating from CodeDeploy to ECS-managed deployment"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/migrate-codedeploy-to-ecs-bluegreen.html",
+      "locator": "CreateDeployment vs UpdateService, service revisions, listener rules, lifecycle hooks",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy-lambda",
+      "title": {
+        "ja": "Lambdaコンピューティング基盤の配備",
+        "en": "Deployments on the AWS Lambda compute platform"
+      },
+      "url": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-steps-lambda.html",
+      "locator": "Alias traffic shifting, published function versions, alarms and deployment groups",
       "checked": "2026-12-14"
     }
   ]
