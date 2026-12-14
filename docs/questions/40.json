@@ -343,6 +343,63 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "40-07",
+      "task": "4.2",
+      "stem": "通販会社は、注文受付をリージョン障害から30分以内に再開し、失う確定注文は最大5分分と定めました。AWS Resilience Hubの評価では目標を満たす見積もりですが、現在のSystems Manager Automationの手順は、待機側のデータが使えるか確認する前に利用者の経路を変えます。本番に影響を与えず、手順を改めたうえで業務の再開と復旧点の証拠を残す必要があります。次のうち必要な二つはどれですか。",
+      "options": [
+        "実行ロールと対象リージョンを確認し、待機先のデータの準備と旧側の書き込み停止を確認してから経路を変えるようにします。確認に失敗したら経路変更へ進まず、理由を記録します。",
+        "Resilience Hubの再評価を定期的に実行します。評価上で目標を満たせば、復旧先で注文を実際に確定できた証拠として保存します。",
+        "隔離した試験用の注文環境にFISの実験を設定します。中止条件を設定し、障害発生から注文確定までの時間と、事前に残した記録と照合して再現できた最新のデータ時点を記録します。",
+        "隔離した試験環境で同じ障害を試し、手順の終了時刻と最新のバックアップの作成時刻だけを使って合否を判定します。",
+        "本番の利用者経路で障害を起こし、CloudWatchアラームで実験を止められるようにします。中止条件があるので本番への最初の影響も防げると見なします。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "権限と対象を事前に決め、依存する準備条件を確認してから入口を変えます。条件を満たさない場合に未準備の復旧先で書き込みを始めません。",
+        "評価の値は構成から見積もったもので、利用者が注文を確定できることの実測ではありません。",
+        "本番と分離した対象で、業務再開の時刻と使用可能な確定データを別々に測ります。中止条件は影響の上限を定めるための別の制御です。",
+        "手順の終了と業務の成功は異なります。バックアップの作成時刻だけでは、その時点のデータが戻って使えたか分かりません。",
+        "中止条件は定めたしきい値を超えた実験を止める仕組みで、最初の本番影響を防ぐものではありません。題意の隔離条件にも反します。"
+      ],
+      "en": {
+        "stem": "A retailer must resume order acceptance within 30 minutes of a Regional disaster and may lose no more than five minutes of committed orders. AWS Resilience Hub estimates that the design meets the objectives, but the current Systems Manager Automation runbook changes customer routing before checking whether the standby data is usable. The team must update the runbook and retain evidence of business recovery and the achieved recovery point without affecting production. Which TWO measures are required?",
+        "options": [
+          "Verify the execution role and target Region. Change routing only after confirming standby data readiness and blocking writes at the old site. Stop before the routing change and record the reason if a check fails.",
+          "Rerun Resilience Hub assessments periodically. When an assessment estimates that objectives are met, retain that result as evidence that orders actually committed at the recovery site.",
+          "Configure a FIS experiment in an isolated order-test environment. Set a stop condition and record the elapsed time from the fault to a committed test order and the newest recovered data point validated against pre-recorded commits.",
+          "Reproduce the fault in an isolated test environment and judge success solely from the runbook completion time and the most recent backup creation time.",
+          "Inject the fault on the production user path and configure a CloudWatch alarm to stop the experiment. Treat the stop condition as prevention of any initial production impact."
+        ],
+        "rationales": [
+          "Verify authorization and scope, then check recovery prerequisites before switching routing. Do not allow writes at an unready recovery site.",
+          "Assessment estimates reflect the design. They are not measured evidence that customers could commit orders.",
+          "Test outside production and measure when business operations resume and what committed data is usable. The stop condition is a separate control for experiment impact.",
+          "Runbook completion does not establish business success. Backup creation time does not prove that the data at that point was restored and usable.",
+          "A stop condition stops the experiment after a threshold is reached; it does not prevent the initial impact. Production targeting violates the constraint."
+        ]
+      },
+      "sources": [
+        {
+          "title": "AWS Resilience Hub：評価からのFIS実験の推奨と起動",
+          "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/test-assessment-report.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS Systems Manager Automation：手順と失敗時の動作",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-actions.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS FIS：実験の中止条件",
+          "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
