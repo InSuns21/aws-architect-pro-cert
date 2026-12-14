@@ -446,7 +446,34 @@
         {
           "type": "note",
           "title": "URLによる振り分けと、認証した外部APIは別の要件",
-          "text": "パスで画面と帳票へ分けるだけならALB、独自TCPならNLBを検討します。APIの認証や制限も必要ならAPI Gatewayの役割を足します。起動済みのコンテナでも、入口から見た通信が正常でない場合は配信対象に入れません。"
+          "text": "パスで画面と帳票へ分けるだけならALB、独自TCPならNLBを検討します。APIの認証や制限も必要ならAPI Gatewayの役割を足します。"
+        },
+        {
+          "type": "table",
+          "title": "ALBの同じターゲットグループで正常な送信先が減ったら",
+          "rows": [
+            [
+              "帳票APIの状態（AZをまたいで分散する既定構成）",
+              "ALBの転送先"
+            ],
+            [
+              "ECSタスク2台のうち1台が正常。切替のしきい値は既定（正常1台以上）。",
+              "正常な1台だけへ送ります。異常なタスクを転送先から外す判断です。"
+            ],
+            [
+              "登録済みの2台がともに異常。しきい値は既定。",
+              "異常な2台も転送対象になります。これをフェイルオープン（fail-open：異常があっても転送を止めない動作）と呼びます。"
+            ],
+            [
+              "正常なタスクが1台。切替のしきい値を正常2台以上に変更。",
+              "正常なタスクが残っていても、しきい値を下回るため異常なタスクも転送対象になります。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "正常性チェックで通信が必ず止まるわけではない",
+          "text": "このしきい値はALBの転送先を変える設定です。DNSで応答するAZを変える設定とは別です。異常な処理へ要求を通したくない場合は、例えばアプリ側も依存先の異常時に処理を受け付けず、エラーを返すようにします。"
         }
       ]
     },
@@ -829,6 +856,18 @@
       "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication-backfill.html",
       "task": "1.1.8",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "ALBターゲットグループの正常性チェックとフェイルオープン",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+      "checked": "2026-12-14",
+      "task": "1.1.10"
+    },
+    {
+      "title": "ALBの転送先とDNSを切り替えるしきい値の違い",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html#target-group-health",
+      "checked": "2026-12-14",
+      "task": "1.1.10"
     }
   ]
 }
