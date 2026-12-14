@@ -1,0 +1,501 @@
+{
+  "id": "S103",
+  "status": "complete",
+  "overview": "Amazon VPC IP Address Manager（IPAM）は、AWS上のアドレス範囲を組織で計画し、VPCなどに割り当て、重複や枯渇を監視する台帳です。スコープでアドレスの独立した世界を分け、プールに使える範囲を入れ、VPC・サブネットなどへ分けます。通信を運ぶ経路やアドレス変換、アクセス許可を設定するサービスとは役割が違います。",
+  "understanding": [
+    "スコープは同じアドレスが衝突する範囲、プールは用途やリージョン別のCIDR在庫（一つのプールは複数の範囲を扱える）、割り当ては子プールやVPCなどへの引き渡し。",
+    "AWS Organizations連携による利用状況の発見、AWS RAMのプール共有、VPCへの実割り当て、経路の設定は別作業。",
+    "未管理の範囲は同一スコープで重複が検知され得る。検知された既存アドレスを自動で変更したり通信可能にしたりはしない。"
+  ],
+  "memorization": [
+    "最初からpublicとprivateの各スコープが作られる。追加で作るのはprivateスコープ。追加privateスコープに既存の発見済みCIDRが自動で振り分けられるわけではない。",
+    "作成するIPAMのホームリージョン、監視や管理を許可する運用リージョン、割り当て先を示すプールのlocaleを区別。VPCへ割り当てるプールはVPCと同じリージョンのlocale。",
+    "provisionはプールの在庫にCIDRを入れる操作、allocateはプールからリソースや子プールへの割り当て。手動割り当てで既存の自社ネットワークや将来分を予約できる。",
+    "割り当て規則でCIDR長と必要タグを指定。自動取り込みは既存CIDRを規則違反でも取り込む場合があり、新規割り当ての可否と分けて扱う。",
+    "組織の委任管理で構成把握、AWS RAMでプール利用を共有。組織外へのプール共有と組織外リソースの発見データ共有は別。",
+    "Free Tierで複数運用リージョンにまたがる例外はPublic IP insightsで、他のFree Tier機能はホームリージョン内。複数リージョンでの割り当て管理にはAdvanced Tier、組織全体にIPAMポリシーを適用するには加えて委任管理者アカウントでの構成が必要。",
+    "範囲の管理状態（Managed/Unmanaged/Ignored）、規則への準拠、同一スコープ内の重複の有無を別の軸として読む。",
+    "private IPv6はULAまたは条件に応じたGUAをIPAMで扱う。publicスコープと広告可能・実際の公開通信は同義ではない。"
+  ],
+  "comparisons": [
+    "重複しないCIDRを払い出すのはIPAM。VPCや拠点をつなぐのはTransit Gateway等、既存重複範囲を変換するのは対応NAT等。つなぐ予定なら最初から同じプライベートスコープで計画する。",
+    "Public IP insightsで公開IPv4の使用状況を把握することと、BYOIPを使って公開アドレスを持ち込み広告すること、組織ポリシーで対象サービスの取得元を指定することは別。",
+    "プールへの新規割り当て規則、対応サービスの自動取得元を決めるIPAMポリシー、委任管理・IAMによるAWS操作権限はそれぞれ別。"
+  ],
+  "cases": [
+    "複数リージョン・複数アカウントが共通ネットワークへ接続する。privateスコープ上で地域・部署の子プールを作り、AWS RAMで必要な部署に共有。新規VPCは同じリージョンのプールを指定。",
+    "買収企業の既存VPCのCIDRが重複。IPAMで検知し、隔離中は独立スコープも候補だが、通信統合時は番号変更や対応するNATを設計。スコープ移動を通信機能とみなさない。",
+    "外部取引先が公開送信元の許可リストを短くしたい。対応する連続した公開IPv4のElastic IPを割り当て、IPAMプール、通信の出口で実際に使うIP、未使用の料金を分けて管理。"
+  ],
+  "pitfalls": [
+    "ホームリージョンに作ったからといって、運用リージョンに選んでいない地域の割り当てや監視が行われるわけではない。",
+    "Ignoredは問題が解消した表示ではない。重複・準拠評価の対象から外れ、プールの在庫に戻る場合がある。",
+    "Public IP insightsは棚卸しで、ルートやインターネット公開を制御しない。公開IPv4課金とIPAM Advanced料金も別。",
+    "重複した既存VPCをprivateスコープの別々の箱へ移しても、相互接続用のアドレス衝突は残る。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "CIDR、スコープ、プール、割り当て",
+      "body": "開発チームが必要なときにVPCを作る会社では、部署ごとの表計算に同じ範囲を書いてしまうと、後からネットワークをつなげません。IPAMは、どこに何を払い出したかを管理する台帳です。どこへ通信を送るかは別に決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に覚える用語",
+          "rows": [
+            [
+              "用語",
+              "ここでの意味"
+            ],
+            [
+              "VPC（Virtual Private Cloud）",
+              "AWS上の仮想ネットワーク。VPCの中に、アプリを配置する区画のサブネットを作る。"
+            ],
+            [
+              "CIDR（Classless Inter-Domain Routing）",
+              "IPアドレスの連続範囲の表記。IPv4の10.32.0.0/16なら先頭16ビットが固定。/16の範囲は/22より大きい。"
+            ],
+            [
+              "スコープ（scope）",
+              "同一ネットワーク内で重複を見つける範囲。同じCIDRを独立したネットワークで使う場合は別privateスコープを検討する。"
+            ],
+            [
+              "プール（pool）",
+              "用途別のCIDRの在庫（複数の範囲を扱える）。リージョンや部署で子プールに分ける。"
+            ],
+            [
+              "プロビジョニング（provision）／割り当て（allocate）",
+              "在庫にCIDRを用意する／在庫から子プールやVPCなどに範囲を引き渡す。手動の予約も割り当ての一種。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "最初から2種類",
+          "text": "IPAMを作るとpublicとprivateの既定スコープが一つずつできます。用途・アドレス種類は分けますが、publicスコープが公開経路を作るわけでも、privateスコープがネットワークを隔離するわけでもありません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "運用リージョンとlocale、プール規則",
+      "body": "アドレス台帳の管理者が東京から設定し、大阪にもVPCを作ります。IPAMを作った場所だけで割り当てできる地域が決まるわけではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つのリージョン設定",
+          "rows": [
+            [
+              "指定",
+              "何が変わるか"
+            ],
+            [
+              "ホームリージョン",
+              "IPAM本体を作る地域。管理・監視情報を集約する地域で、作成時に運用リージョンにも含まれる。"
+            ],
+            [
+              "運用リージョン（operating Region）",
+              "そのIPAMが発見・管理する地域。対象VPCの地域を入れなければ、そこでのCIDR発見・管理は行われない。"
+            ],
+            [
+              "プールのlocale",
+              "そのプールのCIDRを割り当てる先。VPCは同じリージョンのlocaleを持つプールを使う。組織共通の親プールと、地域を指定した子プールを分けられる。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "新規割り当てと既存取り込みの違い",
+          "rows": [
+            [
+              "判断",
+              "結果"
+            ],
+            [
+              "新規VPCがプールに要求",
+              "既定の長さ、最小・最大の長さ、必要タグ、localeを設計する。必要タグを欠くリソースにはこのプールから新規割り当てできない。"
+            ],
+            [
+              "既存の範囲を取り込む",
+              "localeを設定し自動取り込みを有効にすると、プール内で発見した既存のCIDRを割り当てとして登録できる。規則違反でも取り込まれ、後からNoncompliant（非準拠）になる場合がある。"
+            ],
+            [
+              "取り込み候補が重複している",
+              "まだ他に割り当てられていない範囲が対象。重なった候補は最大範囲だけ、完全に同じCIDRは一つのみ取り込まれる。全部が台帳上の割り当てになるとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "プールを通らない要求",
+          "text": "プールの規則はそのプールから受けるときの条件です。別の方法でCIDRを指定してVPCを作る経路まで自動で禁止しません。組織で強制が必要なら作成経路の権限と監視も設計します。"
+        }
+      ]
+    },
+    {
+      "key": "organization",
+      "title": "組織の発見、プール共有、部門での割り当て",
+      "body": "ネットワーク部門が全社の台帳を管理し、開発チームは自分のアカウントでVPCを作ります。発見ができることと、特定のプールを利用する権限は別です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "組織内で地域と用途を分ける",
+          "items": [
+            "AWS Organizationsの管理アカウントからIPAMの組織統合を設定し、ネットワークのメンバーアカウントを委任管理者に指定する。AWS公式の手順に従い、必要なサービスリンクロール（AWSが処理に使う役割）を確認する。",
+            "委任管理者はプライベートスコープに地域と用途の子プールを作る。アドレスが重複しては困る自社拠点の範囲や将来の使用予定も同じ計画に組み込む。",
+            "AWS RAM（Resource Access Manager、AWSリソースの共有機能）で利用させたいプールを必要なアカウントへ共有する。利用側はVPC作成時に同じ地域のプールを指定して割り当てる。",
+            "必要ならVPC内のIP範囲を元にリソース計画プールとサブネット用の子プールを作る。VPCへ割り当てた時点でサブネットの配分が済むわけではない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "同じアカウントが関係していても別の設定",
+          "rows": [
+            [
+              "設定",
+              "できること",
+              "できないこと"
+            ],
+            [
+              "Organizationsとの統合・発見",
+              "対象メンバーの利用状況を中央で確認",
+              "全メンバーが任意のプールからCIDRを利用できる状態を自動で作るわけではない。"
+            ],
+            [
+              "AWS RAMのプール共有",
+              "対象アカウントで指定のプールを使えるようにする",
+              "組織外アカウントを共有先にしただけでは、そのアカウントのIP使用状況を中央が監視できるとは限らない。別にリソース発見の共有が必要。"
+            ],
+            [
+              "経路とアクセス制御",
+              "ルートテーブル・セキュリティグループ等で通信を設計",
+              "IPAMプールの共有だけでVPC間を接続することはできない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "データ収集の条件",
+          "text": "委任先へのクロスアカウント収集と運用リージョンからホームへの情報集約には許可が必要です。OU（Organizational Unit、組織単位）の除外、運用リージョン、許可された共有元も確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "重複の発見、再設計、アドレス変換",
+      "body": "買収後、2社のVPCがすでに同じ10.0.0.0/16を使用しています。IPAMでこの事実を確認できても、全サーバーのIPが自動で変わるわけではありません。まず発見の範囲と、実際の接続条件を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "状態を独立に読む",
+          "rows": [
+            [
+              "軸",
+              "表示",
+              "意味"
+            ],
+            [
+              "管理状態",
+              "Managed／Unmanaged",
+              "Managedはプールから割り当てられ、重複と規則の評価を受ける。Unmanagedはプール割り当てではなく規則準拠は未評価だが、重複監視の対象。"
+            ],
+            [
+              "管理状態",
+              "Ignored",
+              "重複や規則の評価対象から除外される。プール割り当ての範囲は戻されることがあるため、問題を消すためだけに使わない。"
+            ],
+            [
+              "準拠",
+              "Compliant／Noncompliant",
+              "プールの規則に沿っているか。対象の管理状態を確認した上で見る。"
+            ],
+            [
+              "重複",
+              "Overlapping／Nonoverlapping",
+              "同じスコープ内で重なるか。異なるprivateスコープに分けても、つなぐと実際の宛先は衝突し得る。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "接続要求によって対応が変わる",
+          "rows": [
+            [
+              "前提",
+              "判断"
+            ],
+            [
+              "2社は今後も接続せず、同じ空間を別用途で管理",
+              "独立privateスコープで整理可能。新しく作ったprivateスコープへ発見済みCIDRが自動で移るとは考えない。"
+            ],
+            [
+              "将来は広く相互接続する",
+              "同じ計画で非重複のCIDRを予約して、既存は段階的な番号変更を検討。Amazon VPC Peeringや通常のAWS Transit Gatewayの経路伝播で重複そのものは解消しない。"
+            ],
+            [
+              "移行期間だけ特定サービスに通したいが番号変更まで待てない",
+              "接続する範囲と方向を限定し、対応するアドレス変換（NAT、Network Address Translation）などを別設計。通常の経路伝播では、後からアタッチした重複VPCの経路は伝播しない。IPAMは変換前後の範囲を管理する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "public-addressing",
+      "title": "公開IPv4、IPv6、BYOIPと公開経路を区別",
+      "body": "取引先のファイアウォールへ限られた公開IPv4の範囲を登録してもらいます。一方で別システムはIPv6を使いたいがインターネットでは経路を広告したくありません。払い出し、広告、到達性を別々に選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "アドレスの選択",
+          "rows": [
+            [
+              "目的",
+              "選択と制約"
+            ],
+            [
+              "アプリの外向き通信で使う固定公開IPv4を連続した範囲から選ぶ",
+              "対応するAmazon提供の連続公開IPv4をプールに用意し、Elastic IP（固定公開IPv4）を割り当てる。NAT等の実際のインターネット出口に割り当てて使うIPは別に確認。"
+            ],
+            [
+              "自社登録の公開範囲をAWSへ持ち込む",
+              "BYOIP（Bring Your Own IP）。AWSが受け入れる範囲・所有証明・利用するサービスと地域、広告する条件を確認。Elastic IPの新規取得と同一手順ではない。"
+            ],
+            [
+              "インターネットへ広告しない内部IPv6として使う",
+              "対応するプライベートIPv6 ULA（Unique Local Address、内部用アドレス）またはprivate GUA（Global Unicast Address形式の非公開用途）をprivateスコープのプールで扱う。private GUAは有効化が必要。"
+            ],
+            [
+              "公開アドレスを使うが、基盤をインターネットへ露出させたくない",
+              "publicスコープを経路やアクセス制御とみなさない。アドレスを広告できるか、経路を広告・設定したか、経路や許可により通るかを個別に検証。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "持込アドレスの広告を確認する場合",
+          "text": "2026年8月のBYOIP向け機能ではIPAM Advanced TierでBGP（Border Gateway Protocol、ネットワーク間の経路情報交換）とRPKI（Resource Public Key Infrastructure、経路起点の権限を検証する公開鍵基盤）による広告保護状況を監視できます。ROA（Route Origin Authorization）は起点の許可を記録するもので、IPAMの画面や広告の検証がアクセス制御や到達性テストを代替するわけではありません。"
+        }
+      ]
+    },
+    {
+      "key": "policy-cost",
+      "title": "新規割り当ての組織ポリシー、料金、残容量",
+      "body": "大規模な組織で『誰がどこで公開アドレスを増やしたか』を監視し、対応サービスの払い出し元を指定します。単に公開IPを棚卸しする小規模案件とは選ぶ機能が違います。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "目的別の使い分け",
+          "rows": [
+            [
+              "目的",
+              "機能と注意"
+            ],
+            [
+              "公開IPv4を棚卸しし、未使用の固定IPを見つける",
+              "Public IP insightsを使う。複数の運用リージョンを選んだFree Tierで、リージョンをまたぐこの棚卸しは可能。他のFree Tier機能を一緒に使用できるとは考えない。"
+            ],
+            [
+              "単一アカウントの対応機能を試す",
+              "Free Tierでは、他機能は原則ホームリージョン内。IPAMの無料枠と、公開IPv4自体の使用料金は別。具体的な対象を料金表で確認。"
+            ],
+            [
+              "組織内の対応サービスの新規アドレス取得元や作成時のルールを統制",
+              "委任管理者アカウントのAdvanced TierでIPAMポリシーを設計する。対象リソースとlocale・新規作成時の適用・OU除外を確認。既存IPが自動置換されるわけではない。"
+            ],
+            [
+              "利用率の上昇を早く発見",
+              "プールの在庫、VPCのサブネットへ分けた割合、サブネットで与えたIPv4実使用は異なる。Amazon CloudWatchの対応メトリクスを選ぶ。IPv6のサブネット使用率まで同じに測れるとは限らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ルールが重なるとき",
+          "text": "1アカウントに複数のIPAMポリシーが該当する場合は、委任管理者の直接指定→最も近い対象OU→組織ルート→自己指定の優先で1つが選ばれます。低優先の規則が自動で補完されません。Advancedの利用料は有効なIPの時間と配賦設定を料金表で確認し、IPAM・公開IPv4・経路構築費を分けます。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：二地域で開発VPCを配る／買収後に重複を消す",
+      "body": "あとから読み返すときは、最初に今ある範囲と将来接続する範囲を書き分けます。使う量だけでなく、再編時にCIDRを変えられるか、誰がどこまで払い出せるかも確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：二地域・多アカウントの開発環境を数百VPCへ広げる",
+          "items": [
+            "社内の既存範囲と重ならない例として組織プール10.32.0.0/12を用意。東京用10.32.0.0/16、大阪用10.33.0.0/16を各リージョンの子プールにする。",
+            "東京の開発用に10.32.64.0/18、例えば一つの開発VPCに10.32.64.0/22を割り当てる。必要タグとCIDR長、残容量、将来確保する範囲を規則・記録に残す。",
+            "チームに自分の地域と用途のプールを共有する。通信の経路は別に設ける。東京プールの範囲が余っていても大阪VPCに直接割り当てず、地域の容量配分を見直す。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：2社の既存環境を段階的に統合する",
+          "items": [
+            "組織内外から利用状況を集め、重複した相手先とどの通信が必要かを記録。IPAM内で見えるだけで安全に接続できるとは判断しない。",
+            "隔離期間中は独立した範囲として管理。統合後に広く相互通信するため、非重複の範囲を予約し段階的に再構成。限定した暫定接続が必要なら変換と経路を設計する。",
+            "古い範囲が実際に使われなくなったことを確認してから廃止する。表示をIgnoredにして在庫へ戻すだけでは、使っている機器との衝突が残る。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "直前確認：台帳の状態だけで接続成功としない",
+      "body": "「重複なし」「共有した」「public」「空きが見える」という四つの表現は、いずれもそのまま疎通や権限、空き容量の保証ではありません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "よくある混同",
+          "items": [
+            "発見済みでも管理済みとは限らない。自動取り込みが成功しても割り当て規則に適合したとは限らない。",
+            "共有したのはプールの利用権限であり、TGWやVPC Peeringの経路でも、組織外の監視でもない。",
+            "publicスコープのBYOIPv6にも非広告の選択があり得る。実際のアドレスの種類と広告、通信経路・許可を分ける。",
+            "同一スコープで非重複と表示されても、監視から外した環境や、別スコープにあるネットワークと接続する場合は再照合する。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象AWSサービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IPAMの仕組み",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/how-it-works-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IPAM作成・運用リージョン・ティア制約",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/create-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既定と追加のスコープ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "地域プールのlocaleと割り当て",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/create-reg-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "割り当ての規則・自動取り込み",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_IpamPool.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CIDRの在庫計画",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/planning-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "リソースと手動予約へのCIDR割り当て",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/allocate-cidrs-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サブネット用の計画プール",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/tutorials-subnet-planning.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Organizations連携",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "プールのAWS RAM共有",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/share-pool-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織外の発見を統合",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam-outside-org.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "管理・重複・準拠状態",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCの重複とTGW経路伝播",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Transit Gatewayのアドレス変換",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon提供の連続Elastic IP",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/tutorials-eip-pool.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "BYOIPv6の持込みと広告",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/tutorials-byoip-ipam-console-ipv6.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "非公開IPv6 GUAとULA",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-prov-ipv6-gua.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "BGPとRPKIによる持込み範囲の保護状況",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/08/amazon-vpc-ipam-bgp-rpki-byoip/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Public IP insights",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/view-public-ip-insights.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IPAMポリシーの発効範囲と優先",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/ipam-policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IPAM利用率メトリクス",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/cloudwatch-ipam-res-util.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/pricing-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クォータ",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/quotas-ipam.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S103/scope-pool-allocation.svg",
+      "section": 3,
+      "alt": "プライベートスコープ内の組織プール10.32.0.0/12から東京・大阪に地域プールを分け、東京開発の子プールをAWS RAMで部門に共有する。部門は同じリージョンのVPCに割り当てる。",
+      "caption": "図の矢印はCIDRの取り分け・割り当てを示し、パケットの通信経路ではありません。AWS RAMはプールの利用を共有します。"
+    }
+  ]
+}
