@@ -1,6 +1,6 @@
 {
   "id": "S102",
-  "status": "sample",
+  "status": "complete",
   "overview": "AWS Private Certificate Authority（AWS Private CA）は、会社が決めた信頼関係の中で使う証明書に署名する、マネージドな認証局です。証明書は「この名前・利用者と、この公開鍵が対応する」と示します。AWSは認証局の設備と署名鍵を管理しますが、誰に発行するか、接続する端末にどの認証局を信頼させるか、失効や期限をどう運用するかは利用企業が設計します。",
   "sections": [
     {
@@ -47,7 +47,7 @@
             ],
             [
               "下位CAを作る",
-              "AWS Private CAで下位CAを作り、証明書署名要求（Certificate Signing Request、CSR）を取得します。公開鍵と主体情報を含み、AWS側で生成されたCA秘密鍵は取り出しません。"
+              "AWS Private CAで下位CAを作り、証明書署名要求（Certificate Signing Request、CSR）を取得します。公開鍵と主体情報を含み、CA秘密鍵はAWS管理のHSM（Hardware Security Module、鍵を保護して署名する装置）に保管され、取り出せません。"
             ],
             [
               "既存CAで署名する",
@@ -55,7 +55,7 @@
             ],
             [
               "期限と影響を管理する",
-              "下位CAの期限を再発行計画に入れます。上位CAの証明書の期限切れでは、その配下の証明書の期限が残っていても信頼の連鎖は成立しません。"
+              "下位CAの期限を再発行計画に入れます。検証対象の中間CAの証明書が期限切れなら、配下の末端証明書の期限が残っていても検証に失敗します。ルートの更新・配布と、端末ごとの証明書検証は分けて確認します。"
             ]
           ]
         }
@@ -84,7 +84,7 @@
             ],
             [
               "サービス連携（service-affiliated）",
-              "2026年12月1日一般提供。2026年12月14日の公式リストではAWS IAM for agents and workloadsに対応し、関連付けたリソースだけに連携サービス経由で発行します。CAのモードや連携先は後から変更できません。"
+              "2026年12月1日一般提供。2026年12月14日の公式リストではAWS IAM for agents and workloads（エージェント・アプリの身元をAWSで管理する仕組み）に対応し、関連付けたリソースだけに連携サービス経由で発行します。CAのモードや連携先は後から変更できません。"
             ],
             [
               "サービス連携の発行境界",
@@ -170,11 +170,11 @@
             ],
             [
               "失効リスト",
-              "Certificate Revocation List（CRL）。CAが失効済みの証明書を一覧化し、利用側が取得・参照します。更新の伝播やキャッシュ、配信先への到達を確認します。"
+              "Certificate Revocation List（CRL）。CAが失効済みの証明書を一覧化し、利用側が取得・参照します。AWS Private CAの更新は通常約30分ですが、クライアントのキャッシュや配信先への到達によって、拒否の開始時刻は異なります。"
             ],
             [
               "オンライン照会",
-              "Online Certificate Status Protocol（OCSP）。利用側が証明書の状態を照会します。マネージドOCSPでも失効直後に返答が変わるとは限らないため、許容する時間と照会失敗時の扱いを決めます。"
+              "Online Certificate Status Protocol（OCSP）。利用側が証明書の状態を照会します。AWS管理の応答へ新しい状態が反映されるまで最大60分かかり得ます。AWS管理の応答先は公開インターネット経由なので、閉域の利用側は到達性を先に確認します。"
             ],
             [
               "発行前と失効後",
@@ -273,6 +273,11 @@
     {
       "title": "AWS Architecture Icons",
       "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Private CA秘密鍵の管理",
+      "url": "https://docs.aws.amazon.com/privateca/latest/userguide/data-protection.html",
       "checked": "2026-12-14"
     }
   ],
