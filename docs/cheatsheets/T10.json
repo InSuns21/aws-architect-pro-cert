@@ -7,7 +7,8 @@
   "status": "complete",
   "days": [
     "10",
-    "11"
+    "11",
+    "33"
   ],
   "services": [
     "S42",
@@ -27,6 +28,7 @@
     "Verified Access"
   ],
   "skills": [
+    "2.1.1",
     "2.2.4"
   ],
   "holes": [
@@ -156,6 +158,38 @@
       "answer": {
         "ja": "IAM Access Analyzerの外部アクセス分析",
         "en": "IAM Access Analyzer external access analysis"
+      }
+    },
+    {
+      "id": "saml-sign-in",
+      "source": "federation-standards",
+      "answer": {
+        "ja": "SAML 2.0",
+        "en": "SAML 2.0"
+      }
+    },
+    {
+      "id": "scim-department-sync",
+      "source": "automatic-provisioning",
+      "answer": {
+        "ja": "SCIMによる外部IdPからの自動同期",
+        "en": "Automatic provisioning from the external IdP via SCIM"
+      }
+    },
+    {
+      "id": "identity-center-assignment",
+      "source": "account-assignments",
+      "answer": {
+        "ja": "経理グループと最小権限の許可セットを監査アカウントに割り当てる",
+        "en": "Assign the Finance group and a least-privilege permission set to the audit account"
+      }
+    },
+    {
+      "id": "revoke-existing-session",
+      "source": "employee-access-revocation",
+      "answer": {
+        "ja": "新規サインインと、発行済みポータル／IAMロールのセッションを別々に止める",
+        "en": "Block new sign-ins and address existing portal and IAM role sessions separately"
       }
     }
   ],
@@ -411,6 +445,126 @@
                     "hole": "customer-aws"
                   },
                   " exchanges the authenticated identity for temporary AWS credentials from a scoped IAM role. A user pool token alone does not sign an S3 request."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "employee-lifecycle-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "外部IdP（Identity Provider）は、社員の本人確認を行う会社の認証基盤です。SAML（Security Assertion Markup Language）は認証結果を伝える方式、SCIM（System for Cross-domain Identity Management）は社員や所属グループを外部IdPから同期する方式です。IAM Identity Centerの許可セット（permission set）は、どのAWS操作を許すかのひな型で、ユーザーやグループにAWSアカウントごとに割り当てます。"
+            ],
+            "en": [
+              "An external identity provider (IdP) is the company's system for authenticating employees. Security Assertion Markup Language (SAML) conveys authentication results; System for Cross-domain Identity Management (SCIM) synchronizes employees and their group memberships from the external IdP. An IAM Identity Center permission set defines permitted AWS actions and is assigned to users or groups for specific AWS accounts."
+            ]
+          }
+        },
+        {
+          "id": "employee-lifecycle-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "社員が会社の認証基盤で多要素認証し、AWSアクセスポータルを開く。外部IdPから、本人確認済みという署名付きの結果を受け取りたい。"
+                ],
+                [
+                  {
+                    "hole": "saml-sign-in"
+                  },
+                  "で本人確認の結果を渡す。署名や主体識別子が期待と一致することを確認する。サインイン時のやり取りを、社員・所属グループの同期の代わりにはしない。"
+                ]
+              ],
+              [
+                [
+                  "社員が営業から経理へ異動した。次にログインするまで待たず、会社の台帳で変更されたユーザー・グループ情報をIdentity Center側へ送りたい。"
+                ],
+                [
+                  {
+                    "hole": "scim-department-sync"
+                  },
+                  "を使い、異動先の追加と異動元からの除外が反映されたかを確認する。即時反映とは限らず、IdPからの送信と同期の成功が必要。SCIMは本人確認もAWSの許可セット割り当ても行わない。"
+                ]
+              ],
+              [
+                [
+                  "経理グループはSCIMで同期済み。監査用AWSアカウントでは請求関連だけを閲覧でき、本番を変更できないことが条件。"
+                ],
+                [
+                  {
+                    "hole": "identity-center-assignment"
+                  },
+                  "。許可セットはAWSの操作権限のひな型であり、同じグループ名を同期しただけではAWSアカウントへのアクセスは付与されない。"
+                ]
+              ],
+              [
+                [
+                  "社員の退職に伴い会社のIdPを無効化したが、AWSアクセスポータルやAWS CLIの一時認証情報が発行済みかもしれない。直ちに既存のアクセスも止めたい。"
+                ],
+                [
+                  {
+                    "hole": "revoke-existing-session"
+                  },
+                  "。緊急遮断では、対象ユーザーIDに絞って事前に準備したSCP（サービスコントロールポリシー）による明示的な拒否などで、適用範囲内の稼働中IAMロールの操作を止める。別に直接・グループ経由の割り当てを見直し、外部IdPの無効化とポータルのセッション終了を行う。SCPの適用範囲外には別の手順が必要で、既定のアカウント無効化だけでは発行済みの認証情報を一律に無効にできない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An employee completes multifactor authentication in the company's existing identity system and opens the AWS access portal. Identity Center needs a signed statement of the authentication from the external IdP."
+                ],
+                [
+                  {
+                    "hole": "saml-sign-in"
+                  },
+                  " conveys the authentication result. Check the signature and matching subject identifier. This sign-in exchange is not a replacement for synchronizing users and group memberships."
+                ]
+              ],
+              [
+                [
+                  "An employee moves from Sales to Finance. The team wants updated user and group information from the corporate directory to reach Identity Center without waiting for the user's next sign-in."
+                ],
+                [
+                  {
+                    "hole": "scim-department-sync"
+                  },
+                  " delivers the change; verify that the new membership was added and the old one removed. The change is not necessarily immediate: the IdP must send it and synchronization must succeed. SCIM neither authenticates users nor assigns AWS permission sets."
+                ]
+              ],
+              [
+                [
+                  "The Finance group is already provisioned through SCIM. It must be able to view billing information in an audit AWS account without changing production resources."
+                ],
+                [
+                  {
+                    "hole": "identity-center-assignment"
+                  },
+                  ". A permission set defines the AWS actions available through the assignment. Provisioning a group with the same name does not grant AWS account access."
+                ]
+              ],
+              [
+                [
+                  "A departing employee's corporate IdP identity was disabled, but they may already have an AWS access portal session or AWS CLI temporary credentials. Existing access must be blocked immediately."
+                ],
+                [
+                  {
+                    "hole": "revoke-existing-session"
+                  },
+                  ". For emergency containment, use a prepared explicit deny, such as a service control policy (SCP) scoped to the affected user ID, to prevent actions from active IAM role sessions within its scope. Separately review direct and group-based assignments, disable the identity at the external IdP, and end the portal session. Use a separate procedure outside the SCP's scope; disabling the identity by itself does not invalidate all credentials already issued."
                 ]
               ]
             ]
@@ -867,6 +1021,66 @@
       },
       "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
       "locator": "Cross-account S3 example",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "federation-standards",
+      "title": {
+        "ja": "外部IdPを使うSAMLとSCIM",
+        "en": "SAML and SCIM with external IdPs"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/other-idps.html",
+      "locator": "SAML for authentication, SCIM for provisioning",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "automatic-provisioning",
+      "title": {
+        "ja": "外部IdPからの自動プロビジョニング",
+        "en": "Automatic provisioning from an external IdP"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/provision-automatically.html",
+      "locator": "Provisioning direction, attribute matching, SCIM token rotation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "account-assignments",
+      "title": {
+        "ja": "利用者・グループのAWSアカウント割り当て",
+        "en": "Assign users or groups to AWS accounts"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html",
+      "locator": "Assign selected users or groups and permission sets to accounts",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "employee-access-revocation",
+      "title": {
+        "ja": "社員アクセスと既存セッションを停止",
+        "en": "Revoke user access and existing sessions"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/revoke-user-permissions.html",
+      "locator": "Portal session removal and separate revocation of active permission-set role access",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "identitycenter-sessions",
+      "title": {
+        "ja": "サインインとIAMロールのセッション",
+        "en": "Authentication and IAM role sessions"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/authconcept.html",
+      "locator": "External IdP synchronization timing and existing role session duration",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scoped-emergency-deny",
+      "title": {
+        "ja": "明示的な拒否で発行済み権限を止める",
+        "en": "Deny active user permissions"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/prereqs-revoking-user-permissions.html",
+      "locator": "Preparing and scoping a deny policy; depends on policy applicability",
       "checked": "2026-12-14"
     }
   ]
