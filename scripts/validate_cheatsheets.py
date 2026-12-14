@@ -17,13 +17,18 @@ def validate(root, tasks, day_ids, service_ids, skill_ids):
     def linked(d):
         assert d['days'] and set(d['days'])<=day_ids
         assert set(d['services'])<=service_ids
+    assert {p.stem for p in folder.glob('T*.json')}<= {i['id'] for i in index}
     for i in index:
+        assert i['status'] in ('planned','sample','complete')
         linked(i); bi(i['title'],text)
         p=folder/(i['id']+'.json')
         if not p.exists():
             assert i['status']=='planned'
             continue
-        d=read(p); assert i['id']==d['id']
+        d=read(p); assert i['id']==d['id'] and i['status']==d['status'] and d['status'] in ('sample','complete')
+        done=root/'plan_done'/('CHEAT-'+i['id'][1:]+'.md')
+        assert (d['status']=='complete')==done.is_file()
+        assert d['days']==i['days'] and d['services']==i['services'] and d['title']==i['title']
         linked(d); bi(d['title'],text); assert d['skills'] and set(d['skills'])<=skill_ids
         hs={h['id']:h for h in d['holes']}; ss={s['id']:s for s in d['sources']}
         assert hs and len(hs)==len(d['holes']) and ss and len(ss)==len(d['sources'])
