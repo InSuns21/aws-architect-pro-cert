@@ -4,7 +4,7 @@
     "ja": "データ・システム移行",
     "en": "Migration"
   },
-  "status": "sample",
+  "status": "complete",
   "days": [
     "20",
     "40"
@@ -29,15 +29,11 @@
   "skills": [
     "4.1.1",
     "4.1.2",
+    "4.1.3",
     "4.1.4",
     "4.1.5",
     "4.1.6",
-    "4.2.2",
-    "4.2.3",
-    "4.2.4",
-    "4.2.5",
-    "4.2.6",
-    "4.3.4"
+    "4.2.2"
   ],
   "holes": [
     {
@@ -150,6 +146,22 @@
       "answer": {
         "ja": "Amazon S3 File Gateway",
         "en": "Amazon S3 File Gateway"
+      }
+    },
+    {
+      "id": "strangler",
+      "source": "strangler",
+      "answer": {
+        "ja": "ストラングラーフィグ・パターン",
+        "en": "The strangler fig pattern"
+      }
+    },
+    {
+      "id": "mainframe",
+      "source": "mainframe",
+      "answer": {
+        "ja": "旧版と新版の業務結果の突合",
+        "en": "Compare business outcomes between old and new systems"
       }
     }
   ],
@@ -459,7 +471,7 @@
               ],
               [
                 [
-                  "同じDBエンジンを移し、初回のコピー中も元に書き込む。短い最終停止まで継続して更新を反映する。"
+                  "同じDBエンジンの移行にAWS DMSタスクを使い、初回のコピー中も元に書き込む。短い最終停止まで継続して更新を反映する。"
                 ],
                 [
                   {
@@ -476,7 +488,7 @@
                   {
                     "hole": "return-writes"
                   },
-                  "を事前設計します。接続先だけ戻しても確定した注文は旧DBに現れません。戻す条件、逆方向の反映または書込み停止と照合を決めます。"
+                  "を事前設計します。接続先だけ戻しても確定した注文は旧DBに現れません。戻す条件を定めます。戻す際は書込みを止め、新DBの確定済み差分を旧DBへ移し、照合してから入口を戻します。事前に構成した逆方向の複製でも、追従と照合を確認してから入口を戻します。"
                 ]
               ]
             ],
@@ -494,7 +506,7 @@
               ],
               [
                 [
-                  "Move to the same database engine while writes continue through the initial copy, and carry changes forward until a brief final outage."
+                  "Use an AWS DMS task to migrate between databases of the same engine while writes continue through the initial copy, and carry changes forward until a brief final outage."
                 ],
                 [
                   {
@@ -511,7 +523,7 @@
                   {
                     "hole": "return-writes"
                   },
-                  " is needed. Changing the connection target does not copy committed orders back. Define rollback criteria and reverse replication, or a write freeze and reconciliation."
+                  " is needed. Changing the connection target does not copy committed orders back. Define rollback criteria. Freeze writes, apply the committed changes from the new database to the old one, reconcile, and only then switch the entry point back. With preconfigured reverse replication, verify catch-up and reconcile before switching back."
                 ]
               ]
             ]
@@ -619,6 +631,91 @@
                     "hole": "keep-file-interface"
                   },
                   " is a candidate. DataSync transfers files between locations, rather than providing the ongoing file share endpoint for applications."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "incremental",
+      "title": {
+        "ja": "既存機能を一部ずつ置き換える",
+        "en": "Replace existing features incrementally"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "incremental-context",
+          "text": {
+            "ja": [
+              "同じ環境を移すだけでは不要にならない運用や、業務を止めずに設計を変更したい場合は、再ホストとは別の方法を検討します。"
+            ],
+            "en": [
+              "When moving the same application would leave unwanted operational work in place, or architecture must change without stopping business operations, consider alternatives to rehosting."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "incremental-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "受注アプリ全体は同時に変えず、先に在庫照会だけを新サービスへ移す。既存利用者の入口は維持し、他の機能は旧実装のままにする。"
+                ],
+                [
+                  {
+                    "hole": "strangler"
+                  },
+                  "を使い、入口で置き換えた機能だけを新版に振り分けます。新旧で書くデータや照合も設計します。"
+                ]
+              ],
+              [
+                [
+                  "メインフレームの保険料計算を刷新する。変換したコードが動くだけでなく、旧処理の丸めと帳票合計を維持したい。"
+                ],
+                [
+                  {
+                    "hole": "mainframe"
+                  },
+                  "を行います。AWS Transformで依存調査や変換を支援しても、代表データ・端数・例外で同じ結果かは利用者が受入判定します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep the existing entry point and move only inventory queries to a new service first. Leave other behavior on the old application rather than converting everything at once."
+                ],
+                [
+                  {
+                    "hole": "strangler"
+                  },
+                  " routes only replaced features to the new implementation. Plan ownership of writes and reconciliation during coexistence."
+                ]
+              ],
+              [
+                [
+                  "Modernize mainframe premium calculations. The translated code must not just run; it must preserve rounding behavior and report totals."
+                ],
+                [
+                  {
+                    "hole": "mainframe"
+                  },
+                  " using representative data, boundary values and exceptions. AWS Transform can assist discovery and conversion, but the customer must validate acceptance."
                 ]
               ]
             ]
@@ -746,6 +843,36 @@
       },
       "url": "https://docs.aws.amazon.com/application-discovery/latest/userguide/application-discovery-service-availability-change.html",
       "locator": "Service availability details",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "strangler",
+      "title": {
+        "ja": "段階的な置換",
+        "en": "Strangler fig pattern"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+      "locator": "Incremental routing and replacement",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "mainframe",
+      "title": {
+        "ja": "メインフレームの刷新",
+        "en": "Mainframe modernization"
+      },
+      "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-mainframe.html",
+      "locator": "Mainframe transformation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "exam-domain",
+      "title": {
+        "ja": "SAP-C03 公式分野4",
+        "en": "SAP-C03 official Domain 4"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "locator": "Skills 4.1.1–4.1.6 and 4.2.2",
       "checked": "2026-12-14"
     }
   ]
