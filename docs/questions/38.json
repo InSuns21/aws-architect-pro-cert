@@ -338,6 +338,125 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "38-07",
+      "stem": "研究機関は、専用の二つのAWSアカウントで、承認済みの文書だけを処理する生成AIアプリを運用している。アプリはBedrockの `bedrock-runtime` にある `Converse` を呼ぶ。既存のCloudTrail組織証跡は残す。別の監査アカウントで、呼び出し時にモデルへ渡した入力と返った応答も保管したい。いずれも保存と指定リージョン間の移転を承認済みである。ログは最初から単一リージョンのカスタマーマネージドKMSキーで暗号化し、中央側は自分のキーで復号する。アプリを作り変えず、新規の記録を集約できる二つの対応はどれか。",
+      "options": [
+        "CloudTrail組織証跡のBedrock向けデータイベントを有効にするだけで、モデルに渡した入力と返った応答の全体を保存できるとみなす。",
+        "各アプリのアカウントとリージョンでモデル呼び出しログと必要なデータ種別の記録を有効にする。同じアカウント・リージョンのS3バケットを宛先にし、顧客管理KMSキーで暗号化する。配信に必要なバケットとキーの権限を付ける。",
+        "Bedrockのモデル呼び出しログの宛先に、最初から別アカウントの中央S3を指定する。バケットポリシーだけで宛先のアカウント制限を解除する。",
+        "S3で送信元と宛先のバージョニングを有効にし、対象ログの暗号化オブジェクトを中央S3へ複製する。KMS暗号化済みのデータを対象に加え、宛先に中央側のKMSキーを指定して複製ロールと宛先の権限を整える。",
+        "CloudTrailの既存の組織証跡をSecurity Lakeへ接続して、モデルの入出力を既存の管理イベントから復元する。"
+      ],
+      "correct": [
+        1,
+        3
+      ],
+      "rationales": [
+        "CloudTrailのAPIイベントと、入力や応答を採取するBedrockのモデル呼び出しログは設定も記録対象も異なる。CloudTrailだけではこの要件を満たさない。",
+        "対応する `Converse` の入出力をモデル呼び出しログで記録する。初回配送先は同じアカウントとリージョンに置く。",
+        "Bedrockのモデル呼び出しログが受け付けるS3宛先は同じアカウント・リージョンに限られ、バケットの許可を加えてもその制約は変わらない。",
+        "初回配送と中央保管を別工程にできる。SSE-KMSの複製には明示した複製設定が必要で、ロールは送信元キーの復号と中央側キーでの暗号化などに許可を持つ。",
+        "Security Lakeへの取り込みは、もともと管理イベントに含まれていないモデルの入力・出力を復元しない。"
+      ],
+      "en": {
+        "stem": "A research institute runs generative AI applications in two dedicated AWS accounts, processing only approved documents. Each application calls `Converse` on the Bedrock `bedrock-runtime` endpoint. Keep the existing CloudTrail organization trail. The audit team needs the model inputs and responses in a separate account. Their retention and transfer between approved Regions are authorized. Logs must be encrypted with a single-Region customer-managed KMS key from the first landing point, and the central audit team must decrypt with its own key. Which TWO actions centralize new records without changing the application?",
+        "options": [
+          "Enable Bedrock data events on the CloudTrail organization trail and assume this alone records complete model inputs and responses.",
+          "Enable model invocation logging and the required data types in each application's account and Region. Deliver to an S3 bucket in that same account and Region encrypted with a customer-managed KMS key. Authorize delivery in the bucket and key policies.",
+          "Configure the separate audit account's central S3 bucket directly as the Bedrock model invocation logging destination. Use only the bucket policy to override the destination account restriction.",
+          "Enable S3 Versioning on source and destination and replicate the encrypted objects for the approved logs to the central S3 bucket. Include KMS-encrypted objects and specify the central KMS key for destination encryption, and grant the required replication role and destination permissions.",
+          "Connect the existing CloudTrail organization trail to Security Lake and reconstruct the model inputs and responses from the management events."
+        ],
+        "rationales": [
+          "CloudTrail API events and Bedrock model invocation logs have different setup and captured data. CloudTrail alone does not meet the input/output requirement.",
+          "Model invocation logging captures inputs and responses for supported `Converse` calls. Its initial destination belongs to the same AWS account and Region.",
+          "Bedrock model invocation logging supports only same-account, same-Region S3 destinations. Bucket permissions do not override that service restriction.",
+          "Initial delivery and central storage are separate. Enable replication for SSE-KMS objects and give the replication role the required rights, including decrypting with the source key and encrypting with the central key.",
+          "Security Lake does not recreate model inputs and outputs that the management events never contained."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Bedrock：モデル呼び出しログの対象と宛先",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "CloudTrail：BedrockのAPI記録",
+          "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "S3：KMSで暗号化したオブジェクトの複製",
+          "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "38-08",
+      "stem": "決済会社は複数のAWSアカウントとリージョンにLinuxのEC2を持つ。対象はSystems Managerの管理対象ノードとして登録済みで、更新リポジトリにも到達できる。Inspectorで既知の脆弱性を継続的に調べる一方、不足する承認済みOSパッチは毎日調べ、業務時間中には適用しない。アプリ別の承認基準は同じだが、検証と本番では適用曜日が異なり、ノードの対象タグは重複していない。再起動を行う場合も保守時間内に収めたい。どの構成が最も適切か。",
+      "options": [
+        "Inspectorだけを組織で有効にし、重大な所見が出たらInspectorが承認済みパッチを設定された保守時間に自動でインストールするとみなす。",
+        "両グループに同じQuick Setupパッチポリシーを導入し、毎日実行するパッチの確認で不足が見つかれば、その場で本番にも適用する。",
+        "対象タグを分けてQuick Setupのパッチポリシーを構成し、OSごとの承認済みベースラインを指定する。毎日のスキャンとタグごとの保守時間のインストールを別に設定する。Inspectorの継続検査を維持し、再起動と適用後の検証も保守時間の計画に入れる。",
+        "Inspectorの継続検査を止める。Patch ManagerのScanだけを毎日実行すれば、脆弱性の判定とパッチのインストールの両方を実施できるとみなす。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "Inspectorは既知の脆弱性を検出する。分類や所見だけでは、適用する更新の承認、対象、時刻を設定しない。",
+        "確認とインストールの時刻を分けないと、日中に本番を更新する可能性がある。検証と本番の保守曜日の違いも反映しない。",
+        "Quick Setupでは対象のアカウント・リージョン・タグ、ベースライン、スキャン、インストールの時刻を指定できる。検出・適用・再評価は別。再起動や業務正常性も確認する。開始時刻を設定しても、適用や再起動が保守時間の終了までに完了する保証はない。検証環境で所要時間を測り、余裕を取って開始する。",
+        "Scanはベースラインに照らして不足パッチを報告する操作で、インストールはしない。Inspectorの継続的な脆弱性評価の代わりでもない。"
+      ],
+      "en": {
+        "stem": "A payment company operates Linux EC2 instances in multiple AWS accounts and Regions. Targets are already registered as Systems Manager managed nodes and can reach their patch repositories. Keep continuous Inspector vulnerability assessment, check for missing approved OS patches daily, and do not install patches during business hours. The approval criteria are the same for test and production, but their installation days differ and node targeting tags do not overlap. Any reboots must fit inside the maintenance periods. Which design is BEST?",
+        "options": [
+          "Enable Inspector throughout the organization and assume it automatically installs approved patches during maintenance whenever it reports a critical finding.",
+          "Deploy one Quick Setup patch policy for both groups and immediately install patches on production nodes whenever daily checks detect missing updates.",
+          "Use separate tag-targeted Quick Setup patch policies and approved baselines for the operating systems. Set daily scans and separate installation schedules in each group's maintenance period. Keep Inspector enabled and include any reboot and post-install verification in maintenance planning.",
+          "Disable Inspector. Run only Patch Manager Scan every day and assume it both assesses vulnerabilities and installs patches."
+        ],
+        "rationales": [
+          "Inspector identifies vulnerabilities. The finding itself does not define patch approval, targets, or installation timing.",
+          "This can update production during business hours and does not honor the different maintenance days.",
+          "Quick Setup lets the team choose accounts, Regions, targets by tag, baselines, and separate scan and install schedules. Detection, installation and re-evaluation are separate. Confirm reboot effects and application health. A scheduled start does not guarantee that installation or reboot will finish before the maintenance period ends. Measure the duration in test and allow sufficient time.",
+          "Scan reports missing patches relative to the baseline; it does not install updates or replace continuous Inspector assessment."
+        ]
+      },
+      "task": "2.3",
+      "sources": [
+        {
+          "title": "SAP-C03 Domain 2",
+          "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon Inspector：EC2の脆弱性スキャン",
+          "url": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ec2.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Systems Manager Quick Setup：組織のパッチポリシー",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/quick-setup-patch-manager.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Patch Manager：ScanとInstall",
+          "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
