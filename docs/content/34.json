@@ -185,6 +185,11 @@
         },
         {
           "type": "note",
+          "title": "Auroraの読み取り先はレプリカの有無で変わる",
+          "text": "読み取りエンドポイントは、レプリカがあると新しい接続をレプリカへ分散します。同じ接続の中でSQLごとに振り分けるわけではありません。レプリカが一台もなければ接続先は書き込み担当のプライマリです。名前が「読み取り」でも、その接続先だけで書き込みを禁止できないため、読み取り専用にするならDBの権限を分けます。"
+        },
+        {
+          "type": "note",
           "title": "可用性構成では誤操作を巻き戻せない",
           "text": "複製先にも誤更新が伝わり得ます。時点復元と長期の復元点を分け、定期的に別の環境へ復元します。"
         }
@@ -385,9 +390,14 @@
           "items": [
             "RDSやDynamoDBで対応する時点復元を事前に有効にしておき、誤削除前の状態を新しい復元先に戻す。EBSだけを定期的に保護するならDLM、複数サービスで保持・アクセス権を統一するならAWS Backupを比較する。定期スナップショットの間隔が15分を超えるなら、それだけでこの例の復元点の目標は満たせない。",
             "暗号化したバックアップを別アカウント・リージョンに持つなら、対象サービスのコピー条件と鍵への権限、削除保護、古い版の取得を確認する。",
-            "別の復元先でデータ・アクセス権・アプリ接続を確かめ、復元から切替までの時間を計測する。EBS復元直後の性能が重要なら初期化やFast Snapshot Restoreの適用も比較する。"
+            "別の復元先でデータ・アクセス権・アプリ接続を確かめ、復元から切替までの時間を計測する。EBSの復元直後に性能が必要なら、復元先のボリュームが対応する初期化方式を選ぶ。"
           ],
           "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "高速スナップショット復元はMulti-AZボリュームに使えない",
+          "text": "対応する単一AZボリュームでは、スナップショットと復元先AZの組に高速スナップショット復元（Fast Snapshot Restore）を有効にし、利用可能になってから作成すると、最初の読み取りを待たずに済みます。Multi-AZボリュームとして復元する場合、この方式は選べません。単位時間に読み込むデータ量を指定する初期化（Provisioned Rate for Volume Initialization）を比較し、初期化完了までの時間と、その間の書き込み遅延を測ります。"
         },
         {
           "type": "note",
@@ -632,6 +642,24 @@
       "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TroubleshootingThrottling.html",
       "checked": "2026-12-14",
       "task": "1.5.4"
+    },
+    {
+      "title": "Auroraの読み取りエンドポイントとレプリカがない場合の動作",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Endpoints.Reader.html",
+      "checked": "2026-12-14",
+      "task": "1.5.4"
+    },
+    {
+      "title": "EBS Multi-AZボリュームで使える機能と使えない機能",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html#multi-az-considerations",
+      "checked": "2026-12-14",
+      "task": "1.5.5"
+    },
+    {
+      "title": "EBSボリュームの初期化方式",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html",
+      "checked": "2026-12-14",
+      "task": "1.5.5"
     }
   ]
 }
