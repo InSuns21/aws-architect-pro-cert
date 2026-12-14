@@ -108,7 +108,7 @@
     },
     {
       "id": "17-03",
-      "stem": "動画会社は、CloudFront を通して同じ公開動画ファイルを世界の利用者へ配信する。ファイルは同じ URL パスなら同じ内容で、広告識別子が付いても変わらない。各配信拠点でコピーが見つからず、同時に元サーバーへ読み込みが集中する。元サーバーへの要求を減らし、費用対効果も検証する二つの対応はどれか。",
+      "stem": "動画会社は、従量課金の CloudFront を通して同じ公開動画ファイルを世界の利用者へ配信する。ファイルは同じ URL パスなら同じ内容で、広告識別子が付いても変わらない。各配信拠点でコピーが見つからず、同時に元サーバーへ読み込みが集中する。元サーバーへの要求を減らし、費用対効果も検証する二つの対応はどれか。",
       "options": [
         "配信元への待ち時間が小さい利用可能リージョンで Origin Shield を有効にし、元サーバーへの要求数と Shield の追加費用を比較する。",
         "大半の視聴者に近いリージョンの Origin Shield を選び、視聴者からそのリージョンへの遅延だけを基準にする。",
@@ -128,7 +128,7 @@
         "同じ実体を同じキャッシュで使い回せる。内容や認可が変わる別の識別子まで一律に除外しない。"
       ],
       "en": {
-        "stem": "A video company serves the same public video files worldwide through CloudFront. Content is identical for the same URL path, regardless of an ad identifier. Simultaneous cache misses from different edge locations overload the origin. Which TWO steps reduce origin requests while checking the cost tradeoff?",
+        "stem": "A video company serves the same public video files worldwide through a pay-as-you-go CloudFront distribution. Content is identical for the same URL path, regardless of an ad identifier. Simultaneous cache misses from different edge locations overload the origin. Which TWO steps reduce origin requests while checking the cost tradeoff?",
         "options": [
           "Enable Origin Shield in an available Region with low latency to the origin and compare origin requests with the extra Shield cost.",
           "Choose an Origin Shield Region near most viewers using viewer-to-Region latency as the only criterion.",
@@ -346,6 +346,100 @@
           "title": "Amazon Bedrock pricing",
           "url": "https://aws.amazon.com/bedrock/pricing/",
           "checked": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "17-07",
+      "stem": "出版社は CloudFront の定額プランを使う。通常時は複数拠点から同じ公開 PDF を取得する要求をまとめたい。主配信元が 503 を返した場合、同一の PDF を持つ予備配信元から GET に応答する必要がある。注文の POST も中継するが、注文先を切り替えても二重登録してはならない。どの構成を選ぶか。",
+      "options": [
+        "Business で Origin Shield とオリジングループを使う。GET は 503 で切り替え、POST は注文処理側で切り替える。",
+        "Premium で Origin Shield とオリジングループを使う。GET も POST も 503 を受けたら同じ仕組みで切り替える。",
+        "Premium で Origin Shield を追加し、PDF は 503 を対象にしたオリジングループを使う。注文はアプリ側で継続方法を決め、注文 ID の重複を防ぐ。",
+        "Premium で Origin Shield を追加する。PDF の 503 も Shield が別の配信元へ振り替えるため、オリジングループは作らない。"
+      ],
+      "correct": [
+        2
+      ],
+      "rationales": [
+        "定額 Business にはオリジンの自動切替機能があるが、この要件の Origin Shield は利用できない。",
+        "オリジングループは POST を予備へ送らない。GET と同じ仕組みでは注文を継続できない。",
+        "定額 Premium は両機能に対応する。Shield は正常時に取得をまとめ、PDF の GET は指定の 503 で切替対象になる。注文は切替先への経路と、同じ注文を二重に確定しない仕組みを別に設計する。",
+        "Shield は取得をまとめる層。主配信元が 503 を返したときの予備配信元には、別途オリジングループが必要。"
+      ],
+      "en": {
+        "stem": "A publisher uses a CloudFront flat-rate plan. During normal operation, it wants to consolidate fetches for the same public PDF from multiple edge locations. If the primary origin returns 503, a GET must be served from a secondary origin that holds the same PDF. CloudFront also forwards order POSTs, which must not create duplicate orders even when the order backend changes. Which design meets these requirements?",
+        "options": [
+          "On Business, use Origin Shield and an origin group. Fail over GET on 503 and implement POST failover in the order backend.",
+          "On Premium, use Origin Shield and an origin group. Fail over both GET and POST on 503 using the same mechanism.",
+          "On Premium, add Origin Shield and use an origin group configured to fail over PDF requests on 503. Handle order continuity separately in the application and deduplicate order IDs.",
+          "On Premium, add Origin Shield. Do not create an origin group because Shield reroutes PDF requests to a different origin on 503."
+        ],
+        "rationales": [
+          "The Business flat-rate plan includes automatic origin failover, but not the required Origin Shield.",
+          "An origin group does not send POSTs to the secondary origin. It cannot provide order continuity in the same way as GET failover.",
+          "The Premium flat-rate plan supports both features. Shield consolidates fetches during normal operation, while the PDF GET can fail over on the configured 503. Separately design the order failover path and controls that prevent committing the same order twice.",
+          "Shield consolidates fetches. A separate origin group is needed to specify a secondary origin for a 503 from the primary."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "CloudFrontの定額プラン別機能",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "CloudFrontの配信元切替とHTTPメソッド",
+          "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "17-08",
+      "stem": "小売会社は商品表示用の DynamoDB データを東京と大阪から読み書きできるようにする。東京での更新頻度が高く、他リージョンに数秒古い表示が出ることと、障害時に複製待ちだった更新が失われることは許容する。シンガポールから読み書きする要件はない。オンデマンド、項目は 1 KB 以下、月 1,000 万件の通常書込（1 件につき 1 回の更新、索引や期限切れの削除なし）とする。どの方式と見積りが適切か。",
+      "options": [
+        "東京・大阪の MREC を使い、合計約 2,000 万 rWRU と各リージョンの保管を見積もる。グローバルテーブル内の複製の転送料は別に足さない。",
+        "東京・大阪の MREC を使い、東京で受付ける分だけ約 1,000 万 rWRU として計上し、大阪は読み取りと保管だけを見積もる。",
+        "東京・大阪の MRSC とシンガポールの監視用参加者を使えば、東京・大阪の MREC より複製書込が必ず少なくなる。",
+        "東京・大阪・シンガポールの MREC を使い、アプリが読み書きしないシンガポールは複製書込を計上しない。"
+      ],
+      "correct": [
+        0
+      ],
+      "rationales": [
+        "MREC はリージョン間で反映が遅れてよい場合に適合する。通常書込は発生元も含め各レプリカで計量し、例では 1,000 万件×2。読み取りや初期追加などは要件・利用量に応じ別に足す。",
+        "大阪もレプリカなので、東京で書かれた項目を大阪に複製する書込が計量される。",
+        "監視用参加者自体はレプリカの書込・保管を課金しないが、東京と大阪はどちらもレプリカ。複製書込が減る根拠はなく、この事例にはリージョン間の強い整合性も不要。",
+        "アプリの接続先に使わなくても、3 つ目のレプリカに書込が複製され、書込と保管が増える。"
+      ],
+      "en": {
+        "stem": "A retailer needs read and write access to its DynamoDB product-display data from Tokyo and Osaka. Writes in Tokyo are frequent. It accepts displays in another Region that are a few seconds stale and the loss of updates that were still waiting to replicate when a Region failed. Applications do not need to read or write from Singapore. Assume on-demand capacity, items no larger than 1 KB, and 10 million ordinary writes per month (one update per write, no index writes or TTL deletes). Which design and estimate fit?",
+        "options": [
+          "Use MREC in Tokyo and Osaka. Estimate about 20 million rWRUs in total and storage in each Region. Do not add a separate inter-Region data-transfer charge for global-table replication.",
+          "Use MREC in Tokyo and Osaka. Count about 10 million rWRUs only where Tokyo accepts the writes, and include only reads and storage for Osaka.",
+          "Use MRSC in Tokyo and Osaka and a witness in Singapore. This always incurs fewer replicated writes than MREC in Tokyo and Osaka.",
+          "Use MREC in Tokyo, Osaka, and Singapore. Exclude replicated writes in Singapore because the application does not read or write there."
+        ],
+        "rationales": [
+          "MREC fits when cross-Region propagation delay is acceptable. Ordinary writes are metered in each replica Region, including the source. That is 10 million times two here. Estimate reads, initial replica creation, and other items separately as applicable.",
+          "Osaka is also a replica, so writes that replicate items from Tokyo to Osaka are metered there.",
+          "The witness does not incur replica write or storage charges, but Tokyo and Osaka remain replicas. There is no basis for fewer replicated writes, and the workload does not require multi-Region strong consistency.",
+          "The writes are still replicated to the third replica even if the application does not connect to it. Replicated writes and storage increase."
+        ]
+      },
+      "task": "3.2",
+      "sources": [
+        {
+          "title": "DynamoDBグローバルテーブルの整合性モード",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "DynamoDBグローバルテーブルの課金",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html",
+          "checked": "2026-12-14"
         }
       ]
     }
