@@ -341,12 +341,12 @@
     },
     {
       "id": "38-07",
-      "stem": "研究機関は、専用の二つのAWSアカウントで、承認済みの文書だけを処理する生成AIアプリを運用している。アプリはBedrockの `bedrock-runtime` にある `Converse` を呼ぶ。既存のCloudTrail組織証跡は残す。別の監査アカウントで、呼び出し時にモデルへ渡した入力と返った応答も保管したい。いずれも保存と指定リージョン間の移転を承認済みである。ログは最初からカスタマーマネージドKMSキーで暗号化し、中央側は自分のキーで復号する。アプリを作り変えず、新規の記録を集約できる二つの対応はどれか。",
+      "stem": "研究機関は、専用の二つのAWSアカウントで、承認済みの文書だけを処理する生成AIアプリを運用している。アプリはBedrockの `bedrock-runtime` にある `Converse` を呼ぶ。既存のCloudTrail組織証跡は残す。別の監査アカウントで、呼び出し時にモデルへ渡した入力と返った応答も保管したい。いずれも保存と指定リージョン間の移転を承認済みである。ログは最初から単一リージョンのカスタマーマネージドKMSキーで暗号化し、中央側は自分のキーで復号する。アプリを作り変えず、新規の記録を集約できる二つの対応はどれか。",
       "options": [
         "CloudTrail組織証跡のBedrock向けデータイベントを有効にするだけで、モデルに渡した入力と返った応答の全体を保存できるとみなす。",
-        "各アプリのアカウントとリージョンでモデル呼び出しログを有効にし、同じアカウント・リージョンの暗号化S3バケットを配信先にする。ログの配信に必要なバケットとKMSの権限を付ける。",
+        "各アプリのアカウントとリージョンでモデル呼び出しログと必要なデータ種別の記録を有効にする。同じアカウント・リージョンのS3バケットを宛先にし、顧客管理KMSキーで暗号化する。配信に必要なバケットとキーの権限を付ける。",
         "Bedrockのモデル呼び出しログの宛先に、最初から別アカウントの中央S3を指定する。バケットポリシーだけで宛先のアカウント制限を解除する。",
-        "S3で送信元と宛先のバージョニングを有効にし、対象ログの暗号化オブジェクトを中央S3へ複製する。KMS暗号化済みのデータを対象に加え、複製ロールと宛先のポリシー・中央側KMSキーの権限を整える。",
+        "S3で送信元と宛先のバージョニングを有効にし、対象ログの暗号化オブジェクトを中央S3へ複製する。KMS暗号化済みのデータを対象に加え、宛先に中央側のKMSキーを指定して複製ロールと宛先の権限を整える。",
         "CloudTrailの既存の組織証跡をSecurity Lakeへ接続して、モデルの入出力を既存の管理イベントから復元する。"
       ],
       "correct": [
@@ -361,12 +361,12 @@
         "Security Lakeへの取り込みは、もともと管理イベントに含まれていないモデルの入力・出力を復元しない。"
       ],
       "en": {
-        "stem": "A research institute runs generative AI applications in two dedicated AWS accounts, processing only approved documents. Each application calls `Converse` on the Bedrock `bedrock-runtime` endpoint. Keep the existing CloudTrail organization trail. The audit team needs the model inputs and responses in a separate account. Their retention and transfer between approved Regions are authorized. Logs must be encrypted with a customer-managed KMS key from the first landing point, and the central audit team must decrypt with its own key. Which TWO actions centralize new records without changing the application?",
+        "stem": "A research institute runs generative AI applications in two dedicated AWS accounts, processing only approved documents. Each application calls `Converse` on the Bedrock `bedrock-runtime` endpoint. Keep the existing CloudTrail organization trail. The audit team needs the model inputs and responses in a separate account. Their retention and transfer between approved Regions are authorized. Logs must be encrypted with a single-Region customer-managed KMS key from the first landing point, and the central audit team must decrypt with its own key. Which TWO actions centralize new records without changing the application?",
         "options": [
           "Enable Bedrock data events on the CloudTrail organization trail and assume this alone records complete model inputs and responses.",
-          "Enable model invocation logging in each application's account and Region. Deliver to an encrypted S3 bucket in that same account and Region and authorize log delivery in the bucket and key policies.",
+          "Enable model invocation logging and the required data types in each application's account and Region. Deliver to an S3 bucket in that same account and Region encrypted with a customer-managed KMS key. Authorize delivery in the bucket and key policies.",
           "Configure the separate audit account's central S3 bucket directly as the Bedrock model invocation logging destination. Use only the bucket policy to override the destination account restriction.",
-          "Enable S3 Versioning on source and destination and replicate the encrypted objects for the approved logs to the central S3 bucket. Include KMS-encrypted objects and configure the replication role, destination policy and central KMS key permissions.",
+          "Enable S3 Versioning on source and destination and replicate the encrypted objects for the approved logs to the central S3 bucket. Include KMS-encrypted objects and specify the central KMS key for destination encryption, and grant the required replication role and destination permissions.",
           "Connect the existing CloudTrail organization trail to Security Lake and reconstruct the model inputs and responses from the management events."
         ],
         "rationales": [
@@ -416,7 +416,7 @@
       "rationales": [
         "Inspectorは既知の脆弱性を検出する。分類や所見だけでは、適用する更新の承認、対象、時刻を設定しない。",
         "確認とインストールの時刻を分けないと、日中に本番を更新する可能性がある。検証と本番の保守曜日の違いも反映しない。",
-        "Quick Setupでは対象のアカウント・リージョン・タグ、ベースライン、スキャン、インストールの時刻を指定できる。検出・適用・再評価は別。再起動や業務正常性も確認する。",
+        "Quick Setupでは対象のアカウント・リージョン・タグ、ベースライン、スキャン、インストールの時刻を指定できる。検出・適用・再評価は別。再起動や業務正常性も確認する。開始時刻を設定しても、適用や再起動が保守時間の終了までに完了する保証はない。検証環境で所要時間を測り、余裕を取って開始する。",
         "Scanはベースラインに照らして不足パッチを報告する操作で、インストールはしない。Inspectorの継続的な脆弱性評価の代わりでもない。"
       ],
       "en": {
@@ -430,7 +430,7 @@
         "rationales": [
           "Inspector identifies vulnerabilities. The finding itself does not define patch approval, targets, or installation timing.",
           "This can update production during business hours and does not honor the different maintenance days.",
-          "Quick Setup lets the team choose accounts, Regions, targets by tag, baselines, and separate scan and install schedules. Detection, installation and re-evaluation are separate. Confirm reboot effects and application health.",
+          "Quick Setup lets the team choose accounts, Regions, targets by tag, baselines, and separate scan and install schedules. Detection, installation and re-evaluation are separate. Confirm reboot effects and application health. A scheduled start does not guarantee that installation or reboot will finish before the maintenance period ends. Measure the duration in test and allow sufficient time.",
           "Scan reports missing patches relative to the baseline; it does not install updates or replace continuous Inspector assessment."
         ]
       },
