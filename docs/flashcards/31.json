@@ -356,6 +356,74 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "31-F21",
+      "task": "1.1",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "EC2を交換できるよう、ログインセッションをDynamoDBで共有している。DynamoDBのTTL（有効期限）を設定したセッション項目が、期限を過ぎても読み取れた。アプリはログインを許可してよいか。",
+      "answer": "許可しない。アプリで期限を判定して拒否する。TTLによる削除は即時ではない。",
+      "distinction": "有効かどうかの判定と、期限切れの項目をストレージから消す処理を分ける。",
+      "sources": [
+        {
+          "title": "DynamoDBの有効期限（TTL）",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "31-F22",
+      "task": "1.1",
+      "serviceIds": [
+        "S30"
+      ],
+      "prompt": "DynamoDBで注文を処理する。`TransactWriteItems` に同じ `ClientRequestToken` を渡しても、翌日までの再送を同じ処理として保証できるか。",
+      "answer": "保証できない。トークンの冪等性は10分間。翌日まで重複を防ぐには、注文識別子で処理済みの記録を保持し、書き込みと一緒に条件付きで確定する。",
+      "distinction": "再送時に同じ結果を返すには、クライアントのトークンだけでなく、再送期間にわたって共有できる結果が必要。",
+      "sources": [
+        {
+          "title": "DynamoDBのトランザクションと再試行",
+          "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "31-F23",
+      "task": "1.1",
+      "serviceIds": [
+        "S17"
+      ],
+      "prompt": "EKSでHorizontal Pod Autoscaler（HPA）が希望Pod数を増やした。新しいPodは承認済みノードグループのCPU容量が不足してどのノードにも配置できない。HPAの目標値をさらに下げるだけでノードが増えるか。",
+      "answer": "増えない。HPAはPod数を調整する。既存ノードグループを広げるには、そのPodが配置可能なグループをCluster Autoscalerの管理下に置く。",
+      "distinction": "ノードの実測CPUだけでなく、未配置Podの要求量が入るノードを増やせるかが要点。",
+      "sources": [
+        {
+          "title": "EKS Cluster Autoscalerの動作と要件",
+          "url": "https://docs.aws.amazon.com/eks/latest/best-practices/cas.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "31-F24",
+      "task": "1.1",
+      "serviceIds": [
+        "S17"
+      ],
+      "prompt": "EKSのHorizontal Pod Autoscaler（HPA）で、Podの使用CPUをそのPodのCPU要求量に対する割合で評価する。複数コンテナのうち一つのCPU要求量を設定していない。Pod全体のCPU使用率による伸縮は計算できるか。",
+      "answer": "できない。そのPodのCPU使用率は定義できない。Pod全体の使用率を使うなら、対象Podに含まれる全コンテナにCPU要求量を設定する。",
+      "distinction": "CPU使用量そのものを取れても、割合を計算するための分母は別。",
+      "sources": [
+        {
+          "title": "Kubernetes HPAのリソース使用率計算",
+          "url": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
