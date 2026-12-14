@@ -1,0 +1,640 @@
+{
+  "id": "T03",
+  "status": "complete",
+  "title": {
+    "ja": "マルチテナント・SaaS",
+    "en": "Multi-tenant SaaS"
+  },
+  "days": [
+    "10",
+    "12"
+  ],
+  "services": [
+    "S05",
+    "S30",
+    "S44",
+    "S45",
+    "S108"
+  ],
+  "skills": [
+    "1.1.13"
+  ],
+  "terms": [
+    "SaaS",
+    "テナント",
+    "tenant",
+    "silo",
+    "pool",
+    "bridge"
+  ],
+  "holes": [
+    {
+      "id": "context",
+      "answer": {
+        "ja": "テナントコンテキスト",
+        "en": "tenant context"
+      },
+      "source": "isolation"
+    },
+    {
+      "id": "silo",
+      "answer": {
+        "ja": "サイロ",
+        "en": "silo"
+      },
+      "source": "models"
+    },
+    {
+      "id": "pool",
+      "answer": {
+        "ja": "プール",
+        "en": "pool"
+      },
+      "source": "models"
+    },
+    {
+      "id": "bridge",
+      "answer": {
+        "ja": "ブリッジ",
+        "en": "bridge"
+      },
+      "source": "models"
+    },
+    {
+      "id": "authorization",
+      "answer": {
+        "ja": "テナントに絞った認可",
+        "en": "tenant-scoped authorization"
+      },
+      "source": "identity"
+    },
+    {
+      "id": "leadingkeys",
+      "answer": {
+        "ja": "dynamodb:LeadingKeys",
+        "en": "dynamodb:LeadingKeys"
+      },
+      "source": "ddb"
+    },
+    {
+      "id": "rls",
+      "answer": {
+        "ja": "行レベルセキュリティ",
+        "en": "row-level security"
+      },
+      "source": "postgres-rls"
+    },
+    {
+      "id": "crypto-context",
+      "answer": {
+        "ja": "暗号化コンテキスト",
+        "en": "encryption context"
+      },
+      "source": "kms"
+    },
+    {
+      "id": "lattice",
+      "answer": {
+        "ja": "VPC Lattice",
+        "en": "VPC Lattice"
+      },
+      "source": "lattice"
+    },
+    {
+      "id": "service-connect",
+      "answer": {
+        "ja": "ECS Service Connect",
+        "en": "ECS Service Connect"
+      },
+      "source": "connect"
+    },
+    {
+      "id": "noisy-neighbor",
+      "answer": {
+        "ja": "ノイジーネイバー",
+        "en": "the noisy-neighbor effect"
+      },
+      "source": "pool"
+    },
+    {
+      "id": "metering",
+      "answer": {
+        "ja": "利用量計測",
+        "en": "usage metering"
+      },
+      "source": "meter"
+    }
+  ],
+  "sections": [
+    {
+      "id": "context",
+      "title": {
+        "ja": "誰のデータかを処理の最後まで保つ",
+        "en": "Carry tenant context through the request"
+      },
+      "blocks": [
+        {
+          "id": "scenario",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "予約SaaSでは顧客企業ごとに利用者・予約・請求をまとめます。この単位がテナントです。同じ利用者が複数企業に所属する場合、認証済みであっても、今選んだ企業への所属をサーバー側で検証してから処理します。"
+            ],
+            "en": [
+              "In a booking SaaS, each customer company is a tenant with its users, bookings, and billing. A signed-in user can belong to several companies; the server verifies membership in the selected tenant before processing the request."
+            ]
+          }
+        },
+        {
+          "id": "scope",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "APIが検証した所属先を ",
+              {
+                "hole": "context"
+              },
+              " としてサービスに渡します。ブラウザーが送った企業IDをそのまま信頼せず、データ層でもその企業の範囲に操作を絞ります。"
+            ],
+            "en": [
+              "The API sends the verified membership to downstream services as ",
+              {
+                "hole": "context"
+              },
+              ". Do not trust a company ID supplied by the browser alone; restrict data operations to the same company."
+            ]
+          }
+        },
+        {
+          "id": "tenant-flow",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T03/tenant-context.svg",
+          "alt": {
+            "ja": "Cognitoで認証し、APIがトークンと所属を確認。DynamoDBの対応キー操作をその企業に限定します。",
+            "en": "Cognito authenticates the user, the API verifies token and membership, and supported DynamoDB key operations stay within that tenant."
+          },
+          "caption": {
+            "ja": "トークンは入口です。サーバーで所属を確かめ、データ操作までテナントを限定します。",
+            "en": "The token starts the request. The server verifies membership and keeps data operations scoped to the tenant."
+          }
+        }
+      ]
+    },
+    {
+      "id": "placement",
+      "title": {
+        "ja": "共有する層と分ける層を決める",
+        "en": "Choose which layers to share or separate"
+      },
+      "blocks": [
+        {
+          "id": "placement-example",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "同じ予約SaaSで、小規模顧客の単価を抑えつつ、大口顧客が要求する専用の保存先も提供します。企業ごとの登録や運用は共通の仕組みにできます。"
+            ],
+            "en": [
+              "The booking SaaS must control unit costs for small customers and offer dedicated data stores to enterprise customers. Registration and operations can remain shared."
+            ]
+          }
+        },
+        {
+          "id": "placement-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "既存構成・要件",
+              "選択と引き換え条件"
+            ],
+            "en": [
+              "State and requirement",
+              "Choice and trade-off"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "アプリと保存先を顧客ごとに別にし、障害・操作の範囲を小さくしたい。"
+                ],
+                [
+                  {
+                    "hole": "silo"
+                  },
+                  "。専用資源と配備先が増える。"
+                ]
+              ],
+              [
+                [
+                  "アプリも表も共有し、小規模顧客の費用を抑える。"
+                ],
+                [
+                  {
+                    "hole": "pool"
+                  },
+                  "。データ操作の権限と負荷の偏りを管理。"
+                ]
+              ],
+              [
+                [
+                  "アプリは共有するが、顧客ごとに専用のDBスキーマを用意する。"
+                ],
+                [
+                  {
+                    "hole": "bridge"
+                  },
+                  "。共有する層と分離する層の両方を運用。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Separate the application and store for every customer to limit the scope of failures and operations."
+                ],
+                [
+                  {
+                    "hole": "silo"
+                  },
+                  ". More dedicated resources and deployments."
+                ]
+              ],
+              [
+                [
+                  "Share the app and tables to control small-customer costs."
+                ],
+                [
+                  {
+                    "hole": "pool"
+                  },
+                  ". Control data-operation permissions and skewed load."
+                ]
+              ],
+              [
+                [
+                  "Share the application but assign each customer its own DB schema."
+                ],
+                [
+                  {
+                    "hole": "bridge"
+                  },
+                  ". Operate both shared and separate layers."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": {
+        "ja": "認証とデータ操作の制限を組み合わせる",
+        "en": "Combine authentication with data-operation controls"
+      },
+      "blocks": [
+        {
+          "id": "data-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "既存前提と要求",
+              "判断"
+            ],
+            "en": [
+              "Existing design and requirement",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Cognitoでログイン済み。管理者ロールを持つ利用者でも、所属していない企業の予約を見せない。"
+                ],
+                [
+                  {
+                    "hole": "authorization"
+                  },
+                  "。認証成功やアプリの管理者ロールで分離を済ませない。"
+                ]
+              ],
+              [
+                [
+                  "共有DynamoDB表のパーティションキーに企業IDを入れ、企業に対応する権限で対象のキー操作だけを許可したい。"
+                ],
+                [
+                  {
+                    "hole": "leadingkeys"
+                  },
+                  "。対応操作と索引の設計まで確認し、Scanを併用して他社に展開しない。"
+                ]
+              ],
+              [
+                [
+                  "共有PostgreSQL表で、検証した選択先企業への所属に基づき、その企業の行だけを対象にしたい。"
+                ],
+                [
+                  {
+                    "hole": "rls"
+                  },
+                  "。DBの権限・実行ロールで、その制約が実際に適用されることを検証。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The user has signed in with Cognito and has an administrator role. Bookings of companies the user does not belong to must stay hidden."
+                ],
+                [
+                  {
+                    "hole": "authorization"
+                  },
+                  ". Sign-in and administrator status do not provide tenant isolation."
+                ]
+              ],
+              [
+                [
+                  "A shared DynamoDB table uses the company ID in its partition key. Limit supported key operations to the company using tenant-specific permissions."
+                ],
+                [
+                  {
+                    "hole": "leadingkeys"
+                  },
+                  ". Check supported operations and index design; do not grant Scan as a way around the boundary."
+                ]
+              ],
+              [
+                [
+                  "A shared PostgreSQL table must limit a workflow to the selected company after the user’s membership has been verified."
+                ],
+                [
+                  {
+                    "hole": "rls"
+                  },
+                  ". Verify database permissions and execution roles actually enforce it."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "encryption",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "顧客ごとの鍵管理が契約で必要なら専用鍵を比較します。共有の対称KMS鍵を使う場合、アプリが正しいテナント文脈を渡し、ポリシーで ",
+              {
+                "hole": "crypto-context"
+              },
+              " の条件を絞れる設計を比較します。この値は機密にせず、DBアクセス認可は別に必要です。"
+            ],
+            "en": [
+              "Evaluate dedicated keys when contracts require tenant-specific key management. With a shared symmetric KMS key, evaluate an application that passes verified tenant context and policies that check ",
+              {
+                "hole": "crypto-context"
+              },
+              ". This value is not confidential, and database access authorization is still separate."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "title": {
+        "ja": "サービスへの到達とテナント認可を分ける",
+        "en": "Separate service reachability from tenant authorization"
+      },
+      "blocks": [
+        {
+          "id": "network-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "接続の要件",
+              "選択と残る責任"
+            ],
+            "en": [
+              "Connection requirement",
+              "Choice and remaining responsibility"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "異なるVPC・アカウントの複数サービスを一つのサービスネットワークで検出・振り分けし、呼び出すAWS主体をAWS_IAMで制限する。"
+                ],
+                [
+                  {
+                    "hole": "lattice"
+                  },
+                  " のAWS_IAMを比較。業務データの所属確認とは別。"
+                ]
+              ],
+              [
+                [
+                  "ECSのサービス同士を共通名前空間の短いサービス名で接続し、クライアントをECSタスクにそろえる。"
+                ],
+                [
+                  {
+                    "hole": "service-connect"
+                  },
+                  " を比較。アプリのテナント認可は別。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Discover and route to multiple services across VPCs and accounts through one service network, and restrict the calling AWS principals using AWS_IAM."
+                ],
+                [
+                  {
+                    "hole": "lattice"
+                  },
+                  " with AWS_IAM. This does not determine which tenant owns the requested business data."
+                ]
+              ],
+              [
+                [
+                  "Connect ECS services by short service names in a shared namespace, with ECS tasks as clients."
+                ],
+                [
+                  {
+                    "hole": "service-connect"
+                  },
+                  ". Application-level tenant authorization is still required."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "usage",
+      "title": {
+        "ja": "負荷の偏りと顧客企業別の費用配賦を測る",
+        "en": "Measure uneven demand and allocate costs by customer company"
+      },
+      "blocks": [
+        {
+          "id": "operations",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "一企業の大量処理が他社を遅らせる問題を ",
+              {
+                "hole": "noisy-neighbor"
+              },
+              " と呼びます。テナント別の同時処理上限や作業の順番を決め、改善しなければ大口顧客の処理だけを分離します。"
+            ],
+            "en": [
+              "When one company’s workload slows down other customers, this is ",
+              {
+                "hole": "noisy-neighbor"
+              },
+              ". Apply per-tenant concurrency limits or work scheduling; isolate large customers’ processing if necessary."
+            ]
+          }
+        },
+        {
+          "id": "charge",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "共用のタスクやDB一台のAWS明細だけでは、処理ごとの顧客負担を算出できません。要求数・処理時間・格納量を企業ごとに記録し、費用配賦の ",
+              {
+                "hole": "metering"
+              },
+              " を行います。集計期間と配賦ルールを記録し、配賦後の合計を同じ基準の元の費用と照合します。"
+            ],
+            "en": [
+              "The AWS bill for a shared task or single database cannot identify each customer’s share. Use ",
+              {
+                "hole": "metering"
+              },
+              " to record requests, processing time, and data stored for each company. Record the period and allocation rule, then reconcile allocated amounts with the original cost on the same basis."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "exam",
+      "title": {
+        "ja": "SAP-C03分野1",
+        "en": "SAP-C03 domain 1"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-14",
+      "locator": "Skill 1.1.13"
+    },
+    {
+      "id": "isolation",
+      "title": {
+        "ja": "テナント分離",
+        "en": "Tenant isolation"
+      },
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html",
+      "checked": "2026-12-14",
+      "locator": "Tenant isolation and tenant context"
+    },
+    {
+      "id": "models",
+      "title": {
+        "ja": "AWSマルチテナント構成例",
+        "en": "AWS multi-tenant architecture guidance"
+      },
+      "url": "https://docs.aws.amazon.com/solutions/multi-tenant-architectures-on-aws/",
+      "checked": "2026-12-14",
+      "locator": "Silo, bridge, and pool database designs"
+    },
+    {
+      "id": "identity",
+      "title": {
+        "ja": "Cognitoのマルチテナント設計",
+        "en": "Cognito multi-tenancy"
+      },
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/multi-tenant-application-best-practices.html",
+      "checked": "2026-12-14",
+      "locator": "Multi-tenancy approaches"
+    },
+    {
+      "id": "ddb",
+      "title": {
+        "ja": "DynamoDBの詳細なアクセス制御",
+        "en": "DynamoDB fine-grained access"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html",
+      "checked": "2026-12-14",
+      "locator": "dynamodb:LeadingKeys and Scan"
+    },
+    {
+      "id": "lattice",
+      "title": {
+        "ja": "VPC Lattice認証ポリシー",
+        "en": "VPC Lattice auth policies"
+      },
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
+      "checked": "2026-12-14",
+      "locator": "AWS_IAM and auth policies"
+    },
+    {
+      "id": "connect",
+      "title": {
+        "ja": "ECS Service Connect",
+        "en": "ECS Service Connect"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect.html",
+      "checked": "2026-12-14",
+      "locator": "Service Connect concepts"
+    },
+    {
+      "id": "pool",
+      "title": {
+        "ja": "共有構成の分離",
+        "en": "Pool isolation"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/pool-isolation.html",
+      "checked": "2026-12-14",
+      "locator": "Noisy neighbor and tenant cost tracking"
+    },
+    {
+      "id": "meter",
+      "title": {
+        "ja": "テナント別の消費計測",
+        "en": "Tenant consumption"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-activity-and-consumption.html",
+      "checked": "2026-12-14",
+      "locator": "Measuring tenant consumption"
+    },
+    {
+      "id": "kms",
+      "title": {
+        "ja": "AWS KMSの暗号化コンテキスト",
+        "en": "AWS KMS encryption context"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+      "checked": "2026-12-14",
+      "locator": "Encryption context in policies"
+    },
+    {
+      "id": "postgres-rls",
+      "title": {
+        "ja": "PostgreSQLのマルチテナント分離",
+        "en": "Multi-tenant PostgreSQL isolation"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/saas-multitenant-managed-postgresql/",
+      "checked": "2026-12-14",
+      "locator": "Row-level security and shared tables"
+    }
+  ]
+}
