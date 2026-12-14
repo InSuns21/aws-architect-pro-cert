@@ -28,6 +28,7 @@
     "S119"
   ],
   "skills": [
+    "2.3.6",
     "5.1.1",
     "5.1.2",
     "5.1.3",
@@ -574,6 +575,317 @@
           }
         }
       ]
+    },
+    {
+      "id": "governed-remediation",
+      "title": {
+        "ja": "設定の修復：検出と現在の状態を分ける",
+        "en": "Configuration remediation: separate detection from current state"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "governed-remediation-context",
+          "text": {
+            "ja": [
+              "公開設定が禁止された本番S3バケットをAWS Configで評価します。評価結果はある時点の記録です。修復手順は、担当者がすでに直した状態を上書きしないように設計します。"
+            ],
+            "en": [
+              "AWS Config evaluates production S3 buckets that must not be public. An evaluation is a record from a point in time. The remediation workflow must not overwrite a setting someone has already fixed."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "governed-remediation-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "本番バケットに違反の記録があり、修復を承認制にした。承認の後、変更前に担当者が復旧済みかをどう確かめるか。"
+                ],
+                [
+                  {
+                    "hole": "recheck-config"
+                  },
+                  "します。Configの古い評価だけで変更せず、Systems Manager Automationで現在も違反する承認済み対象だけを修正し、設定と次の評価結果を再確認します。"
+                ]
+              ],
+              [
+                [
+                  "共通基盤を組織単位（OU）の複数リージョンへ配る。対象外のリージョンには置かず、影響の小さいリージョンで失敗が上限を超えたら次へ進みたくない。"
+                ],
+                [
+                  {
+                    "hole": "stacksets-region-sequence"
+                  },
+                  "します。承認済みリージョンだけを対象にし、StackSetsのリージョン順と、リージョンごとの失敗許容数・同時実行数を設定します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A production bucket has a noncompliant result and remediation requires approval. After approval, how do you check whether someone has already fixed the issue before changing the bucket?"
+                ],
+                [
+                  {
+                    "hole": "recheck-config"
+                  },
+                  " rather than acting on a stale Config evaluation. Use Systems Manager Automation to change only the approved target if it is still noncompliant, then verify its settings and subsequent evaluation."
+                ]
+              ],
+              [
+                [
+                  "Roll out a common baseline in several Regions of an OU, but not in excluded Regions. If the low-impact Region exceeds the allowed number of failures, do not proceed to the next Region."
+                ],
+                [
+                  {
+                    "hole": "stacksets-region-sequence"
+                  },
+                  " in StackSets. Include only approved Regions and configure Region order, per-Region failure tolerance, and concurrency."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "approved-release",
+      "title": {
+        "ja": "一つの検証済み成果物を配備する",
+        "en": "Deploy one verified artifact"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "approved-release-context",
+          "text": {
+            "ja": [
+              "注文APIをコンテナとして更新します。ダイジェストは内容から計算した識別値です。同じタグ名でも内容は変わり得るので、承認対象には実際に検査したダイジェストを使います。"
+            ],
+            "en": [
+              "The order API is deployed as a container. A digest identifies its content. A tag can later point to different content, so the approved object must be the exact digest that was inspected."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "approved-release-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "CodePipelineでソースから作ったイメージを承認後に本番へ出す。承認後に同じコミットから再ビルドする案もあるが、承認された内容そのものだけを出したい。"
+                ],
+                [
+                  {
+                    "hole": "pipeline-stage-order"
+                  },
+                  "します。工程はソース取得→CodeBuildでビルド→検査・署名→署名の検証→承認→配備です。承認と配備の間に作り直しません。"
+                ]
+              ],
+              [
+                [
+                  "ECRのイメージは脆弱性スキャン済み。実行する前に承認した署名者と同じ内容かを確認し、未署名のものは通したくない。"
+                ],
+                [
+                  {
+                    "hole": "require-valid-signature"
+                  },
+                  "します。AWS Signerなどで署名し、配備段階の検証で許可された署名者の有効な署名がなければ拒否します。検査結果やレジストリに署名があることだけでは実行は止まりません。"
+                ]
+              ],
+              [
+                [
+                  "中央アカウントのCodePipelineから別リージョンの配備アクションへ、同一の承認済み成果物を渡す。別アカウントに配備する場合も、配備先のロールと保管場所の主体を分けたい。"
+                ],
+                [
+                  {
+                    "hole": "regional-artifact-store"
+                  },
+                  "します。CodePipelineが、配備定義と承認済みイメージのダイジェストなどを含むS3成果物を、アクションのリージョンへコピーします。コンテナイメージそのものを配備先から取得できる経路と権限は、ECRなどで別に用意します。別アカウントでの配備にはロール・S3・KMSの許可もそろえます。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A CodePipeline release deploys an image after approval. Rebuilding the same commit after approval is proposed, but production must run the exact content that was approved."
+                ],
+                [
+                  {
+                    "hole": "pipeline-stage-order"
+                  },
+                  " without rebuilding it. Fetch source, build with CodeBuild, scan and sign, verify the signature, approve, then deploy."
+                ]
+              ],
+              [
+                [
+                  "An ECR image has passed vulnerability scanning. Before execution, require its exact contents and an approved signer, and reject unsigned images."
+                ],
+                [
+                  {
+                    "hole": "require-valid-signature"
+                  },
+                  " using signing such as AWS Signer and a deployment gate that rejects images without a valid signature from an approved signer. A successful scan or a stored signature alone does not block execution."
+                ]
+              ],
+              [
+                [
+                  "A central-account CodePipeline must pass the same approved artifact to a deployment action in another Region. Even with a target account, distinguish the deployment role from the owner of the artifact store."
+                ],
+                [
+                  {
+                    "hole": "regional-artifact-store"
+                  },
+                  " so CodePipeline can copy an S3 artifact such as deployment definitions and the approved image digest across Regions. Provide the target’s access to the actual container image separately through ECR or another registry. For cross-account deployment, also align the role, bucket, and KMS permissions."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "operational-controls",
+      "title": {
+        "ja": "運用：更新・増減・遮断を条件で選ぶ",
+        "en": "Operations: choose patching, scaling, or shedding by condition"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "operational-controls-context",
+          "text": {
+            "ja": [
+              "本番の注文サービスでは、更新の影響を小さくすること、決まった混雑に先回りすること、障害中の外部APIへの要求を減らすことが別の仕事です。"
+            ],
+            "en": [
+              "In a production order service, limiting patch impact, preparing for a known traffic surge, and reducing calls to a failing external API are distinct tasks."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "operational-controls-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "本番EC2のOS更新で、未適用の承認済みパッチを一覧に出し、担当承認後に検証機から始める。適用後は業務が戻ったかを確認する。"
+                ],
+                [
+                  {
+                    "hole": "patch-stage"
+                  },
+                  "設計にします。パッチベースラインは適用を認める更新の基準です。Scanで未適用を確認→担当者承認→保守時間に検証機へInstall→再起動の要否と注文処理を確認→問題がなければ次の対象へ広げます。"
+                ]
+              ],
+              [
+                [
+                  "販売開始は毎週月曜の10時と確定しているが、その後の負荷の強さと終了時刻は不明。起動に時間のかかるEC2を販売前に増やし、以降は指標に応じて増減したい。"
+                ],
+                [
+                  {
+                    "hole": "fixed-vs-demand"
+                  },
+                  "設計です。基準の台数を時刻指定で先に引き上げ、販売中の増減は観測値で判断します。高い最小台数を指定した場合、必要時に下げる予定も設定します。"
+                ]
+              ],
+              [
+                [
+                  "一時的な外部API失敗なら再試行で成功し得るが、障害が続くと無駄な呼出しが増える。呼出し停止中も他の注文処理を続けたい。"
+                ],
+                [
+                  {
+                    "hole": "breaker-vs-retry"
+                  },
+                  "します。サーキットブレーカーは連続失敗時にその宛先だけを一時停止し、回復を少数の試行で確かめます。一過性の失敗だけに、同じ業務が重複しない条件で回数を制限し、待ち時間を延ばして再試行します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "For production EC2 OS updates, inventory missing approved updates. Start on test nodes only after operator approval, then verify the application recovered."
+                ],
+                [
+                  {
+                    "hole": "patch-stage"
+                  },
+                  " with a patch baseline defining what updates qualify. Scan, obtain approval, install on test nodes in the maintenance window, check restart needs and order processing, then expand if healthy."
+                ]
+              ],
+              [
+                [
+                  "Every Monday at 10:00 there is a confirmed sale start, but traffic intensity and end time vary. Start slow-booting EC2 capacity in advance, then vary it with the workload metric."
+                ],
+                [
+                  {
+                    "hole": "fixed-vs-demand"
+                  },
+                  " to raise baseline capacity before the scheduled start and adjust against the observed metric. If the scheduled action raises the minimum capacity, schedule its reduction when appropriate."
+                ]
+              ],
+              [
+                [
+                  "A brief external API failure may recover on retry, but a sustained outage accumulates wasted calls. Keep unrelated order processing running during the outage."
+                ],
+                [
+                  {
+                    "hole": "breaker-vs-retry"
+                  },
+                  " with a circuit breaker that temporarily blocks failing calls and probes recovery. For transient failures only, retry within a limit with increasing delay, provided repeated attempts do not duplicate business effects."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "patch-evidence",
+          "type": "note",
+          "text": {
+            "ja": [
+              "パイプラインでビルドしたイメージはInspectorScanなどで自動検査します。稼働中EC2の不足更新はPatch Managerで定期Scanし、調べるだけの日程と、承認後にInstallする日時を分けられます。適用後は再Scanで更新状況を確かめ、アプリの正常性も別に測ります。"
+            ],
+            "en": [
+              "Automatically inspect built container images with a pipeline action such as InspectorScan. For running EC2 instances, schedule recurring Patch Manager scans and separate discovery from the approved installation window. Rescan to verify patch compliance, and test application health independently."
+            ]
+          }
+        }
+      ]
     }
   ],
   "holes": [
@@ -680,6 +992,70 @@
         "en": "enable ELB health checks on the EC2 Auto Scaling group"
       },
       "source": "health"
+    },
+    {
+      "id": "recheck-config",
+      "source": "config-remediate",
+      "answer": {
+        "ja": "対象バケットの設定を再取得",
+        "en": "Read the current bucket configuration"
+      }
+    },
+    {
+      "id": "stacksets-region-sequence",
+      "source": "stackset-region",
+      "answer": {
+        "ja": "対象リージョンを明示して順次実行",
+        "en": "Select the target Regions explicitly and deploy sequentially"
+      }
+    },
+    {
+      "id": "pipeline-stage-order",
+      "source": "pipeline",
+      "answer": {
+        "ja": "検査・署名・承認したダイジェストをそのまま配備",
+        "en": "Deploy the exact digest that was scanned, signed, and approved"
+      }
+    },
+    {
+      "id": "require-valid-signature",
+      "source": "ecr-sign",
+      "answer": {
+        "ja": "対象ダイジェストの署名を検証してから配備を許可",
+        "en": "Verify the signature on the target digest before allowing deployment"
+      }
+    },
+    {
+      "id": "regional-artifact-store",
+      "source": "pipeline-regional",
+      "answer": {
+        "ja": "配備アクションと同じリージョンに、パイプラインのアカウントで成果物用S3バケットと暗号鍵を用意",
+        "en": "Create the artifact bucket and encryption key in the action’s Region, in the pipeline account"
+      }
+    },
+    {
+      "id": "patch-stage",
+      "source": "patch-baseline",
+      "answer": {
+        "ja": "Patch ManagerでScanとInstallを分ける",
+        "en": "Use separate Patch Manager Scan and Install operations"
+      }
+    },
+    {
+      "id": "fixed-vs-demand",
+      "source": "scheduled",
+      "answer": {
+        "ja": "予定スケーリングとターゲット追跡を組み合わせる",
+        "en": "Combine scheduled scaling and target tracking"
+      }
+    },
+    {
+      "id": "breaker-vs-retry",
+      "source": "breaker",
+      "answer": {
+        "ja": "障害のある宛先への呼出しを遮断し、他の処理は継続",
+        "en": "Stop calls to the failing destination and keep other work running"
+      }
     }
   ],
   "sources": [
@@ -811,6 +1187,86 @@
       },
       "locator": "Elastic Load Balancing health checks",
       "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "config-remediate",
+      "title": {
+        "ja": "Configの修復と古い評価",
+        "en": "Config remediation and stale evaluations"
+      },
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html",
+      "locator": "Manual/automatic remediation and evaluation snapshots",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "stackset-region",
+      "title": {
+        "ja": "StackSetsのリージョン順・失敗許容",
+        "en": "StackSet Region order and failure tolerance"
+      },
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html",
+      "locator": "StackSet operation options",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ecr-sign",
+      "title": {
+        "ja": "ECRイメージの署名検証",
+        "en": "ECR image signature verification"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-signing-verification.html",
+      "locator": "Signature verification before running images",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pipeline-regional",
+      "title": {
+        "ja": "CodePipelineのリージョン間アクション",
+        "en": "CodePipeline cross-Region actions"
+      },
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html",
+      "locator": "Artifact bucket and encryption key requirements",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "patch-baseline",
+      "title": {
+        "ja": "Patch ManagerのScanとInstall",
+        "en": "Patch Manager Scan and Install"
+      },
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html",
+      "locator": "Operation and RebootOption",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scheduled",
+      "title": {
+        "ja": "EC2 Auto Scalingの予定アクション",
+        "en": "EC2 Auto Scaling scheduled actions"
+      },
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/scheduled-scaling-create-scheduled-action.html",
+      "locator": "Recurring actions and desired/min/max capacities",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "breaker",
+      "title": {
+        "ja": "サーキットブレーカー",
+        "en": "Circuit breaker"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+      "locator": "Circuit state and bounded backoff",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "backoff",
+      "title": {
+        "ja": "待ち時間を延ばす再試行",
+        "en": "Retry with backoff"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html",
+      "locator": "Transient failures and idempotency",
       "checked": "2026-12-14"
     }
   ]
