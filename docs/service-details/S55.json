@@ -1,0 +1,357 @@
+{
+  "id": "S55",
+  "status": "complete",
+  "overview": "AWS CloudTrailは、AWS環境で誰がどのような操作をしたかを調べるための記録です。イベントの種類と保存経路を順に決め、複数アカウントの監査を組み立てます。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "誰が、どの操作をしたかを記録する",
+      "body": "通販会社の監査担当は、誰が注文保管用のS3バケットの公開設定を変え、誰が注文ファイル本体を読んだかを後から区別したいと考えています。AWS CloudTrailはAWSアカウントで観測できる操作をイベントとして記録します。操作を止めたり、変更を自動で戻したりする機能ではありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "イベント",
+              "記録するもの",
+              "初期設定の注意"
+            ],
+            [
+              "管理イベント",
+              "AWSリソースを作る・設定を変えるなどの操作と、一部の非API操作（コンソールへのログインなど）。例：S3のバケットポリシー変更。",
+              "証跡では既定の記録対象です。"
+            ],
+            [
+              "データイベント",
+              "リソースに含まれるデータへの操作や対象サービスの内部処理。例：オブジェクトの取得や更新。",
+              "既定では記録されません。対象リソースと操作を選びます。"
+            ],
+            [
+              "ネットワークアクティビティイベント",
+              "VPC（Virtual Private Cloud、AWS上の仮想ネットワーク）のエンドポイントを通った、対応サービスへのAPI要求。エンドポイントのポリシーで拒否された呼出しの調査に使えます。",
+              "専用の選択条件が要り、IP単位のVPCフローログとは別です。"
+            ],
+            [
+              "Insightsイベント",
+              "通常と異なるAPI使用率やエラー率の集計結果。個別の操作記録そのものではありません。",
+              "既定では記録されません。別途有効化し、対応する入力イベントを記録しておきます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "90日の調査と、年単位の記録保管を分ける",
+      "body": "今朝の運用変更を確認するだけなら、既定のイベント履歴で足ります。翌年度も全アカウントの監査記録を保管したい、あるいは複数のログと継続分析したい場合は、記録先と調査先を先に設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "方式",
+              "使う条件",
+              "境界"
+            ],
+            [
+              "イベント履歴",
+              "追加設定なしでそのアカウント・リージョンの直近90日間の管理イベントを探します。",
+              "組織全体の一括履歴でも、データイベントの照会でもありません。証跡の記録条件を変えてもイベント履歴の種類は変わりません。"
+            ],
+            [
+              "証跡（trail）",
+              "選択したイベントをS3に継続配信し、設定した保持方針で長期保管します。必要ならCloudWatch Logsへも配信します。",
+              "履歴の表示設定だけでは保存が始まりません。S3に残したログはAthenaでSQL照会できます。"
+            ],
+            [
+              "CloudTrail Lake",
+              "既存利用者はイベントデータストア（条件に合う記録を保持する保管先）に取り込んだ記録をSQLで検索できます。",
+              "2026年5月31日から新規顧客の受付を終了。CloudTrail本体・証跡・イベント履歴の提供終了ではありません。新規導入では証跡とS3、CloudWatchでの集約・検索などを要件別に選びます。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "対象リージョンとアカウントを別に決める",
+      "body": "組織傘下に20のアカウントがあり、新しく開いたリージョンも同じ監査の対象です。アカウントの集約とリージョンの範囲は別の設定です。担当者の個人アカウントから個別に証跡を作る方式では、新規加入時の取りこぼしが残ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "設定",
+              "成立条件・落とし穴"
+            ],
+            [
+              "組織証跡",
+              "AWS Organizationsの管理アカウントまたはCloudTrailの委任管理者で作ります。メンバーは自社アカウント内に見える組織証跡を変更できず、集約先ログを読む権限も自動では付きません。"
+            ],
+            [
+              "複数リージョン",
+              "有効なAWSリージョンの記録を一つのS3保管先に集約します。コンソールで作る組織証跡は複数リージョンです。自分で有効化する必要があるオプトインのリージョンを、組織証跡のホーム（作成・管理するリージョン）にする場合は注意します。"
+            ],
+            [
+              "ホームがオプトインのリージョン",
+              "そのホームリージョンを有効化していないメンバーからは、組織証跡に活動が届きません。複数リージョン指定だけではこの欠落を防げません。"
+            ],
+            [
+              "重複ログ",
+              "管理イベントのS3への初回配信はリージョンごとに無料です。追加の写し・データ・ネットワーク・Insightsには各料金条件があり、S3・CloudWatch Logs・KMSなどの費用は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "業務上必要なオブジェクトだけ監査する",
+      "body": "監査要件は注文書の読取・更新・削除であり、画像配信バケットの全取得の保存ではありません。データイベントの詳細な選択条件で対象のS3オブジェクトと操作を選び、想定したアクセスを行って記録の有無を確認します。本番の注文バケットに絞ると、対象外の画像で大量に発生する読取イベントを保管せずに済みます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "比較点",
+              "運用上の選択"
+            ],
+            [
+              "基本／詳細の選択条件",
+              "基本条件の対象は一般用途S3バケットのオブジェクト・Lambda関数・DynamoDBテーブルに限られます。操作名で絞る、または他の対応データイベント種別を使うなら詳細条件を選びます。"
+            ],
+            [
+              "設定更新",
+              "証跡で基本条件から詳細条件へ切り替える場合、既存条件と自動で合成されません。必要な管理イベントも含め、新しい選択条件全体を見直します。"
+            ],
+            [
+              "2026年12月21日予定",
+              "2026年12月14日現在は未適用です。AWSの予告では、一般用途バケットのオブジェクト（AWS::S3::Object）のデータイベントを既に記録する証跡に、期限切れ等のS3ライフサイクルイベントとS3認証失敗イベントが追加され、標準のデータイベント料金が適用されます。不要なら公式の除外条件と既存条件を照合します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "integrity",
+      "title": "記録の暗号化、改変の検出、検出後の保管を分ける",
+      "body": "各チームに監査対象のログを消せる権限を与えず、セキュリティ担当が記録の改変も確認したいとします。運用アカウントから分けたログ保管用アカウントでS3を管理し、CloudTrailに配信だけを許します。開発担当の読取や削除、監査担当の復号と検証は別の権限で扱います。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "要件",
+              "選択"
+            ],
+            [
+              "配信元と保管先を隔離する",
+              "保管バケットのポリシーでCloudTrailサービスから必要な証跡の書込だけを許します。担当者のS3読取は別に許可します。"
+            ],
+            [
+              "鍵による暗号化",
+              "SSE-KMS（AWS Key Management Serviceの鍵を使うサーバー側暗号化）を選ぶ場合、ログを受け取るS3バケットと同じリージョンのKMSキーを使います。配信サービスの鍵利用と、S3を読める監査者の復号許可は別です。"
+            ],
+            [
+              "改変や削除を発見する",
+              "ログファイル整合性検証を有効化して、署名付きダイジェスト（ログの検証用データ）をS3へ配信させます。有効化は検証実行でも、削除防止でもありません。"
+            ],
+            [
+              "削除を防ぐ",
+              "保存方針が求める場合、S3 Object Lockを使って保護対象のオブジェクトバージョンを保持します。記録自体が配信されることと保存済み記録の削除保護は別々に監視します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "detection",
+      "title": "通知と監査証拠を同じ経路に任せない",
+      "body": "監視当番は証跡を止める操作や本番の設定変更を早く知りつつ、後日の証跡は保存先から調査したいと考えています。イベントの通知と保存を分け、通知が失敗した場合でも証跡と配信エラーを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "疑問",
+              "選ぶ機能"
+            ],
+            [
+              "誰がセキュリティルールを変えたか",
+              "CloudTrailで操作、呼び出した主体、対象や時刻を調査します。一つのログファイル内の並びを操作順とはみなしません。"
+            ],
+            [
+              "その変更の後に設定がどうなったか",
+              "AWS Configでリソース設定の履歴と評価結果を見ます。CloudTrailは操作の証拠で、設定状態の比較とは目的が異なります。"
+            ],
+            [
+              "当番にすぐ伝えたい",
+              "Amazon EventBridgeの既定のイベントバスでCloudTrail経由のイベントを条件に照合して通知できます。対象イベントを記録中の証跡が必要で、読み取り専用の管理イベントも拾うルールは ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS で有効化します。通知を完全な長期保存の代わりにはしません。"
+            ],
+            [
+              "サービスやアプリのログも合わせて検索したい",
+              "Amazon CloudWatch Logsなどでログを集約します。CloudTrail Lakeの既存利用者がデータをCloudWatchへ移す場合は、対象期間、CloudWatch側の費用・保持を別に確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "記録が見つからない場合の切り分け",
+      "body": "「ログがない」は「操作がなかった」と同じではありません。アカウント、リージョン、時刻、記録対象、配信先から順に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "よくある誤認",
+              "確認すること"
+            ],
+            [
+              "イベント履歴にS3のGetObjectがないので読まれていない",
+              "S3の該当データイベントを証跡で事前に選択し、正しい保存先を検索しているかを確認します。"
+            ],
+            [
+              "証跡を削除すると保存ログも消える",
+              "新規配信は止まりますが、S3へ配信済みのログ、バケット、CloudWatchロググループは証跡の削除では消えません。"
+            ],
+            [
+              "整合性検証を有効にしたので削除不能",
+              "ダイジェストは検証に使う材料です。配信を監視し、検証処理を実行し、削除の予防はアクセス制御と必要な保持設定で行います。"
+            ],
+            [
+              "CloudTrailがあれば全通信と全操作が分かる",
+              "サポート対象と選択条件の範囲です。通信メタデータはVPCフローログ、アプリの要求やレスポンスの根拠にはそのアプリの記録を組み合わせます。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "管理操作のイベントとオブジェクト読取などのデータイベントは別です。",
+    "証跡は選んだイベントをS3へ配信する設定です。"
+  ],
+  "memorization": [
+    "イベント履歴は直近90日の管理イベントをアカウント・リージョン単位で確認します。",
+    "組織証跡がマルチリージョンでも、ホームがオプトインで無効なメンバーには配信の穴ができます。",
+    "基本データイベント条件の対象は一般用途S3、Lambda、DynamoDBに限られます。",
+    "管理イベントのS3向け初回配信はリージョンごとに無料です。",
+    "ダイジェストの配信を有効にするだけでは実際の検証になりません。",
+    "CloudTrail Lake新規顧客受付終了はCloudTrail証跡・履歴の提供終了ではありません。"
+  ],
+  "comparisons": [
+    "イベント履歴、証跡による長期保管、既存利用者のLake、CloudWatchでの集約を選び分けます。",
+    "AWS Configの設定状態確認、EventBridgeの通知とCloudTrailの記録は別の役割です。"
+  ],
+  "cases": [
+    "通販の注文バケットに対象を限ってデータイベントを保管します。",
+    "セキュリティ用アカウントに組織証跡を集約し、権限・鍵・整合性確認を分けます。"
+  ],
+  "pitfalls": [
+    "読取イベントの有無は管理イベント履歴だけでは分かりません。",
+    "証跡削除で配信済みログが自動削除されるわけではありません。",
+    "ログの通知や有効化だけでは、改変防止や完全な記録は保証されません。"
+  ],
+  "sources": [
+    {
+      "title": "公式試験対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailイベントの種類・予定変更",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-events.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "イベント履歴",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "証跡・保存先",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-trails.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織証跡とオプトイン",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ログの整合性検証",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "データイベントの選択条件",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3データイベントの追加と除外",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-s3-data-events-governance.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "管理・データ記録の価格と最初の写し",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-trail-manage-costs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrail Lake提供変更",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake-service-availability-change.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "証跡の削除と保持済みデータ",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lake記録のCloudWatchへの移行",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake-export-cloudwatch.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMS暗号化設定",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/encrypting-cloudtrail-log-files-with-aws-kms.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailネットワーク活動",
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrail経由のEventBridgeイベント",
+      "url": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3 Object Lock",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AthenaでCloudTrailログを調べる",
+      "url": "https://docs.aws.amazon.com/athena/latest/ug/cloudtrail-logs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "section": 5,
+      "src": "diagrams/services/S55/organization-trail-archive.svg",
+      "caption": "複数のアカウントの操作を組織証跡で集約し、保管先で削除保護と整合性検証を別に用意します。",
+      "alt": "組織の本番と開発の操作記録をCloudTrail組織証跡が集め、別の監査アカウントのS3にログとダイジェストを配信する。必要に応じて保持・削除保護を行い、ダイジェストを使った整合性検証は別に実行する。"
+    }
+  ]
+}
