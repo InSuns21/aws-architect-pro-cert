@@ -440,13 +440,13 @@
               ],
               [
                 [
-                  "AWSネイティブAPIでイベントを保持・再読し、短い変換の後S3へ追記する。既存Lambda関数コードをそのまま使い、取り出し用の常駐処理を置かない。Kafka互換も長時間のSpark処理も不要なら？"
+                  "AWSネイティブAPIでイベントを保持・再読し、短い変換の後、結果をS3の汎用バケットに別のオブジェクトとして保存する。既存Lambda関数コードをそのまま使い、取り出し用の常駐処理を置かない。Kafka互換も長時間のSpark処理も不要なら？"
                 ],
                 [
                   {
                     "hole": "kinesis-lambda"
                   },
-                  "。Lambdaがストリームから読み、関数がS3へ書く。保持期間内の再読と重複処理を考慮し、S3への出力は業務IDで安全に繰り返せるようにする。"
+                  "。Lambdaがストリームから読み、イベントごとに変換結果を保存する。再読でも同じイベントIDから同じキーを作り、`If-None-Match: *`で既存の現行オブジェクトを上書きしない。キーがすでにあれば同じイベントの結果かを確認し、意図しない衝突は成功扱いしない。"
                 ]
               ],
               [
@@ -486,13 +486,13 @@
               ],
               [
                 [
-                  "Retain and replay events using an AWS-native API and append results to S3 after a short transformation. Reuse the existing Lambda function code and do not run an always-on consumer. Kafka compatibility and long-running Spark jobs are not required. What fits?"
+                  "Retain and replay events using an AWS-native API, transform them briefly, and store each result as a separate object in a general purpose S3 bucket. Reuse the existing Lambda function code without an always-on reader. Kafka compatibility and long-running Spark processing are not required. What fits?"
                 ],
                 [
                   {
                     "hole": "kinesis-lambda"
                   },
-                  ". Lambda reads from the stream and the function writes to S3. Plan for replay within the retention window and make retries safe using a business identifier."
+                  ". Lambda reads the stream and stores each transformed event. Derive the same key from the same event ID on replay and use `If-None-Match: *` to avoid overwriting an existing current object. If the key already exists, verify that it holds the result for the same event; do not treat an unintended collision as success."
                 ]
               ],
               [
@@ -517,6 +517,18 @@
                   ". Check whether the connector supports scheduling and incremental transfer. AppFlow is not a retained stream that independent consumers can replay."
                 ]
               ]
+            ]
+          }
+        },
+        {
+          "id": "s3-append-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ここで履歴を増やす方法は、既存オブジェクトにバイトを追記するのではなく、新しいイベントの結果を別キーで保存することです。既存オブジェクトの末尾に直接追記する対応機能は、S3 Express One Zoneを使うディレクトリバケットで、現在サイズと一致する書き込み位置を指定します。汎用バケットの通常の書き込みと同じ扱いにはできません。"
+            ],
+            "en": [
+              "This design grows the history by storing each new event result under a separate key, not by appending bytes to an existing object. Direct append is supported for S3 Express One Zone objects in directory buckets and requires a write offset equal to the current size. Do not assume the same behavior for ordinary writes to general purpose buckets."
             ]
           }
         }
@@ -747,6 +759,26 @@
       },
       "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-quick-aws-quick/",
       "locator": "AWS Quick Sight naming and existing capabilities",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "s3-conditional-writes",
+      "title": {
+        "ja": "Amazon S3の条件付き書き込み",
+        "en": "Amazon S3 conditional writes"
+      },
+      "locator": "Check that the object doesn't exist before writing",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "s3-directory-append",
+      "title": {
+        "ja": "S3ディレクトリバケットのオブジェクトへの追記",
+        "en": "Appending data to S3 directory-bucket objects"
+      },
+      "locator": "Append data to existing objects with a write offset",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/directory-buckets-objects-append.html",
       "checked": "2026-12-14"
     }
   ]
