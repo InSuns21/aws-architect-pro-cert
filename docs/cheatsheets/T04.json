@@ -22,6 +22,7 @@
     "2.5.1",
     "2.5.2",
     "2.5.3",
+    "3.1.4",
     "3.2.5"
   ],
   "terms": [
@@ -169,6 +170,38 @@
         "en": "Bedrock does not add a routing or transfer fee for its inference path"
       },
       "source": "routing-charge"
+    },
+    {
+      "id": "tier-baseline",
+      "answer": {
+        "ja": "Standard（既定）",
+        "en": "Standard (default)"
+      },
+      "source": "tiers-behavior"
+    },
+    {
+      "id": "tier-delayed",
+      "answer": {
+        "ja": "Flex",
+        "en": "Flex"
+      },
+      "source": "tiers-behavior"
+    },
+    {
+      "id": "tier-critical",
+      "answer": {
+        "ja": "Priority",
+        "en": "Priority"
+      },
+      "source": "tiers-behavior"
+    },
+    {
+      "id": "tier-job-form",
+      "answer": {
+        "ja": "Batch推論",
+        "en": "Batch inference"
+      },
+      "source": "batch-separate"
     }
   ],
   "sections": [
@@ -904,6 +937,151 @@
           }
         }
       ]
+    },
+    {
+      "id": "inference-tiers",
+      "title": {
+        "ja": "同じモデルとAPIで、待ち時間と推論単価を比べる",
+        "en": "Compare latency and price for the same model and API"
+      },
+      "blocks": [
+        {
+          "id": "tiers-common",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "最初の三行は同じ構成です。東京（ap-northeast-1）のbedrock-runtimeから、Amazon Nova 2 Liteの日本向け地理指定クロスリージョン推論プロファイル（jp.amazon.nova-2-lite-v1:0）をConverseで呼びます。公式モデルカードでNova 2 LiteのStandard・Priority・Flex対応、東京からのGeoとConverse対応を確認し、価格は同じモデル・送信元・推論経路で比較します。推論プロファイルが処理先の地域を決め、サービスティアは要求の優先度・単価を変えます。"
+            ],
+            "en": [
+              "The first three rows share one configuration: use Converse on bedrock-runtime in Tokyo (ap-northeast-1) with the Japan geographic cross-Region profile jp.amazon.nova-2-lite-v1:0 for Amazon Nova 2 Lite. The AWS model card lists Standard, Priority and Flex support, Geo access from Tokyo, and Converse support. Compare prices for the same model, source Region, and inference route. The inference profile determines processing geography; the service tier changes request priority and rates."
+            ]
+          }
+        },
+        {
+          "id": "tiers-choice",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "同じ構成で異なる応答要件",
+              "採否の理由"
+            ],
+            "en": [
+              "Changed requirements",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "利用者が通常の社内問い合わせに返答を待つ。既定の応答性能で目標を満たし、優先料金は不要。オンラインAPIは変えない。"
+                ],
+                [
+                  {
+                    "hole": "tier-baseline"
+                  },
+                  "を選ぶ。ConverseではserviceTierを省略するか、該当するtypeにdefaultを指定する。"
+                ]
+              ],
+              [
+                [
+                  "同じ入力・同じオンラインAPIのまま、利用者は待たない社内要約を作る。処理の遅れは許容し、推論単価を抑えたい。S3ファイルのバッチジョブには変更しない。"
+                ],
+                [
+                  {
+                    "hole": "tier-delayed"
+                  },
+                  "を選ぶ。Standardより割安な選択だが、利用者が待つ短い応答目標の代替にはしない。"
+                ]
+              ],
+              [
+                [
+                  "同じオンラインAPIで、契約確認の対話が応答待ちになると業務が止まる。Standardより優先し、要求ごとの割増を許容するが、常時容量予約は不要。"
+                ],
+                [
+                  {
+                    "hole": "tier-critical"
+                  },
+                  "を選ぶ。Standard／Flexより優先されるが、アプリ全体の応答時間を保証するわけではない。"
+                ]
+              ],
+              [
+                [
+                  "要約対象をS3にファイルで準備でき、アプリが1件ずつの応答を受け取る必要がない。モデルとリージョンが対応し、ジョブの完了後に出力をまとめて受け取る。"
+                ],
+                [
+                  {
+                    "hole": "tier-job-form"
+                  },
+                  "を比較する。入力と出力はS3、処理単位は非同期ジョブであり、Converseのオンライン要求をFlexにするだけでは同じ動作にならない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An employee waits for a routine reply. Default response performance meets the goal and no price premium is justified. Keep the online API."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "tier-baseline"
+                  },
+                  ". With Converse, omit serviceTier or set its type to default."
+                ]
+              ],
+              [
+                [
+                  "Use the same inputs and online API for internal summaries that no user waits for. Longer processing is acceptable, and the team wants lower inference rates without switching to an S3 file-based batch job."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "tier-delayed"
+                  },
+                  ". The discount trades off responsiveness; it is not a substitute when a user must get a quick reply."
+                ]
+              ],
+              [
+                [
+                  "The same online API handles contract checks, where slow responses stall work. Prioritize requests above Standard and pay a per-request premium without reserving capacity around the clock."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "tier-critical"
+                  },
+                  ". Its requests take precedence over Standard and Flex; that does not guarantee end-to-end application latency."
+                ]
+              ],
+              [
+                [
+                  "Inputs can be prepared as S3 files. There is no need to return one response at a time, the model and Region support batch, and outputs can be collected when the job completes."
+                ],
+                [
+                  "Compare ",
+                  {
+                    "hole": "tier-job-form"
+                  },
+                  ". Inputs and outputs use S3, and the unit is an asynchronous job. Merely selecting Flex on online Converse calls does not yield the same behavior."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "tiers-observe",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ティアの対応はモデルや送信元リージョン、APIで変わります。構成変更時はモデルカード・Capacity and Performance・料金表を見直します。Standard・Priority・Flexのオンデマンド割当は共有されるため、Priorityは追加定員の予約ではありません。要求したティアと実際に応答を処理したティアはレスポンスやCloudWatchのResolvedServiceTierで確認します。 同じ長い先頭部分を繰り返し入力する費用には、ティアではなく対応モデルのプロンプトキャッシュを比較します。"
+            ],
+            "en": [
+              "Tier support can vary by model, source Region and API. Recheck the model card, Capacity and Performance guide, and pricing when changing the configuration. Standard, Priority and Flex share an on-demand quota: Priority does not reserve additional capacity. Verify the tier actually used in the response or in the CloudWatch ResolvedServiceTier dimension. For recurring costs from a long repeated input prefix, compare prompt caching on supported models rather than treating a tier change as caching."
+            ]
+          }
+        }
+      ]
     }
   ],
   "sources": [
@@ -1115,6 +1293,86 @@
       },
       "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_Retrieve.html",
       "locator": "Retrieval configuration and result inspection",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tiers-behavior",
+      "title": {
+        "ja": "Bedrockでのサービスティアの選択",
+        "en": "Bedrock service tier choices"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html",
+      "locator": "Standard, Priority and Flex; shared on-demand quota",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "nova-lite-support",
+      "title": {
+        "ja": "Nova 2 Liteのティア、API、送信元リージョン",
+        "en": "Nova 2 Lite tiers, APIs and source Regions"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html",
+      "locator": "APIs supported, Service Tiers, Regional Availability and Geo inference mapping",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "bedrock-tier-price",
+      "title": {
+        "ja": "Bedrock料金と対象サービスティア",
+        "en": "Bedrock pricing and model service tiers"
+      },
+      "url": "https://aws.amazon.com/bedrock/pricing/",
+      "locator": "Amazon Nova and token pricing by service tier",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "converse-tier-field",
+      "title": {
+        "ja": "ConverseのserviceTier",
+        "en": "Converse serviceTier parameter"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html",
+      "locator": "Request and response serviceTier",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "batch-separate",
+      "title": {
+        "ja": "Batch推論のファイル入出力",
+        "en": "Batch inference file inputs and outputs"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+      "locator": "Batch inference lifecycle and S3 I/O",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tiers-capacity",
+      "title": {
+        "ja": "Bedrockの容量・性能・費用",
+        "en": "Bedrock capacity, performance and cost"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/capacity-limits-cost-optimization.html",
+      "locator": "Capacity and Performance",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tiers-cache",
+      "title": {
+        "ja": "Bedrockのプロンプトキャッシュ",
+        "en": "Bedrock prompt caching"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+      "locator": "Prompt prefix and model support",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tiers-official-skill",
+      "title": {
+        "ja": "SAP-C03公式スキル 3.1.4",
+        "en": "SAP-C03 official Skill 3.1.4"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "locator": "3.1.4: service tier, batching, caching",
       "checked": "2026-12-14"
     }
   ]
