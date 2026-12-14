@@ -43,6 +43,52 @@
           "type": "note",
           "title": "取得できることと表示してよいことは別",
           "text": "Bedrock Guardrailsは、AWS Identity and Access Management（IAM）やアプリの文書アクセス制御に代わりません。検索・保管に必要な権限を絞ったうえで、画面に出す回答と引用を別々に検査します。"
+        },
+        {
+          "type": "paragraph",
+          "title": "複数アカウントで共通の検査を使う例",
+          "text": "人事部と総務部が別々のAWSアカウントで、同じ対応リージョンの `Converse` を使っています。中央の運用チームは、どちらのアプリも氏名などの共通フィルターを必ず通し、指定を忘れた呼び出しも、検査した上で許可できるようにしたいとします。ガードレールを自動で適用する方法と、指定のない呼び出しを拒否する方法は、失敗時の動作が異なります。"
+        },
+        {
+          "type": "table",
+          "title": "共通ガードレールを適用する方法と、指定を求める方法",
+          "rows": [
+            [
+              "方法",
+              "指定しなかった場合",
+              "選ぶ条件"
+            ],
+            [
+              "AWS OrganizationsのBedrockポリシー",
+              "対象アカウント・リージョン・モデルの対応する呼び出しに、Bedrockが共通ガードレールを適用する。",
+              "複数アカウントの共通ルールを中央で管理し、アプリの指定忘れでも検査したい。"
+            ],
+            [
+              "IAM条件 `bedrock:GuardrailIdentifier`",
+              "指定のない、または指定が合わない呼び出しを明示的な拒否（Deny）で止める。ガードレールを自動追加するわけではない。",
+              "アプリ側で承認済みの設定と版を必ず指定させ、違反した呼び出しは処理せず返したい。"
+            ],
+            [
+              "ガードレールの共有だけ",
+              "アプリが使うための権限は用意できるが、自動では適用されない。",
+              "使うかどうかをアプリが決めてよい。指定忘れを防ぐ要件では採らない。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "採用案：中央で適用し、指定なしでも検査されることを確認",
+          "ordered": true,
+          "items": [
+            "管理アカウントで、対象の対応リージョンに共通ガードレールの数値版を作成します。編集中の `DRAFT` は使えません。ガードレール側のリソースポリシーで組織の利用を許可し、呼出側の実行ロールにも対象への `bedrock:ApplyGuardrail` を許可します。",
+            "AWS OrganizationsでBedrockポリシーの種類を有効にし、指定リージョンの設定を対象の組織単位（Organizational Unit、OU）に付けます。この例ではモデルの除外を設けず、アプリの入力タグの付け方に依存しない包括モード（`comprehensive`、既定）を使います。対象は対応する `Converse`、`ConverseStream`、`InvokeModel`、`InvokeModelWithResponseStream` の推論呼び出しです。",
+            "`DescribeEffectivePolicy` で指定リージョン・版・対象が有効な設定になっていることを各対象アカウントで確認します。実行ロールからガードレール未指定の `Converse` を試し、許可してよい入力は処理され、遮断設定に該当する試験入力は止まることを応答の検査情報で確かめます。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "組織の継承と、アプリ別の追加検査は別",
+          "text": "ルート・OU・アカウントの添付を全部そのまま重ねるのではなく、AWS Organizationsが継承ルールでアカウントごとの有効ポリシーを一つに決めます。一方、アプリが呼び出しで追加したガードレールは、組織の共通ガードレールと別の層で適用できます。IAMの明示的な拒否に該当する要求は、組織の自動適用があっても許可されません。自動強制で扱えないAutomated Reasoning（論理ルールへの適合を検出する機能）は共通ガードレールに含めません。この組織設定で、先に扱った取得資料や引用の独立検査が不要になるわけではありません。"
         }
       ]
     },
@@ -362,6 +408,24 @@
       "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-enforcement-modes.html",
       "checked": "2026-12-14",
       "task": "2.5.2"
+    },
+    {
+      "title": "Bedrock Guardrailsの組織・アカウント単位の強制適用",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-enforcements.html",
+      "checked": "2026-12-14",
+      "task": "2.5.1"
+    },
+    {
+      "title": "AWS OrganizationsのBedrockポリシー構文・施行範囲",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_bedrock_syntax.html",
+      "checked": "2026-12-14",
+      "task": "2.5.1"
+    },
+    {
+      "title": "IAM条件によるBedrock Guardrailsの指定強制",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html",
+      "checked": "2026-12-14",
+      "task": "2.5.1"
     }
   ]
 }
