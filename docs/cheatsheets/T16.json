@@ -1,0 +1,800 @@
+{
+  "id": "T16",
+  "status": "complete",
+  "skills": [
+    "5.3.1",
+    "5.3.2",
+    "5.3.3",
+    "5.3.4",
+    "5.3.5",
+    "5.3.6",
+    "5.3.7"
+  ],
+  "terms": [
+    "CloudWatch",
+    "X-Ray",
+    "ADOT",
+    "Container Insights",
+    "OAM",
+    "Synthetics",
+    "RUM",
+    "SLI",
+    "SLO",
+    "Model Monitor"
+  ],
+  "holes": [
+    {
+      "id": "request-path",
+      "answer": {
+        "ja": "分散トレース",
+        "en": "Distributed traces"
+      },
+      "source": "src-request-path"
+    },
+    {
+      "id": "container-metrics",
+      "answer": {
+        "ja": "Container Insights",
+        "en": "Container Insights"
+      },
+      "source": "src-container-metrics"
+    },
+    {
+      "id": "oam-view",
+      "answer": {
+        "ja": "CloudWatchクロスアカウントオブザーバビリティ（OAM）",
+        "en": "CloudWatch cross-account observability (OAM)"
+      },
+      "source": "src-oam-view"
+    },
+    {
+      "id": "log-copy",
+      "answer": {
+        "ja": "CloudWatch Logsの集中化",
+        "en": "CloudWatch Logs centralization"
+      },
+      "source": "src-log-copy"
+    },
+    {
+      "id": "log-subscription",
+      "answer": {
+        "ja": "サブスクリプションフィルターとクロスアカウント宛先",
+        "en": "A subscription filter and a cross-account destination"
+      },
+      "source": "src-log-subscription"
+    },
+    {
+      "id": "missing-data",
+      "answer": {
+        "ja": "しきい値に違反した点として扱う設定（breaching）",
+        "en": "Treat missing data as breaching"
+      },
+      "source": "src-missing-data"
+    },
+    {
+      "id": "sns-alert",
+      "answer": {
+        "ja": "Amazon SNSトピック",
+        "en": "An Amazon SNS topic"
+      },
+      "source": "src-sns-alert"
+    },
+    {
+      "id": "synthetics",
+      "answer": {
+        "ja": "CloudWatch Syntheticsのカナリア",
+        "en": "A CloudWatch Synthetics canary"
+      },
+      "source": "src-synthetics"
+    },
+    {
+      "id": "rum",
+      "answer": {
+        "ja": "CloudWatch RUM（Real User Monitoring、実利用者監視）",
+        "en": "CloudWatch RUM (Real User Monitoring)"
+      },
+      "source": "src-rum"
+    },
+    {
+      "id": "application-signals",
+      "answer": {
+        "ja": "CloudWatch Application SignalsのSLO",
+        "en": "An SLO in CloudWatch Application Signals"
+      },
+      "source": "src-application-signals"
+    },
+    {
+      "id": "latency",
+      "answer": {
+        "ja": "推論の応答時間（InvocationLatency）",
+        "en": "Inference request latency (InvocationLatency)"
+      },
+      "source": "src-latency"
+    },
+    {
+      "id": "model-drift",
+      "answer": {
+        "ja": "SageMaker Model Monitor",
+        "en": "SageMaker Model Monitor"
+      },
+      "source": "src-model-drift"
+    }
+  ],
+  "sections": [
+    {
+      "id": "signals",
+      "title": {
+        "ja": "異常があるか、何が失敗したか、どこで時間を使ったか",
+        "en": "Detect change, find failed events, and trace latency"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "注文APIの応答が遅くなりました。メトリクスは時間ごとの数値、ログは個々の出来事、分散トレースは一つの要求が通った処理の記録です。"
+            ],
+            "en": [
+              "Order API latency increased. Metrics are values over time, logs record individual events, and distributed traces record the work along one request."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "注文APIから支払いAPI、DBへ進む一つの要求のどこで待ったか見つけたい。必要な観測データは？"
+                ],
+                [
+                  {
+                    "hole": "request-path"
+                  },
+                  "。対応する機器・アプリがトレースの文脈を引き継ぐよう計測し、X-Rayで処理ごとの所要時間を調べる。新規の計測コードはOpenTelemetry／AWS Distro for OpenTelemetry（ADOT）を検討し、既存X-Rayの観測先そのものとSDKを区別する。X-Ray SDKとデーモンが保守モードでも、X-Rayのトレース分析サービスが終了したわけではない。"
+                ]
+              ],
+              [
+                [
+                  "EKSの注文Podが遅くなり、Pod・ノードのCPU/メモリーや再起動を切り分けたい。CloudWatch側のコンテナ監視機能は？"
+                ],
+                [
+                  {
+                    "hole": "container-metrics"
+                  },
+                  "。対象クラスタ・収集エージェントと権限、費用を確認する。顧客の一回の注文が遅くなった箇所にはトレース、個別エラーの理由にはログを別に使う。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "To find where one request waited across the order API, payment API, and database, which telemetry do you need?"
+                ],
+                [
+                  {
+                    "hole": "request-path"
+                  },
+                  ". Instrument participants to propagate trace context and inspect operation timings in X-Ray. For new instrumentation, consider OpenTelemetry or AWS Distro for OpenTelemetry (ADOT). Distinguish the X-Ray backend from the SDK. Maintenance mode for the X-Ray SDK and daemon is not retirement of the X-Ray trace analysis service."
+                ]
+              ],
+              [
+                [
+                  "EKS order pods slow down. You need to distinguish pod and node CPU, memory, and restart behavior. Which CloudWatch container monitoring capability fits?"
+                ],
+                [
+                  {
+                    "hole": "container-metrics"
+                  },
+                  ". Check cluster support, collection agents, permissions and cost. Use traces for a single slow order’s path and logs for the context of individual errors."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "aggregation",
+      "title": {
+        "ja": "中央で読む・複製する・配信するを分ける",
+        "en": "Distinguish centralized views, copies, and delivery"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "監視担当が複数アカウントを調べ、別の監査担当は記録の複製・長期保管が必要です。表示の共有だけでは保管先にコピーされません。"
+            ],
+            "en": [
+              "Monitoring staff investigate across accounts, while auditors need copied records and long-term retention. Sharing a view does not create a retained copy."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じリージョンのソースアカウントのログ・トレース・メトリクスを、中央監視アカウントから複製せず見たい。何を使う？"
+                ],
+                [
+                  {
+                    "hole": "oam-view"
+                  },
+                  "。Observability Access Manager（OAM）の監視先と共有リンクを構成する。保管目的で複製したいなら別の仕組みを使う。"
+                ]
+              ],
+              [
+                [
+                  "AWS Organizations内の複数リージョン・アカウントから以後の新規ログを中央のCloudWatch Logsへコピーする機能は？"
+                ],
+                [
+                  {
+                    "hole": "log-copy"
+                  },
+                  "。集中化ルール作成前の履歴は遡及コピーしない。S3への長期保管は出力経路・適用する保持/暗号化を別に設計する。"
+                ]
+              ],
+              [
+                [
+                  "別アカウントの中央処理用のKinesis Data Streamsへ、CloudWatch Logsに到着した該当ログを継続配信したい。設定するものは？"
+                ],
+                [
+                  {
+                    "hole": "log-subscription"
+                  },
+                  "。送信側・受信側の権限とターゲットを確認し、長期保管は配信後に保存先・保持期間を決める。ログを表示するリンクではない。送信ロググループとCloudWatch Logsの論理宛先は同じリージョンに置く。宛先が指すKinesisストリームは別リージョンでもよい。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "View source-account logs, traces, and metrics from a monitoring account in the same Region without creating copies. What fits?"
+                ],
+                [
+                  {
+                    "hole": "oam-view"
+                  },
+                  ". Configure the Observability Access Manager (OAM) monitoring sink and links. Use a copy mechanism for retention."
+                ]
+              ],
+              [
+                [
+                  "Which feature copies new logs from multiple Regions and accounts within AWS Organizations into centralized CloudWatch Logs?"
+                ],
+                [
+                  {
+                    "hole": "log-copy"
+                  },
+                  ". Logs from before the rule are not copied retroactively. Design the export or delivery path, retention and encryption separately for long-term archiving to S3."
+                ]
+              ],
+              [
+                [
+                  "Continuously deliver matching new CloudWatch Logs events to a central Kinesis Data Streams pipeline in another account. What do you configure?"
+                ],
+                [
+                  {
+                    "hole": "log-subscription"
+                  },
+                  ". Check sender and recipient permissions and delivery targets. Select archive storage and retention downstream; this is not just a link for viewing logs. Keep the sending log group and the logical CloudWatch Logs destination in the same Region; the Kinesis stream behind it can be in another Region."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "alerts",
+      "title": {
+        "ja": "停止を知らせる条件を決める",
+        "en": "Define when to alert"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "アラームは指標と評価条件から状態を決め、通知先は別に設定します。監視データが届かないときは、単に正常と扱ってよいかを信号ごとに考えます。"
+            ],
+            "en": [
+              "An alarm evaluates metrics against conditions. Configure notification separately. When monitoring data does not arrive, decide per signal whether absence can reasonably mean health."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "定期的に必ず出る死活メトリクスで、報告が止まることも異常に含めたい。CloudWatchで明示する欠測時の処理は？"
+                ],
+                [
+                  {
+                    "hole": "missing-data"
+                  },
+                  "。十分な実測点があると実測が優先される。異常が起きた場合だけ送る指標は欠測を正常と扱う方が適切なことがある。"
+                ]
+              ],
+              [
+                [
+                  "CloudWatchアラームがALARMになったとき、当番向けの購読先へ通知を分配したい。連携先は？"
+                ],
+                [
+                  {
+                    "hole": "sns-alert"
+                  },
+                  "。状態変化の通知と復旧操作は別。対応権限と誤通知時の影響を評価し、自動修復が必要なら承認や止める条件を別に設計する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A heartbeat metric is normally emitted regularly; absence is itself a failure. How should CloudWatch treat missing datapoints?"
+                ],
+                [
+                  {
+                    "hole": "missing-data"
+                  },
+                  ". Actual datapoints take precedence when enough are available. For a metric emitted only on an error, treating missing data as not breaching may be appropriate."
+                ]
+              ],
+              [
+                [
+                  "An ALARM state should send a notification to subscriptions for on-call staff. Which integration fits?"
+                ],
+                [
+                  {
+                    "hole": "sns-alert"
+                  },
+                  ". State-change notification is not remediation. Assess permissions and false alarms; design approvals and stop conditions separately if automating corrective action."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "experience",
+      "title": {
+        "ja": "実利用の調査と予定の試験",
+        "en": "Measure real users and scheduled journeys"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "Web注文画面を運用します。夜中に利用者がいなくても注文動線を点検し、昼は実際のブラウザーや通信環境で問題が集中する場所を知りたいとします。"
+            ],
+            "en": [
+              "A web ordering app requires checkout checks at night when there are no users, and evidence during the day of which real browsers or conditions are having trouble."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "利用者がいない時間も、設定した注文画面の操作を定期的に実行して失敗を検知する仕組みは？"
+                ],
+                [
+                  {
+                    "hole": "synthetics"
+                  },
+                  "。管理された合成トランザクションを実行する。テスト用のアカウントとデータを使い、実顧客の決済は発生させない。"
+                ]
+              ],
+              [
+                [
+                  "特定の端末や実際のブラウザーで画面が遅いか、実トラフィックから把握する機能は？"
+                ],
+                [
+                  {
+                    "hole": "rum"
+                  },
+                  "。観測は実利用と計測設定に依存し、利用がないときの定期動作試験の代わりにはならない。収集する情報とプライバシーを確認する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Which service runs a scripted ordering journey periodically and reports failures even when no real users are present?"
+                ],
+                [
+                  {
+                    "hole": "synthetics"
+                  },
+                  ". Run a controlled synthetic transaction. Use test accounts and data so it does not create a real customer charge."
+                ]
+              ],
+              [
+                [
+                  "Which capability uses real traffic to determine whether particular devices or actual browsers experience slow pages?"
+                ],
+                [
+                  {
+                    "hole": "rum"
+                  },
+                  ". Coverage depends on real usage and instrumentation. It cannot replace scheduled checks when nobody visits. Review collected information and privacy."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "slo",
+      "title": {
+        "ja": "利用者の成功率から目標を作る",
+        "en": "Set a target based on user success"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "注文受付で成功する割合をサービス水準指標（SLI）とします。サービス水準目標（SLO）は、その指標が期間中に満たすべき水準です。"
+            ],
+            "en": [
+              "Use the fraction of successful order submissions as a service level indicator (SLI). A service level objective (SLO) is the target for that indicator over the chosen period."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "成功率99.9%を30日間で維持する目標を定義し、許容した失敗の消費の速さも確認する。利用するCloudWatch機能は？"
+                ],
+                [
+                  {
+                    "hole": "application-signals"
+                  },
+                  "。99.9%はこの業務例の目標で、AWSの保証値ではない。許容分（エラーバジェット）の消費速度を監視し、瞬間のCPU値だけで利用者の成功を判定しない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Define a 99.9% success target over 30 days and track how quickly allowed failures are consumed. Which CloudWatch capability fits?"
+                ],
+                [
+                  {
+                    "hole": "application-signals"
+                  },
+                  ". 99.9% is this workload’s example target, not an AWS guarantee. Track the burn rate of the error budget; CPU alone cannot establish user success."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ml-quality",
+      "title": {
+        "ja": "モデルの動作速度、AIの品質、データ変化は別",
+        "en": "Separate model performance, output quality, and data change"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "生成AIの応答が遅い場合と、応答は速いが必要な根拠がない場合は別です。従来型MLでは、本番へ入るデータが学習時と違い始めたかも確認します。"
+            ],
+            "en": [
+              "Slow generative responses are distinct from fast responses that miss the necessary evidence. For traditional ML, also check whether production data has shifted from training inputs."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Amazon Bedrockの本番で、推論要求を送ってから最後のトークン（文章を処理する単位）が届くまでが長くなったかを見る指標は？"
+                ],
+                [
+                  {
+                    "hole": "latency"
+                  },
+                  "。入力・出力トークンやエラー率と併せて変化を調べる。遅延が低くても、回答が適切な根拠を使えたかは独立評価する。"
+                ]
+              ],
+              [
+                [
+                  "既存顧客として提供対象のSageMaker AI環境で、収集した推論入力の分布を基準と比較し変化を調べる機能は？"
+                ],
+                [
+                  {
+                    "hole": "model-drift"
+                  },
+                  "。ベースライン・データ取得・対応構成を確認し、品質の低下や再学習の必要性は別に判定する。新規顧客の受付は終了している。新規環境ではCloudWatchなどに指標を送り、自前で基準値比較とアラームを設計する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Which Amazon Bedrock metric measures whether the time from sending a production inference request to receiving the last token has increased?"
+                ],
+                [
+                  {
+                    "hole": "latency"
+                  },
+                  ". Inspect input/output tokens and errors alongside latency. Low latency does not prove the answer used adequate evidence."
+                ]
+              ],
+              [
+                [
+                  "In a SageMaker AI environment with existing-customer eligibility, which feature compares captured inference input distributions with a baseline?"
+                ],
+                [
+                  {
+                    "hole": "model-drift"
+                  },
+                  ". Verify the baseline, data capture and supported deployment. Determine degraded quality or the need to retrain separately. It is closed to new customers. For a new environment, publish comparison metrics to a monitoring system such as CloudWatch and set your own baseline and alarms."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "src-request-path",
+      "title": {
+        "ja": "X-Ray SDKからOpenTelemetryへ",
+        "en": "Migrate from X-Ray SDKs to OpenTelemetry"
+      },
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-migration.html",
+      "checked": "2026-12-14",
+      "locator": "Migrate from X-Ray SDKs to OpenTelemetry"
+    },
+    {
+      "id": "src-container-metrics",
+      "title": {
+        "ja": "EKS拡張Container Insights",
+        "en": "Amazon EKS Container Insights"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Container-Insights-metrics-enhanced-EKS.html",
+      "checked": "2026-12-14",
+      "locator": "Amazon EKS Container Insights"
+    },
+    {
+      "id": "src-oam-view",
+      "title": {
+        "ja": "Cross-account observability",
+        "en": "Cross-account observability"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Cross-Account-Methods.html",
+      "checked": "2026-12-14",
+      "locator": "Cross-account observability"
+    },
+    {
+      "id": "src-log-copy",
+      "title": {
+        "ja": "Log centralization rules and new data",
+        "en": "Log centralization rules and new data"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html",
+      "checked": "2026-12-14",
+      "locator": "Log centralization rules and new data"
+    },
+    {
+      "id": "src-log-subscription",
+      "title": {
+        "ja": "Cross-account subscriptions",
+        "en": "Cross-account subscriptions"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions.html",
+      "checked": "2026-12-14",
+      "locator": "Cross-account subscriptions"
+    },
+    {
+      "id": "src-missing-data",
+      "title": {
+        "ja": "Configuring missing data treatment",
+        "en": "Configuring missing data treatment"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html",
+      "checked": "2026-12-14",
+      "locator": "Configuring missing data treatment"
+    },
+    {
+      "id": "src-sns-alert",
+      "title": {
+        "ja": "Using CloudWatch alarms and SNS notifications",
+        "en": "Using CloudWatch alarms and SNS notifications"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html",
+      "checked": "2026-12-14",
+      "locator": "Using CloudWatch alarms and SNS notifications"
+    },
+    {
+      "id": "src-synthetics",
+      "title": {
+        "ja": "CloudWatch Syntheticsとカナリア",
+        "en": "What is CloudWatch Synthetics"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html",
+      "checked": "2026-12-14",
+      "locator": "What is CloudWatch Synthetics"
+    },
+    {
+      "id": "src-rum",
+      "title": {
+        "ja": "CloudWatch RUMの測定",
+        "en": "CloudWatch real user monitoring"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-RUM.html",
+      "checked": "2026-12-14",
+      "locator": "CloudWatch real user monitoring"
+    },
+    {
+      "id": "src-application-signals",
+      "title": {
+        "ja": "CloudWatch Application SignalsのSLO",
+        "en": "Application Signals service-level objectives"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-ServiceLevelObjectives.html",
+      "checked": "2026-12-14",
+      "locator": "Application Signals service-level objectives"
+    },
+    {
+      "id": "src-latency",
+      "title": {
+        "ja": "Bedrockの推論運用指標",
+        "en": "Amazon Bedrock runtime metrics"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+      "checked": "2026-12-14",
+      "locator": "Amazon Bedrock runtime metrics"
+    },
+    {
+      "id": "src-model-drift",
+      "title": {
+        "ja": "SageMaker Model Monitorの状態と適用範囲",
+        "en": "SageMaker Model Monitor overview and availability"
+      },
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html",
+      "checked": "2026-12-14",
+      "locator": "SageMaker Model Monitor overview and availability"
+    },
+    {
+      "id": "official",
+      "title": {
+        "ja": "SAP-C03公式試験ガイド：運用",
+        "en": "SAP-C03 official exam guide: operational excellence"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain5.html",
+      "locator": "Skills 5.3.1–5.3.7",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "xray-lifecycle",
+      "title": {
+        "ja": "X-Ray SDKとデーモンのサポート",
+        "en": "X-Ray SDK and daemon support timeline"
+      },
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html",
+      "locator": "Maintenance mode",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "model-monitor-availability",
+      "title": {
+        "ja": "SageMaker Model Monitorの提供条件変更",
+        "en": "SageMaker Model Monitor availability change"
+      },
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor-availability-change.html",
+      "checked": "2026-12-14",
+      "locator": "Availability and alternatives for new customers"
+    }
+  ],
+  "days": [
+    "24",
+    "38"
+  ],
+  "services": [
+    "S60",
+    "S94",
+    "S104"
+  ],
+  "title": {
+    "ja": "監視・オブザーバビリティ",
+    "en": "Observability"
+  }
+}
