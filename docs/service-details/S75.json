@@ -1,0 +1,284 @@
+{
+  "id": "S75",
+  "status": "sample",
+  "overview": "EC2 Reserved Instancesの割引と起動枠を分け、リージョン・AZ・対象構成で契約を選ぶ。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "割引契約はサーバーを起動しない",
+      "body": "運用チームは毎日動く受注処理の費用を下げたい。一方、障害時に新しい仮想サーバーを起動できることも必要だ。起動する枠と、稼働した時間の料金を分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "割引契約はサーバーを起動しない：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "EC2",
+              "Amazon EC2は仮想サーバーを動かすサービス。RI（Reserved Instance）は条件に合うEC2稼働時間へ割引を適用する契約であり、サーバー本体ではない。"
+            ],
+            [
+              "契約と支払",
+              "期間は通常1年または3年。全額前払い・一部前払い・前払いなしの提供条件を確認する。停止しても契約の支払義務は消えない。"
+            ],
+            [
+              "責任",
+              "AWSは利用に合う割引を請求へ反映する。利用者は台数や属性を見積もり、購入後も割引適用率と未使用の契約を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "リージョンとゾーン、契約の種類",
+      "body": "担当者は平常時の稼働が同じ地域で移る場合と、特定の場所で必ず起動したい場合を比べる。リージョンはAWSの提供地域、AZ（可用性ゾーン）はその地域にある独立した拠点群。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "リージョンとゾーン、契約の種類：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "リージョンRI",
+              "同じリージョン内でAZを問わず、条件に合う利用に割引。起動枠は確保しない。"
+            ],
+            [
+              "サイズ柔軟性",
+              "対象のリージョンRI（標準テナンシーのLinux/UNIX等）は同じインスタンスファミリー内のサイズを正規化単位で照合。すべてのOSやファミリーに使えるわけではない。テナンシーは物理基盤を共有するか専有するかの設定。"
+            ],
+            [
+              "ゾーンRI",
+              "特定AZで一致する構成の起動枠を契約所有アカウントに確保。インスタンスサイズ柔軟性はない。"
+            ],
+            [
+              "Standard",
+              "所定の範囲で変更可能。資格や条件を満たすとMarketplaceに出品できるが、売却は保証されない。"
+            ],
+            [
+              "Convertible",
+              "条件を満たす別のConvertible RIへ交換できる。自由解約ではなくMarketplaceにも出品できない。"
+            ],
+            [
+              "AWS Organizations",
+              "組織の共有設定に従い適合する利用へ割引を共有できる。ゾーンRIの起動枠は購入アカウント専用。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "契約先を選ぶ前に制約を分ける",
+      "body": "財務担当は安定した負荷だけを長期契約にし、増減分は残したい。運用担当が特定AZの起動枠を必要とするときは、別途どの契約に容量が付くかを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "契約先を選ぶ前に制約を分ける：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "On-Demand",
+              "短期の変動分。長期契約なし、購入しただけで特定AZの起動枠は付かない。"
+            ],
+            [
+              "リージョンRI",
+              "負荷の属性と地域が安定し、AZをまたいで動かす想定で割引を得る。"
+            ],
+            [
+              "ゾーンRI",
+              "構成もAZも固定、所有アカウントで割引と起動枠を得たい場合。"
+            ],
+            [
+              "Compute Savings Plans",
+              "時間あたりの金額を約束。対象のEC2・Fargate・Lambdaを行き来する計画に合うが、起動枠は付かない。EC2の適合するRI割引が先に適用される。"
+            ],
+            [
+              "EC2 On-Demand Capacity Reservations",
+              "特定AZの対象構成の起動枠を確保。単体で割引は付かず、空き枠にも料金がかかる。適合するリージョンRIやSavings Plansで割り引ける場合がある。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "database",
+      "title": "DBの割引と起動枠は別に探す",
+      "body": "データベース担当がAuroraの計算費を下げたい。EC2を買うチームと別に、対象のDB構成と地域に合う契約を調べる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "DBの割引と起動枠は別に探す：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "Aurora Reserved DB Instance",
+              "適合するAurora DBインスタンスの割引。対応するエンジンやファミリーではサイズ柔軟性あり。EC2 RIを流用できず、それ自体に起動枠は付かない。"
+            ],
+            [
+              "Aurora On-Demand Capacity Reservations",
+              "対応構成と指定AZの容量を確保する別機能。DB作成・変更時に予約名やIDを指定する。Reserved DB InstancesやDatabase Savings Plansとは別の判断。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "毎日使う負荷と、特定AZで起動する負荷",
+      "body": "同じ受注システムでも、平時の請求と復旧日に必要な起動枠の担当・制約は異なる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "毎日使う負荷と、特定AZで起動する負荷：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "ケース1：平常時",
+              "Linux/UNIX、共有基盤、同じファミリーで常時稼働する部分にリージョンRIを検討。増減分は長期契約の対象から外す。次年度に別ファミリーやFargateへ移るならCompute Savings Plansと比較する。"
+            ],
+            [
+              "ケース2：復旧の起動枠",
+              "社内の復旧ルールで指定AZにEC2が必要なら、起動するアカウントで対象OS・種類・AZを確認。短期間ならEC2 On-Demand Capacity Reservations、長期固定で割引も欲しいならゾーンRIを比較する。実際に対象AZで起動も試す。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "請求と起動の見分け方",
+      "body": "設問が聞くのは毎月の支払額か、障害時の起動先か。言い換えるだけで候補を絞れる。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "請求と起動の見分け方：判断条件",
+          "rows": [
+            [
+              "論点",
+              "判断"
+            ],
+            [
+              "費用削減＝起動保証",
+              "リージョンRIとSavings Plansには起動枠がない。"
+            ],
+            [
+              "割引共有＝起動枠共有",
+              "組織で料金の割引を共有しても購入アカウントのゾーンRIの起動枠は共有しない。"
+            ],
+            [
+              "利用停止＝支払終了",
+              "契約期間と支払いはインスタンスの電源状態と別。"
+            ],
+            [
+              "容量＝復旧完了",
+              "起動枠だけではアプリ切替やデータ復元が済まない。依存先も含めて運用手順を確認する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "EC2：Amazon EC2は仮想サーバーを動かすサービス。RI（Reserved Instance）は条件に合うEC2稼働時間へ割引を適用する契約であり、サーバー本体ではない。",
+    "契約と支払：期間は通常1年または3年。全額前払い・一部前払い・前払いなしの提供条件を確認する。停止しても契約の支払義務は消えない。",
+    "責任：AWSは利用に合う割引を請求へ反映する。利用者は台数や属性を見積もり、購入後も割引適用率と未使用の契約を確認する。"
+  ],
+  "memorization": [
+    "リージョンRI：同じリージョン内でAZを問わず、条件に合う利用に割引。起動枠は確保しない。",
+    "サイズ柔軟性：対象のリージョンRI（標準テナンシーのLinux/UNIX等）は同じインスタンスファミリー内のサイズを正規化単位で照合。すべてのOSやファミリーに使えるわけではない。テナンシーは物理基盤を共有するか専有するかの設定。",
+    "ゾーンRI：特定AZで一致する構成の起動枠を契約所有アカウントに確保。インスタンスサイズ柔軟性はない。",
+    "Standard：所定の範囲で変更可能。資格や条件を満たすとMarketplaceに出品できるが、売却は保証されない。",
+    "Convertible：条件を満たす別のConvertible RIへ交換できる。自由解約ではなくMarketplaceにも出品できない。",
+    "AWS Organizations：組織の共有設定に従い適合する利用へ割引を共有できる。ゾーンRIの起動枠は購入アカウント専用。"
+  ],
+  "comparisons": [
+    "On-Demand：短期の変動分。長期契約なし、購入しただけで特定AZの起動枠は付かない。",
+    "リージョンRI：負荷の属性と地域が安定し、AZをまたいで動かす想定で割引を得る。",
+    "ゾーンRI：構成もAZも固定、所有アカウントで割引と起動枠を得たい場合。",
+    "Compute Savings Plans：時間あたりの金額を約束。対象のEC2・Fargate・Lambdaを行き来する計画に合うが、起動枠は付かない。EC2の適合するRI割引が先に適用される。",
+    "EC2 On-Demand Capacity Reservations：特定AZの対象構成の起動枠を確保。単体で割引は付かず、空き枠にも料金がかかる。適合するリージョンRIやSavings Plansで割り引ける場合がある。"
+  ],
+  "cases": [
+    "ケース1：平常時：Linux/UNIX、共有基盤、同じファミリーで常時稼働する部分にリージョンRIを検討。増減分は長期契約の対象から外す。次年度に別ファミリーやFargateへ移るならCompute Savings Plansと比較する。",
+    "ケース2：復旧の起動枠：社内の復旧ルールで指定AZにEC2が必要なら、起動するアカウントで対象OS・種類・AZを確認。短期間ならEC2 On-Demand Capacity Reservations、長期固定で割引も欲しいならゾーンRIを比較する。実際に対象AZで起動も試す。"
+  ],
+  "pitfalls": [
+    "費用削減＝起動保証：リージョンRIとSavings Plansには起動枠がない。",
+    "割引共有＝起動枠共有：組織で料金の割引を共有しても購入アカウントのゾーンRIの起動枠は共有しない。",
+    "利用停止＝支払終了：契約期間と支払いはインスタンスの電源状態と別。",
+    "容量＝復旧完了：起動枠だけではアプリ切替やデータ復元が済まない。依存先も含めて運用手順を確認する。"
+  ],
+  "sources": [
+    {
+      "title": "EC2契約概要",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "リージョンとゾーン",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "適用",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/apply_ri.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "契約種類",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-types.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "割引共有",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-turn-off.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Savings Plans適用",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2起動枠",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora割引",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_WorkingWithReservedDBInstances.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Aurora起動枠",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/capacity-reservations.getting-started.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2料金",
+      "url": "https://aws.amazon.com/ec2/pricing/reserved-instances/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "EC2 Marketplace",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-market-general.html",
+      "checked": "2026-12-13"
+    }
+  ]
+}
