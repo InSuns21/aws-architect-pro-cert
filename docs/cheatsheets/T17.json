@@ -1,0 +1,817 @@
+{
+  "id": "T17",
+  "status": "complete",
+  "title": {
+    "ja": "IaC・CI/CD・運用自動化",
+    "en": "IaC and automation"
+  },
+  "days": [
+    "23",
+    "24",
+    "26",
+    "41"
+  ],
+  "services": [
+    "S14",
+    "S19",
+    "S45",
+    "S47",
+    "S50",
+    "S56",
+    "S57",
+    "S58",
+    "S59",
+    "S60",
+    "S86",
+    "S89",
+    "S115",
+    "S119"
+  ],
+  "skills": [
+    "5.1.1",
+    "5.1.2",
+    "5.1.3",
+    "5.1.4",
+    "5.2.1",
+    "5.2.2",
+    "5.2.3",
+    "5.2.4",
+    "5.2.5",
+    "5.4.1",
+    "5.4.2",
+    "5.4.3",
+    "5.4.4",
+    "5.4.5"
+  ],
+  "terms": [
+    "IaC",
+    "CloudFormation",
+    "CDK",
+    "StackSets",
+    "ドリフト",
+    "CodePipeline",
+    "CodeDeploy",
+    "Systems Manager",
+    "スケールアウト",
+    "カナリア配備"
+  ],
+  "sections": [
+    {
+      "id": "iac",
+      "title": {
+        "ja": "構成を記述し、どの段階で規則を効かせるか",
+        "en": "Declare infrastructure and enforce policy at the right stage"
+      },
+      "blocks": [
+        {
+          "id": "iac-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "IaCは構成をコードとして管理する方法です。AWS CDKではプログラムで構成を組み立て、合成（synthesis）してCloudFormationの宣言的テンプレートを生成します。合成で点検することと、AWS側でリソース作成を拒否することは別です。"
+            ],
+            "en": [
+              "Infrastructure as code manages configuration as code. With the AWS CDK, programs compose infrastructure and synthesize a declarative CloudFormation template. A synthesis-time check is not the same as rejecting creation in AWS."
+            ]
+          }
+        },
+        {
+          "id": "iac-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じCDKアプリに開発用と本番用のStageがある。合成時のチェックを両方へ適用したい。"
+                ],
+                [
+                  "結論は「",
+                  {
+                    "hole": "synthesis-scope"
+                  },
+                  "」です。AspectはStage境界を越えて自動的には伝わらない。"
+                ]
+              ],
+              [
+                [
+                  "CDKと手書きCloudFormationの両方を使う。両経路とも、暗号化条件に違反した対象リソースをプロビジョニング前に止めたい。"
+                ],
+                [
+                  {
+                    "hole": "provision-gate"
+                  },
+                  "を使う。WARNは警告だけで作成を止めない。"
+                ]
+              ],
+              [
+                [
+                  "CloudFormationテンプレートのバージョンを固定しない動的参照でSecrets Managerの値を渡している。シークレットだけを更新した。CloudFormationが新値を取り直す契機は。"
+                ],
+                [
+                  "CloudFormationによる",
+                  {
+                    "hole": "refresh-secret"
+                  },
+                  "が必要。単独のシークレット更新は、CloudFormationの再取得を自動で起こさない。"
+                ]
+              ],
+              [
+                [
+                  "組織単位（OU）へ後から加わるアカウントでも、同じリージョンに共有基盤のスタックを作りたい。"
+                ],
+                [
+                  {
+                    "hole": "new-account"
+                  },
+                  "を設定する。アカウントがOUを離れたときにスタックを残すかは別設定。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A CDK app has development and production Stages. The synthesis-time check must apply to both."
+                ],
+                [
+                  "Explicitly ",
+                  {
+                    "hole": "synthesis-scope"
+                  },
+                  ". Aspects do not propagate through Stage boundaries."
+                ]
+              ],
+              [
+                [
+                  "Both CDK and handwritten CloudFormation templates are used. Block in-scope resources before provisioning if either path violates encryption policy."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "provision-gate"
+                  },
+                  ". WARN reports a violation but does not block provisioning."
+                ]
+              ],
+              [
+                [
+                  "A CloudFormation versionless dynamic reference supplies a Secrets Manager value. Only the secret changed. What causes CloudFormation to retrieve the new value?"
+                ],
+                [
+                  "It requires ",
+                  {
+                    "hole": "refresh-secret"
+                  },
+                  " in CloudFormation. Updating the secret alone does not trigger CloudFormation to fetch it again."
+                ]
+              ],
+              [
+                [
+                  "Deploy the shared baseline stack in the specified Regions for accounts later added to an organizational unit (OU)."
+                ],
+                [
+                  "Configure ",
+                  {
+                    "hole": "new-account"
+                  },
+                  ". Retaining stacks when an account leaves the OU is a separate setting."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "iac-limit",
+          "type": "note",
+          "text": {
+            "ja": [
+              "名前を付けた共通規則でも、適用範囲は仕組みごとに異なります。Hookを経由しない直接API操作には別の強制策が必要です。稼働後のドリフト（宣言と実態の差）の調査も別です。"
+            ],
+            "en": [
+              "Policy scope depends on the enforcement mechanism. Direct API calls that bypass the Hook need separate controls. Detecting drift, a difference between declared and actual configuration, is a separate post-deployment task."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "supply-chain",
+      "title": {
+        "ja": "検査した成果物を同じ内容のまま配備する",
+        "en": "Deploy the artifact that was actually checked"
+      },
+      "blocks": [
+        {
+          "id": "supply-chain-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "パイプラインは工程をつなぎますが、ビルドはCodeBuildなどが担当します。検査の対象、署名、別アカウントから読み取る権限を分けます。"
+            ],
+            "en": [
+              "A pipeline orchestrates stages; a build service such as CodeBuild produces artifacts. Separate scan coverage, signing and cross-account read permissions."
+            ]
+          }
+        },
+        {
+          "id": "supply-chain-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "CodeCommitイベントで起動するPARALLEL実行で、後のブランチ先頭ではなくイベントに対応するコミットを必ず取得したい。"
+                ],
+                [
+                  {
+                    "hole": "source-override"
+                  },
+                  "を使う。指定なしではソース開始時のHEADを読むことがある。"
+                ]
+              ],
+              [
+                [
+                  "ソースだけでなく、ビルド後のコンテナに入ったOSパッケージを含むイメージをCodePipelineで検査したい。"
+                ],
+                [
+                  "InspectorScanの",
+                  {
+                    "hole": "image-scan"
+                  },
+                  "を使う。配備では検査した内容のダイジェスト（内容の識別値）を固定する。"
+                ]
+              ],
+              [
+                [
+                  "中央のCodePipelineが別アカウントへ配備する。暗号化された成果物を配備先が読めるようにしたい。"
+                ],
+                [
+                  {
+                    "hole": "cross-account-artifact"
+                  },
+                  "を使い、信頼ポリシー、成果物バケット、キーの利用権限をそろえる。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "In a PARALLEL pipeline triggered by CodeCommit, fetch the triggering commit rather than a newer branch HEAD."
+                ],
+                [
+                  "Set ",
+                  {
+                    "hole": "source-override"
+                  },
+                  ". Without it, the source action may fetch HEAD at the time it starts."
+                ]
+              ],
+              [
+                [
+                  "Scan the built container image in CodePipeline, including OS packages that are not in the application source."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "image-scan"
+                  },
+                  " in InspectorScan. Deploy by the digest that identifies the image that passed inspection."
+                ]
+              ],
+              [
+                [
+                  "A central CodePipeline deploys to another account. The target must be able to read the encrypted artifacts."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "cross-account-artifact"
+                  },
+                  ", with the appropriate role trust, artifact bucket permissions, and key permissions."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "supply-chain-limit",
+          "type": "note",
+          "text": {
+            "ja": [
+              "署名は作成元と内容の完全性の確認で、脆弱性検査ではありません。別アカウントへ運ぶときも、同じ成果物を検証・承認・配備できるよう識別値を保持します。"
+            ],
+            "en": [
+              "A signature attests provenance and integrity; it does not scan vulnerabilities. Preserve an artifact identifier through validation, approval, and cross-account deployment."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "title": {
+        "ja": "失敗時の戻し先とAIの品質を確認する",
+        "en": "Verify rollback targets and AI quality before release"
+      },
+      "blocks": [
+        {
+          "id": "release-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "カナリア配備は、新版に少量の本番負荷を先に流して影響を測る方式です。復旧に使える版が残っているかと、その版の業務品質がよいかは別の条件です。"
+            ],
+            "en": [
+              "A canary deployment exposes a new version to a small fraction of production load to measure impact. Having a valid rollback target and proving business quality are different conditions."
+            ]
+          }
+        },
+        {
+          "id": "release-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "CodePipelineの構造を変更した直後に自動ロールバックを設定する。以前に成功した実行ならどの版にも戻せるか。"
+                ],
+                [
+                  "戻し先には",
+                  {
+                    "hole": "rollback-version"
+                  },
+                  "で利用できる以前の実行が必要。変更より前の成功をそのまま戻し先にできるとは限らない。"
+                ]
+              ],
+              [
+                [
+                  "外部モデルを再度呼び出さず、本番候補の回答をBedrockのモデル判定で採点したい。"
+                ],
+                [
+                  "評価データセットに",
+                  {
+                    "hole": "offline-eval"
+                  },
+                  "を渡す。採点モデルは実行するが、回答の生成はやり直さない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "After changing CodePipeline structure, configure stage rollback. Can any earlier successful execution be a rollback target?"
+                ],
+                [
+                  "A previous execution must be available in ",
+                  {
+                    "hole": "rollback-version"
+                  },
+                  ". An execution from before the structure change might not qualify."
+                ]
+              ],
+              [
+                [
+                  "Score a release candidate with a Bedrock model judge without invoking the external generator again."
+                ],
+                [
+                  "Supply ",
+                  {
+                    "hole": "offline-eval"
+                  },
+                  " in the dataset. The judge runs, but the generator is not invoked again."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "release-limit",
+          "type": "note",
+          "text": {
+            "ja": [
+              "予定どおり切り替わっただけでは合格にしません。対象版のエラー率・時間・業務品質を測り、戻し先と停止条件を試験します。"
+            ],
+            "en": [
+              "Do not treat a completed traffic shift as proof of success. Test rollback targets and stop conditions and measure errors, latency, and business quality for the release."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "title": {
+        "ja": "上限・修復・実容量を別々に制御する",
+        "en": "Control quotas, remediation and capacity separately"
+      },
+      "blocks": [
+        {
+          "id": "operations-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "公開前に使える上限を確認し、運用障害に備える作業手順書（ランブック）を用意します。利用上限に余裕があること、資源が確保できること、誤動作を広げず修復できることは別です。"
+            ],
+            "en": [
+              "Check applied quotas before launch and prepare runbooks for incidents. Headroom under a quota, available capacity, and safe remediation are separate concerns."
+            ]
+          }
+        },
+        {
+          "id": "operations-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Service Quotas自動管理のNotify and Auto-Adjustで対応する調整可能クォータのしきい値を超えた。すぐに新しい上限を前提にしてよいか。"
+                ],
+                [
+                  "自動で行うのは",
+                  {
+                    "hole": "quota-request"
+                  },
+                  "。承認と適用値を別に確認する。"
+                ]
+              ],
+              [
+                [
+                  "Systems Manager Automationで既知の不良を順番に直す。失敗しきい値を超えたとき、すでに実行中の対象も取り消されるか。"
+                ],
+                [
+                  "止めるのは",
+                  {
+                    "hole": "runbook-threshold"
+                  },
+                  "。進行中の処理は完了し得るので、影響を絞るには同時実行数も制限する。"
+                ]
+              ],
+              [
+                [
+                  "EC2 Auto Scalingグループで周期的需要の前に予測スケーリングを使う。ピーク後に負荷が下がれば台数も自動で減らしたい。"
+                ],
+                [
+                  {
+                    "hole": "predictive-scale-in"
+                  },
+                  "を組み合わせる。予測スケーリングだけでは台数を減らさない。"
+                ]
+              ],
+              [
+                [
+                  "ALBは不調なアプリへ配信しなくなったが、EC2自体は稼働中。Auto Scalingにアプリ不調のEC2も交換させたい。"
+                ],
+                [
+                  "当該Auto Scalingグループで",
+                  {
+                    "hole": "replace-on-app-health"
+                  },
+                  "する。配信先から外す動作と、インスタンスを交換する動作は別。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A supported adjustable quota crosses its utilization threshold in Notify and Auto-Adjust mode. Can the team immediately plan around a higher limit?"
+                ],
+                [
+                  "Automation submits ",
+                  {
+                    "hole": "quota-request"
+                  },
+                  ". Verify the approval and applied value separately."
+                ]
+              ],
+              [
+                [
+                  "Systems Manager Automation repairs a known fault across targets. Does crossing the error threshold cancel targets already running?"
+                ],
+                [
+                  "It stops ",
+                  {
+                    "hole": "runbook-threshold"
+                  },
+                  ". Running work can finish; limit concurrency as well to bound impact."
+                ]
+              ],
+              [
+                [
+                  "An EC2 Auto Scaling group uses predictive scaling ahead of recurring demand. It also must reduce capacity when load falls after the peak."
+                ],
+                [
+                  "Combine it with ",
+                  {
+                    "hole": "predictive-scale-in"
+                  },
+                  ". Predictive scaling alone does not scale in."
+                ]
+              ],
+              [
+                [
+                  "The ALB no longer routes to an unhealthy application, but its EC2 instance is still running. Auto Scaling must replace that instance."
+                ],
+                [
+                  "To replace the instance, ",
+                  {
+                    "hole": "replace-on-app-health"
+                  },
+                  ". Removing a target from traffic and replacing the instance are separate actions."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "operations-limit",
+          "type": "note",
+          "text": {
+            "ja": [
+              "一斉に修復するより、小さい範囲で業務を確認し、監視と停止条件をそろえてから広げます。"
+            ],
+            "en": [
+              "Validate the business outcome in a small batch, then expand remediation only with monitoring and a defined stop condition."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "synthesis-scope",
+      "answer": {
+        "ja": "各Stage内でCDK Aspectを適用",
+        "en": "apply the CDK Aspect within each Stage"
+      },
+      "source": "aspects"
+    },
+    {
+      "id": "provision-gate",
+      "answer": {
+        "ja": "FAIL設定のCloudFormation Hook",
+        "en": "a CloudFormation Hook in FAIL mode"
+      },
+      "source": "hooks"
+    },
+    {
+      "id": "refresh-secret",
+      "answer": {
+        "ja": "参照を含むリソースの作成または更新",
+        "en": "creation or an update of the resource that contains the reference"
+      },
+      "source": "dynamic"
+    },
+    {
+      "id": "new-account",
+      "answer": {
+        "ja": "サービスマネージド権限のStackSets自動デプロイ",
+        "en": "StackSets automatic deployments with service-managed permissions"
+      },
+      "source": "stacksets"
+    },
+    {
+      "id": "source-override",
+      "answer": {
+        "ja": "COMMIT_IDによるソース版の上書き指定",
+        "en": "a COMMIT_ID source revision override"
+      },
+      "source": "pipeline"
+    },
+    {
+      "id": "image-scan",
+      "answer": {
+        "ja": "ECRImageScan",
+        "en": "ECRImageScan"
+      },
+      "source": "inspector"
+    },
+    {
+      "id": "cross-account-artifact",
+      "answer": {
+        "ja": "対象アカウントの実行ロールとカスタマー管理KMSキー",
+        "en": "a target-account action role and a customer managed KMS key"
+      },
+      "source": "cross"
+    },
+    {
+      "id": "rollback-version",
+      "answer": {
+        "ja": "現在と同じパイプライン構造の版",
+        "en": "the current pipeline structure version"
+      },
+      "source": "stage"
+    },
+    {
+      "id": "offline-eval",
+      "answer": {
+        "ja": "生成済みの回答データ",
+        "en": "previously generated inference responses"
+      },
+      "source": "bedrock"
+    },
+    {
+      "id": "quota-request",
+      "answer": {
+        "ja": "クォータ引き上げの申請",
+        "en": "a quota increase request"
+      },
+      "source": "quota"
+    },
+    {
+      "id": "runbook-threshold",
+      "answer": {
+        "ja": "新規対象への配信",
+        "en": "dispatch to new targets"
+      },
+      "source": "automation"
+    },
+    {
+      "id": "predictive-scale-in",
+      "answer": {
+        "ja": "動的スケーリングポリシー",
+        "en": "a dynamic scaling policy"
+      },
+      "source": "predict"
+    },
+    {
+      "id": "replace-on-app-health",
+      "answer": {
+        "ja": "ELBヘルスチェックを有効化",
+        "en": "enable ELB health checks on the EC2 Auto Scaling group"
+      },
+      "source": "health"
+    }
+  ],
+  "sources": [
+    {
+      "id": "aspects",
+      "title": {
+        "ja": "CDK Aspects",
+        "en": "Aspects and Stage boundaries"
+      },
+      "locator": "Aspects and Stage boundaries",
+      "url": "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "hooks",
+      "title": {
+        "ja": "CloudFormation Hooks",
+        "en": "Invocation and failure modes"
+      },
+      "locator": "Invocation and failure modes",
+      "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/hooks-concepts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "dynamic",
+      "title": {
+        "ja": "Secrets Manager動的参照",
+        "en": "Considerations"
+      },
+      "locator": "Considerations",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "stacksets",
+      "title": {
+        "ja": "StackSetsの自動デプロイ",
+        "en": "Automatic deployments when accounts join target OUs"
+      },
+      "locator": "Automatic deployments when accounts join target OUs",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pipeline",
+      "title": {
+        "ja": "CodePipelineのソース版と実行モード",
+        "en": "How source overrides work with the EventBridge input transformer"
+      },
+      "locator": "How source overrides work with the EventBridge input transformer",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "inspector",
+      "title": {
+        "ja": "InspectorScan",
+        "en": "SourceCodeScan and ECRImageScan"
+      },
+      "locator": "SourceCodeScan and ECRImageScan",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-InspectorScan.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cross",
+      "title": {
+        "ja": "CodePipelineクロスアカウント配備",
+        "en": "Cross-account role and KMS key"
+      },
+      "locator": "Cross-account role and KMS key",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "stage",
+      "title": {
+        "ja": "CodePipelineのロールバック条件",
+        "en": "Rollback results and pipeline structure versions"
+      },
+      "locator": "Rollback results and pipeline structure versions",
+      "url": "https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-conditions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "bedrock",
+      "title": {
+        "ja": "Bedrock評価",
+        "en": "Bring your own inference response data"
+      },
+      "locator": "Bring your own inference response data",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-judge.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "quota",
+      "title": {
+        "ja": "Service Quotasの自動管理",
+        "en": "Automatic adjustment and approval"
+      },
+      "locator": "Automatic adjustment and approval",
+      "url": "https://docs.aws.amazon.com/servicequotas/latest/userguide/automatic-management-faq.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "automation",
+      "title": {
+        "ja": "Systems Manager自動処理の速度制御",
+        "en": "Concurrency and error threshold"
+      },
+      "locator": "Concurrency and error threshold",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-scale-controls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "predict",
+      "title": {
+        "ja": "予測スケーリング",
+        "en": "Scale-out behavior and dynamic scaling policies"
+      },
+      "locator": "Scale-out behavior and dynamic scaling policies",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/predictive-scaling-policy-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "health",
+      "title": {
+        "ja": "Auto Scalingのヘルスチェック",
+        "en": "Elastic Load Balancing health checks"
+      },
+      "locator": "Elastic Load Balancing health checks",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}

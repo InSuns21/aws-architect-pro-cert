@@ -1,0 +1,757 @@
+{
+  "id": "T04",
+  "status": "complete",
+  "title": {
+    "ja": "生成AI・機械学習",
+    "en": "Generative AI and ML"
+  },
+  "days": [
+    "05",
+    "14"
+  ],
+  "services": [
+    "S39",
+    "S40",
+    "S41"
+  ],
+  "skills": [
+    "1.2.1",
+    "1.2.2",
+    "1.2.3",
+    "1.2.4",
+    "2.5.1",
+    "2.5.2",
+    "2.5.3"
+  ],
+  "terms": [
+    "Bedrock",
+    "RAG",
+    "Knowledge Bases",
+    "AgentCore",
+    "Guardrails",
+    "SageMaker AI",
+    "タスクトークン"
+  ],
+  "holes": [
+    {
+      "id": "regional-profile",
+      "answer": {
+        "ja": "地理範囲を指定するクロスリージョン推論プロファイル",
+        "en": "Geographic cross-Region inference profile"
+      },
+      "source": "regions"
+    },
+    {
+      "id": "hybrid-search",
+      "answer": {
+        "ja": "ハイブリッド検索",
+        "en": "Hybrid search"
+      },
+      "source": "kb"
+    },
+    {
+      "id": "session-isolation",
+      "answer": {
+        "ja": "セッション",
+        "en": "Session"
+      },
+      "source": "runtime"
+    },
+    {
+      "id": "outbound-auth",
+      "answer": {
+        "ja": "出力側の認証（outbound authentication）",
+        "en": "Outbound authentication"
+      },
+      "source": "gateway"
+    },
+    {
+      "id": "tool-policy",
+      "answer": {
+        "ja": "AgentCore Policy",
+        "en": "AgentCore Policy"
+      },
+      "source": "policy"
+    },
+    {
+      "id": "async-s3",
+      "answer": {
+        "ja": "非同期推論",
+        "en": "Asynchronous Inference"
+      },
+      "source": "async"
+    },
+    {
+      "id": "batch-job",
+      "answer": {
+        "ja": "Batch Transform",
+        "en": "Batch Transform"
+      },
+      "source": "deploy"
+    },
+    {
+      "id": "grounding-check",
+      "answer": {
+        "ja": "文脈グラウンディングチェック",
+        "en": "Contextual grounding check"
+      },
+      "source": "grounding"
+    },
+    {
+      "id": "evaluate-retrieval",
+      "answer": {
+        "ja": "必要な根拠が検索結果に含まれるか",
+        "en": "Whether retrieval returned the necessary evidence"
+      },
+      "source": "eval"
+    },
+    {
+      "id": "wait-callback",
+      "answer": {
+        "ja": "タスクトークンを使うコールバック",
+        "en": "Callback with a task token"
+      },
+      "source": "approval"
+    },
+    {
+      "id": "assume-inference-role",
+      "answer": {
+        "ja": "中央アカウントの推論用IAMロールを引き受ける",
+        "en": "Assume the central account’s inference IAM role"
+      },
+      "source": "cross-account"
+    }
+  ],
+  "sections": [
+    {
+      "id": "model-access",
+      "title": {
+        "ja": "モデル呼出しとデータの所在",
+        "en": "Model access and data location"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "社内アプリが問い合わせに回答します。基盤モデルは学習済みで、推論は入力に対してモデルを実行することです。Bedrockを使ってモデルを呼ぶアプリの実行権限、処理される地域、社内資料へのアクセスは別々に設計します。"
+            ],
+            "en": [
+              "An internal app answers questions. A foundation model is pretrained; inference runs it on an input. When the app calls a model through Bedrock, design its execution permissions, processing location and access to internal documents separately."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "認可済みの複数リージョンに処理を分散したいが、推論は特定の地理範囲から出せない。その範囲に対応するBedrockの方式は？"
+                ],
+                [
+                  {
+                    "hole": "regional-profile"
+                  },
+                  "。送信元のリージョンだけでは処理先を決められないので、対応する宛先と組織のSCP（操作権限の上限）を確認する。特定の1リージョンのみ許されるなら、そのリージョンで利用可能なモデルを直接呼ぶ。 プロファイルの宛先の一つでもSCPで拒否され、例外がなければ推論要求は失敗する。"
+                ]
+              ],
+              [
+                [
+                  "推論は中央アカウントに集約する。別アカウントのアプリに長期キーを配らず、中央側の資格情報で許可したモデルだけを呼ぶ方式は？"
+                ],
+                [
+                  {
+                    "hole": "assume-inference-role"
+                  },
+                  "。呼出元にSTS AssumeRoleの許可を与え、中央側は信頼ポリシーでその主体を許可する。引受後の推論権限と検索資料への権限を別に決める。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Distribute inference across authorized Regions without leaving an approved geography. Which Bedrock option matches that geography?"
+                ],
+                [
+                  {
+                    "hole": "regional-profile"
+                  },
+                  ". Check the permitted destinations and organization service control policies (SCPs): the source Region alone does not determine where processing occurs. For a single allowed Region, invoke a model available directly in that Region. If an SCP blocks even one destination in the profile and no exception applies, the inference request fails."
+                ]
+              ],
+              [
+                [
+                  "Inference runs in a central account. How can an app in another account use that account’s credentials to call approved models without distributing long-term keys?"
+                ],
+                [
+                  {
+                    "hole": "assume-inference-role"
+                  },
+                  ". Allow the caller to use STS AssumeRole and trust that principal in the central role. Set the assumed role’s inference permissions separately from access to retrieved documents."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "retrieval",
+      "title": {
+        "ja": "資料の取込みと検索",
+        "en": "Document ingestion and retrieval"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "検索拡張生成（RAG）は、外部資料を問いに合わせて検索し、取得した抜粋をモデルへ渡す方法です。契約書の元データを更新したら取込み・索引の更新を確認します。閲覧権限は内容の意味に似ているかどうかとは別です。"
+            ],
+            "en": [
+              "Retrieval-augmented generation (RAG) searches external material for a question and supplies relevant excerpts to the model. When contract documents change, verify ingestion and index updates. Permission to see an excerpt is separate from semantic similarity."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "ベクトル検索（意味の近さを探す検索）だけでは、表記が完全に一致すべき契約番号を取りこぼす。対応する知識ベースとストアで、意味と文字列を組み合わせる方式は？"
+                ],
+                [
+                  {
+                    "hole": "hybrid-search"
+                  },
+                  "。識別子で必ず絞る場合はメタデータの完全一致フィルターも別に検討する。検索方式を変えても読み取り権限は付与されない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Vector search matches meaning but misses contract numbers that must match literally. With a supported knowledge base and store, which strategy combines semantic and text search?"
+                ],
+                [
+                  {
+                    "hole": "hybrid-search"
+                  },
+                  ". If a literal identifier must constrain results, consider a separate exact-match metadata filter. Changing search strategy does not grant read permission."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "agent-tools",
+      "title": {
+        "ja": "会話の分離・ツール経路・資格情報",
+        "en": "Session isolation, tool path and credentials"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "配送エージェントは会話中に注文内容を調べるため、社内APIを操作手段（ツール）として呼びます。会話を動かす実行環境と、社内APIへの窓口、権限を渡す仕組みを分けます。"
+            ],
+            "en": [
+              "A shipping agent calls an internal API as a tool to look up orders. Separate the environment running a conversation, the tool endpoint, and the mechanism that supplies credentials."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "複数利用者の会話状態が混ざらないよう、AgentCore Runtimeが分離する単位は？"
+                ],
+                [
+                  {
+                    "hole": "session-isolation"
+                  },
+                  "。アプリは利用者とセッションIDの対応を管理する。セッションの分離は注文API側の権限確認を代替しない。"
+                ]
+              ],
+              [
+                [
+                  "ツール窓口AgentCore Gatewayが呼出元を認証済みでも、相手の注文APIは別の資格情報を求める。Gatewayから相手側へ渡す認証は？"
+                ],
+                [
+                  {
+                    "hole": "outbound-auth"
+                  },
+                  "。AgentCore Identityなど対応方式で接続先の資格情報を管理する。呼出元の認証トークンをそのまま渡すとは限らない。"
+                ]
+              ],
+              [
+                [
+                  "ツールは登録済みでも、配送状態の読み取りだけを許し、返金の呼出しは通したくない。対応するAgentCore Gatewayで実行前にどの制御を使う？"
+                ],
+                [
+                  {
+                    "hole": "tool-policy"
+                  },
+                  "。Gatewayを経由する対象のツール呼出しを判定する。直接APIを呼ぶ経路もあるならAPI側の権限管理を別に行う。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "What unit does AgentCore Runtime isolate to keep different users’ conversation state separate?"
+                ],
+                [
+                  {
+                    "hole": "session-isolation"
+                  },
+                  ". The app must associate the session ID with the correct user. Session isolation does not replace authorization at the order API."
+                ]
+              ],
+              [
+                [
+                  "AgentCore Gateway authenticates the caller, but the target order API requires different credentials. Which authentication direction governs the Gateway’s call to that API?"
+                ],
+                [
+                  {
+                    "hole": "outbound-auth"
+                  },
+                  ". Manage target credentials using a supported mechanism such as AgentCore Identity. The incoming caller’s token is not necessarily passed through."
+                ]
+              ],
+              [
+                [
+                  "The tools are registered, but only shipment reads should be allowed, not refunds. Which control can enforce this before calls to a supported AgentCore Gateway tool are carried out?"
+                ],
+                [
+                  {
+                    "hole": "tool-policy"
+                  },
+                  ". It evaluates supported tool calls that go through Gateway. Apply authorization at the API for any path that can call it directly."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "inference",
+      "title": {
+        "ja": "機械学習の推論：いつ結果が要るか",
+        "en": "ML inference: when the result is needed"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "学習済みの自社モデルをSageMaker AIで動かします。入力が届いたことと、モデルが結果を返したことを区別すると、応答を待ってよい時間から方式を選べます。"
+            ],
+            "en": [
+              "Deploy a trained custom model with SageMaker AI. Separate accepting an input from returning the result, then choose a deployment option by how long consumers can wait."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "大きな入力が断続的に届き、その場で結果は不要。S3を使い、推論を受け付けたあと結果を保存するSageMaker AI方式は？"
+                ],
+                [
+                  {
+                    "hole": "async-s3"
+                  },
+                  "。入力をS3から読み、結果もS3へ書く。同期で低遅延応答が必要ならリアルタイム推論を比較する。"
+                ]
+              ],
+              [
+                [
+                  "夜間にS3の確定済みの入力をまとめて処理する。常時エンドポイントを設けず、一括で推論するSageMaker AI方式は？"
+                ],
+                [
+                  {
+                    "hole": "batch-job"
+                  },
+                  "。要求が届くたびに受け付ける非同期エンドポイントとは別。小型・断続的な同期要求なら、対応するモデルと機能を確認してServerless Inferenceも比較する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Large inputs arrive intermittently; results can be delivered later. Which SageMaker AI option accepts an inference request and stores the result using S3?"
+                ],
+                [
+                  {
+                    "hole": "async-s3"
+                  },
+                  ". It reads input from S3 and writes output to S3. Compare real-time inference when the caller must receive a low-latency synchronous response."
+                ]
+              ],
+              [
+                [
+                  "Run inference overnight on a fixed set of inputs in S3. Which SageMaker AI option processes the set without a persistent endpoint?"
+                ],
+                [
+                  {
+                    "hole": "batch-job"
+                  },
+                  ". This is not an asynchronous endpoint serving arriving requests. For small intermittent synchronous requests, check model and feature support and compare Serverless Inference."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "guard-and-eval",
+      "title": {
+        "ja": "出力の制御と評価",
+        "en": "Output safeguards and evaluation"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "社内の規程を回答に使う場合、読んでよい資料を先に選び、生成後に回答も確認します。評価用の設問セットを固定し、検索と生成の失敗を別々に調べます。"
+            ],
+            "en": [
+              "When answering from internal policy, first select only documents the requester may read, then examine the generated response. Use a fixed evaluation set to diagnose retrieval and generation errors separately."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "単発の質問応答で、質問、許可済み資料の抜粋、生成回答がある。回答に資料にない主張や質問から外れた内容がないかを確認する機能は？"
+                ],
+                [
+                  {
+                    "hole": "grounding-check"
+                  },
+                  "。Amazon Bedrock Guardrailsの機能。資料のアクセス管理や、資料そのものの正しさを保証するものではない。"
+                ]
+              ],
+              [
+                [
+                  "正解の根拠があるのに誤答する。生成モデルを替える前に、RAGの評価で先に切り分けるべき点は？"
+                ],
+                [
+                  {
+                    "hole": "evaluate-retrieval"
+                  },
+                  "。取得できていなければ取込み・検索を調べる。取得済みなら回答が根拠を使ったかを評価する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "In single-turn Q&A, you have a question, authorized source excerpts and a generated answer. Which safeguard checks whether that answer adds unsupported claims or is unrelated to the question?"
+                ],
+                [
+                  {
+                    "hole": "grounding-check"
+                  },
+                  ". This is a Bedrock Guardrails capability. It does not enforce document access or guarantee the source material is correct."
+                ]
+              ],
+              [
+                [
+                  "The answer is wrong even though supporting material exists. Before changing the generator, what should the RAG evaluation isolate first?"
+                ],
+                [
+                  {
+                    "hole": "evaluate-retrieval"
+                  },
+                  ". If retrieval missed it, inspect ingestion and search. If retrieval found it, evaluate whether the response used the evidence."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "human-approval",
+      "title": {
+        "ja": "人間の承認を操作に結び付ける",
+        "en": "Tie human approval to an action"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "エージェントが返金を提案しても、自動で実行させません。承認者が対象注文・金額を確認するまで待ち、承認した内容と実行対象が一致したときだけ処理します。"
+            ],
+            "en": [
+              "An agent may propose a refund but must not execute it automatically. Wait for a reviewer to confirm the order and amount; execute only the exact action that was approved."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "AWS Step FunctionsのStandard Workflowで外部承認を待ち、承認サービスが承認結果を返したあと再開する連携方式は？"
+                ],
+                [
+                  {
+                    "hole": "wait-callback"
+                  },
+                  "。信頼できるバックエンドでトークンを管理し、申請ID・金額・版を照合する。否認・期限切れ・内容変更時は実行せず再承認または終了する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Which Step Functions Standard Workflow integration pattern waits for external approval and resumes when the approval service returns a result?"
+                ],
+                [
+                  {
+                    "hole": "wait-callback"
+                  },
+                  ". Keep the token in a trusted backend and check the request ID, amount and version. Do not execute after rejection, expiry or changes; require new approval or end the workflow."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "regions",
+      "title": {
+        "ja": "Bedrock：クロスリージョン推論",
+        "en": "Cross-Region inference in Amazon Bedrock"
+      },
+      "locator": "SCP considerations and geographical boundaries",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "kb",
+      "title": {
+        "ja": "Bedrock：検索方法の設定",
+        "en": "Configure knowledge-base retrieval"
+      },
+      "locator": "Search type and filtering",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "runtime",
+      "title": {
+        "ja": "AgentCore：セッション分離",
+        "en": "AgentCore Runtime sessions"
+      },
+      "locator": "Isolation across sessions",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-sessions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "gateway",
+      "title": {
+        "ja": "AgentCore Gateway：接続先の認証",
+        "en": "AgentCore Gateway target authentication"
+      },
+      "locator": "Outbound authentication",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-outbound-auth.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "deploy",
+      "title": {
+        "ja": "SageMaker AI：推論方式の比較",
+        "en": "SageMaker AI inference options"
+      },
+      "locator": "Real-time, serverless, asynchronous and batch",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model-options.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "async",
+      "title": {
+        "ja": "SageMaker AI：非同期推論の処理経路",
+        "en": "SageMaker AI Asynchronous Inference"
+      },
+      "locator": "How asynchronous inference works",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "guard",
+      "title": {
+        "ja": "Guardrails概要",
+        "en": "Amazon Bedrock Guardrails"
+      },
+      "locator": "Safeguards and capabilities",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "policy",
+      "title": {
+        "ja": "AgentCore Policyの適用範囲",
+        "en": "AgentCore Policy scope"
+      },
+      "locator": "Gateway tool call authorization",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-scope.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "approval",
+      "title": {
+        "ja": "Step Functionsの統合パターン",
+        "en": "Step Functions integration patterns"
+      },
+      "locator": "Wait for a Callback with the Task Token",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "eval",
+      "title": {
+        "ja": "Bedrockの評価方法",
+        "en": "Amazon Bedrock evaluation"
+      },
+      "locator": "Model and RAG evaluations",
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "skill1",
+      "title": {
+        "ja": "SAP-C03公式試験ガイド：Domain 1・Task 1.2",
+        "en": "SAP-C03 Domain 1"
+      },
+      "locator": "Skills 1.2.1–1.2.4",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "skill2",
+      "title": {
+        "ja": "公式試験ガイド2.5",
+        "en": "SAP-C03 Domain 2"
+      },
+      "locator": "Skills 2.5.1–2.5.3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cross-account",
+      "title": {
+        "ja": "IAMのクロスアカウント評価",
+        "en": "IAM cross-account policy evaluation"
+      },
+      "locator": "Evaluating a cross-account request",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "grounding",
+      "title": {
+        "ja": "Bedrock：文脈グラウンディングチェック",
+        "en": "Bedrock contextual grounding checks"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+      "locator": "Supported use cases and safeguard tiers",
+      "checked": "2026-12-14"
+    }
+  ]
+}

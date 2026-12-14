@@ -1,0 +1,798 @@
+{
+  "id": "T14",
+  "status": "complete",
+  "title": {
+    "ja": "高可用性・災害復旧",
+    "en": "Availability and DR"
+  },
+  "skills": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3",
+    "4.2.4",
+    "4.2.5",
+    "4.3.1",
+    "4.3.2",
+    "4.3.5"
+  ],
+  "terms": [
+    "RTO",
+    "RPO",
+    "フェイルオーバー",
+    "フェイルバック",
+    "AWS Backup",
+    "DRS",
+    "ARC",
+    "Resilience Hub",
+    "FIS"
+  ],
+  "holes": [
+    {
+      "id": "rto",
+      "answer": {
+        "ja": "RTO（目標復旧時間）",
+        "en": "RTO (recovery time objective)"
+      },
+      "source": "src-rto"
+    },
+    {
+      "id": "rpo",
+      "answer": {
+        "ja": "RPO（目標復旧時点）",
+        "en": "RPO (recovery point objective)"
+      },
+      "source": "src-rpo"
+    },
+    {
+      "id": "pilot-light",
+      "answer": {
+        "ja": "パイロットライト",
+        "en": "Pilot light"
+      },
+      "source": "src-pilot-light"
+    },
+    {
+      "id": "warm-standby",
+      "answer": {
+        "ja": "ウォームスタンバイ",
+        "en": "Warm standby"
+      },
+      "source": "src-warm-standby"
+    },
+    {
+      "id": "drs-stage",
+      "answer": {
+        "ja": "AWS Elastic Disaster Recovery（DRS）",
+        "en": "AWS Elastic Disaster Recovery (DRS)"
+      },
+      "source": "src-drs-stage"
+    },
+    {
+      "id": "drs-failback",
+      "answer": {
+        "ja": "フェイルバック",
+        "en": "Failback"
+      },
+      "source": "src-drs-failback"
+    },
+    {
+      "id": "arc-routing",
+      "answer": {
+        "ja": "Routing Control",
+        "en": "Routing Control"
+      },
+      "source": "src-arc-routing"
+    },
+    {
+      "id": "region-switch",
+      "answer": {
+        "ja": "Region switch",
+        "en": "Region switch"
+      },
+      "source": "src-region-switch"
+    },
+    {
+      "id": "organization-backup",
+      "answer": {
+        "ja": "AWS Backupポリシー",
+        "en": "AWS Backup policies"
+      },
+      "source": "src-organization-backup"
+    },
+    {
+      "id": "restore-testing",
+      "answer": {
+        "ja": "AWS Backupの復元テスト",
+        "en": "AWS Backup restore testing"
+      },
+      "source": "src-restore-testing"
+    },
+    {
+      "id": "resilience-hub",
+      "answer": {
+        "ja": "AWS Resilience Hub",
+        "en": "AWS Resilience Hub"
+      },
+      "source": "next-gen-assessment"
+    },
+    {
+      "id": "fis-stop",
+      "answer": {
+        "ja": "Amazon CloudWatchアラーム",
+        "en": "An Amazon CloudWatch alarm"
+      },
+      "source": "src-fis-stop"
+    }
+  ],
+  "sections": [
+    {
+      "id": "goals",
+      "title": {
+        "ja": "停止時間と失うデータを区別",
+        "en": "Separate downtime from lost data"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "アベイラビリティーゾーン（AZ）はリージョン内の独立した設備群です。片側AZの停止に備えても、同じリージョン内だけでリージョン全断には備えられません。災害復旧（DR）は障害後に業務を戻す設計です。"
+            ],
+            "en": [
+              "An Availability Zone (AZ) is an isolated grouping of facilities in a Region. Surviving loss of one AZ does not cover loss of the entire Region if everything is in that Region. Disaster recovery (DR) restores business operations after disruption."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "14:00に注文が止まり、15:00までに業務を再開しなければならない。この60分の許容時間を表す指標は？"
+                ],
+                [
+                  {
+                    "hole": "rto"
+                  },
+                  "。検知・判断・切替・業務確認を含め、障害発生から再開までを測る。インフラが起動した時点だけでは合格としない。"
+                ]
+              ],
+              [
+                [
+                  "14:00に止まり、13:45以降の状態を復元できることが必要。この許容データ損失時間を表す指標は？"
+                ],
+                [
+                  {
+                    "hole": "rpo"
+                  },
+                  "。RPOは業務が決めた目標値で、実復元で確かめるのは実際に戻れた時点。13:40にしか戻れなければ目標未達。再開にかかった時間とは別で、直前のバックアップに破損があればより古い点が必要になることもある。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Orders stop at 14:00 and service must resume by 15:00. Which objective specifies that allowed 60-minute duration?"
+                ],
+                [
+                  {
+                    "hole": "rto"
+                  },
+                  ". Measure from disruption through detection, decisions, failover, and business validation. Booting the infrastructure alone is not success."
+                ]
+              ],
+              [
+                [
+                  "A failure occurs at 14:00. The data must be recoverable to 13:45 or later. Which objective limits that window of data loss?"
+                ],
+                [
+                  {
+                    "hole": "rpo"
+                  },
+                  ". RPO is the business target. A restore proves the actual point recovered: if only 13:40 is recoverable, the target is missed. This is distinct from downtime, and corruption may force use of an older point."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "strategy",
+      "title": {
+        "ja": "平常時にどこまで動かすか",
+        "en": "Decide how much to keep running"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "別リージョンを用意します。速く戻すには、正常時の設備費を受け入れて、復旧先のデータと処理能力を先に用意します。どの方式も数値目標は実際の設計と訓練で確かめます。"
+            ],
+            "en": [
+              "Plan a recovery Region. Faster recovery generally means preparing data and processing capacity ahead of time and accepting steady-state costs. Validate numeric targets for the actual architecture through drills."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "復旧先ではDBの複製を継続するが、依存するアプリサーバーは停止しており、そのまま業務リクエストに応えられない。採用した方式は？"
+                ],
+                [
+                  {
+                    "hole": "pilot-light"
+                  },
+                  "。復旧時にアプリの起動・構成が必要。コピーしたバックアップだけで、必要時にデータと環境を復元する方式より平常時に多く用意する。"
+                ]
+              ],
+              [
+                [
+                  "復旧先に縮小した完全な構成があり、少量の要求をすぐ処理できる。切替時に本番負荷まで増強する方式は？"
+                ],
+                [
+                  {
+                    "hole": "warm-standby"
+                  },
+                  "。小規模でも業務を処理できる点がパイロットライトとの違い。通常時から複数地域で本番を処理するマルチサイト・アクティブ/アクティブは書込み競合や運用費を別途考える。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Data replicates to the recovery Region, but app servers are stopped and it cannot handle business requests as-is. What strategy is this?"
+                ],
+                [
+                  {
+                    "hole": "pilot-light"
+                  },
+                  ". Recovery requires starting or configuring the app. More is prepared upfront than backup and restore, which rebuilds and restores on demand."
+                ]
+              ],
+              [
+                [
+                  "A scaled-down but complete recovery stack can serve some traffic immediately; scale it up to handle production during failover. Which strategy is this?"
+                ],
+                [
+                  {
+                    "hole": "warm-standby"
+                  },
+                  ". Unlike pilot light, it can already serve requests at smaller scale. Multi-site active/active serves production traffic in multiple Regions during normal operation and brings separate write-conflict and operating-cost concerns."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "replicate-and-failback",
+      "title": {
+        "ja": "複製は復旧の一部",
+        "en": "Replication is one part of recovery"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "フェイルオーバー（障害時に正常な系へ切り替えること）では、書込を受ける先、利用者の入口、実際の業務を順に確認します。フェイルバックは元の環境に戻す処理で、入口を戻すだけではありません。"
+            ],
+            "en": [
+              "Failover switches work to a healthy site. Verify the writable data destination, the user entry point and the business operation in order. Failback is returning to the original environment, not just switching the entry point back."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存のサーバーのブロックデータを継続的に複製し、障害時には復旧点からEC2を起動する管理サービスは？"
+                ],
+                [
+                  {
+                    "hole": "drs-stage"
+                  },
+                  "。復旧先の作業領域で複製する。アプリを実行できるEC2の起動・疎通・業務整合・利用者の切替は別に試す。破損の伝播にも備え、独立の復旧点を検討する。"
+                ]
+              ],
+              [
+                [
+                  "切替後に復旧側で新規注文が確定した。旧環境への入口を戻す前に、新規の変更を旧環境側へ同期して整合を確認する戻し手順は？"
+                ],
+                [
+                  {
+                    "hole": "drs-failback"
+                  },
+                  "。現在の書込み先を一つに保ち、差分と業務結果を照合してから切り戻す。元のサーバーを起動するだけでは新しい注文は戻らない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Which managed service continuously replicates existing servers’ block data and can launch EC2 from a recovery point after disruption?"
+                ],
+                [
+                  {
+                    "hole": "drs-stage"
+                  },
+                  ". It replicates into a staging area. Test EC2 startup, connectivity, business consistency and user cutover separately, and consider independent recovery points for corruption."
+                ]
+              ],
+              [
+                [
+                  "New orders were committed at the recovery site. Before returning the entry point to the original site, what procedure synchronizes those changes back and validates consistency?"
+                ],
+                [
+                  {
+                    "hole": "drs-failback"
+                  },
+                  ". Keep a single writer and reconcile changes and business results before switching back. Starting the original servers alone will not return the new orders."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "title": {
+        "ja": "経路だけを変えるか、復旧手順を動かすか",
+        "en": "Change routing or run recovery steps"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "大阪に待機系があっても、書込先やアプリが準備できる前に利用者を移すと注文に失敗します。入口の切替と複数手順の実行を分けます。"
+            ],
+            "en": [
+              "A standby site does not accept orders merely because traffic arrives there; its writer and app must first be ready. Distinguish changing the entry point from running an ordered workflow."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "アプリ側の準備は別手順で完了させる。操作者が制御状態を変え、Route 53のヘルスチェックと連動してDNS応答先を変えるARC機能は？"
+                ],
+                [
+                  {
+                    "hole": "arc-routing"
+                  },
+                  "。DNSキャッシュによる切替の遅れも計測する。制御状態は注文DBの健全性を自動判定しない。"
+                ]
+              ],
+              [
+                [
+                  "データ昇格、アプリ準備、トラフィック切替を順に実行する複数リージョン復旧計画をARCで定義したい。機能は？"
+                ],
+                [
+                  {
+                    "hole": "region-switch"
+                  },
+                  "。単一AZへの配信だけを一時停止する要件なら、対応する資源でZonal shiftを比較する。Zonal shiftで別リージョンに復旧するわけではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "App readiness is handled separately. Which ARC feature lets an operator change a control state that drives Route 53 health checks and the DNS response destination?"
+                ],
+                [
+                  {
+                    "hole": "arc-routing"
+                  },
+                  ". Measure DNS caching delay. The routing control state does not automatically determine whether the order database is healthy."
+                ]
+              ],
+              [
+                [
+                  "Which ARC feature supports a multi-Region recovery plan that executes data promotion, application preparation and traffic changes in sequence?"
+                ],
+                [
+                  {
+                    "hole": "region-switch"
+                  },
+                  ". If the requirement only calls for temporarily shifting traffic away from one AZ, compare Zonal shift for supported resources. It does not recover into another Region."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "backups",
+      "title": {
+        "ja": "保存、改変防止、復元を分ける",
+        "en": "Separate retention, protection and restoration"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "組織の業務アカウントでバックアップを共通ルール化しつつ、本番が誤操作で失われたとき別の権限境界でバックアップと復元先を守ります。"
+            ],
+            "en": [
+              "Standardize backup for workload accounts, while protecting backups and recovery destinations in a separate permissions boundary if production is lost to operator error."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "AWS Organizationsで対象のアカウントやOUへバックアップ計画のルールをまとめて適用する仕組みは？"
+                ],
+                [
+                  {
+                    "hole": "organization-backup"
+                  },
+                  "。別アカウントへのコピーは、資源種別・コピー先ボールトの権限・暗号鍵を別に設計する。組織ポリシーだけで独立性を得るわけではない。"
+                ]
+              ],
+              [
+                [
+                  "バックアップが成功しただけでなく、対応資源を定期的に復元し、復元記録を残したい。どの機能が復元試験を自動化する？"
+                ],
+                [
+                  {
+                    "hole": "restore-testing"
+                  },
+                  "。復元した資源で注文を再開できるかは業務試験が必要。Vault Lockの保持・削除防止は可用性や業務整合を保証しない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "What applies common backup plan rules to selected AWS Organizations accounts or OUs?"
+                ],
+                [
+                  {
+                    "hole": "organization-backup"
+                  },
+                  ". Design cross-account copies separately for the resource type, destination vault permissions and encryption keys. The policy alone does not create isolation."
+                ]
+              ],
+              [
+                [
+                  "A successful backup is not enough. Which feature automates regular restores and records the results for supported resources?"
+                ],
+                [
+                  {
+                    "hole": "restore-testing"
+                  },
+                  ". Run a business test to verify that restored resources can process orders. Vault Lock retention and deletion protections do not guarantee availability or business consistency."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "verification",
+      "title": {
+        "ja": "評価と実測を組み合わせる",
+        "en": "Combine assessment with measured recovery"
+      },
+      "blocks": [
+        {
+          "id": "context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "本番と同じ構成を模した隔離済み環境で、片側が止まっても残る側で注文を続けられるか検証します。平常時の注文成功率と許容できない下落を実験前に決めます。"
+            ],
+            "en": [
+              "Use an isolated environment modeled on production to check whether the surviving side can continue taking orders. Define normal success rates and an unacceptable drop before the experiment."
+            ]
+          }
+        },
+        {
+          "id": "choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "条件",
+              "答えと判断理由"
+            ],
+            "en": [
+              "Conditions",
+              "Answer and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "構成と復旧目標を照合して、実験前に設計上の弱点を把握したい。AWSの評価サービスは？"
+                ],
+                [
+                  {
+                    "hole": "resilience-hub"
+                  },
+                  "。報告は構成・目標の評価であり実測保証ではない。訓練で検知から注文が復旧するまでと、失われたデータの期間を別々に測る。"
+                ]
+              ],
+              [
+                [
+                  "許可された実験対象だけにAWS FISで故障を起こす。成功率が許容値を下回ったら単一の実験を中止する条件は何で設定する？"
+                ],
+                [
+                  {
+                    "hole": "fis-stop"
+                  },
+                  "。実験ロール・対象・範囲を先に絞る。中止は業務の自動復旧を保証せず、後処理と復旧の確認が必要。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Which AWS service evaluates the architecture against recovery objectives to identify possible weaknesses before an experiment?"
+                ],
+                [
+                  {
+                    "hole": "resilience-hub"
+                  },
+                  ". The report is an assessment, not a measured guarantee. In a drill, measure the time through business recovery and the lost data window separately."
+                ]
+              ],
+              [
+                [
+                  "Use AWS FIS to induce a failure only in approved test targets. What configures a stop condition for this experiment when the success rate drops below the acceptable threshold?"
+                ],
+                [
+                  {
+                    "hole": "fis-stop"
+                  },
+                  ". Scope the experiment role and targets in advance. Stopping does not guarantee business recovery; verify cleanup and recovery separately."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "src-rto",
+      "title": {
+        "ja": "RTOとRPOの決定",
+        "en": "Recovery objectives"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html",
+      "locator": "Recovery objectives",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-rpo",
+      "title": {
+        "ja": "RTOとRPOの決定",
+        "en": "Recovery objectives"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html",
+      "locator": "Recovery objectives",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-pilot-light",
+      "title": {
+        "ja": "AWS DRの四方式",
+        "en": "Four DR strategies"
+      },
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+      "locator": "Four DR strategies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-warm-standby",
+      "title": {
+        "ja": "AWS DRの四方式",
+        "en": "Four DR strategies"
+      },
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+      "locator": "Four DR strategies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-drs-stage",
+      "title": {
+        "ja": "Elastic Disaster Recoveryの複製・復旧点",
+        "en": "Elastic Disaster Recovery concepts"
+      },
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/CloudEndure-Concepts.html",
+      "locator": "Elastic Disaster Recovery concepts",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-drs-failback",
+      "title": {
+        "ja": "AWS Elastic Disaster Recoveryでのフェイルバック",
+        "en": "Elastic Disaster Recovery failback"
+      },
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/failback-performing-main.html",
+      "locator": "Elastic Disaster Recovery failback",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-arc-routing",
+      "title": {
+        "ja": "ARCのRouting Control",
+        "en": "ARC Routing Control"
+      },
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+      "locator": "ARC Routing Control",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-region-switch",
+      "title": {
+        "ja": "ARCのRegion switch",
+        "en": "ARC Region switch plans"
+      },
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch-plans.html",
+      "locator": "ARC Region switch plans",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-organization-backup",
+      "title": {
+        "ja": "Organizationsバックアップポリシー",
+        "en": "AWS Organizations backup policies"
+      },
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+      "locator": "AWS Organizations backup policies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-restore-testing",
+      "title": {
+        "ja": "復元テスト",
+        "en": "AWS Backup restore testing"
+      },
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+      "locator": "AWS Backup restore testing",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-resilience-hub",
+      "title": {
+        "ja": "Resilience Hub評価レポート",
+        "en": "Resilience Hub assessment reports"
+      },
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/review-assessment.html",
+      "locator": "Resilience Hub assessment reports",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "src-fis-stop",
+      "title": {
+        "ja": "FIS停止条件",
+        "en": "AWS FIS stop conditions"
+      },
+      "url": "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+      "locator": "AWS FIS stop conditions",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope",
+      "title": {
+        "ja": "SAP-C03公式試験ガイド：分野4",
+        "en": "SAP-C03 official exam guide: domain 4"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "locator": "Tasks 4.2 and 4.3",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "next-gen-assessment",
+      "title": {
+        "ja": "次世代Resilience Hub：構成評価と実測の境界",
+        "en": "Next generation Resilience Hub: assessment versus evidence"
+      },
+      "url": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/next-gen-how-assessments-work.html",
+      "locator": "Evaluates against policies using the resilience analysis framework",
+      "checked": "2026-12-14"
+    }
+  ],
+  "days": [
+    "21",
+    "22",
+    "37"
+  ],
+  "services": [
+    "S65",
+    "S66",
+    "S73",
+    "S79",
+    "S80",
+    "S90",
+    "S91",
+    "S92",
+    "S111",
+    "S112"
+  ]
+}

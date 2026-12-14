@@ -1,0 +1,879 @@
+{
+  "id": "T15",
+  "title": {
+    "ja": "データ・システム移行",
+    "en": "Migration"
+  },
+  "status": "complete",
+  "days": [
+    "20",
+    "40"
+  ],
+  "services": [
+    "S61",
+    "S62",
+    "S100",
+    "S101",
+    "S105"
+  ],
+  "terms": [
+    "7Rs",
+    "AWS Transform",
+    "MGN",
+    "AWS DMS",
+    "CDC",
+    "DataSync",
+    "Elastic Disaster Recovery",
+    "Migration Hub"
+  ],
+  "skills": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4",
+    "4.1.5",
+    "4.1.6",
+    "4.2.2"
+  ],
+  "holes": [
+    {
+      "id": "retain",
+      "source": "seven",
+      "answer": {
+        "ja": "Retain（残す）",
+        "en": "Retain"
+      }
+    },
+    {
+      "id": "wave",
+      "source": "wave",
+      "answer": {
+        "ja": "同じ移行ウェーブ",
+        "en": "One migration wave"
+      }
+    },
+    {
+      "id": "relocate",
+      "source": "seven",
+      "answer": {
+        "ja": "Relocate（環境ごとの移設）",
+        "en": "Relocate"
+      }
+    },
+    {
+      "id": "replatform",
+      "source": "seven",
+      "answer": {
+        "ja": "Replatform（基盤の一部を変更）",
+        "en": "Replatform"
+      }
+    },
+    {
+      "id": "repurchase",
+      "source": "seven",
+      "answer": {
+        "ja": "Repurchase（製品の買い替え）",
+        "en": "Repurchase"
+      }
+    },
+    {
+      "id": "mgn",
+      "source": "mgn",
+      "answer": {
+        "ja": "AWS Transform MGN",
+        "en": "AWS Transform MGN"
+      }
+    },
+    {
+      "id": "drs",
+      "source": "drs",
+      "answer": {
+        "ja": "AWS Elastic Disaster Recovery（DRS）",
+        "en": "AWS Elastic Disaster Recovery (DRS)"
+      }
+    },
+    {
+      "id": "test-before-finalize",
+      "source": "mgn",
+      "answer": {
+        "ja": "テストインスタンスの起動と業務の受入確認",
+        "en": "Launch test instances and run business acceptance checks"
+      }
+    },
+    {
+      "id": "convert",
+      "source": "schema",
+      "answer": {
+        "ja": "DMS Schema Conversion",
+        "en": "DMS Schema Conversion"
+      }
+    },
+    {
+      "id": "full-cdc",
+      "source": "cdc",
+      "answer": {
+        "ja": "全件ロード＋CDC（変更データキャプチャ）",
+        "en": "Full load plus change data capture (CDC)"
+      }
+    },
+    {
+      "id": "return-writes",
+      "source": "cutover",
+      "answer": {
+        "ja": "書込みデータの戻し方",
+        "en": "A plan for returning accepted writes"
+      }
+    },
+    {
+      "id": "sync",
+      "source": "sync",
+      "answer": {
+        "ja": "AWS DataSync",
+        "en": "AWS DataSync"
+      }
+    },
+    {
+      "id": "retirement",
+      "source": "retirement",
+      "answer": {
+        "ja": "AWS Transform",
+        "en": "AWS Transform"
+      }
+    },
+    {
+      "id": "keep-file-interface",
+      "source": "filegateway",
+      "answer": {
+        "ja": "Amazon S3 File Gateway",
+        "en": "Amazon S3 File Gateway"
+      }
+    },
+    {
+      "id": "strangler",
+      "source": "strangler",
+      "answer": {
+        "ja": "ストラングラーフィグ・パターン",
+        "en": "The strangler fig pattern"
+      }
+    },
+    {
+      "id": "mainframe",
+      "source": "mainframe",
+      "answer": {
+        "ja": "旧版と新版の業務結果の照合",
+        "en": "Compare business outcomes between old and new systems"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "select-wave",
+      "title": {
+        "ja": "移行の方法と順番を決める",
+        "en": "Choose the migration strategy and order"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "select-wave-context",
+          "text": {
+            "ja": [
+              "移行はすべてを同じ方法でコピーすることではありません。7Rsは、移行、作り直し、保持、廃止などの方針を資産ごとに決める分類です。移行ウェーブは依存や停止可能時間を考慮し、同じ時期に切り替えるまとまりです。"
+            ],
+            "en": [
+              "Migration is not copying everything in the same way. The 7 Rs categorize strategies such as moving, reworking, retaining and retiring assets. A migration wave groups systems to cut over together based on dependencies and downtime windows."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "select-wave-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "閉鎖対象でない工場で、専用機器から離せない制御サーバーを今後も使う。"
+                ],
+                [
+                  {
+                    "hole": "retain"
+                  },
+                  "を選びます。使わないと確認した資産のRetire（廃止）とは別です。"
+                ]
+              ],
+              [
+                [
+                  "アプリとDBが頻繁に通信し、拠点をまたいだ計測で許容遅延を超えた。予行で同時切替が許されることを確認済み。"
+                ],
+                [
+                  {
+                    "hole": "wave"
+                  },
+                  "にまとめます。棚卸しだけで順を決めず、通信、認証、夜間処理も依存として拾います。"
+                ]
+              ],
+              [
+                [
+                  "VMware環境を移すが、ハイパーバイザーの環境を維持し、個々のアプリを再インストールしないことが要件。"
+                ],
+                [
+                  {
+                    "hole": "relocate"
+                  },
+                  "を選びます。個々のサーバーを別の実行環境に移すRehostとは移す単位が違います。"
+                ]
+              ],
+              [
+                [
+                  "PostgreSQLのアプリは変更を最小限に保ちつつ、DBのOS・バックアップ運用を管理型のRDSへ移す。"
+                ],
+                [
+                  {
+                    "hole": "replatform"
+                  },
+                  "です。構成の形を保ったまま移すRehost、アプリ設計自体を変更するRefactor/Re-architectと区別します。"
+                ]
+              ],
+              [
+                [
+                  "自社運用の商談管理を終了し、業務で使う機能を契約型のSaaSへ置き換える。"
+                ],
+                [
+                  {
+                    "hole": "repurchase"
+                  },
+                  "です。古い製品をただ廃止するのではなく、現行業務を別製品へ移します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A plant is staying open. Its control server must remain beside equipment and continue to operate."
+                ],
+                [
+                  {
+                    "hole": "retain"
+                  },
+                  " is appropriate. Retire applies to assets confirmed to be unnecessary."
+                ]
+              ],
+              [
+                [
+                  "The application and database communicate frequently. Measured latency between locations exceeds the budget, and a rehearsal confirmed that both can cut over together."
+                ],
+                [
+                  {
+                    "hole": "wave"
+                  },
+                  " groups them. Inventory alone is not sufficient; map communication, authentication and batch dependencies."
+                ]
+              ],
+              [
+                [
+                  "Move a VMware environment while preserving its hypervisor environment and avoiding application-by-application reinstallation."
+                ],
+                [
+                  {
+                    "hole": "relocate"
+                  },
+                  " moves the environment as a unit. Rehost moves individual workloads to a new hosting environment."
+                ]
+              ],
+              [
+                [
+                  "Keep application changes minimal while moving PostgreSQL OS and backup operations to managed RDS."
+                ],
+                [
+                  {
+                    "hole": "replatform"
+                  },
+                  " changes part of the platform. It differs from rehosting with minimal platform change and refactoring/re-architecting the application."
+                ]
+              ],
+              [
+                [
+                  "Replace a self-managed sales application with a subscribed SaaS product that provides the business capability."
+                ],
+                [
+                  {
+                    "hole": "repurchase"
+                  },
+                  " replaces the product. The business moves to a new product rather than simply retiring the old one."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "server-move",
+      "title": {
+        "ja": "サーバー移行と継続的な災害復旧",
+        "en": "Server migration versus ongoing disaster recovery"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "server-move-context",
+          "text": {
+            "ja": [
+              "再ホスト（rehost）はOSやアプリを大きく変えず、動かす環境を移すことです。ディスク複製と、試験環境で取引を安全に確認する作業は別です。"
+            ],
+            "en": [
+              "Rehosting moves a workload without major changes to its operating system or application. Replicating disks and safely testing business operations are separate tasks."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "server-move-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "署名済みの専用ソフトが入ったサーバーを、OSとアプリを維持してEC2へ一度移す。試験中も本番の更新を複製する。"
+                ],
+                [
+                  {
+                    "hole": "mgn"
+                  },
+                  "を使います。試験起動は外部通知や取引を隔離し、受入検証の後に本番切替を行います。旧称はAWS Application Migration Serviceです。"
+                ]
+              ],
+              [
+                [
+                  "工場側の運用は移行後も続ける。主拠点の停止時にAWSで一時再開し、復旧訓練と元拠点へ戻す運用を続ける。"
+                ],
+                [
+                  {
+                    "hole": "drs"
+                  },
+                  "を検討します。平時から復旧先を準備し、切替・復旧試験・戻しを設計する恒常的な対策です。"
+                ]
+              ],
+              [
+                [
+                  "MGNで元サーバーのディスクを複製した。複製が正常でも、注文受付と夜間処理が新環境で成立するかは未確認。本番への通信はまだ切り替えない。"
+                ],
+                [
+                  {
+                    "hole": "test-before-finalize"
+                  },
+                  "を先に行います。メールや注文など本物の取引は遮断し、旧環境との整合と新環境の操作権限を確認します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Move a server with signed proprietary software to EC2 once, preserving its OS and app and keeping replication active during testing."
+                ],
+                [
+                  {
+                    "hole": "mgn"
+                  },
+                  " supports this migration. Isolate test launches from real notifications and transactions, then cut over after acceptance. Its former name was AWS Application Migration Service."
+                ]
+              ],
+              [
+                [
+                  "Keep operating at the factory. Resume temporarily in AWS after a site failure and continue conducting drills and returning service to the original site."
+                ],
+                [
+                  {
+                    "hole": "drs"
+                  },
+                  " is designed for ongoing preparation, recovery testing, failover and return to the original site."
+                ]
+              ],
+              [
+                [
+                  "MGN has replicated the source disks, but order intake and nightly processing have not been proven. Production traffic stays on the source."
+                ],
+                [
+                  {
+                    "hole": "test-before-finalize"
+                  },
+                  " before production cutover. Block real outbound transactions and validate business results and permissions."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "database-move",
+      "title": {
+        "ja": "DB移行：定義、既存データ、変更を分ける",
+        "en": "Database migration: schema, existing data and changes"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "database-move-context",
+          "text": {
+            "ja": [
+              "DDLは表や列などの構造を定める命令です。行を移しても、異なるDBエンジンでデータ型や入力時に動く処理の意味が同じになるとは限りません。"
+            ],
+            "en": [
+              "DDL defines structures such as tables and columns. Moving rows does not guarantee that data types or processing triggered by inputs behave the same across database engines."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "database-move-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "OracleからAurora PostgreSQLへ移す。Oracle固有のデータ型や処理を洗い出し、自動変換できない項目を先に確認する。"
+                ],
+                [
+                  {
+                    "hole": "convert"
+                  },
+                  "で変換の評価を行います。変換できない部分を直し、代表データで処理結果を比較します。行の移動は別工程です。"
+                ]
+              ],
+              [
+                [
+                  "同じDBエンジンの移行にAWS DMSタスクを使い、初回のコピー中も元に書き込む。短い最終停止まで継続して更新を反映する。"
+                ],
+                [
+                  {
+                    "hole": "full-cdc"
+                  },
+                  "で既存行と後続変更を移します。元エンジンのログや権限と遅延を確認し、書込み停止後に追従と整合を確認します。"
+                ]
+              ],
+              [
+                [
+                  "新DBへ切り替えた直後に問題が見つかり、旧版へ戻したい。新DBが既に受理した注文を失ってはいけない。"
+                ],
+                [
+                  {
+                    "hole": "return-writes"
+                  },
+                  "を事前設計します。接続先だけ戻しても確定した注文は旧DBに現れません。戻す条件を定めます。戻す際は書込みを止め、新DBの確定済み差分を旧DBへ移し、照合してから入口を戻します。事前に構成した逆方向の複製でも、追従と照合を確認してから入口を戻します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Moving from Oracle to Aurora PostgreSQL, identify engine-specific data types and logic and assess items that cannot be converted automatically."
+                ],
+                [
+                  {
+                    "hole": "convert"
+                  },
+                  " assesses the conversion. Address items that need manual work and compare the business results with representative data. Moving rows is a separate step."
+                ]
+              ],
+              [
+                [
+                  "Use an AWS DMS task to migrate between databases of the same engine while writes continue through the initial copy, and carry changes forward until a brief final outage."
+                ],
+                [
+                  {
+                    "hole": "full-cdc"
+                  },
+                  " copies existing records and subsequent changes. Configure source logs and permissions, monitor lag, and verify catch-up and consistency after writes stop."
+                ]
+              ],
+              [
+                [
+                  "A problem appears after cutover to a new database. Return to the old version without losing orders already accepted by the new database."
+                ],
+                [
+                  {
+                    "hole": "return-writes"
+                  },
+                  " is needed. Changing the connection target does not copy committed orders back. Define rollback criteria. Freeze writes, apply the committed changes from the new database to the old one, reconcile, and only then switch the entry point back. With preconfigured reverse replication, verify catch-up and reconcile before switching back."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "file-and-service",
+      "title": {
+        "ja": "ファイル移動と旧サービスの判断",
+        "en": "Move files and account for legacy services"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "file-and-service-context",
+          "text": {
+            "ja": [
+              "ファイル移動ではデータの転送、差分、検証を分けます。移行管理に使うサービスは現時点で使えることと、移行期間を通じて提供されることの両方を確認します。"
+            ],
+            "en": [
+              "For files, separate transfer, incremental copies and verification. Verify that migration management services are available now and throughout the project."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "file-and-service-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "社内ファイルを対応するS3へ一度大きく転送し、その後は変更だけを追う。切替前に転送の整合を確認したい。"
+                ],
+                [
+                  {
+                    "hole": "sync"
+                  },
+                  "でタスクを実行します。差分転送の設定、モード別の検証範囲、変更が止まった状態での最終比較を確認します。"
+                ]
+              ],
+              [
+                [
+                  "2027年4月に新しい移行の棚卸し・計画を始める。既存案件ではMigration HubとApplication Discovery Serviceが使われていた。"
+                ],
+                [
+                  {
+                    "hole": "retirement"
+                  },
+                  "を現行候補にします。旧2サービスは2025年11月7日に新規受付を停止し、AWS公式では2027年3月31日に終了予定です（2026年12月14日確認）。"
+                ]
+              ],
+              [
+                [
+                  "ファイルを一度移すのではなく、社内アプリが使うSMB共有の入口を残し、データの格納先としてS3を使い続けたい。"
+                ],
+                [
+                  {
+                    "hole": "keep-file-interface"
+                  },
+                  "を検討します。DataSyncはファイルを場所間で転送する仕組みで、アプリ向けの常時のファイル共有入口にはなりません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Copy a large on-premises file set to supported S3 storage once, then transfer only changes. Verify integrity before cutover."
+                ],
+                [
+                  {
+                    "hole": "sync"
+                  },
+                  " runs the transfer tasks. Review incremental transfer settings, mode-specific verification coverage and a final comparison after changes stop."
+                ]
+              ],
+              [
+                [
+                  "A new discovery and migration-planning effort starts in April 2027. An earlier project used Migration Hub and Application Discovery Service."
+                ],
+                [
+                  {
+                    "hole": "retirement"
+                  },
+                  " is the current candidate. The two legacy services stopped accepting new customers on November 7, 2025; AWS lists retirement as March 31, 2027 (checked December 14, 2026)."
+                ]
+              ],
+              [
+                [
+                  "Instead of a one-time file move, retain an SMB interface for on-premises apps and keep storing data in S3."
+                ],
+                [
+                  {
+                    "hole": "keep-file-interface"
+                  },
+                  " is a candidate. DataSync transfers files between locations, rather than providing the ongoing file share endpoint for applications."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "incremental",
+      "title": {
+        "ja": "既存機能を一部ずつ置き換える",
+        "en": "Replace existing features incrementally"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "incremental-context",
+          "text": {
+            "ja": [
+              "同じ環境を移すだけでは不要にならない運用や、業務を止めずに設計を変更したい場合は、再ホストとは別の方法を検討します。"
+            ],
+            "en": [
+              "When moving the same application would leave unwanted operational work in place, or architecture must change without stopping business operations, consider alternatives to rehosting."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "incremental-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "受注アプリ全体は同時に変えず、先に在庫照会だけを新サービスへ移す。既存利用者の入口は維持し、他の機能は旧実装のままにする。"
+                ],
+                [
+                  {
+                    "hole": "strangler"
+                  },
+                  "を使い、入口で置き換えた機能だけを新版に振り分けます。新旧で書くデータや照合も設計します。"
+                ]
+              ],
+              [
+                [
+                  "メインフレームの保険料計算を刷新する。変換したコードが動くだけでなく、旧処理の丸めと帳票合計を維持したい。"
+                ],
+                [
+                  {
+                    "hole": "mainframe"
+                  },
+                  "を行います。AWS Transformで依存調査や変換を支援しても、代表データ・端数・例外で同じ結果かは利用者が受入判定します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep the existing entry point and move only inventory queries to a new service first. Leave other behavior on the old application rather than converting everything at once."
+                ],
+                [
+                  {
+                    "hole": "strangler"
+                  },
+                  " routes only replaced features to the new implementation. Plan ownership of writes and reconciliation during coexistence."
+                ]
+              ],
+              [
+                [
+                  "Modernize mainframe premium calculations. The translated code must not just run; it must preserve rounding behavior and report totals."
+                ],
+                [
+                  {
+                    "hole": "mainframe"
+                  },
+                  " using representative data, boundary values and exceptions. AWS Transform can assist discovery and conversion, but the customer must validate acceptance."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "seven",
+      "title": {
+        "ja": "7Rs",
+        "en": "Migration strategies"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-migration/detailed-portfolio-discovery.html",
+      "locator": "Migration strategies",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "wave",
+      "title": {
+        "ja": "ウェーブの計画",
+        "en": "Wave planning"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-migration/detailed-portfolio-discovery.html",
+      "locator": "Wave planning",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "mgn",
+      "title": {
+        "ja": "Transform MGN",
+        "en": "AWS Transform MGN"
+      },
+      "url": "https://docs.aws.amazon.com/mgn/latest/ug/General-Questions-FAQ.html",
+      "locator": "AWS Transform MGN",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "drs",
+      "title": {
+        "ja": "Elastic Disaster Recovery",
+        "en": "Disaster recovery and drills"
+      },
+      "url": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
+      "locator": "Disaster recovery and drills",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "schema",
+      "title": {
+        "ja": "DMS Schema Conversion",
+        "en": "Schema conversion"
+      },
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion.html",
+      "locator": "Schema conversion",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cdc",
+      "title": {
+        "ja": "DMS CDC",
+        "en": "Full load and ongoing replication"
+      },
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Task.CDC.html",
+      "locator": "Full load and ongoing replication",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cutover",
+      "title": {
+        "ja": "切替と戻し",
+        "en": "Database cutover"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/best-practices-migration-cutover/cutover-stage.html",
+      "locator": "Database cutover",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "sync",
+      "title": {
+        "ja": "DataSyncの検証",
+        "en": "Data integrity verification"
+      },
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/configure-data-verification-options.html",
+      "locator": "Data integrity verification",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "retirement",
+      "title": {
+        "ja": "旧サービスの終了予定",
+        "en": "Planned service retirement"
+      },
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/mha-managed-units.html",
+      "locator": "Planned service retirement",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "filegateway",
+      "title": {
+        "ja": "S3 File Gateway",
+        "en": "Amazon S3 File Gateway"
+      },
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+      "locator": "SMB or NFS interface for S3 objects",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "legacy-onboarding",
+      "title": {
+        "ja": "Migration Hub新規受付停止",
+        "en": "Migration Hub availability change"
+      },
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html",
+      "locator": "Service availability change",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "legacy-discovery",
+      "title": {
+        "ja": "Application Discovery Service新規受付停止",
+        "en": "Application Discovery Service availability change"
+      },
+      "url": "https://docs.aws.amazon.com/application-discovery/latest/userguide/application-discovery-service-availability-change.html",
+      "locator": "Service availability details",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "strangler",
+      "title": {
+        "ja": "段階的な置換",
+        "en": "Strangler fig pattern"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/strangler-fig.html",
+      "locator": "Incremental routing and replacement",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "mainframe",
+      "title": {
+        "ja": "メインフレームの刷新",
+        "en": "Mainframe modernization"
+      },
+      "url": "https://docs.aws.amazon.com/transform/latest/userguide/transform-app-mainframe.html",
+      "locator": "Mainframe transformation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "exam-domain",
+      "title": {
+        "ja": "SAP-C03 公式分野4",
+        "en": "SAP-C03 official Domain 4"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "locator": "Skills 4.1.1–4.1.6 and 4.2.2",
+      "checked": "2026-12-14"
+    }
+  ]
+}

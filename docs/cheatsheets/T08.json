@@ -1,0 +1,844 @@
+{
+  "id": "T08",
+  "status": "complete",
+  "title": {
+    "ja": "データベース",
+    "en": "Databases"
+  },
+  "days": [
+    "08",
+    "34"
+  ],
+  "services": [
+    "S28",
+    "S29",
+    "S30",
+    "S31",
+    "S37",
+    "S70",
+    "S83",
+    "S107"
+  ],
+  "skills": [
+    "1.5.3",
+    "1.5.4",
+    "1.5.6"
+  ],
+  "terms": [
+    "DB",
+    "RDS",
+    "DynamoDB",
+    "Aurora",
+    "PITR",
+    "MRSC",
+    "フェイルオーバー"
+  ],
+  "sections": [
+    {
+      "id": "choose",
+      "title": {
+        "ja": "検索の形からデータベースを選ぶ",
+        "en": "Select a database by access pattern"
+      },
+      "blocks": [
+        {
+          "id": "scenario",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "通販では注文の確定、特定の注文の照会、請求傾向の集計、商品説明の検索は別の仕事です。正本は正式な値を確定する保存先。別に作る検索用の写しやキャッシュが遅れても、正本の確定は変わりません。"
+            ],
+            "en": [
+              "An online store commits orders, reads individual orders, aggregates billing trends, and searches descriptions. The system of record owns the authoritative state. Delay in a search copy or cache does not alter a commit in the system of record."
+            ]
+          }
+        },
+        {
+          "id": "engine-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "現在の要求",
+              "採否と理由"
+            ],
+            "en": [
+              "Current requirement",
+              "Choice and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存の商用Oracle固有機能を維持し、対応エディションの管理型DBに移す。"
+                ],
+                [
+                  {
+                    "hole": "rds-oracle"
+                  },
+                  "。MySQL/PostgreSQL互換のAuroraに単に載せ替える案は採らない。"
+                ]
+              ],
+              [
+                [
+                  "複数の分析者が顧客・商品を結合・集計するため、繰り返し使う分析専用のSQLデータウェアハウスを持つ。S3ファイルを都度照会するだけではなく、注文の更新は今のDBで続ける。"
+                ],
+                [
+                  {
+                    "hole": "redshift"
+                  },
+                  "。分析向けの別保存先として持ち、取引の正本にしない。"
+                ]
+              ],
+              [
+                [
+                  "正本とは別に商品説明の全文検索用索引を作り、検索結果を関連度順に並べる。既存DB内の検索に負荷をかけない。"
+                ],
+                [
+                  {
+                    "hole": "opensearch"
+                  },
+                  "。検索用索引の更新遅れと正本の更新を区別。"
+                ]
+              ],
+              [
+                [
+                  "既存アプリのMySQL互換SQLを残し、結合を使う処理に加え、書込・読取インスタンスでストレージを共有したい。"
+                ],
+                [
+                  {
+                    "hole": "choose-aurora"
+                  },
+                  "。SQLと共有クラスタストレージの両方を選ぶ。"
+                ]
+              ],
+              [
+                [
+                  "あらかじめ決めた注文IDの検索が主で、結合は不要。キーを分散し、サーバーを持たず大量の独立した項目を扱う。"
+                ],
+                [
+                  {
+                    "hole": "choose-ddb"
+                  },
+                  "。キーと検索経路を先に決め、後から自由に結合する目的では採らない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep a proprietary Oracle feature and move to a supported managed edition."
+                ],
+                [
+                  {
+                    "hole": "rds-oracle"
+                  },
+                  ". Do not assume the workload can run unchanged on MySQL- or PostgreSQL-compatible Aurora."
+                ]
+              ],
+              [
+                [
+                  "Multiple analysts repeatedly join and aggregate customers and products in a dedicated SQL data warehouse, not just by querying S3 files ad hoc. Individual orders are still updated in the current database."
+                ],
+                [
+                  {
+                    "hole": "redshift"
+                  },
+                  ". Use it as a separate analytics store rather than the transaction system of record."
+                ]
+              ],
+              [
+                [
+                  "Build a separate full-text index of product descriptions and rank search results by relevance without adding search load to the system of record."
+                ],
+                [
+                  {
+                    "hole": "opensearch"
+                  },
+                  ". Search index updates can lag behind updates in the system of record."
+                ]
+              ],
+              [
+                [
+                  "Keep the application's MySQL-compatible SQL and joins, while writer and reader instances share cluster storage."
+                ],
+                [
+                  {
+                    "hole": "choose-aurora"
+                  },
+                  ". Choose it for both SQL and shared cluster storage."
+                ]
+              ],
+              [
+                [
+                  "Use known order-ID lookups rather than joins. Distribute keys and handle many independent items without managing servers."
+                ],
+                [
+                  {
+                    "hole": "choose-ddb"
+                  },
+                  ". Design keys and access paths first; do not use it for flexible joins."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "decision-figure",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T08/database-access.svg",
+          "alt": {
+            "ja": "SQL結合と共有クラスタストレージのAurora、決まったキー検索のDynamoDBという二つの候補。矢印は通信経路ではありません。",
+            "en": "Aurora for SQL joins and shared cluster storage versus DynamoDB for known-key lookups. Arrows show choices, not network traffic."
+          },
+          "caption": {
+            "ja": "同じ保存データでも、読み方と必要な保証から方式を選びます。",
+            "en": "Choose a store based on access patterns and guarantees, even for the same business data."
+          }
+        }
+      ]
+    },
+    {
+      "id": "relational",
+      "title": {
+        "ja": "AZ故障、読取増加、地域故障を分ける",
+        "en": "Separate AZ failure, read load and Regional failure"
+      },
+      "blocks": [
+        {
+          "id": "failure-boundary",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "AZはリージョン内で障害を分離する区画です。フェイルオーバーは障害時に接続・処理を健全な側へ移すこと。注文の書込再開、重い読取の分離、リージョン全体の復旧にはそれぞれ別の条件を置きます。"
+            ],
+            "en": [
+              "An Availability Zone isolates failures within a Region. Failover moves connections or work to a healthy destination after a disruption. Restarting writes, offloading heavy reads, and recovering from Regional loss are distinct goals."
+            ]
+          }
+        },
+        {
+          "id": "ha-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件",
+              "選択と残る条件"
+            ],
+            "en": [
+              "Requirement",
+              "Choice and residual risk"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存RDSのインスタンス構成を保ち、別AZに待機系を置いて書込みを自動で復旧したい。"
+                ],
+                [
+                  {
+                    "hole": "standby"
+                  },
+                  "。単一の待機インスタンスは監査の読取に使えない。接続の再確立も試す。"
+                ]
+              ],
+              [
+                [
+                  "監査一覧は少し古くてもよい。注文の書込みを同じ構成で維持して、監査の読取だけを分ける。"
+                ],
+                [
+                  {
+                    "hole": "replica"
+                  },
+                  "。非同期複製で遅れ得る。別AZへの自動フェイルオーバーをこのレプリカだけに任せない。"
+                ]
+              ],
+              [
+                [
+                  "Aurora Global Databaseの両リージョンが健全な間に、データ損失を避けて書込先を計画的に移す。"
+                ],
+                [
+                  {
+                    "hole": "switchover"
+                  },
+                  "。同期の完了を待つ。主リージョン喪失時のフェイルオーバーでは未複製データを失い得る。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Keep the existing RDS instance deployment shape and automatically resume writes on a standby in a different AZ."
+                ],
+                [
+                  {
+                    "hole": "standby"
+                  },
+                  ". The single standby does not serve audit reads. Test re-establishing connections."
+                ]
+              ],
+              [
+                [
+                  "Audit lists can tolerate stale data. Keep the current write deployment and offload audit reads only."
+                ],
+                [
+                  {
+                    "hole": "replica"
+                  },
+                  ". Asynchronous replication can lag. Do not rely on this replica alone for automatic AZ failover."
+                ]
+              ],
+              [
+                [
+                  "Move Aurora Global Database write ownership while both Regions are healthy without data loss."
+                ],
+                [
+                  {
+                    "hole": "switchover"
+                  },
+                  ". Wait for synchronization. A failover after losing the primary Region can lose unreplicated changes."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dynamodb",
+      "title": {
+        "ja": "同じ項目の読取り、一覧、競合を分ける",
+        "en": "Separate current item reads, listings and write races"
+      },
+      "blocks": [
+        {
+          "id": "ticket",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "チケットはIDから単件を照会します。一覧だけはイベントのIDと発行時刻で検索し、少し前の結果を許します。二台の改札が同時に未入場を読んでも一人だけ通します。"
+            ],
+            "en": [
+              "A ticket is read by ID. An event listing uses event ID and issue time and can tolerate staleness. If two gates read the same unused ticket, only one may admit it."
+            ]
+          }
+        },
+        {
+          "id": "access",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要求",
+              "選択と制約"
+            ],
+            "en": [
+              "Requirement",
+              "Choice and constraint"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "主キーで照会し、元テーブルの同じリージョンで読み始める前までに成功した変更を反映したい。"
+                ],
+                [
+                  {
+                    "hole": "strong-item"
+                  },
+                  "。GSIの結果をこの判定に流用しない。"
+                ]
+              ],
+              [
+                [
+                  "発行時刻だけでなく、元テーブルのチケットIDとは異なるイベントIDでまとめて一覧を引く。"
+                ],
+                [
+                  {
+                    "hole": "gsi"
+                  },
+                  "。結果整合性のみ。LSIは元テーブルと同じパーティションキーなのでこの要件には不適。"
+                ]
+              ],
+              [
+                [
+                  "二台とも未入場を読めるが、未入場から入場済みに更新して成功した改札だけ開ける。"
+                ],
+                [
+                  {
+                    "hole": "conditional"
+                  },
+                  "。最新を読むだけでは二重確定を防げない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Read by primary key from the base table in the same Region and include changes completed before the read."
+                ],
+                [
+                  {
+                    "hole": "strong-item"
+                  },
+                  ". Do not substitute a GSI result for this decision."
+                ]
+              ],
+              [
+                [
+                  "Query a listing grouped by event ID, which differs from the base table ticket ID, and ordered by issue time."
+                ],
+                [
+                  {
+                    "hole": "gsi"
+                  },
+                  ". It supports eventually consistent reads only. An LSI shares the base partition key and does not meet this requirement."
+                ]
+              ],
+              [
+                [
+                  "Both gates can read unused; only the gate that updates unused to admitted may open."
+                ],
+                [
+                  {
+                    "hole": "conditional"
+                  },
+                  ". A current read alone cannot prevent a double commit."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "global",
+      "title": {
+        "ja": "地域をまたぐ確定値と、過去への復元",
+        "en": "Cross-Region committed state and restoring the past"
+      },
+      "blocks": [
+        {
+          "id": "mode",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "複数リージョンのDynamoDBで、旧地域が使えなくても成功応答済みの値を別のレプリカから強い整合性で読みたい。対応する3リージョンを使い、別地域への同期を応答の条件とする ",
+              {
+                "hole": "mrsc"
+              },
+              " を比較します。2レプリカ＋witnessの場合、witnessは読み書きの入口ではありません。MRECは非同期で、他地域の変更がまだ見えない場合があります。"
+            ],
+            "en": [
+              "A DynamoDB workload needs another replica to serve a strongly consistent read of acknowledged writes when the previous Region is unavailable. Evaluate ",
+              {
+                "hole": "mrsc"
+              },
+              " in three supported Regions, where the write waits for synchronous replication to another Region. In a two-replica-plus-witness design the witness does not serve reads or writes. MREC is asynchronous; changes from another Region can lag."
+            ]
+          }
+        },
+        {
+          "id": "recover",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "誤削除を複製する構成では、別リージョンに同じ誤削除が届く場合があります。DynamoDBのPITR（ポイントインタイムリカバリ）は事前にPITRを有効にしたテーブルの復元可能な期間から時点を選び、 ",
+              {
+                "hole": "new-table"
+              },
+              " を作る機能です。元テーブルをその場で巻き戻さず、復元データと以後の確定処理を照合してから接続先を切り替えます。"
+            ],
+            "en": [
+              "Replication can propagate an accidental deletion to another Region. DynamoDB point-in-time recovery (PITR) creates ",
+              {
+                "hole": "new-table"
+              },
+              " from a selected time within the restorable window of a table with PITR previously enabled. It does not rewind the original table; reconcile restored data and legitimate later transactions before changing the application destination."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "title": {
+        "ja": "キャッシュの速さと正本の耐久性を分ける",
+        "en": "Separate cache speed from system-of-record durability"
+      },
+      "blocks": [
+        {
+          "id": "caching",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "要件",
+              "選択と注意"
+            ],
+            "en": [
+              "Requirement",
+              "Choice and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じDynamoDBの項目を何度も読み、結果の遅れを許容する。アプリはDynamoDBのAPIに近い形を維持したい。"
+                ],
+                [
+                  {
+                    "hole": "dax"
+                  },
+                  "。強い読み取りは元のDynamoDBへ通る。項目更新で保存済みQueryの結果が直ちに変わるとは限らない。"
+                ]
+              ],
+              [
+                [
+                  "既存の任意DBの前で、アプリが決めた版の集計結果をキーにして再利用し、消えてもDBから再作成できる。"
+                ],
+                [
+                  {
+                    "hole": "elasticache"
+                  },
+                  "。版・有効期限と再作成の集中を制御。代替の元データを残す。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Read the same DynamoDB items repeatedly, tolerate stale results, and keep an application interface close to the DynamoDB API."
+                ],
+                [
+                  {
+                    "hole": "dax"
+                  },
+                  ". Strongly consistent reads pass through to DynamoDB. An item update does not necessarily refresh a cached Query result immediately."
+                ]
+              ],
+              [
+                [
+                  "Cache versioned aggregate results in front of an existing database, and regenerate them from the database if lost."
+                ],
+                [
+                  {
+                    "hole": "elasticache"
+                  },
+                  ". Control versioning, expiration and concurrent regeneration. Keep the original data."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "durability",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "MemoryDBは耐久性を持つインメモリDB。なお対応するElastiCache for Valkeyにも耐久設定があります。同期と非同期では書込成功を返す時点が異なるため、製品名だけで『消える』『消えない』を判断しません。"
+            ],
+            "en": [
+              "MemoryDB is a durable in-memory database. Supported ElastiCache for Valkey configurations also offer durability settings. Synchronous and asynchronous writes acknowledge at different points, so do not infer durability from the product name alone."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "rds-oracle",
+      "answer": {
+        "ja": "Amazon RDS for Oracle",
+        "en": "Amazon RDS for Oracle"
+      },
+      "source": "choose"
+    },
+    {
+      "id": "redshift",
+      "answer": {
+        "ja": "Amazon Redshift",
+        "en": "Amazon Redshift"
+      },
+      "source": "warehouse"
+    },
+    {
+      "id": "opensearch",
+      "answer": {
+        "ja": "Amazon OpenSearch Service",
+        "en": "Amazon OpenSearch Service"
+      },
+      "source": "search"
+    },
+    {
+      "id": "choose-aurora",
+      "answer": {
+        "ja": "Amazon Aurora",
+        "en": "Amazon Aurora"
+      },
+      "source": "aurora-model"
+    },
+    {
+      "id": "choose-ddb",
+      "answer": {
+        "ja": "Amazon DynamoDB",
+        "en": "Amazon DynamoDB"
+      },
+      "source": "choose"
+    },
+    {
+      "id": "standby",
+      "answer": {
+        "ja": "Multi-AZ DBインスタンス",
+        "en": "Multi-AZ DB instance"
+      },
+      "source": "rds"
+    },
+    {
+      "id": "replica",
+      "answer": {
+        "ja": "読み取りレプリカ",
+        "en": "a read replica"
+      },
+      "source": "replicas"
+    },
+    {
+      "id": "switchover",
+      "answer": {
+        "ja": "スイッチオーバー",
+        "en": "a switchover"
+      },
+      "source": "aurora"
+    },
+    {
+      "id": "strong-item",
+      "answer": {
+        "ja": "GetItemで強い整合性を指定",
+        "en": "a strongly consistent GetItem"
+      },
+      "source": "strong"
+    },
+    {
+      "id": "gsi",
+      "answer": {
+        "ja": "グローバルセカンダリインデックス（GSI）",
+        "en": "a global secondary index (GSI)"
+      },
+      "source": "strong"
+    },
+    {
+      "id": "conditional",
+      "answer": {
+        "ja": "条件付き書込み",
+        "en": "a conditional write"
+      },
+      "source": "condition"
+    },
+    {
+      "id": "mrsc",
+      "answer": {
+        "ja": "MRSC（リージョン間強整合性）",
+        "en": "MRSC (multi-Region strong consistency)"
+      },
+      "source": "global"
+    },
+    {
+      "id": "new-table",
+      "answer": {
+        "ja": "新しいテーブル",
+        "en": "a new table"
+      },
+      "source": "pitr"
+    },
+    {
+      "id": "dax",
+      "answer": {
+        "ja": "DynamoDB Accelerator（DAX）",
+        "en": "DynamoDB Accelerator (DAX)"
+      },
+      "source": "dax"
+    },
+    {
+      "id": "elasticache",
+      "answer": {
+        "ja": "Amazon ElastiCache",
+        "en": "Amazon ElastiCache"
+      },
+      "source": "cache"
+    }
+  ],
+  "sources": [
+    {
+      "id": "exam",
+      "title": {
+        "ja": "公式分野1",
+        "en": "Official domain 1"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain1.html",
+      "checked": "2026-12-14",
+      "locator": "Skills 1.5.3, 1.5.4 and 1.5.6"
+    },
+    {
+      "id": "choose",
+      "title": {
+        "ja": "目的別DB選択",
+        "en": "Purpose-built databases"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/perf_data_use_purpose_built_data_store.html",
+      "checked": "2026-12-14",
+      "locator": "Use a purpose-built data store"
+    },
+    {
+      "id": "warehouse",
+      "title": {
+        "ja": "Amazon Redshiftの概要",
+        "en": "Amazon Redshift overview"
+      },
+      "url": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
+      "checked": "2026-12-14",
+      "locator": "Data warehouse workloads"
+    },
+    {
+      "id": "search",
+      "title": {
+        "ja": "Amazon OpenSearch Serviceの概要",
+        "en": "Amazon OpenSearch Service overview"
+      },
+      "url": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html",
+      "checked": "2026-12-14",
+      "locator": "Search and analytics"
+    },
+    {
+      "id": "rds",
+      "title": {
+        "ja": "RDS Multi-AZと単一待機",
+        "en": "RDS Multi-AZ standby"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html",
+      "checked": "2026-12-14",
+      "locator": "Multi-AZ DB instance standby"
+    },
+    {
+      "id": "replicas",
+      "title": {
+        "ja": "RDS読み取りレプリカ",
+        "en": "RDS read replicas"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+      "checked": "2026-12-14",
+      "locator": "Asynchronous read replicas"
+    },
+    {
+      "id": "aurora",
+      "title": {
+        "ja": "Aurora Globalの切替",
+        "en": "Aurora Global failover"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+      "checked": "2026-12-14",
+      "locator": "Switchover and failover"
+    },
+    {
+      "id": "strong",
+      "title": {
+        "ja": "DynamoDBの読取り整合性",
+        "en": "DynamoDB read consistency"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+      "checked": "2026-12-14",
+      "locator": "Strong reads and GSI"
+    },
+    {
+      "id": "lsi",
+      "title": {
+        "ja": "ローカルセカンダリインデックス",
+        "en": "Local secondary indexes"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html",
+      "checked": "2026-12-14",
+      "locator": "Key schema and same partition key"
+    },
+    {
+      "id": "condition",
+      "title": {
+        "ja": "DynamoDB条件式",
+        "en": "DynamoDB condition expressions"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+      "checked": "2026-12-14",
+      "locator": "Condition expressions on writes"
+    },
+    {
+      "id": "global",
+      "title": {
+        "ja": "DynamoDBグローバルテーブル",
+        "en": "DynamoDB global tables"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+      "checked": "2026-12-14",
+      "locator": "MREC and MRSC, witness and limitations"
+    },
+    {
+      "id": "pitr",
+      "title": {
+        "ja": "DynamoDB時点復元",
+        "en": "DynamoDB restore"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/pointintimerecovery_restores.html",
+      "checked": "2026-12-14",
+      "locator": "Restore to a new table"
+    },
+    {
+      "id": "dax",
+      "title": {
+        "ja": "DAXと整合性",
+        "en": "DAX and consistency"
+      },
+      "url": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+      "checked": "2026-12-14",
+      "locator": "Item cache, query cache, strong read passthrough"
+    },
+    {
+      "id": "cache",
+      "title": {
+        "ja": "ElastiCacheの戦略",
+        "en": "ElastiCache caching strategies"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+      "checked": "2026-12-14",
+      "locator": "Lazy loading and TTL"
+    },
+    {
+      "id": "durability",
+      "title": {
+        "ja": "ElastiCache耐久性",
+        "en": "ElastiCache durability"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Options.html",
+      "checked": "2026-12-14",
+      "locator": "Synchronous and asynchronous writes"
+    },
+    {
+      "id": "memorydb",
+      "title": {
+        "ja": "MemoryDBの整合性",
+        "en": "MemoryDB consistency"
+      },
+      "url": "https://docs.aws.amazon.com/memorydb/latest/devguide/consistency.html",
+      "checked": "2026-12-14",
+      "locator": "Durable log and primary consistency"
+    },
+    {
+      "id": "aurora-model",
+      "title": {
+        "ja": "Auroraクラスタの概要",
+        "en": "Aurora DB clusters"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html",
+      "checked": "2026-12-14",
+      "locator": "Aurora DB clusters and cluster storage"
+    }
+  ]
+}

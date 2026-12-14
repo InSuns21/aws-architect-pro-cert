@@ -41,7 +41,7 @@ for t in tasks:
         assert type(t.get('count')) is int and t['count']>=6, (t['id'],'quiz count must be at least six')
     if t['kind']=='revision':
         old=by_id.get(t['target'],{})
-        assert old.get('kind') in {'lesson','quiz','flash','service'} and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
+        assert old.get('kind') in {'lesson','quiz','flash','service','cheat'} and t['day']==old['day'] and t['asset'] is None, (t['id'],'invalid revision target')
         assert (root/'plan_done'/f"{old['id']}.md").is_file(), (t['id'],'revision target not finished')
 assert {t['id'] for t in tasks if t['kind']=='service'}=={'SERVICE-'+s['id'] for s in services}
 for d in days:
@@ -77,6 +77,7 @@ for t in tasks:
     public_review='publicReview' in x
     if public_review:
         assert id=='MOCK-A2' and kind=='mock' and x['publicReview'] is True and not complete and loc[1].is_file(),id
+    if kind=='cheat': continue
     expected=id.removeprefix('SERVICE-') if kind=='service' else id.removeprefix('MOCK-') if kind=='mock' else t['day']
     assert x['id']==expected,id
     if kind=='lesson':
@@ -153,3 +154,6 @@ for t in tasks:
         diagrams(x.get('diagrams',[]),f'diagrams/services/{expected}/')
         counts[kind]+=1
 print(f'Validated {len(tasks)} task plans; {dict(counts)}')
+
+from validate_cheatsheets import validate as validate_cheats
+validate_cheats(root,tasks,day_ids,{s['id'] for s in services},skill_ids)

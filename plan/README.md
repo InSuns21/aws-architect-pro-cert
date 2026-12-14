@@ -123,3 +123,6 @@ REVは元計画を再オープンせず、対象IDを明記した別計画をcla
 
 ## サービス別教材の構造化（必須）
 SERVICE は既存の overview / understanding / memorization / comparisons / cases / pitfalls / sources を互換・網羅性の証拠として維持しつつ、実際に表示する sections を追加する。各節は {key,title,body,blocks}、key は understanding, memorization, comparisons, cases, pitfalls を必ず含む（追加可、重複不可）。blocks は講義と共通。図は diagrams[].section に1始まりの節番号を指定する。単なる長文の箇条書きにせず、用語表・判断表・手順・注意事項を分離する。S22を参考に、既存配列と表示内容に矛盾がないことを確認する。S20/S21は移行済みで、完了済みの全サービスに同じCI要件を適用する。例外は設けない。形式の検証とは別に、前提から理解できるか、技術・選択理由が正確か、図表が判断に役立つかを本文のレビューとPC・スマホ画面の操作で確認する。
+
+## チートシート
+CHEATは個別トピックJSON・図と索引の自分の行だけを所有。仕様は docs/cheatsheets/README.md。

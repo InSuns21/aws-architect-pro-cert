@@ -1,0 +1,873 @@
+{
+  "id": "T10",
+  "title": {
+    "ja": "IAM・認証認可",
+    "en": "IAM and access"
+  },
+  "status": "complete",
+  "days": [
+    "10",
+    "11"
+  ],
+  "services": [
+    "S42",
+    "S43",
+    "S44",
+    "S45",
+    "S46"
+  ],
+  "terms": [
+    "IAM",
+    "STS",
+    "IAM Identity Center",
+    "Cognito",
+    "OIDC",
+    "IAM Roles Anywhere",
+    "Verified Permissions",
+    "Verified Access"
+  ],
+  "skills": [
+    "2.2.4"
+  ],
+  "holes": [
+    {
+      "id": "trust",
+      "source": "assume",
+      "answer": {
+        "ja": "ロールの信頼ポリシー",
+        "en": "The role trust policy"
+      }
+    },
+    {
+      "id": "deny",
+      "source": "eval",
+      "answer": {
+        "ja": "拒否される",
+        "en": "The request is denied"
+      }
+    },
+    {
+      "id": "boundary",
+      "source": "boundary",
+      "answer": {
+        "ja": "アクセス許可境界（permissions boundary）",
+        "en": "A permissions boundary"
+      }
+    },
+    {
+      "id": "resource-direct",
+      "source": "cross",
+      "answer": {
+        "ja": "両アカウントの評価で許可",
+        "en": "An allow from both account evaluations"
+      }
+    },
+    {
+      "id": "vendor-external-id",
+      "source": "externalid",
+      "answer": {
+        "ja": "External ID（外部ID）",
+        "en": "An external ID"
+      }
+    },
+    {
+      "id": "workforce",
+      "source": "ic",
+      "answer": {
+        "ja": "IAM Identity Centerの許可セット",
+        "en": "IAM Identity Center permission sets"
+      }
+    },
+    {
+      "id": "customer-token",
+      "source": "cog",
+      "answer": {
+        "ja": "Amazon Cognitoユーザープール",
+        "en": "An Amazon Cognito user pool"
+      }
+    },
+    {
+      "id": "customer-aws",
+      "source": "cog",
+      "answer": {
+        "ja": "Cognito IDプール",
+        "en": "A Cognito identity pool"
+      }
+    },
+    {
+      "id": "ec2-role",
+      "source": "ec2",
+      "answer": {
+        "ja": "IAMロールを含むインスタンスプロファイル",
+        "en": "An instance profile containing an IAM role"
+      }
+    },
+    {
+      "id": "external-cert",
+      "source": "anywhere",
+      "answer": {
+        "ja": "IAM Roles Anywhere",
+        "en": "IAM Roles Anywhere"
+      }
+    },
+    {
+      "id": "external-oidc",
+      "source": "oidc",
+      "answer": {
+        "ja": "`AssumeRoleWithWebIdentity`",
+        "en": "`AssumeRoleWithWebIdentity`"
+      }
+    },
+    {
+      "id": "eks-pod",
+      "source": "pod",
+      "answer": {
+        "ja": "EKS Pod Identity",
+        "en": "EKS Pod Identity"
+      }
+    },
+    {
+      "id": "business-action",
+      "source": "avp",
+      "answer": {
+        "ja": "Amazon Verified Permissions",
+        "en": "Amazon Verified Permissions"
+      }
+    },
+    {
+      "id": "private-entry",
+      "source": "ava",
+      "answer": {
+        "ja": "AWS Verified Access",
+        "en": "AWS Verified Access"
+      }
+    },
+    {
+      "id": "abac",
+      "source": "abac",
+      "answer": {
+        "ja": "属性ベースのアクセス制御（ABAC）",
+        "en": "Attribute-based access control (ABAC)"
+      }
+    },
+    {
+      "id": "analyzer",
+      "source": "analyzer",
+      "answer": {
+        "ja": "IAM Access Analyzerの外部アクセス分析",
+        "en": "IAM Access Analyzer external access analysis"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "policy",
+      "title": {
+        "ja": "IAMとSTS：誰に何を許すか",
+        "en": "IAM and STS: who can do what"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "policy-context",
+          "text": {
+            "ja": [
+              "認証は誰なのかを確かめること、認可はその主体が操作できるかを決めることです。IAMロールは引き受けられる権限のまとまりです。STSは期限付きのAWS認証情報を発行します。"
+            ],
+            "en": [
+              "Authentication establishes identity; authorization decides what that identity can do. An IAM role is an assumable set of permissions. STS issues temporary AWS credentials."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "policy-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "別アカウントの監視ロールが運用ロールを引き受ける。呼出元には対象ロールへの `sts:AssumeRole` 許可がある。対象側の何に呼出元を書くか。"
+                ],
+                [
+                  {
+                    "hole": "trust"
+                  },
+                  "に呼出元を許可します。引受後の監視操作を許す権限ポリシーとは別です。"
+                ]
+              ],
+              [
+                [
+                  "同じS3操作を許可するIAMポリシーがある。ただし評価対象のバケットポリシーに、その要求への明示的な拒否がある。"
+                ],
+                [
+                  {
+                    "hole": "deny"
+                  },
+                  "のが評価結果です。許可を増やしても、適用される明示的な拒否は打ち消せません。"
+                ]
+              ],
+              [
+                [
+                  "開発者が作成するIAMロールに権限ベースの許可を付ける。委任された範囲を越えない上限を、開発者の変更権限とは分けて強制したい。"
+                ],
+                [
+                  {
+                    "hole": "boundary"
+                  },
+                  "で、そのロールのアイデンティティベースの許可が有効になり得る上限を設定します。境界はそれだけで許可を与えません。境界の削除・変更も制限します。"
+                ]
+              ],
+              [
+                [
+                  "S3バケットへの直接アクセスを別アカウントのロールに認める。ロールの引受方式ではなく、呼出元の既存ロールのままアクセスする。"
+                ],
+                [
+                  {
+                    "hole": "resource-direct"
+                  },
+                  "が必要です。呼出元の権限とバケット側の許可をそろえ、SSE-KMSなら必要な鍵の利用許可も確認します。"
+                ]
+              ],
+              [
+                [
+                  "複数顧客に同じサービスを提供する外部業者が、顧客アカウントのロールを引き受ける。別顧客が業者を誤って他社ロールへ誘導することを防ぎたい。"
+                ],
+                [
+                  {
+                    "hole": "vendor-external-id"
+                  },
+                  "を顧客ごとに業者が発行し、対象ロールの信頼ポリシーで一致を条件にします。外部IDだけで許可せず、信頼する業者の主体も指定します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A monitoring role in another account has `sts:AssumeRole` permission for an operations role. Where does the target role authorize the caller?"
+                ],
+                [
+                  {
+                    "hole": "trust"
+                  },
+                  " authorizes the caller. The permissions policy governs monitoring actions after assumption."
+                ]
+              ],
+              [
+                [
+                  "An IAM policy allows an S3 action, but an applicable bucket policy explicitly denies the same request."
+                ],
+                [
+                  {
+                    "hole": "deny"
+                  },
+                  "; adding more allows does not override an applicable explicit deny."
+                ]
+              ],
+              [
+                [
+                  "Developers attach identity-based policies to roles they create. Enforce a maximum separate from the permissions they can assign."
+                ],
+                [
+                  {
+                    "hole": "boundary"
+                  },
+                  " caps what identity-based permissions can grant. It does not grant access by itself. Restrict changes to or removal of the boundary."
+                ]
+              ],
+              [
+                [
+                  "Allow an existing role in another account to access an S3 bucket directly, without assuming any new role."
+                ],
+                [
+                  {
+                    "hole": "resource-direct"
+                  },
+                  " is required. Align the caller and bucket permissions, and check key usage permissions if SSE-KMS applies."
+                ]
+              ],
+              [
+                [
+                  "A vendor serves multiple customers and assumes a role in each account. Prevent another customer from inducing the vendor to assume someone else’s role."
+                ],
+                [
+                  {
+                    "hole": "vendor-external-id"
+                  },
+                  " is assigned uniquely by the vendor per customer and required in the role trust policy. Also restrict the trusted vendor principal; the external ID alone does not grant access."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "employees-customers",
+      "title": {
+        "ja": "社員と顧客のログインを分ける",
+        "en": "Separate workforce and customer sign-in"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "employees-customers-context",
+          "text": {
+            "ja": [
+              "フェデレーションは、外部のID提供元が確認した身元を、接続先が信頼する方式です。社員がAWSアカウントを運用する画面と、顧客が製品にログインする画面は別です。"
+            ],
+            "en": [
+              "Federation lets a relying service trust identities authenticated by an external identity provider. Workforce access to AWS accounts and customer sign-in to a product serve separate needs."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "employees-customers-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "社員は企業のID提供元で認証し、複数のAWSアカウントを職務別の短期権限で運用したい。"
+                ],
+                [
+                  {
+                    "hole": "workforce"
+                  },
+                  "を人やグループと対象アカウントに割り当てます。製品の顧客向け会員認証には使いません。"
+                ]
+              ],
+              [
+                [
+                  "製品独自の会員ディレクトリの登録・認証をAWSに任せ、顧客がモバイルアプリにログインし、アプリAPIへ署名済みトークンを示す。AWS APIへ直接アクセスする要件はない。"
+                ],
+                [
+                  {
+                    "hole": "customer-token"
+                  },
+                  "で認証し、トークンを発行します。トークンを使うAPI側では対象・有効期限などを検証します。"
+                ]
+              ],
+              [
+                [
+                  "同じ顧客アプリで、既存ユーザープールのトークンをCognitoの仕組みで認証済みロールの一時認証情報へ交換し、AWS SDKで許可範囲のS3アクセスをさせたい。"
+                ],
+                [
+                  {
+                    "hole": "customer-aws"
+                  },
+                  "を用い、認証済みの身元を、対象を限定したIAMロールの一時AWS認証情報に交換します。ユーザープールのトークンだけをS3のAWS署名には使いません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Employees sign in with a corporate identity provider and need temporary access to multiple AWS accounts according to their jobs."
+                ],
+                [
+                  {
+                    "hole": "workforce"
+                  },
+                  " are assigned to users or groups for target accounts. They are not the customer registration system for the product."
+                ]
+              ],
+              [
+                [
+                  "AWS must manage registration and authentication for a product-specific customer directory. Mobile users sign in and present signed tokens to an application API. They need no direct AWS API access."
+                ],
+                [
+                  {
+                    "hole": "customer-token"
+                  },
+                  " authenticates users and issues tokens. The API still validates the token, including its intended recipient and expiry."
+                ]
+              ],
+              [
+                [
+                  "In the same customer app, use Cognito to exchange the existing user pool token for temporary credentials of an authenticated role, enabling limited direct S3 access through the AWS SDK."
+                ],
+                [
+                  {
+                    "hole": "customer-aws"
+                  },
+                  " exchanges the authenticated identity for temporary AWS credentials from a scoped IAM role. A user pool token alone does not sign an S3 request."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "federated-workloads",
+      "title": {
+        "ja": "人・AWS処理・社外実行を分ける",
+        "en": "Workforce, AWS workloads and external workloads"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "federated-workloads-context",
+          "text": {
+            "ja": [
+              "認証情報を使う主体が人か、AWSが実行する処理か、AWSの外で実行する処理かを先に確認します。長期間有効なアクセスキーの配布は出発点にしません。"
+            ],
+            "en": [
+              "Identify the caller first: a person, a workload run by AWS, or a workload outside AWS. Do not start by distributing long-lived access keys."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "federated-workloads-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "EC2上のサービスだけがS3から設定を読む。キーをサーバーに保存せず、SDKの標準認証情報探索を使う。"
+                ],
+                [
+                  {
+                    "hole": "ec2-role"
+                  },
+                  "をEC2に付けます。ロールの権限をS3の必要な操作と範囲に絞ります。"
+                ]
+              ],
+              [
+                [
+                  "データセンターの無人アプリには企業の証明書発行元のX.509証明書がある。人のログインを使わず、一時AWS認証情報でS3に接続する。"
+                ],
+                [
+                  {
+                    "hole": "external-cert"
+                  },
+                  "で証明書の発行元を信頼アンカーとして登録し、プロファイル・ロールと許可する証明書の条件を限定します。"
+                ]
+              ],
+              [
+                [
+                  "社外CIは実行ごとに署名済みOIDCトークンを発行できる。特定リポジトリの承認済み処理だけに短期の配備権限を付け、証明書は新設しない。"
+                ],
+                [
+                  {
+                    "hole": "external-oidc"
+                  },
+                  "でSTS認証情報に交換し、ロール信頼ポリシーでトークンの発行元と用途、対象リポジトリ等が入る条件を絞ります。"
+                ]
+              ],
+              [
+                [
+                  "対応するAmazon EKSでPodごとにAWS権限を分離し、クラスタごとのOIDCプロバイダーは設けずに管理する。"
+                ],
+                [
+                  {
+                    "hole": "eks-pod"
+                  },
+                  "で対応するサービスアカウントとロールを関連付けます。Pod Identity Agent等の動作前提を満たし、ノード全体に業務権限を与えません。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Only a service on EC2 reads settings in S3. Store no access key on the instance and use the SDK's default credential resolution."
+                ],
+                [
+                  {
+                    "hole": "ec2-role"
+                  },
+                  " is attached to EC2. Scope the role to required S3 actions and resources."
+                ]
+              ],
+              [
+                [
+                  "An unattended data-center application already has an X.509 certificate issued under the corporate CA. It needs temporary S3 credentials without a human login."
+                ],
+                [
+                  {
+                    "hole": "external-cert"
+                  },
+                  " uses a trust anchor for the issuing CA. Restrict the profile, IAM role and the certificates allowed by its trust conditions."
+                ]
+              ],
+              [
+                [
+                  "External CI issues a signed OIDC token per run. Grant temporary deployment access only to approved work from a particular repository, without introducing certificates."
+                ],
+                [
+                  {
+                    "hole": "external-oidc"
+                  },
+                  " exchanges the token for STS credentials. Restrict issuer, audience and repository-related claims in the role trust configuration."
+                ]
+              ],
+              [
+                [
+                  "Give workloads in supported Amazon EKS separate AWS permissions per Pod without setting up an OIDC provider per cluster."
+                ],
+                [
+                  {
+                    "hole": "eks-pod"
+                  },
+                  " associates the role with the Kubernetes service account. Meet prerequisites such as the Pod Identity Agent instead of assigning workload permissions to the entire node."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "app-access",
+      "title": {
+        "ja": "アプリ機能の認可と私設アプリへの入口",
+        "en": "Application authorization and access to private applications"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "app-access-context",
+          "text": {
+            "ja": [
+              "同じ利用者でも『社内アプリへ接続できる』ことと『アプリ内の特定の申請を承認できる』ことは違います。それぞれ別の条件を確認します。"
+            ],
+            "en": [
+              "Being able to connect to an internal app is distinct from being able to approve a particular request inside it. Set separate conditions for the two decisions."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "app-access-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "ログイン済みの利用者が特定の申請を承認できるかを、所属と申請の属性で判定する。業務アプリ自身が判定結果に従える。"
+                ],
+                [
+                  {
+                    "hole": "business-action"
+                  },
+                  "に主体・操作・対象などを渡し、認可規則を書く言語Cedarのポリシーで判定します。アプリがその可否を実際に強制します。"
+                ]
+              ],
+              [
+                [
+                  "管理された端末の社員だけが、社内のHTTPアプリに接続できるよう、アプリごとに本人と端末の条件を確認する。ネットワーク全体へ通すVPNは不要。"
+                ],
+                [
+                  {
+                    "hole": "private-entry"
+                  },
+                  "を入口に設定し、対応するIDと端末の信頼提供元を使います。申請承認などアプリ内部の業務権限は別に決めます。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Decide whether an authenticated user may approve a specific application record using team membership and record attributes. The app can enforce the decision."
+                ],
+                [
+                  {
+                    "hole": "business-action"
+                  },
+                  " evaluates principal, action, resource and other inputs against policies written in Cedar, an authorization policy language. The application enforces the result."
+                ]
+              ],
+              [
+                [
+                  "Allow staff on managed devices to reach a private HTTP application, evaluating identity and device requirements for that app. No network-wide VPN access is needed."
+                ],
+                [
+                  {
+                    "hole": "private-entry"
+                  },
+                  " is the entry point and uses compatible identity and device trust providers. Business permissions such as approving a record remain separate."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tag-scope",
+      "title": {
+        "ja": "タグによる制御と公開の検査",
+        "en": "Tag-based access controls and exposure analysis"
+      },
+      "blocks": [
+        {
+          "type": "note",
+          "id": "tag-scope-context",
+          "text": {
+            "ja": [
+              "操作を拒否する規則と、意図しない許可を後から発見する仕組みは違います。複数チームの権限をタグで分ける場合は、タグを誰が変更できるかも決めます。"
+            ],
+            "en": [
+              "A rule that blocks access is distinct from a tool that detects unintended access. When access is separated using tags, decide who can change those tags."
+            ]
+          }
+        },
+        {
+          "type": "table",
+          "id": "tag-scope-choices",
+          "headers": {
+            "ja": [
+              "要件・既存構成",
+              "判断と理由"
+            ],
+            "en": [
+              "Requirement and existing architecture",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "チームが増えても個々の資源ARNを列挙せず、主体と対応資源のチーム属性の一致で既存資源への操作を制御する。"
+                ],
+                [
+                  {
+                    "hole": "abac"
+                  },
+                  "で、対応する操作の条件に主体タグと資源タグの一致を使います。タグの付替えによる権限拡大を防ぎます。"
+                ]
+              ],
+              [
+                [
+                  "管理者は対応資源のポリシーが信頼範囲の外にアクセスを認めていないか調べたい。検出後に担当者が設定を修正する。"
+                ],
+                [
+                  {
+                    "hole": "analyzer"
+                  },
+                  "を使います。検出だけではアクセスを遮断しないため、必要な修正はポリシー等に適用します。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "As teams grow, avoid enumerating resource ARNs. Match the team attribute on the principal and the existing resource for supported actions."
+                ],
+                [
+                  {
+                    "hole": "abac"
+                  },
+                  " matches principal and resource tags in policy conditions where supported. Restrict tag changes that could expand access."
+                ]
+              ],
+              [
+                [
+                  "Find supported resource policies that allow access outside the defined zone of trust. An operator will remediate findings."
+                ],
+                [
+                  {
+                    "hole": "analyzer"
+                  },
+                  " can report such grants. Findings do not block access; remediate the policy or configuration separately."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "assume",
+      "title": {
+        "ja": "STSロール引受",
+        "en": "STS AssumeRole"
+      },
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+      "locator": "Cross-account access",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "eval",
+      "title": {
+        "ja": "IAM評価手順",
+        "en": "IAM policy evaluation"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+      "locator": "Explicit deny and evaluation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "boundary",
+      "title": {
+        "ja": "IAMアクセス許可境界",
+        "en": "IAM permissions boundaries"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+      "locator": "Permissions boundaries",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ic",
+      "title": {
+        "ja": "許可セット",
+        "en": "Permission sets"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+      "locator": "Permission sets",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cog",
+      "title": {
+        "ja": "Cognitoの仕組み",
+        "en": "Using Amazon Cognito"
+      },
+      "url": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+      "locator": "User pools and identity pools",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ec2",
+      "title": {
+        "ja": "EC2のIAMロール",
+        "en": "IAM roles for EC2"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html",
+      "locator": "Instance profiles",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "anywhere",
+      "title": {
+        "ja": "IAM Roles Anywhere入門",
+        "en": "IAM Roles Anywhere"
+      },
+      "url": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+      "locator": "Trust anchors and temporary credentials",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "oidc",
+      "title": {
+        "ja": "Web IDのロール引受",
+        "en": "AssumeRoleWithWebIdentity"
+      },
+      "url": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html",
+      "locator": "Web identity tokens",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "avp",
+      "title": {
+        "ja": "Verified Permissions",
+        "en": "Amazon Verified Permissions"
+      },
+      "url": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html",
+      "locator": "Fine-grained authorization",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ava",
+      "title": {
+        "ja": "Verified Access",
+        "en": "AWS Verified Access"
+      },
+      "url": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
+      "locator": "Trust providers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "externalid",
+      "title": {
+        "ja": "外部ID",
+        "en": "External ID"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user_externalid.html",
+      "locator": "Third-party cross-account access",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pod",
+      "title": {
+        "ja": "EKS Pod Identity",
+        "en": "EKS Pod Identity"
+      },
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+      "locator": "Considerations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "abac",
+      "title": {
+        "ja": "ABAC",
+        "en": "ABAC"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+      "locator": "Tag matching",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "analyzer",
+      "title": {
+        "ja": "IAM Access Analyzer",
+        "en": "IAM Access Analyzer"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+      "locator": "External access findings",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cross",
+      "title": {
+        "ja": "クロスアカウントの評価",
+        "en": "Cross-account policy evaluation"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+      "locator": "Cross-account S3 example",
+      "checked": "2026-12-14"
+    }
+  ]
+}

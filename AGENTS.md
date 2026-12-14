@@ -55,3 +55,24 @@
 - CI rejects every completed service detail without structured sections; there are no legacy exemptions. Keep every figure associated with its section. Never bypass this gate by adding dummy tables. Review rendered detail pages on desktop and mobile before merging.
 
 - Completion also requires reading for technical correctness, conceptual clarity, design choices and useful figures, plus real desktop/mobile rendering. A green schema or browser test alone is not a review of the teaching content.
+
+## 日本語の文章品質（教材・UI・問題解説・作業文書）
+
+参考: [freee Developers Hub: 製品マニュアルの書き方をAIに教えたら、読みやすい文章を書くようになった話](https://developers.freee.co.jp/entry/freee-qa-advent-calendar2026-day9)（2026-12-09）。製品マニュアル向けの考え方を学習教材向けに調整する。既存の技術・数理・出典・構造化・単独可読性の要件を弱めない。
+
+- 文は、読者が誰・何の動作か、対象、条件、結果を判別できるように書く。読者が操作する手順と自動処理を区別する。自動処理でも主体・責任が重要なら主体を明記して能動態を使う。受動態を機械的に強制しない。
+- 説明文は原則として述語まで書き、文間の因果・対比・条件を明示する。体言止めは見出し、表の短いセル、項目名、カードの短答など、関係が明白な箇所では使える。
+- 抽象的な評価語や仕事上の比喩で説明を終えない。「適切」「有効」「重要」「柔軟」などは何を判断するか、条件、根拠、結果を必要に応じて示す。根拠のない数値・制約を具体化のために作らない。
+- 普通の日本語で表せる概念には難解な業務用語や不必要な英語混じりの表現を選ばない。正式な製品名、専門語、定義済みの用語は正確さのため保持し、初出時に意味を説明する。用語の一律禁止や機械的な置換はしない。
+- 冗長な名詞化、回りくどい助動表現、意味のない前置きや要約を減らす。ただし、主語・対象・仮定・例外・根拠・判断理由・途中計算は落とさない。段落は一つの説明目的に絞る。比較は表、手順は番号付きリスト、理由は文章など、関係に合う形式を選ぶ。
+- 同じ節で同一内容を言い換えて水増ししない。短い説明に形式的なまとめを足さない。単独で学べるための前提の再導入、要点の整理、間隔を空けた復習、問題と解答の対応は必要な反復として認める。
+- 直接引用、公式名称、数式、コード、データ、識別子は文章上の好みで変更しない。引用と自分の説明を区別し、翻訳は原文と意味を照合する。
+- 新規・改訂時は公開される文章（図表・注記・解答・カードを含む）を通読し、曖昧さ・主体・文間の関係・初出語・重複を点検する。自動検出を使う場合は候補の発見に限定し、語の出現数や文長だけで不合格にしない。監査ではファイル/節/設問ID、問題の理由、修正または例外の判断、未確認範囲を記録する。
+
+- **試験用語は残して教える（必須）**: SAP-C03の問題文・AWS公式資料で使われる技術用語は、難しそうという理由で平易な言葉だけに置き換えない。フェイルオーバー（failover）、フェイルバック（failback）、レプリケーション（replication）、スロットリング（throttling）、冪等性（idempotency）、RTO・RPOなどは、該当する内容で標準的な日本語表記と必要に応じて英語を明示し、初出時に平易な説明を添え、その後も用語自体を使う。例: 「フェイルオーバー（障害時に処理先を正常な系へ切り替えること）」。自動か手動か、切替条件や復旧手順はサービスの仕様に従い区別する。講義・サービス解説・問題文・全肢解説・カードに適用し、監査では用語の説明不足だけでなく、必要な試験用語が言い換えによって消えていないかも確認する。試験で問われる概念の理解と問題文の読解を両立させる。
+
+AWS教材での適用例（説明用、実サービス仕様を追加するものではない）:
+- 「適切な構成で可用性を確保する」ではなく、対象の障害、許容停止時間、復旧手順、採用案と他案の差を、一次資料とケースの条件に基づいて説明する。
+- 「設定する」と「自動で処理される」を区別し、AWS側と利用者側の責任を明示する。日英設問の条件・主体・選択肢・全肢解説の同値性を保つ。試験で必要な正式名称は残す。
+
+- CHEAT plans own the individual cheatsheet JSON, diagrams and their own index entry; follow docs/cheatsheets/README.md and keep fixed context independent of hidden answers.

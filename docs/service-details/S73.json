@@ -1,0 +1,431 @@
+{
+  "id": "S73",
+  "status": "complete",
+  "overview": "Amazon MQは、Apache ActiveMQ ClassicまたはRabbitMQのメッセージ仲介サーバー（ブローカー）をAWSが運用するサービスです。既存アプリが接続方式や配送規則を変えにくいとき、仲介サーバー部分をクラウドへ移す候補になります。既存方式を残す要件がなければ、ブローカーの台数を考えないAmazon SQS等も比較します。",
+  "understanding": [
+    "送信側は仕事の依頼をメッセージとしてブローカーへ送り、処理側はキューから取り出して処理する。キューの永続化、受取の確認、再配信は用途に合わせる。",
+    "Amazon MQはブローカーの用意や保守を担う一方、利用者がエンジン・互換性・構成・アクセス権・暗号化・再接続・容量を設計し、二重処理を防ぐ。",
+    "ActiveMQ ClassicとRabbitMQは通信方式・権限・ルーティング規則・高可用性構成が異なる。SQSはブローカーではなくAWSのキューAPIで、単なる接続先変更にはならない。"
+  ],
+  "memorization": [
+    "ActiveMQのactive/standbyは異なる2AZの2台と共有EFS。プロトコルごとの2接続先のうち一度に片方だけが有効。対応クライアントで再接続する。",
+    "RabbitMQクラスターは3ノードを複数AZに配置し、ネットワークの負荷分散先を介して同じ接続先を提供。保守でつながっていたノードが停止すれば接続は張り直す。",
+    "RabbitMQのQuorum queueはリーダーを過半数で選び直す複製キュー。RabbitMQ 4の環境に旧Classic mirrored queueがそのままあるとは考えない。",
+    "Amazon MQのRabbitMQ 4.2／4.3でAMQP 1.0に対応。既存AMQPの版を確認する。4.3では一時的で専有されないキューの宣言が拒否される。",
+    "RabbitMQの対応版では、IAM outbound federationとSTSトークンによるブローカー利用者の認証が可能。ActiveMQのデータ接続にはその方式を使えない。",
+    "ActiveMQの別リージョン複製は対応するMulti-AZ active/standby間で非同期。片リージョン内のAZ切替とは別に昇格、複製遅れ、クライアントの接続先を検証する。",
+    "Amazon MQの費用は構成によるブローカー時間・メッセージ保管費・対象通信など。SQSの要求ベースの費用と比較する。"
+  ],
+  "comparisons": [
+    "既存JMSとActiveMQの宛先・通信を残すならActiveMQ Classic。同じRabbitMQの交換機・結び付け・キュー構成を残すならRabbitMQ。AMQPの名称だけで相互置換せず版と機能を照合する。",
+    "新規アプリで普通のワークキューだけならSQS。複数購読先が独立して受け取るならSNS＋SQS等を比較する。既存のMQプロトコルやルーティングが必須なら、アプリ全面変更の費用も比較する。",
+    "同一リージョンでの連続運転を優先する複数AZと、地域全停止に備えるActiveMQ CRDRは障害境界、切替操作、複製遅延が別。"
+  ],
+  "cases": [
+    "設計例1：工場の既存JMSアプリがActiveMQ ClassicのOpenWireを使い続ける。プライベートなactive/standby、EFS、切替先を両方登録する接続設定と限定したブローカー権限を検証。更新IDの重複処理を防ぐ。",
+    "設計例2：通販の既存RabbitMQが宛先条件で出荷と返品を分ける。3ノードとQuorum queue、発行成功通知と処理後の受取確認を用い、設定と滞留データの移し方を分ける。新規処理でSQSのAPIに変えられるならブローカー運用を残さない。"
+  ],
+  "pitfalls": [
+    "管理APIのIAM権限と、キューへ発行・受信する権限を混同しない。RabbitMQのIAMデータ認証は対象条件があり、ActiveMQへ拡張しない。",
+    "複数AZを選んでも、ソケットの接続、未確認の処理、二重受信までAWSが引き継ぐわけではない。再接続と重複対策を持つ。",
+    "クラスターを作っただけで全キューや既存アプリの宣言が互換にならない。RabbitMQの版とキュー型、サポート対象プラグインを確認。",
+    "ActiveMQ CRDRはリージョン間で非同期。災害時の未同期分と、どの接続先で送受信を再開するかを確認する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "何を仲介するサービスか",
+      "body": "注文を受けるアプリは、出荷に時間がかかっても受付結果をその場で返したいと考えています。出荷の依頼を一度預かり、出荷側が取れるときに届けるのがブローカーです。Amazon MQはそのサーバーをAWSが管理し、アプリ側に残る配信の要件は利用者が設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に区別する用語",
+          "rows": [
+            [
+              "用語",
+              "何をするか"
+            ],
+            [
+              "送信側（Producer）",
+              "注文IDなどをメッセージにしてブローカーへ送る。"
+            ],
+            [
+              "キュー（Queue）",
+              "受信を待つメッセージを置く場所。誰がどの順で処理するかは設定や利用方式で変わる。"
+            ],
+            [
+              "処理側（Consumer）と受取確認（Acknowledgement）",
+              "メッセージを受け、処理の完了をブローカーへ知らせる。通知前に停止すると再配信され得る。"
+            ],
+            [
+              "発行確認（Publisher Confirm）",
+              "対応するRabbitMQの方式で、ブローカーが送信を受け付けたことを送信側へ伝える。出荷が終わった通知ではない。"
+            ],
+            [
+              "永続化（Persistence）",
+              "メッセージなどを再起動に備えて保存する。キューの種類や送信設定を確認し、アプリの二重実行まで防ぐとは考えない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWSと利用者の分担",
+          "text": "AWSはブローカーの運用・保守、利用者はライブラリとの互換性、通過する通信、送受信の権限、監視、再配信と業務の重複対策を持ちます。"
+        }
+      ]
+    },
+    {
+      "key": "protocols",
+      "title": "既存アプリからエンジンを選ぶ",
+      "body": "アプリの呼び出し方、通信上の決まり、ブローカー内の配送条件の3点を先に棚卸しします。同じメッセージ機能という名前だけで別のエンジンに接続できるとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何を変更できないか",
+          "rows": [
+            [
+              "残る前提",
+              "候補",
+              "確認する点"
+            ],
+            [
+              "JavaのJMSと既存のActiveMQ Classic接続",
+              "Amazon MQ for ActiveMQ",
+              "JMS（Java Message Service）はプログラムの利用方法、OpenWire等は通信の形式。JMSと通信形式を同一視しない。宛先・接続ライブラリ・版を試す。"
+            ],
+            [
+              "RabbitMQの交換機と配送条件を保持",
+              "Amazon MQ for RabbitMQ",
+              "Exchange（交換機）は受信を振り分ける入口、Bindingは交換機からキューへの関連付け。キュー型と対応プラグインも照合する。"
+            ],
+            [
+              "変更できる新規システムで仕事を順に保管",
+              "Amazon SQS",
+              "Amazon SQS APIに合わせる。既存のAMQPやOpenWireではそのままつながらない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AMQPの版を見る",
+          "text": "AMQP（Advanced Message Queuing Protocol）はメッセージ通信の仕様です。RabbitMQは0-9-1に加え、Amazon MQで提供される4.2／4.3でAMQP 1.0を扱えます。対応バージョンや認証方法まで確認し、過去の仕様だけで判断しません。"
+        }
+      ]
+    },
+    {
+      "key": "availability",
+      "title": "止まった接続をどこへ戻すか",
+      "body": "工場の送受信側が同じブローカーを使うとき、一つのAZ（リージョン内の障害を分離する区画）が利用できなくなっても、別の区画から処理を再開する構成を選びます。接続先が残ること、未完了処理を続けること、別地域から復旧することは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "構成と切替時の経路",
+          "rows": [
+            [
+              "構成",
+              "正常時",
+              "故障・保守時"
+            ],
+            [
+              "ActiveMQ単一インスタンス",
+              "1AZの1台。対応するAmazon EBS（ブロックディスク）またはAmazon EFS（共有ファイルストレージ）に保存。",
+              "EFSに保存してもブローカーは1台。アプリ側で復旧時間を確認。"
+            ],
+            [
+              "ActiveMQ active/standby",
+              "2AZの2台で共有EFS。各プロトコルの2接続先のうち通常は片方だけが稼働。",
+              "待機側が稼働に変わったらクライアントは両方を候補に張り直す。二台同時に処理する構成ではない。"
+            ],
+            [
+              "RabbitMQクラスター",
+              "3AZに配置する3ノードとネットワーク負荷分散。クライアントは共通の接続先を使う。",
+              "保守時の切断は再接続。複製キューのQuorum queueでは過半数が必要で、リーダーが失われれば選び直す。"
+            ],
+            [
+              "ActiveMQのリージョン間複製（CRDR）",
+              "対応する別リージョンのMulti-AZ構成へメッセージを非同期複製。",
+              "災害時は複製遅れを評価してレプリカ側を昇格。旧・新の接続先と未確認メッセージを確認。通常のAZ切替ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "障害で認識が食い違う境界",
+          "text": "ブローカーに届いた直後に接続が切れ、送信側が結果を知らない場合があります。送信を再試行しても注文を二重登録しないよう、同じ業務IDを使います。処理側も業務処理を確定してから受取確認を返します。"
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "接続範囲と権限",
+      "body": "接続可能なホストを絞る設定と、接続したアプリにどのキューを読ませるかは別です。VPCはAWS上の分離したネットワーク、TLSは通信を暗号化して相手を確認する仕組みです。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの権限境界",
+          "rows": [
+            [
+              "操作",
+              "設定するもの"
+            ],
+            [
+              "作成、設定変更、再起動",
+              "IAM（AWSの認証・権限管理）で管理者の操作を絞る。"
+            ],
+            [
+              "発行、受信、キューの管理",
+              "エンジンの認証と宛先ごとの権限を設定。プライベート接続先、許可する送信元、TLS、アプリ用の認証情報を設計する。"
+            ],
+            [
+              "RabbitMQへのIAM認証",
+              "対応RabbitMQ 3.13、4.2以降。IAM outbound federation（AWSの認証を外部の認証先に連携する設定）を前提に、AWS IAMの認証情報でAWS STS（Security Token Service）から短期の署名付きトークンを取得する。トークンのみでは宛先の許可を得ず、RabbitMQの権限との対応付けが必要。ActiveMQには使えない。"
+            ],
+            [
+              "RabbitMQのクライアント証明書",
+              "対応する4.2以降で、サーバー・クライアント双方を確認するmTLSを比較する。証明書の期限・更新を運用に入れる。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "保存と通信を別々に守る",
+          "text": "保管時暗号化、接続時のTLS、ブローカー内の権限を別々に設定・監査します。サービス管理権限だけでは利用者の宛先権限を決められません。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "類似サービスとの選び分け",
+      "body": "互換性の制約がなければ、必要な配送と費用から設計を選び直せます。既存MQに合わせるためだけに、すべての新規処理をそのMQへ寄せる必要はありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "条件で選択を変える",
+          "rows": [
+            [
+              "要件",
+              "候補",
+              "残る費用と作業"
+            ],
+            [
+              "旧アプリを変えず、既存ブローカーの配送規則を使う",
+              "Amazon MQ",
+              "ブローカーの時間・保存・通信の費用、再接続、版、許容量を管理。"
+            ],
+            [
+              "仕事をためてワーカーが取り出せることが主",
+              "Amazon SQS",
+              "個々のAWS API要求を中心とする課金を比較。SQSのSDKへの変更、可視性タイムアウト（他の処理側に一時的に見えない時間）、再受信を設計。"
+            ],
+            [
+              "発行内容を複数の処理へ個別に配る",
+              "Amazon SNS＋用途ごとのSQS",
+              "全購読先へ配る通知と、それぞれの受取待ちを分ける。既存のRabbitMQのExchangeと同じ設定をそのまま移す方式ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "料金の前提",
+          "text": "構成を変えるとブローカーの費用も変わります。時間当たり料金を1秒単位で計算し、保管やリージョンをまたぐ通信などを含めて比較します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：切替を試せる移行構成",
+      "body": "最初に、接続を変えられないアプリと、下流で書き換えられるアプリを分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "工場の既存JMSを活かす",
+          "items": [
+            "既存アプリのOpenWireと宛先を使い、Amazon MQ for ActiveMQのプライベートなactive/standbyを比較する。管理者と工場アプリの権限、接続ルートを分ける。",
+            "対応するクライアントに2接続先と切替を登録して、保守相当の再接続を試す。生産更新IDで重複抑止し、未確認処理の再実行を試す。",
+            "別リージョン障害まで要件が広がる場合のみ、同方式のCRDRと、昇格・接続先変更・未同期分の許容を別に設計する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "通販のRabbitMQ設定と滞留を分けて移す",
+          "items": [
+            "既存の交換機、関連付け、キュー型、認証とアプリの宣言を先に抽出し、対応するクラスターで試す。Classic mirrored queueを無条件にRabbitMQ 4へ持ち込まず、Quorum queueを検討する。",
+            "設定の移行と既存メッセージの搬送は別。条件が合うShovel（キュー間のメッセージ移送）等を比較し、送信を止められる時間、旧キューの残量、発行・受取確認、再送の重複を確認する。",
+            "業務の振り分けと方式を作り替えてよいなら、新システムはSNS＋SQSやSQS単独を比較する。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "試験直前：仕様と境界を確認",
+      "body": "選択肢の表面上のサービス名より、要求される版・待機先・接続方法の違いを見ます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "覚える対比",
+          "rows": [
+            [
+              "区分",
+              "制約・条件"
+            ],
+            [
+              "ActiveMQ active/standby",
+              "2AZ・共有EFS・2接続先・稼働は一方。保守で接続先が切り替わり得る。"
+            ],
+            [
+              "RabbitMQクラスター",
+              "3ノード・ネットワーク負荷分散。ただしクライアント接続は再確立する。"
+            ],
+            [
+              "Quorum queue",
+              "複製したキューを過半数で管理する。クラスターに参加しただけで既存キューが変換されるわけではない。"
+            ],
+            [
+              "RabbitMQ 4.2／4.3",
+              "提供されるインスタンス型を確認。AMQP 1.0に対応するが、4.3で非永続・非専有キューの宣言は拒否。"
+            ],
+            [
+              "RabbitMQのIAM認証",
+              "対応版のブローカーで、AWS STSのトークンとブローカーの権限対応付けが必要。ActiveMQでは非対応。"
+            ],
+            [
+              "ActiveMQの地域障害",
+              "別リージョン複製は非同期。適用可能な型・構成と、データ遅れ・昇格手順を確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "障害時・試験で混同しやすい点",
+      "body": "障害で回復する単位が、ブローカー、接続、メッセージ、業務更新のどれかを言い分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "症状から立て直す",
+          "rows": [
+            [
+              "症状・誤解",
+              "確認と対処"
+            ],
+            [
+              "高可用性構成だから断線しない",
+              "再接続の時間と、送信・受取確認が失われた後の再配信を試す。"
+            ],
+            [
+              "キューの件数が増える",
+              "送信と完了の速度、確認されていない件数、保管容量・メモリ・接続数を確認。インスタンスを大きくする前に処理遅延や失敗を調べる。"
+            ],
+            [
+              "設定を移したから注文データも移った",
+              "設定と残留メッセージを別に照合する。旧・新へ同時に向ける場合は二重登録を防ぐ。"
+            ],
+            [
+              "MQをSQSに置換して接続先だけ変える",
+              "既存プロトコルは維持できない。ライブラリ、配送、再処理、運用費を全体で比較する。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象サービス",
+      "url": "https://docs.aws.amazon.com/ja_jp/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQの概要",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ActiveMQブローカーの通信方式",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-basic-elements.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ActiveMQの配置と切替",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQ単体とクラスター",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-broker-architecture.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQ Quorum queue",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/quorum-queues.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQ 4.2の対応機能",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-42.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQ 4.3の互換性変更",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-43.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQのバージョンとインスタンス型",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-version-management.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQ向けIAM認証",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/iam-for-amq-for-rabbitmq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQのプライベートネットワーク接続",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/private-networking.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ActiveMQのリージョン間データ複製",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/crdr-for-active-mq.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "ActiveMQリージョン間複製の構成条件",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/create-replica-broker.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "RabbitMQの対応プラグイン",
+      "url": "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rabbitmq-basic-elements-plugins.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon MQ価格",
+      "url": "https://aws.amazon.com/amazon-mq/pricing/",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon SQSの概要",
+      "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+      "checked": "2026-12-13"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-13"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S73/broker-reconnect.svg",
+      "alt": "ActiveMQは2接続先をクライアントに設定し稼働側を切り替える。RabbitMQは共通接続先からノードへ接続し、ノード停止時に同じ接続先へ張り直す。",
+      "caption": "多AZでもクライアントは接続を引き直します。ActiveMQの2接続先と、RabbitMQの共通接続先を区別します。",
+      "section": 3
+    }
+  ]
+}
