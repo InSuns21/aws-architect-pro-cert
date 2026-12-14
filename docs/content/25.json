@@ -134,6 +134,28 @@
           "type": "note",
           "title": "二つの要求は同時に成立する",
           "text": "監視アカウントで横断調査するならOAM（Observability Access Manager、複数アカウントの観測データを参照する仕組み）を使います。監査用にAmazon S3へ独立保管が必要なら配信でコピーし、アクセス権・鍵・保持期間は別にします。中央のCloudWatch Logsでも実データを検索したい場合は組織のログ中央集約を比べます。過去ログは新規配信とは別に移行します。"
+        },
+        {
+          "type": "table",
+          "title": "監査用コピーを切り分ける",
+          "rows": [
+            [
+              "判断点",
+              "条件と検証内容"
+            ],
+            [
+              "ログ発生元から受け付ける場所",
+              "購読フィルターは一致する新着ログを送ります。発生元のCloudWatch Logsロググループと、受領アカウントに作る論理宛先（配信先と送信許可を結び付ける設定）は同一リージョンです。論理宛先が参照するAmazon Data Firehoseの配信ストリームは、対応構成で別リージョンに置けます。"
+            ],
+            [
+              "運用から独立した保管と鍵",
+              "Firehoseから監査アカウントのS3へ書き込み、監査側が管理するAWS Key Management Service（AWS KMS）の暗号鍵を使います。論理宛先への送信許可と、FirehoseがS3へ書き込んで鍵を使う許可は別です。承認されていない削除を防ぐ権限と、ライフサイクルでの保管期間を監査要件に合わせます。"
+            ],
+            [
+              "履歴・監査証跡の確認",
+              "購読設定前のログはこの設定だけでは送られません。履歴が必要なら、発生元と同一リージョンのS3へ別途エクスポートしてから必要に応じて監査保管先へ移し、日付・件数・読取と権限を検証します。"
+            ]
+          ]
         }
       ],
       "rows": [
@@ -440,6 +462,33 @@
           "type": "note",
           "title": "運用の異常と回答の品質は別の判定",
           "text": "Amazon Bedrockの利用経路がbedrock-runtimeなら、対応するCloudWatch指標で呼出し数・遅延・制限を比較します。平日など通常の波を学ぶ異常検出は、遅延の契約上限を測る固定しきい値や、許可された評価データで正しさを確認する作業を置き換えません。制限は容量や再試行を調査し、回答が長くなっている場合は生成量を調べます。特定APIにないメトリクスを別APIでも使えるとは限りません。"
+        },
+        {
+          "type": "table",
+          "title": "承認済みサンプルでツールと回答を別に評価する",
+          "rows": [
+            [
+              "観測",
+              "社内の運用手順案内AIの例"
+            ],
+            [
+              "ツール呼出しの業務成功",
+              "公開を許可された架空の運用手順を、読み取り専用の評価用ツールで検索します。応答がHTTP 200でも、手順のIDや版が期待値と一致しなければ、業務上のツール成功とは数えません。"
+            ],
+            [
+              "回答の品質",
+              "正しい手順が返っても、AIが旧版の順序を案内したり、根拠の文書を挙げなかったりすれば品質は不合格です。許可された固定テストセットと期待値で、ツールの結果と回答の採点を分けます。"
+            ],
+            [
+              "入力の変化と品質の変化",
+              "原文を保管せず、承認された問い合わせ区分の集計で入力構成の変化を観察します。同じ評価サンプル、検索資料の版、ツール動作と採点基準でモデル版だけを変えて評価し、固定サンプルでの品質低下と区分の構成変化を区別します。モデルや設定以外の依存先が変わった場合は、モデルだけが原因とは断定しません。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "稼働中の原文を集めなくても比較できます",
+          "text": "人工データで実行した試験トレース（処理の経過を記録した情報）だけを明示的に選ぶ、AgentCoreのオンデマンド評価などを検討します。採点に用いた期待値・モデル版・ツール版を記録し、実際の入力や回答は許可なしに評価経路へ送りません。"
         }
       ],
       "rows": [
@@ -607,6 +656,56 @@
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-13",
       "task": "5.3"
+    },
+    {
+      "title": "購読フィルターのリージョン条件",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CreateSubscriptionFilterFirehose.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存CloudWatch LogsのS3エクスポート",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/S3ExportTasks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "FirehoseのS3とKMSの許可",
+      "url": "https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3ライフサイクル",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存の監視共有と中央集約の違い",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Cross-Account-Methods.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AgentCore評価の種類",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "期待結果との比較",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/ground-truth-evaluations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AgentCoreオンデマンド評価",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/on-demand-evaluations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AgentCoreの評価指標",
+      "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/built-in-evaluators-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "データ分布・実測品質の区別",
+      "url": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html",
+      "checked": "2026-12-14"
     }
   ]
 }
