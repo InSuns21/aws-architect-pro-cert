@@ -1,6 +1,6 @@
 # チートシート対象サービスの本文監査：アプリケーション統合・財務管理
 
-照合日: 2026-12-14。[公式対象一覧](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html)の2分類、11項目。T01は #708 のFIFO順序訂正後、T06は #727 の本文、T13は既刊本文を監査した。確認は条件を読んで実装選択を説明できる範囲をいう。教材タグ、別資料へのリンク、名称だけでは確認にしない。
+照合日: 2026-12-14。[公式対象一覧](https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html)の2分類、11項目。T01は #708 のFIFO順序訂正後、T06は #727 の本文、T13は既刊本文の初回監査後、#751の改訂を通常Pagesと同一確認した。確認は条件を読んで実装選択を説明できる範囲をいう。教材タグ、別資料へのリンク、名称だけでは確認にしない。
 
 | 公式項目 | 判定と位置 | 本文の判断、または不足 | AWS一次資料 |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@
 | AWS Budgets | 確認: T13/allocation · alert | 月額閾値通知と異常検知を分け、請求集計の遅れがあるため即時停止条件にしない。 | [予算で費用管理](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) |
 | AWS Cost and Usage Report | 確認: T13/allocation · cur | 部署台帳と結合して再現可能な裏付けを残す用途は、Data ExportsのCUR 2.0からS3に元明細を取得する。 | [標準エクスポート](https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create-standard.html) |
 | AWS Cost Categories | 確認: T13/allocation · split | 共通費の配賦結果をカテゴリ詳細画面・そのCSVで確認。CURやCost Explorerの明細は変えず、コンテナ使用量の明細化とは別。 | [カテゴリの分割配賦](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html) |
-| AWS Cost Explorer | 部分: T13/allocation · billing-options（CUR比較行） | 傾向確認とCURに求める原明細の区別はある。日・月やタグ／カテゴリで費用増加を絞る判断、予測値と請求済み額の使い分けを単独で判断する例がない。 | [Cost Explorerの概要](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) |
-| Reserved Instances | 欠落: T13/purchase · rank-purchase | ODCR、Spot、Savings Plansの選択肢はあるがEC2のRIがなく、リージョン型の料金割引とゾーン型のキャパシティ枠を区別できない。DynamoDB予約容量やAurora割引の追補だけではEC2側の違いは埋まらない。 | [EC2 RI](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html) |
+| AWS Cost Explorer | 確認: T13/allocation · explorer-cases（cost-explorer-trends、cost-explorer-amortized） | 同じ日数と費用指標で、サービス→メンバーアカウント等へ掘り下げる。推定と確定を分け、明細照合ならCUR 2.0へ。 | [Cost Explorerの概要](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) |
+| Reserved Instances | 確認: T13/purchase · ec2-ri-scope（ec2-regional-ri、ec2-zonal-ri）、ri-offering-class | Regionalの条件付きサイズ柔軟性・AZをまたぐ割引と、Zonalの適合する起動枠を分離。Standard／Convertibleは別軸。 | [EC2 RIの適用範囲](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html) |
 | Savings Plans | 確認: T13/purchase · compute-plan（rank-purchase） | EC2からFargate/Lambdaへの変更を許容する時間当たり支出と、対象の型・リージョンを絞るEC2 Instance Savings Plansを比較。必要な起動枠は別途確保。 | [Savings Plansの種別](https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html) |
 
-統合は確認5。財務管理は確認4・部分1・欠落1。T13を改訂中の他計画と競合させず、上記2項目は後続の専有改訂で補完し、公開本文と両言語を再確認する。
+初回は統合5、財務確認4・部分1・欠落1。#751後は統合5・財務6を確認。通常PagesのT13 JSONでmain 880a309dとのバイト一致を2026-12-14に確認（ハッシュの先頭: 31a7ccdc、SHA-256）。
