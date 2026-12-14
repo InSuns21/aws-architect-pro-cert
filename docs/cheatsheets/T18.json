@@ -23,7 +23,9 @@
   "skills": [
     "1.1.13",
     "1.2.2",
+    "2.4.2",
     "2.4.4",
+    "2.4.6",
     "2.5.1",
     "2.5.2",
     "2.5.3",
@@ -186,6 +188,54 @@
       "answer": {
         "ja": "AWS Transform MGN",
         "en": "AWS Transform MGN"
+      }
+    },
+    {
+      "id": "residency-by-data-path",
+      "source": "iam-region-condition",
+      "answer": {
+        "ja": "呼び出し先だけでなく、データのコピー先と処理先を経路ごとに制限",
+        "en": "Constrain copy destinations and processing locations for each data path, not just API endpoints"
+      }
+    },
+    {
+      "id": "sovereign-operators",
+      "source": "iam-perimeter",
+      "answer": {
+        "ja": "許可された主体と経路を、データの所在とは別に制限",
+        "en": "Restrict authorized principals and access paths separately from storage location"
+      }
+    },
+    {
+      "id": "approved-dr-exception",
+      "source": "residency",
+      "answer": {
+        "ja": "事前承認のある復旧経路だけを使い、承認がなければ移転しない",
+        "en": "Switch only to a preapproved recovery path; do not transfer without it"
+      }
+    },
+    {
+      "id": "risk-first",
+      "source": "threat-model",
+      "answer": {
+        "ja": "情報漏えいの緩和を先に行う",
+        "en": "Address the disclosure risk first"
+      }
+    },
+    {
+      "id": "risk-unapproved-write",
+      "source": "threat-model",
+      "answer": {
+        "ja": "更新権限と承認済みの操作内容を業務側で検証する",
+        "en": "Enforce update permissions and the exact approved action on the business side"
+      }
+    },
+    {
+      "id": "risk-remains",
+      "source": "threat-model",
+      "answer": {
+        "ja": "残存リスクとして責任者・見直し条件を記録する",
+        "en": "Record the residual risk, its owner, and the conditions for review"
       }
     }
   ],
@@ -569,6 +619,113 @@
       ]
     },
     {
+      "id": "sovereignty-controls",
+      "title": {
+        "ja": "データの所在と、管轄に基づく運用統制",
+        "en": "Data residency and jurisdiction-based operating controls"
+      },
+      "blocks": [
+        {
+          "id": "sovereignty-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "自治体向け記録保管サービスの架空契約を考えます。業務データ、復旧コピー、個人を識別できるログ要素を国内の指定先だけに保管・処理します。識別情報にアクセスできるのは、契約で認めた運用者だけです。例外には事前の書面承認が必要です。データレジデンシー（data residency）はデータの所在を指します。データ主権（data sovereignty）を検討するときは、どの国・地域の法や統制が適用されるか、誰がどこからアクセスできるかも分けて確認します。これは架空の条件であり、国内リージョンの選択だけで実際の法令適合を保証しません。"
+            ],
+            "en": [
+              "Consider a fictional contract for a municipal records service. Business data, recovery copies, and identifiable log elements may be stored and processed only in approved domestic locations. Only contractually authorized operators may access identifying data, and exceptions require advance written approval. Data residency means where the data is located. Data sovereignty also requires considering applicable jurisdictions and controls, including who can access the data and from where. These are example contract terms; choosing a domestic Region by itself does not guarantee legal compliance."
+            ]
+          }
+        },
+        {
+          "id": "sovereignty-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "選択と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "主DBは許可地域にある。保管担当は、APIの呼び出し先を許可リージョンに制限すれば、バックアップやログの転送先も制限できると考えている。"
+                ],
+                [
+                  {
+                    "hole": "residency-by-data-path"
+                  },
+                  "する。aws:RequestedRegionは呼び出すエンドポイントを対象とする条件で、サービスが他リージョンへ及ぼす処理までは一律に制限しない。バックアップ、ログ、外部連携を別に確認する。"
+                ]
+              ],
+              [
+                [
+                  "保管先は指定された国内リージョンだが、海外の運用委託先のロールでもオブジェクトを読める。契約で許された担当以外の閲覧を防ぎたい。"
+                ],
+                [
+                  {
+                    "hole": "sovereign-operators"
+                  },
+                  "する。業務IAMロールとリソースポリシーを絞り、契約で認めた管理経路を通す。AWS組織所属やIAMロール名だけでは運用者の所在地・資格を証明しない。"
+                ]
+              ],
+              [
+                [
+                  "主リージョン停止に備えて別の地域の復旧案を検討する。契約は停止時の自動例外を認めず、移転先・対象・期間を事前に承認する。未承認ならリージョン全断時の停止を受け入れる。"
+                ],
+                [
+                  {
+                    "hole": "approved-dr-exception"
+                  },
+                  "。承認者、対象と期限、実施したコピー・切替・削除を記録する。対象のS3オブジェクト閲覧が証跡要件なら、別途そのCloudTrailデータイベントを有効にする。復旧手順が規制上の例外を発行するわけではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The primary database is in an approved location. A storage operator assumes that limiting API requests to approved Regions also constrains all destinations for backup and log transfers."
+                ],
+                [
+                  {
+                    "hole": "residency-by-data-path"
+                  },
+                  ". The aws:RequestedRegion condition addresses the invoked endpoint; it does not universally constrain an operation's effects in other Regions. Check backup destinations, logs, and external integrations separately."
+                ]
+              ],
+              [
+                [
+                  "The records are stored in an approved domestic Region, but a foreign contractor's role can still read the objects. The contract allows access only for approved operators."
+                ],
+                [
+                  {
+                    "hole": "sovereign-operators"
+                  },
+                  ". Scope application IAM roles and resource policies, and use approved administration paths. Organization membership or an IAM role name does not prove an operator's location or eligibility."
+                ]
+              ],
+              [
+                [
+                  "The team evaluates recovery outside the primary Region. The contract allows no automatic outage exception; it requires prior approval of the destination, dataset, and duration. If there is no approval, the business accepts downtime for a whole-Region outage."
+                ],
+                [
+                  {
+                    "hole": "approved-dr-exception"
+                  },
+                  ". Record who approved it, the scope and expiry, and the copy, failover, and cleanup performed. If evidence must include reads of relevant S3 objects, configure the applicable CloudTrail data events separately. A runbook does not issue a regulatory exception."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "ai-control",
       "title": {
         "ja": "生成AIの回答・文書の権限・更新操作を分ける",
@@ -690,6 +847,126 @@
                     "hole": "ai-regression"
                   },
                   ". Comparing configurations with Bedrock Evaluations is separate from production authorization and approval before a write."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "threat-model-walkthrough",
+      "title": {
+        "ja": "脅威モデル：境界ごとの漏えいと不正な変更を減らす",
+        "en": "Threat modeling: reducing disclosure and unauthorized changes across boundaries"
+      },
+      "blocks": [
+        {
+          "id": "threat-model-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "経費アシスタントの対象を三つの処理に限定します。社内文書を取り込む、認証済みの利用者向けに検索して回答する、承認済みの場合だけ業務APIを更新する。信頼境界とは、同じ権限を前提にできなくなるデータの受け渡し箇所です。保存・検索・更新は別の境界で、検索結果は回答の資料であり、実行命令や承認ではありません。"
+            ],
+            "en": [
+              "Limit the expense-assistant example to three operations: ingest internal documents, retrieve them and answer authenticated employees, and update a business API only for an approved request. A trust boundary is a handoff across which the same permissions cannot be assumed. Storage, retrieval, and updates cross different boundaries. Retrieved text is reference material, not an instruction or an approval."
+            ]
+          }
+        },
+        {
+          "id": "ai-threat-boundary-figure",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T18/ai-trust-boundaries.svg",
+          "alt": {
+            "ja": "Amazon S3の文書がBedrockの検索へ渡る。検索はアプリが確認した利用者の閲覧範囲で行う。モデルの更新提案はアプリに戻り、業務APIは本人の権限と承認済み内容を確認した操作だけを受ける。",
+            "en": "Amazon S3 documents flow into Bedrock retrieval, constrained by the permissions of an employee authenticated by the application. The model's write proposal returns to the application; the business API accepts only an authorized, approved change."
+          },
+          "caption": {
+            "ja": "文書やモデルの提案が境界を越えても、権限や承認は引き継がれません。①取り込み対象、②読む権限、③更新の承認を別に確認します。",
+            "en": "A document or a model proposal does not carry permission or approval across a boundary. Check ingestion scope, read access, and write approval separately."
+          }
+        },
+        {
+          "id": "threat-model-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "選択と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "診断で、別部門の文書が回答に混ざる可能性と、一般的な用語が不自然に表示される問題が出た。前者は機密情報を含み得るが、後者は用語の見た目しか変えない。"
+                ],
+                [
+                  {
+                    "hole": "risk-first"
+                  },
+                  "。検索時に本人確認済みの利用者と文書の閲覧範囲を照合し、別部門のテスト用の文書が対象外となることを防御側の受入確認にする。検索結果を使った回答の正しさを測るだけではこの権限境界を検証できない。"
+                ]
+              ],
+              [
+                [
+                  "取り込む文書は更新可能で、内容はモデルの動作を正当に許可するものではない。誤った提案が業務APIの更新まで進むと、支払情報が変わる場合がある。"
+                ],
+                [
+                  {
+                    "hole": "risk-unapproved-write"
+                  },
+                  "。モデルからは提案だけを受け、情報の種類・更新範囲・承認者をアプリで照合する。承認無しでは業務記録が変わらないことを、防御側のテストで確認する。"
+                ]
+              ],
+              [
+                [
+                  "認可と承認は機能するが、正規の承認者が誤った操作を承認する可能性は残る。これを今回の対策が防いだとは記録できない。"
+                ],
+                [
+                  {
+                    "hole": "risk-remains"
+                  },
+                  "。影響の大きい変更は第二承認などの追加対策を検討し、監査記録と変更通知で検知できるか確認する。入口・権限・データの流れを変えるときはモデルを見直す。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A review finds potential disclosure of another department's documents and awkward rendering of a generic term. The former can expose sensitive information; the latter affects presentation only."
+                ],
+                [
+                  {
+                    "hole": "risk-first"
+                  },
+                  ". Match verified user identity to document permissions at retrieval and check that a synthetic out-of-department document is excluded. Testing answer accuracy alone does not validate this access boundary."
+                ]
+              ],
+              [
+                [
+                  "An ingested document can be edited; its contents never legitimately authorize model actions. If an incorrect proposal reaches the write API, it could change payment information."
+                ],
+                [
+                  {
+                    "hole": "risk-unapproved-write"
+                  },
+                  ". Treat model output only as a proposal and validate the data type, update scope, and approver in the application. Verify as a defensive acceptance criterion that business records do not change without approval."
+                ]
+              ],
+              [
+                [
+                  "Authorization and approval work, but an authorized human can still mistakenly approve a bad change. The implemented controls do not eliminate this possibility."
+                ],
+                [
+                  {
+                    "hole": "risk-remains"
+                  },
+                  ". Consider safeguards such as a second approval for high-impact changes, validate detection through audit records and change notifications, and revisit the model whenever entry points, permissions, or data flows change."
                 ]
               ]
             ]
@@ -1018,6 +1295,46 @@
       },
       "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/mha-managed-units.html",
       "locator": "Service retirement notice: March 31, 2027",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "iam-region-condition",
+      "title": {
+        "ja": "リージョン指定のIAM条件",
+        "en": "IAM RequestedRegion condition"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+      "locator": "aws:RequestedRegion: endpoint and cross-Region effects",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cloudtrail-data-events",
+      "title": {
+        "ja": "CloudTrailのデータイベント",
+        "en": "CloudTrail data events"
+      },
+      "url": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html",
+      "locator": "Explicit data event logging selection; S3 object activity",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "threat-model",
+      "title": {
+        "ja": "脅威モデルによる優先順位",
+        "en": "Prioritizing threats with a threat model"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec01-bp06.html",
+      "locator": "Scope and data flow; prioritize mitigations and reassess residual risks",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "iam-perimeter",
+      "title": {
+        "ja": "データ境界のガードレール",
+        "en": "Data perimeter guardrails"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+      "locator": "Trusted identities, resources and expected networks",
       "checked": "2026-12-14"
     }
   ]
