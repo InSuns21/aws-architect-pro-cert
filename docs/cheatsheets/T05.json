@@ -55,8 +55,8 @@
       "id": "public-subnet",
       "source": "routes",
       "answer": {
-        "ja": "インターネットゲートウェイへのルート",
-        "en": "A route to an internet gateway"
+        "ja": "インターネットゲートウェイへの直接のルート",
+        "en": "A direct route to an internet gateway"
       }
     },
     {
@@ -485,7 +485,7 @@
             "ja": [
               [
                 [
-                  "同一リージョンのVPCからS3にアクセスする。インターネットやNATは使わず、この経路をオンプレミスへ延長する必要もない。"
+                  "同一リージョンのVPCからS3にアクセスする。インターネットやNATは使わず、この経路をオンプレミスへ延長する必要もない。サブネットのルート表で経路を選び、エンドポイント利用の追加料金は避けたい。"
                 ],
                 [
                   {
@@ -496,7 +496,7 @@
               ],
               [
                 [
-                  "提供会社にはNLB配下のTCP APIが一つある。利用会社とCIDRが重複し、API以外は通信させない。"
+                  "提供会社にはNLB配下のTCP APIが一つある。利用会社とCIDRが重複し、既存NLBをそのまま使い、API以外は通信させない。"
                 ],
                 [
                   {
@@ -520,7 +520,7 @@
             "en": [
               [
                 [
-                  "A VPC accesses S3 in its own Region without internet or NAT, and this path need not extend to on-premises."
+                  "A VPC accesses S3 in its own Region without internet or NAT, and this path need not extend to on-premises. Use the subnet route table to select the path and avoid additional endpoint charges."
                 ],
                 [
                   {
@@ -531,7 +531,7 @@
               ],
               [
                 [
-                  "A provider has one TCP API behind an NLB. The consumer’s CIDR overlaps and no other traffic may cross."
+                  "A provider has one TCP API behind an NLB. The consumer’s CIDR overlaps; reuse the existing NLB and allow no other traffic to cross."
                 ],
                 [
                   {
@@ -867,7 +867,7 @@
                   {
                     "hole": "web-filter"
                   },
-                  "でWeb ACLを適用します。VPC内のネットワーク全体を検査するAWS Network Firewallや、検査装置へ流すGateway Load Balancerとは用途が異なります。"
+                  "でWeb ACLを適用します。経路設定でファイアウォールへ送るVPC内の通信を検査するAWS Network Firewallや、検査装置へ流すGateway Load Balancerとは用途が異なります。"
                 ]
               ]
             ],
@@ -891,7 +891,7 @@
                   {
                     "hole": "web-filter"
                   },
-                  " applies a web ACL. AWS Network Firewall inspects VPC network traffic, while Gateway Load Balancer distributes traffic to inspection appliances."
+                  " applies a web ACL. AWS Network Firewall inspects VPC traffic routed through the firewall, while Gateway Load Balancer distributes traffic to inspection appliances."
                 ]
               ]
             ]
