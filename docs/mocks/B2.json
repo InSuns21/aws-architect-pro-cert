@@ -2021,7 +2021,7 @@
         1
       ],
       "rationales": [
-        "イベント ID の記録だけでは実行前の排他を作らない。同一インスタンスの別イベントでも重複する。",
+        "イベントIDを記録するだけでは、同じインスタンスに対する復旧処理の同時実行を防げません。EventBridgeが再試行するのはターゲットへの配信失敗です。受理後に非同期で失敗した復旧処理の再実行は別に設計します。",
         "条件付き書き込みが先着1件に実行権を与える。実行元が途切れた場合は、監査記録と実行状態で旧所有者の終了を確かめてから引き継ぐ。期限切れだけで別の実行を開始しない。",
         "重複の衝突を避けやすいが、問題のない別インスタンスの処理まで待たせる。必要な排他の単位は全体ではなく個体である。",
         "重複排除は同じ重複排除 ID と期間の範囲で動く。別イベントや期間をまたいだ実行中の排他にはならない。"
@@ -2035,7 +2035,7 @@
           "Rely on the SQS deduplication interval for recovery decisions. Redeliver remaining messages on failure and send execution logs to audit."
         ],
         "rationales": [
-          "Event IDs in logs do not create mutual exclusion before execution. Different events for the same instance can still overlap.",
+          "Logging event IDs does not provide mutual exclusion before execution, so different events for the same instance can still overlap. EventBridge retries failed delivery to the target; retrying a recovery workflow that fails asynchronously after acceptance requires separate handling.",
           "A conditional write gives one run ownership. If the worker disappears, reconcile execution and audit state to confirm the prior run has ended before takeover. Do not start another run just because the lease expires.",
           "Global serialization avoids concurrent collisions but stalls unrelated instances. The required exclusion scope is per instance, not global.",
           "Deduplication is limited by its ID and time window. It is not a lock against different events or long-running overlapping executions."
@@ -2990,16 +2990,16 @@
       "id": "B2-66",
       "stem": "製造会社は Java サービスの CodeBuild を、検査データを置いたテスト DB と同じ VPC で動かす。審査済み Maven の JAR はすべて同じリージョンの CodeArtifact にあり、未承認の外部依存を取り込ませたくない。インターネット経路は新設せず、ビルド時に読み取り専用 DB シークレットを取得し、接続先や依存部品に問題があれば失敗として記録する。ソース・成果物・ログと Secrets Manager への非公開経路は設定済みだが、CodeArtifact が部品本体を置く S3 バケットへの許可はまだない。どの設計が要件を満たすか。",
       "options": [
-        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーの両エンドポイントから取得する。Secrets Manager で接続情報を読み、設定や接続の失敗を記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。読み取り専用の接続情報はリポジトリーに置き、設定や接続の失敗を記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 の部品取得経路を使う。Secrets Manager で対象シークレットを読み、依存取得または接続に失敗したら記録して終了する。",
-        "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。Secrets Manager で接続情報を読み、依存取得に失敗した場合は一時的な公開プロキシから取得して記録する。"
+        "非公開サブネットで開始し、CodeArtifactのAPIとリポジトリーのインターフェイスエンドポイントだけで取得する。Secrets Managerで接続情報を読み、依存取得や接続の失敗は記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifactのAPI・リポジトリー用インターフェイスエンドポイントと、資産バケットへの `s3:GetObject` を許可したS3ゲートウェイエンドポイントで取得する。接続情報はソースに置き、失敗は記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifactのAPI・リポジトリー用インターフェイスエンドポイントと、資産バケットへの `s3:GetObject` を許可したS3ゲートウェイエンドポイントで取得する。Secrets Managerで接続情報を読み、依存取得や接続の失敗は記録して終了する。",
+        "非公開サブネットで開始し、CodeArtifactのAPI・リポジトリー用インターフェイスエンドポイントと、資産バケットへの `s3:GetObject` を許可したS3ゲートウェイエンドポイントで取得する。Secrets Managerで接続情報を読み、依存取得に失敗したら公開プロキシから取得して記録する。"
       ],
       "correct": [
         2
       ],
       "rationales": [
-        "API とリポジトリーに接続できても、Maven の JAR 本体を取得するための S3 ゲートウェイエンドポイントが不足する。",
+        "両インターフェイスエンドポイントに加えて、MavenのJAR本体を取得するS3ゲートウェイエンドポイントと資産バケットの読み取り許可が必要です。",
         "依存取得の経路は正しいが、読み取り専用でも接続情報をソースに置く構成は、ビルド実行時にシークレットを取得する条件に反する。",
         "API・リポジトリーと資産の取得経路を用意し、Secrets Manager への非公開接続と対象シークレットの権限も設定する。ビルドは依存取得または DB 接続に失敗したら成功を返さない。",
         "通常時の設計は近いが、失敗時も外部取得しない要件がある。公開プロキシへの切替ではなく、失敗を記録して止める。"
@@ -3007,13 +3007,13 @@
       "en": {
         "stem": "A manufacturer runs CodeBuild for a Java service in the VPC containing its test database. All approved Maven JARs are already in a same-Region CodeArtifact repository. Unapproved external dependencies must not be fetched, and no internet path can be added. The build must obtain a read-only database secret at runtime and report failure if dependencies or database connectivity fail. Private paths for source, artifacts, logs, and Secrets Manager already exist, but the CodeArtifact package-asset bucket is not yet reachable. Which design meets these requirements?",
         "options": [
-          "Start in private subnets, use CodeArtifact API and repository endpoints, retrieve connection details from Secrets Manager, and stop and log failures in setup or connectivity.",
-          "Start in private subnets, use CodeArtifact API and repository endpoints and S3, read the database credentials from source control, and stop and log failures in setup or connectivity.",
-          "Start in private subnets, use CodeArtifact API and repository endpoints and the S3 package-asset path, fetch the scoped secret from Secrets Manager, and stop and log dependency or connectivity failures.",
-          "Start in private subnets, use CodeArtifact API and repository endpoints and S3, fetch the secret from Secrets Manager, and log a fallback to a temporary public proxy if dependency downloads fail."
+          "Build in private subnets and download through the CodeArtifact API and repository interface endpoints alone. Read credentials from Secrets Manager and log and stop on dependency or connection failure.",
+          "Build in private subnets and use the CodeArtifact API and repository interface endpoints and an S3 gateway endpoint allowing s3:GetObject on the assets bucket. Keep the database credentials in source control; log and stop on failure.",
+          "Build in private subnets and use the CodeArtifact API and repository interface endpoints and an S3 gateway endpoint allowing s3:GetObject on the assets bucket. Read credentials from Secrets Manager and log and stop on dependency or connection failure.",
+          "Build in private subnets and use the CodeArtifact API and repository interface endpoints and an S3 gateway endpoint allowing s3:GetObject on the assets bucket. Read credentials from Secrets Manager and fall back to a public proxy on dependency failure, recording the fallback."
         ],
         "rationales": [
-          "The API and repository are reachable, but Maven JAR downloads also require a path to the S3 assets bucket.",
+          "The two interface endpoints are not enough. Maven JAR downloads also need an S3 gateway endpoint and permission to read objects in the assets bucket.",
           "Dependency connectivity works, but storing even read-only credentials in source control violates the runtime-secret requirement.",
           "Provide paths for the API, repository and package assets, plus private Secrets Manager connectivity and scoped permissions. The build does not succeed if dependency or DB checks fail.",
           "The normal path is close, but the no-external-download rule also applies on failure. Stop and record the failure instead of falling back to a public proxy."

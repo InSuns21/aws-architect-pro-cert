@@ -25,10 +25,12 @@
   const reconcile = (s, now) => now >= deadline(s) ? finish(s, now) : s;
   function matchesSignature(state, paper) {
     const current = signature(paper);
-    // REV-MOCK-A3-LOGS-ESSENTIALS: A3-39 renamed one class; selections and scoring are unchanged.
-    // Require the exact old/new A3 pair. Other paper revisions keep the normal fingerprint check.
-    return state.signature === current || (paper.id === 'A3'
-      && state.signature === 'd244b62d' && current === '64f04b3b');
+    // REV-MOCK-PRECISE-PREMISES: wording only; IDs, option order and scoring are unchanged.
+    // Match the exact current signature before accepting a predecessor of the same edition.
+    return state.signature === current
+      || (paper.id === 'A3' && current === '78a2dd8d'
+        && ['d244b62d', '64f04b3b'].includes(state.signature))
+      || (paper.id === 'B2' && current === 'aa49577b' && state.signature === '7237a7af');
   }
   function validState(s, paper) {
     if (!s || s.version !== 1 || s.paper !== paper.id || !matchesSignature(s, paper)
