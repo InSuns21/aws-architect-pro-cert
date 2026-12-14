@@ -1,0 +1,299 @@
+{
+  "id": "S99",
+  "status": "complete",
+  "overview": "Amazon Data Lifecycle Manager（DLM）は、Amazon EBSのスナップショットやEBS-backed AMIを定期的に作成・整理する仕組みです。復元するもの、戻る時点、削除を誰に許すかを別々に決めます。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "ディスクを戻すか、EC2を起動し直すか",
+      "body": "社内システムで、ファイルの消失なら作業用ディスクだけ、検証環境の作り直しならOS込みで戻したいとします。復元対象で作る成果物を選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "成果物の役割",
+          "rows": [
+            [
+              "用語",
+              "何が残り、何を戻すか"
+            ],
+            [
+              "EBS（Elastic Block Store）ボリューム",
+              "EC2に接続して使うブロック単位のディスク。"
+            ],
+            [
+              "EBSスナップショット",
+              "ある時点のディスクデータ。復元先のAZ（Availability Zone、リージョン内の独立した設備群）に新しいボリュームを作る。"
+            ],
+            [
+              "EBS-backed AMI（Amazon Machine Image）",
+              "EC2の起動情報とEBSスナップショットへの参照を持つイメージ。新規インスタンスを起動し直すときに使う。"
+            ],
+            [
+              "DLMポリシー",
+              "何を、いつ作り、いつ整理するかを決めるルール。AWS操作の権限はDLMが引き受けるIAMロールに付与する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "後からの引き継ぎは別",
+          "text": "手動や別製品で作成したスナップショット・AMIをDLMは管理しません。インスタンスストア由来のAMIも対象外です。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "既定・カスタム・MultiAvailabilityZoneを使い分ける",
+      "body": "同じリージョンに、保護漏れのある一般ディスク、日次と月次を別々に残したい本番ディスク、二つのAZ間でデータを複製するMulti-AZ EBSがあるとします。対象・周期・保持を比べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "対象、作成、保持",
+          "rows": [
+            [
+              "方式",
+              "対象の決め方",
+              "作成と保持"
+            ],
+            [
+              "既定（Default）",
+              "リージョン内の最近バックアップがない対象に広く適用。除外可。作成から24時間未満の対象には適用しない。",
+              "EBSスナップショット用とEBS-backed AMI用が各アカウント・リージョンにつきそれぞれ1つ。作成1〜7日、保持2〜14日。対象ごとの4時間枠で実行。"
+            ],
+            [
+              "カスタム（Custom）",
+              "タグで対象指定。スナップショットはボリュームまたはインスタンス、AMIはインスタンスが対象。",
+              "最大4スケジュールを指定でき、日数または個数で保持。スナップショットは用途に応じアーカイブや、復元直後から全性能を使えるFast Snapshot Restoreを使える。"
+            ],
+            [
+              "MultiAvailabilityZoneポリシー",
+              "各アカウント・リージョンに1つ。Multi-AZ EBSボリュームのみ。除外可。",
+              "15分間隔・最新の完了済みスナップショット1点が固定。作成に15分超かかれば完了後に次が始まる。AMIは作らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "別リージョンのコピーは別の周期",
+          "text": "MultiAvailabilityZoneポリシーでは最大3リージョンを設定し、コピーの間隔を別に決めます。前回より新しい完了済みの点だけをコピーし、コピー先ごとに最新1点を保持。15分は作成間隔で、コピー先のRPO（許容するデータ損失の時間幅）ではありません。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "作成の自動化と、期限前の削除防止を分ける",
+      "body": "日次の復旧点を欠かさず作りたい要件と、管理ミスがあっても保管期限前には消せない要件は別です。対象がEC2/EBSだけか、組織全体・複数サービスも含むかも確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件ごとの選択",
+          "rows": [
+            [
+              "要件",
+              "選ぶ案と理由"
+            ],
+            [
+              "タグ別にEC2・EBSを保護",
+              "DLMのカスタムポリシー。RDS・EFS等も複数アカウントで共通統制するなら、対象サービス・リージョン対応を照合し、AWS Backupのプランと保管庫を検討。"
+            ],
+            [
+              "個別EBSスナップショットを期限前に消せないようにする",
+              "EBS Snapshot Lock。バックアップ作成、自動復元、AMI登録継続、AWS KMS鍵の保護は別。"
+            ],
+            [
+              "AWS Backupの復旧ポイントを保護",
+              "AWS Backup Vault Lock。その管理対象にEBS Snapshot Lockを重ねると、保持期間後も削除を妨げる場合がある。"
+            ],
+            [
+              "独立した場所に復旧点を残す",
+              "コピー先リージョン・アカウント側の復元権限と暗号鍵まで確認する。スナップショットを共有しただけでは、受け手が独立したコピーを保有したことにならない。既定EBS暗号鍵で暗号化したスナップショットは共有不可。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ロックしても暗号鍵は別",
+          "text": "ガバナンスモードは許可された利用者が解除できます。コンプライアンスモードは猶予期間が過ぎると通常の操作では期限前に解除できません。ただし暗号鍵の削除まで防ぐものではありません。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "新しい復旧点と、壊れる前に戻れる履歴を別に確保",
+      "body": "Multi-AZ EBSで受注データを保管しています。機器障害には新しい点を使いたい一方、3日前のアプリの誤更新より前まで戻れる履歴も必要です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "復元対象と設計の選択",
+          "rows": [
+            [
+              "ケース",
+              "採る構成"
+            ],
+            [
+              "最新点と7日分の履歴が必要",
+              "MultiAvailabilityZoneポリシーで完了済み最新点を作り、カスタムの日次スナップショットを別に7世代残す。最新点だけでは論理破損後に置き換わり得る。古い点の保管・コピー費も見積もる。"
+            ],
+            [
+              "毎週、同じOS設定で検証用EC2を起動",
+              "タグ対象に対するカスタムEBS-backed AMI。新規起動してOS・アプリを確かめる。ディスクだけ戻すならスナップショットを選ぶ。"
+            ],
+            [
+              "DBアプリの内部データも矛盾なく戻したい",
+              "電源断相当の状態で足りるかを確認。メモリの書き出しや書込みの一時停止が必要なら、対応する前後スクリプトの失敗時設定も選び、復元時の整合を実際に確認する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "料金と復元権限",
+          "text": "DLM自体に追加料金はありません。スナップショット保管やコピー、追加機能の料金は別です。コピー先への権限と暗号鍵は、実際の復元経路で確認します。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "ポリシー停止、AMI登録解除、削除を分ける",
+      "body": "監視や費用のために整理するとき、ポリシーを止めた事実、AMIを使えなくした事実、データを削除した事実はそれぞれ別に確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "運用終了時に確認する差",
+          "items": [
+            "既定ポリシーは対象を削除しても最後の1点を通常残す。削除の延長（Extend deletion）設定または残存分の手動確認を検討。MultiAvailabilityZoneポリシーも対象削除時に最新点が残り、ポリシーの無効化・エラー・削除時は作成済みの点とコピーが残る。",
+            "AMIを登録解除しても起動済みEC2は停止しない。手動のEC2登録解除では関連スナップショット削除を同時指定できるが、他AMIから参照されるものは残る。スナップショットがロックされていてもAMI自体は登録解除できる。",
+            "MultiAvailabilityZoneポリシーが作るAmazon EventBridge管理ルールを削除・変更しない。バックアップ作成の成功だけでなく、コピー先で復元後にアプリが使えることも試験する。"
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "データ用ディスクはEBSスナップショット、EC2の再起動用イメージにはEBS-backed AMIを選択する。",
+    "DLMは作成・保持を自動化する。削除防止と暗号鍵・復元可否は別に確認する。"
+  ],
+  "memorization": [
+    "既定（Default）：リージョン内の最近バックアップがない対象に広く適用。除外可。作成から24時間未満の対象には適用しない。：EBSスナップショット用とEBS-backed AMI用が各アカウント・リージョンにつきそれぞれ1つ。作成1〜7日、保持2〜14日。対象ごとの4時間枠で実行。",
+    "カスタム（Custom）：タグで対象指定。スナップショットはボリュームまたはインスタンス、AMIはインスタンスが対象。：最大4スケジュールを指定でき、日数または個数で保持。スナップショットは用途に応じアーカイブや、復元直後から全性能を使えるFast Snapshot Restoreを使える。",
+    "MultiAvailabilityZoneポリシー：各アカウント・リージョンに1つ。Multi-AZ EBSボリュームのみ。除外可。：15分間隔・最新の完了済みスナップショット1点が固定。作成に15分超かかれば完了後に次が始まる。AMIは作らない。",
+    "MultiAvailabilityZoneのコピーは独自の間隔で最大3リージョン、各コピー先でも最新1点。",
+    "他の仕組みで作ったスナップショット・AMIはDLMで後付け管理しない。",
+    "EBS Snapshot LockとAMI登録解除および暗号鍵保護は別。"
+  ],
+  "comparisons": [
+    "タグ別にEC2・EBSを保護：DLMのカスタムポリシー。RDS・EFS等も複数アカウントで共通統制するなら、対象サービス・リージョン対応を照合し、AWS Backupのプランと保管庫を検討。",
+    "個別EBSスナップショットを期限前に消せないようにする：EBS Snapshot Lock。バックアップ作成、自動復元、AMI登録継続、AWS KMS鍵の保護は別。",
+    "AWS Backupの復旧ポイントを保護：AWS Backup Vault Lock。その管理対象にEBS Snapshot Lockを重ねると、保持期間後も削除を妨げる場合がある。",
+    "独立した場所に復旧点を残す：コピー先リージョン・アカウント側の復元権限と暗号鍵まで確認する。スナップショットを共有しただけでは、受け手が独立したコピーを保有したことにならない。既定EBS暗号鍵で暗号化したスナップショットは共有不可。"
+  ],
+  "cases": [
+    "最新点と7日分の履歴が必要：MultiAvailabilityZoneポリシーで完了済み最新点を作り、カスタムの日次スナップショットを別に7世代残す。最新点だけでは論理破損後に置き換わり得る。古い点の保管・コピー費も見積もる。",
+    "毎週、同じOS設定で検証用EC2を起動：タグ対象に対するカスタムEBS-backed AMI。新規起動してOS・アプリを確かめる。ディスクだけ戻すならスナップショットを選ぶ。",
+    "DBアプリの内部データも矛盾なく戻したい：電源断相当の状態で足りるかを確認。メモリの書き出しや書込みの一時停止が必要なら、対応する前後スクリプトの失敗時設定も選び、復元時の整合を実際に確認する。"
+  ],
+  "pitfalls": [
+    "既定ポリシーは対象を削除しても最後の1点を通常残す。削除の延長（Extend deletion）設定または残存分の手動確認を検討。MultiAvailabilityZoneポリシーも対象削除時に最新点が残り、ポリシーの無効化・エラー・削除時は作成済みの点とコピーが残る。",
+    "AMIを登録解除しても起動済みEC2は停止しない。手動のEC2登録解除では関連スナップショット削除を同時指定できるが、他AMIから参照されるものは残る。スナップショットがロックされていてもAMI自体は登録解除できる。",
+    "MultiAvailabilityZoneポリシーが作るAmazon EventBridge管理ルールを削除・変更しない。バックアップ作成の成功だけでなく、コピー先で復元後にアプリが使えることも試験する。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S99/policy-recovery-points.svg",
+      "alt": "一つのMulti-AZ EBSボリュームから最新の完了済み1点と日次の複数履歴を別のDLMポリシーで作成する",
+      "caption": "短い間隔で取る最新点と、論理破損前に戻るための履歴は別です。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "対象・クォータ",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ポリシーの構成",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/dlm-elements.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既定・カスタム・MultiAvailabilityZone比較",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/policy-differences.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既定ポリシー",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/default-policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "カスタムスナップショット",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-ami-policy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "カスタムAMI",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ami-policy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "MultiAvailabilityZoneポリシー",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/multi-az-policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Multi-AZ EBS",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アプリ整合性",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/automate-app-consistent-backups.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DLMのIAMロール",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/service-role.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EBS Snapshot Lock",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshot-lock.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スナップショットロックの注意",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lock-considerations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スナップショットの削除",
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-deleting-snapshot.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03公式対象サービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AMI登録解除",
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/deregister-ami.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Backupの対象機能",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-feature-availability.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Backup複数アカウント",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/manage-cross-account.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Backup Vault Lock",
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
