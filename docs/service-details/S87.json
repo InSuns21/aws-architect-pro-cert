@@ -1,0 +1,267 @@
+{
+  "id": "S87",
+  "status": "complete",
+  "overview": "AWS Distro for OpenTelemetry（ADOT）ではアプリ計測、Collectorによる配送、CloudWatchやX-Rayでの保管・分析を区別する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "要求が遅い区間を見つける",
+      "body": "注文APIが遅いとき、自分の処理、在庫API、DBのどこで待ったかを知りたい。OpenTelemetryはアプリの動作を測る仕様と道具の集合。AWS Distro for OpenTelemetry（ADOT）はAWSのサポート対象の配布版で、計測用のSDKと収集用のCollectorを提供する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要求が遅い区間を見つける：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "トレースとスパン",
+              "トレースは一つの要求が通った全体の記録、スパンは個々の処理区間。トレースIDなどの識別情報を次の呼出し先へ渡し、区間を関連付ける。"
+            ],
+            [
+              "メトリクスとログ",
+              "メトリクスは回数や所要時間などの測定値、ログは個々のイベントの記録。原因の区間を知るトレースとは役割が異なる。"
+            ],
+            [
+              "SDKと保存先",
+              "SDKはアプリの中・近くで計測し、OpenTelemetryの配送形式であるOTLPなどを送る。検索・保管・可視化はCloudWatchやX-Rayなどの送信先で担う。Collectorに保存を任せる意味ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Collectorの入口・加工・出口",
+      "body": "複数環境の注文サービスから同じ構造で観測データを集める。アプリの計測点を決めた後、どこで受け、何を加工し、どこへ送るかを決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Collectorの入口・加工・出口：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Receiver",
+              "入口。OTLPを受け取る、またはPrometheus形式のメトリクスを収集するなど、発信側と形式を合わせる。"
+            ],
+            [
+              "Processor",
+              "データの加工。複数の記録を束ねる、属性を整理する、送るトレースを選ぶなど。個人情報・秘密を取り込まない制御は発生元でも行う。"
+            ],
+            [
+              "Exporter",
+              "送信先に送る部品。例はX-RayやCloudWatch向けの出力。トレース・メトリクス・ログは対象のエンドポイント、権限、設定を別に確認。"
+            ],
+            [
+              "データ経路",
+              "Receiver・Processor・Exporterを信号ごとのパイプラインに結び付ける。部品を定義しただけでは信号が流れるとは限らない。"
+            ],
+            [
+              "Collectorの運用",
+              "アプリ近くなら受信元との通信を短くできる。中央にまとめれば揃えやすいが、ネットワーク断・混雑・再送や破棄を監視する。Collectorは通常、利用者が配置・設定する。"
+            ],
+            [
+              "サンプリング",
+              "すべてではなく一部を送ること。要求の開始時に決める方式と、エラー・遅延が判明してから選ぶ方式がある。後者では同じトレースのスパンを判定するCollectorにまとめる設計が必要。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "auth",
+      "title": "送信認証とX-Ray移行の範囲",
+      "body": "運用担当は一時認証情報が使えるAWS上のサービスと、対応しないツールの両方からトレースを受けたい。どの信号・入口でどの認証が使えるか照合する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "送信認証とX-Ray移行の範囲：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "SigV4",
+              "AWS Signature Version 4はAWS認証情報で要求に署名する方法。短期の認証情報と必要権限を優先し、ADOT SDKでは既定の経路。"
+            ],
+            [
+              "Bearer APIキー",
+              "2026年11月からX-RayのOTLPトレース入口ではBearerトークンによる認証も選択可能。対象の権限と保管・失効を管理する。これだけで他の信号の認証が付くわけではない。"
+            ],
+            [
+              "旧SDKとDaemon",
+              "X-Ray SDKとDaemonは2026年2月25日に保守モードへ入り、2027年2月25日のサポート終了が案内されている。X-Rayサービスやトレースの保存先が終了するわけではない。"
+            ],
+            [
+              "移行確認",
+              "計測をOpenTelemetryへ段階的に置換し、トレースIDの伝播、並行運用の重複、抽出条件、保存先での検索を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "計測と収集の配置を選ぶ",
+      "body": "Webチームは標準化したいが、処理環境ごとの運用量も抑えたい。アプリから出すデータ、中央でそろえる処理、保存・可視化を別に選ぶ。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "計測と収集の配置を選ぶ：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "ADOT SDK＋OTLP直送",
+              "対象言語・信号で直接送れる場合。Collector運用を減らせる一方、中央で加工・複数宛先へ送る要件は別に検討。"
+            ],
+            [
+              "AWS対応Collector／CloudWatch agent",
+              "現行ADOT案内ではCloudWatchへの転送にCloudWatch agentかCloudWatch OTLP宛てのOpenTelemetry Collectorを案内。必要な受信・加工・出力を含む配布物を選ぶ。"
+            ],
+            [
+              "CloudWatch／X-Ray",
+              "届いたデータの可視化・調査に使う。アプリの計測と配送を代わりに設計してくれるわけではない。"
+            ],
+            [
+              "アプリのログだけ",
+              "発生イベントの確認には役立つが、複数サービスを通る同じ要求の行き先・処理時間は関連情報なしでは追いにくい。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "注文遅延と既存計測の移行",
+      "body": "運用担当はまず一つの注文要求を追えることを確認し、次に規模拡大時の収集欠落や重複を試す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "注文遅延と既存計測の移行：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "注文APIの遅延",
+              "注文と在庫APIにSDKを設定、識別情報を伝え、同じトレースで各区間の時間を比較。メトリクスで遅い要求の割合を把握し、必要な区間が抽出対象に残るかを試す。"
+            ],
+            [
+              "旧X-Ray計測からの移行",
+              "一部からOpenTelemetryへ段階移行し、AWS上ではSigV4を優先。署名ができない承認済み送信元は対象のトレース入口でAPIキーを比較。重複・認証失敗・Collector停止・再送を試す。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "収集できたことと分析できることは別",
+      "body": "障害を追えないときは、アプリで生成したか、識別情報を渡したか、配送・保管ができたかを順に見る。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "収集できたことと分析できることは別：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Collectorを置けば自動で計測",
+              "アプリ側のSDKや計測設定と、Collectorの受信条件は別。"
+            ],
+            [
+              "すべて同じトレースIDになる",
+              "下流呼出しへ文脈を伝える必要がある。欠落時は別トレースに分かれ得る。"
+            ],
+            [
+              "APIキーで全データ許可",
+              "2026年11月の追加はX-Ray OTLPトレース入口での認証方法。権限・対象を信号別に確認。"
+            ],
+            [
+              "SDK終了でX-Ray廃止",
+              "サポート終了の範囲は旧X-Ray SDKとDaemon。計測方式の移行と保存先の選択を別にする。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "トレースとスパン：トレースは一つの要求が通った全体の記録、スパンは個々の処理区間。トレースIDなどの識別情報を次の呼出し先へ渡し、区間を関連付ける。",
+    "メトリクスとログ：メトリクスは回数や所要時間などの測定値、ログは個々のイベントの記録。原因の区間を知るトレースとは役割が異なる。",
+    "SDKと保存先：SDKはアプリの中・近くで計測し、OpenTelemetryの配送形式であるOTLPなどを送る。検索・保管・可視化はCloudWatchやX-Rayなどの送信先で担う。Collectorに保存を任せる意味ではない。"
+  ],
+  "memorization": [
+    "Receiver：入口。OTLPを受け取る、またはPrometheus形式のメトリクスを収集するなど、発信側と形式を合わせる。",
+    "Processor：データの加工。複数の記録を束ねる、属性を整理する、送るトレースを選ぶなど。個人情報・秘密を取り込まない制御は発生元でも行う。",
+    "Exporter：送信先に送る部品。例はX-RayやCloudWatch向けの出力。トレース・メトリクス・ログは対象のエンドポイント、権限、設定を別に確認。",
+    "データ経路：Receiver・Processor・Exporterを信号ごとのパイプラインに結び付ける。部品を定義しただけでは信号が流れるとは限らない。",
+    "Collectorの運用：アプリ近くなら受信元との通信を短くできる。中央にまとめれば揃えやすいが、ネットワーク断・混雑・再送や破棄を監視する。Collectorは通常、利用者が配置・設定する。",
+    "サンプリング：すべてではなく一部を送ること。要求の開始時に決める方式と、エラー・遅延が判明してから選ぶ方式がある。後者では同じトレースのスパンを判定するCollectorにまとめる設計が必要。"
+  ],
+  "comparisons": [
+    "ADOT SDK＋OTLP直送：対象言語・信号で直接送れる場合。Collector運用を減らせる一方、中央で加工・複数宛先へ送る要件は別に検討。",
+    "AWS対応Collector／CloudWatch agent：現行ADOT案内ではCloudWatchへの転送にCloudWatch agentかCloudWatch OTLP宛てのOpenTelemetry Collectorを案内。必要な受信・加工・出力を含む配布物を選ぶ。",
+    "CloudWatch／X-Ray：届いたデータの可視化・調査に使う。アプリの計測と配送を代わりに設計してくれるわけではない。",
+    "アプリのログだけ：発生イベントの確認には役立つが、複数サービスを通る同じ要求の行き先・処理時間は関連情報なしでは追いにくい。"
+  ],
+  "cases": [
+    "注文APIの遅延：注文と在庫APIにSDKを設定、識別情報を伝え、同じトレースで各区間の時間を比較。メトリクスで遅い要求の割合を把握し、必要な区間が抽出対象に残るかを試す。",
+    "旧X-Ray計測からの移行：一部からOpenTelemetryへ段階移行し、AWS上ではSigV4を優先。署名ができない承認済み送信元は対象のトレース入口でAPIキーを比較。重複・認証失敗・Collector停止・再送を試す。"
+  ],
+  "pitfalls": [
+    "Collectorを置けば自動で計測：アプリ側のSDKや計測設定と、Collectorの受信条件は別。",
+    "すべて同じトレースIDになる：下流呼出しへ文脈を伝える必要がある。欠落時は別トレースに分かれ得る。",
+    "APIキーで全データ許可：2026年11月の追加はX-Ray OTLPトレース入口での認証方法。権限・対象を信号別に確認。",
+    "SDK終了でX-Ray廃止：サポート終了の範囲は旧X-Ray SDKとDaemon。計測方式の移行と保存先の選択を別にする。"
+  ],
+  "sources": [
+    {
+      "title": "ADOT配布版",
+      "url": "https://aws-otel.github.io/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Collector設定",
+      "url": "https://aws-otel.github.io/docs/getting-started/adot-eks-add-on/config-collector-intro/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudWatch OTLP",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-OTLPEndpoint.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "X-Ray OTLP",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-opentelemetry.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "トレースのBearer認証",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/xray-opentelemetry-bearer-token.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "旧SDK/Daemon移行の履歴",
+      "url": "https://docs.aws.amazon.com/xray/latest/devguide/document-history.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式試験範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
