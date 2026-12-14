@@ -22,6 +22,8 @@
   ],
   "skills": [
     "1.3.1",
+    "1.3.3",
+    "1.3.4",
     "1.3.5"
   ],
   "terms": [
@@ -115,6 +117,30 @@
         "en": "ECS Anywhere"
       },
       "source": "ecs"
+    },
+    {
+      "id": "private-dns-nodata",
+      "answer": {
+        "ja": "NODATA",
+        "en": "NODATA"
+      },
+      "source": "public-dns-fallback"
+    },
+    {
+      "id": "dns-fallback-tier",
+      "answer": {
+        "ja": "ADVANCED",
+        "en": "ADVANCED"
+      },
+      "source": "public-dns-fallback"
+    },
+    {
+      "id": "rest-body-template",
+      "answer": {
+        "ja": "マッピングテンプレート",
+        "en": "mapping template"
+      },
+      "source": "rest-transform"
     }
   ],
   "sections": [
@@ -387,6 +413,253 @@
             ],
             "en": [
               "Place endpoint IPs across Availability Zones. When names fail, check forwarding, zone associations, reachability, and traffic permissions separately."
+            ]
+          }
+        },
+        {
+          "id": "same-name-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "社内アプリと公開サイトが同じ example.com を使います。関連VPC内では非公開ホストゾーン、インターネットの利用者には公開ホストゾーンを使い、同じ名前にも利用者ごとに別の答えを返せます（スプリットホライズンDNS）。"
+            ],
+            "en": [
+              "Internal applications and the public site share example.com. Use a private hosted zone inside associated VPCs and a public hosted zone for internet clients. The same name can receive different answers depending on the client (split-horizon DNS)."
+            ]
+          }
+        },
+        {
+          "id": "same-name-results",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "VPCから app.example.com の A（IPv4アドレス）を引く。非公開ゾーンにもそのAがある。"
+                ],
+                [
+                  "非公開側のAを返す。公開側に別のAがあっても置き換えない。"
+                ]
+              ],
+              [
+                [
+                  "同じ app の AAAA（IPv6アドレス）が公開側だけにある。非公開側にはAだけがある。"
+                ],
+                [
+                  {
+                    "hole": "private-dns-nodata"
+                  },
+                  "。名前は存在するため、設定を有効にしても公開側のAAAAを補わない。"
+                ]
+              ],
+              [
+                [
+                  "www.example.com という名前自体が公開側だけにある。非公開側に該当するワイルドカードや委任もない。"
+                ],
+                [
+                  "既定ではNXDOMAIN。非公開ゾーンの ",
+                  {
+                    "hole": "dns-fallback-tier"
+                  },
+                  " で公開DNSフォールバックを明示的に有効にすると、公開DNSへ再問い合わせする。"
+                ]
+              ],
+              [
+                [
+                  "同じ example.com の転送ルールが問い合わせ元VPCに関連付いている。"
+                ],
+                [
+                  "転送ルールが優先し、その問い合わせでは非公開ゾーンのフォールバックは使われない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A VPC client requests the A record (IPv4 address) for app.example.com. The private zone has that A record."
+                ],
+                [
+                  "Return the private A record, even if a different public A record exists."
+                ]
+              ],
+              [
+                [
+                  "Only the public zone has the AAAA record (IPv6 address) for app. The private zone has only an A record."
+                ],
+                [
+                  {
+                    "hole": "private-dns-nodata"
+                  },
+                  ". The name exists, so enabling fallback does not supply the public AAAA record."
+                ]
+              ],
+              [
+                [
+                  "The name www.example.com exists only in the public zone. No wildcard or delegation applies in the private zone."
+                ],
+                [
+                  "The default result is NXDOMAIN. Explicitly enable public DNS fallback on the private zone’s ",
+                  {
+                    "hole": "dns-fallback-tier"
+                  },
+                  " tier to retry against public DNS."
+                ]
+              ],
+              [
+                [
+                  "A forwarding rule for the same domain, example.com, is associated with the querying VPC."
+                ],
+                [
+                  "The forwarding rule takes priority; the private zone’s fallback does not apply to that query."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "same-name-caveats",
+          "type": "note",
+          "text": {
+            "ja": [
+              "フォールバックはゾーン単位で、Route 53 Profiles経由を含む関連VPCすべてに適用されます。DNS Firewallで阻止された名前は解決できません。切替確認ではDNS応答の保持時間（TTL）と、過去の「名前なし」の応答を保持する負のキャッシュを考慮します。"
+            ],
+            "en": [
+              "Fallback is a zone-level setting for all associated VPCs, including through Route 53 Profiles. Names blocked by DNS Firewall do not resolve. When verifying a change, account for DNS record time to live (TTL) and negative caching of earlier name-not-found responses."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "transform",
+      "title": {
+        "ja": "境界でデータ変換：HTTPとメッセージキューを分ける",
+        "en": "Boundary transformations: separate HTTP from message queues"
+      },
+      "blocks": [
+        {
+          "id": "transform-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "旧端末はメッセージキュー、取引先はHTTPで注文を送ります。どちらの送信方式も残し、クラウド側の注文処理には同じ項目名・単位で渡します。まず受け口を決め、次に固定的な形式変換と、在庫照会などの業務判断を分けます。"
+            ],
+            "en": [
+              "Legacy terminals send orders through a message queue; partners use HTTP. Keep both transports and give the cloud order application consistent field names and units. Select the entry point first, then separate fixed format changes from business decisions such as checking inventory."
+            ]
+          }
+        },
+        {
+          "id": "transform-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "固定の前提",
+              "切り替わる判断"
+            ],
+            "en": [
+              "Fixed constraints",
+              "Decision"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "HTTPのパス、クエリ、ヘッダーだけを変更。例：x-versionをapp-versionに改名。"
+                ],
+                [
+                  "API Gateway REST APIのパラメータマッピング。要求側は対応するプロキシ・非プロキシ統合で使え、応答側のヘッダー変更は非プロキシ統合が必要。本文は変更しない。"
+                ]
+              ],
+              [
+                [
+                  "HTTPの要求／応答本文で、既知のJSON項目を機械的に並べ替えたい。Gateway側で変換する。"
+                ],
+                [
+                  "REST APIの非プロキシ統合で ",
+                  {
+                    "hole": "rest-body-template"
+                  },
+                  " を使用。Content-Typeごとに適用し、対応するテンプレートがない要求を通すか拒否するかも決める。"
+                ]
+              ],
+              [
+                [
+                  "数量単位の換算に取引先別設定が必要で、在庫不足時は理由を返したい。"
+                ],
+                [
+                  "Lambdaで参照・業務検証・エラー応答を実装する。REST APIの必須項目などの基本検証とは別。Lambdaプロキシ統合なら本文変換と応答形式も関数が担う。"
+                ]
+              ],
+              [
+                [
+                  "既存ActiveMQ／RabbitMQクライアントと対応プロトコルを維持し、注文本文だけ新形式に変えたい。"
+                ],
+                [
+                  "Amazon MQで受け、Lambdaのイベントソースマッピング（キューを読み、関数を起動する設定）から関数へ渡す。対応するキュー・読み取りプロトコルを確認。API GatewayはMQの受け口にはならない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Change only an HTTP path, query parameter, or header. For example, rename x-version to app-version."
+                ],
+                [
+                  "Use API Gateway REST API parameter mapping. Use it for requests with supported proxy or non-proxy integrations; response header mapping requires non-proxy integration. It does not change the body."
+                ]
+              ],
+              [
+                [
+                  "Rearrange known JSON fields in an HTTP request or response body using fixed rules at the gateway."
+                ],
+                [
+                  "Use a ",
+                  {
+                    "hole": "rest-body-template"
+                  },
+                  " with a REST API non-proxy integration. Apply it by Content-Type and decide whether to pass through or reject requests without a matching template."
+                ]
+              ],
+              [
+                [
+                  "Unit conversion requires partner-specific settings, and the response must explain when stock is insufficient."
+                ],
+                [
+                  "Implement lookups, business validation, and error responses in Lambda. Separate this from basic REST API validation such as required input. With a Lambda proxy integration, the function also owns body transformation and response formatting."
+                ]
+              ],
+              [
+                [
+                  "Keep existing ActiveMQ or RabbitMQ clients and their supported protocol, but convert the order body to a new format."
+                ],
+                [
+                  "Receive orders with Amazon MQ and pass them to a Lambda function via an event source mapping, which reads the queue and invokes the function. Check the supported queue and consumer wire protocol. API Gateway is not an MQ endpoint."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "transform-retry",
+          "type": "note",
+          "text": {
+            "ja": [
+              "MQ側は失敗後に同じ注文を再処理することがあります。注文IDで処理済みかを確かめ、すでに確定した注文や請求を二重に作らないようにします（冪等性）。"
+            ],
+            "en": [
+              "On the MQ path, the same order can be processed again after a failure. Use the order ID to check whether it was already processed so committed orders or charges are not duplicated (idempotency)."
             ]
           }
         }
@@ -703,6 +976,46 @@
       },
       "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html",
       "locator": "External instances and service considerations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "public-dns-fallback",
+      "title": {
+        "ja": "非公開ホストゾーンの公開DNSフォールバック",
+        "en": "Public DNS fallback for private hosted zones"
+      },
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html",
+      "locator": "How public DNS fallback works / Considerations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "private-zone-precedence",
+      "title": {
+        "ja": "同名の非公開ホストゾーンと転送ルール",
+        "en": "Private hosted zones and same-name forwarding rules"
+      },
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html",
+      "locator": "Private hosted zones and Route 53 VPC Resolver rules",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "rest-transform",
+      "title": {
+        "ja": "API Gateway REST APIのデータ変換",
+        "en": "API Gateway REST API data transformations"
+      },
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-data-transformations.html",
+      "locator": "Choose between parameter mapping and mapping template transformations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "mq-lambda",
+      "title": {
+        "ja": "Amazon MQのメッセージを処理するLambda",
+        "en": "Using Lambda with Amazon MQ"
+      },
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-mq.html",
+      "locator": "Event source mapping restrictions / at-least-once processing",
       "checked": "2026-12-14"
     }
   ]
