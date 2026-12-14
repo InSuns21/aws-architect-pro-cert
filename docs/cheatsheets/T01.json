@@ -433,7 +433,7 @@
               ],
               [
                 [
-                  "同じ不正データが何度受信されても処理できない。他の業務を止めず、後で原因を調べたい。"
+                  "SQS FIFOで、ある顧客の不正な注文メッセージが繰り返し失敗する。原因は後で調べ、同じ顧客の後続注文を先に処理してよい。顧客内の厳密な順序を崩してもよいとき、失敗したメッセージをどこに移すか。"
                 ],
                 [
                   {
@@ -469,7 +469,7 @@
               ],
               [
                 [
-                  "A malformed message fails repeatedly. Other jobs must proceed while the failure remains available for investigation."
+                  "In SQS FIFO, one customer's malformed order message repeatedly fails. The team can investigate it later and process subsequent orders for the same customer first. If strict ordering within that customer’s group may be broken, where should the failed message go?"
                 ],
                 [
                   "Isolate it in ",
@@ -499,10 +499,10 @@
           "type": "note",
           "text": {
             "ja": [
-              "冪等性（同じ処理をやり直しても結果を変えない性質）は、配送の保証とは別です。外部決済も重複させないなら、決済先自身の冪等キーなどを別に設計します。"
+              "冪等性（同じ処理をやり直しても結果を変えない性質）は、配送の保証とは別です。外部決済も重複させないなら、決済先自身の冪等キーなどを別に設計します。同じ顧客内の厳密な順序が必須なら、先頭の失敗をDLQへ移して後続を進めません。失敗した注文をそのグループで保留し、原因を取り除いてから処理を再開します。影響のない別の顧客グループは処理を続けられます。"
             ],
             "en": [
-              "Idempotency means retrying work does not change the outcome. It is separate from delivery guarantees. If the external payment must not be repeated, use a separate safeguard, such as the payment provider’s idempotency key."
+              "Idempotency means retrying work does not change the outcome. It is separate from delivery guarantees. If the external payment must not be repeated, use a separate safeguard, such as the payment provider’s idempotency key. If strict ordering within a customer’s group is required, do not move the failed head message to a DLQ to let later messages proceed. Hold that group, resolve the cause, and then resume processing it. Unaffected customer groups can continue independently."
             ]
           }
         }
