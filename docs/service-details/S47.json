@@ -1,0 +1,372 @@
+{
+  "id": "S47",
+  "status": "complete",
+  "overview": "AWS Secrets Managerは認証情報を暗号化して保存し、取得・更新・複製を管理します。取得するアプリ、認証先で値を変更する更新処理、保存時暗号化の鍵を別々に設計します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "秘密の保管、認証先での更新、アプリの再取得を分けます",
+      "body": "AWS Secrets Managerは、パスワードやAPIキーなどを暗号化して保存し、許可された処理が取り出すサービスです。ローテーション（認証情報の定期更新）では、保管値だけでなく、その値を受け入れるデータベースやサービス側も更新します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "今回の案件",
+          "rows": [
+            [
+              "項目",
+              "条件"
+            ],
+            [
+              "担当",
+              "予約サイトのアプリとデータベースを運用する会社の基盤担当です。"
+            ],
+            [
+              "現在の構成",
+              "非公開のAmazon RDSへアプリ専用ユーザーで接続します。現在はアプリ起動時にパスワードを読み込むため、運用者は変更のたびにタスクを更新しています。"
+            ],
+            [
+              "目的",
+              "コードに秘密を書かず、アプリが止まらないように接続用パスワードを定期更新します。"
+            ],
+            [
+              "制約",
+              "アプリにDB管理者の権限を渡さず、インターネットを経由せずに取得します。切り替え直後の認証エラーも把握します。"
+            ],
+            [
+              "このページの判断",
+              "アプリ用の秘密、更新処理の権限、通常取得の権限を分離します。アプリは新規接続で現行値を取得できるようにし、必要なら短時間だけキャッシュします。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "変更頻度と更新責任で保管先を選びます",
+      "body": "暗号化できることだけでサービスを選ぶと、認証先との同時更新やアプリへの反映を見落とします。値が公開可か、別システムで有効化する必要があるか、頻繁に変わるかを先に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "値の種類・業務上の条件と採否",
+          "rows": [
+            [
+              "要件",
+              "向く方式と残る責任"
+            ],
+            [
+              "DBや外部APIの認証情報を定期更新",
+              "Secrets Manager。対応するAWSサービスの管理ローテーションや対応パートナーの管理付き外部シークレットでは、利用者のLambdaなしで更新できます。対象外はLambdaによる更新を検討します。"
+            ],
+            [
+              "アプリの参照先や暗号化した静的設定",
+              "AWS Systems Manager Parameter Store。パス階層で設定を整理でき、SecureStringの値はAWS KMSで暗号化できます。SecureStringだけでDBや外部APIのパスワードが自動更新されるわけではありません。"
+            ],
+            [
+              "機能フラグや設定値を段階的に切り替える",
+              "AWS AppConfigを比較します。変更の検証・段階配布が目的で、データベースのパスワード変更の代替ではありません。"
+            ],
+            [
+              "AWSサービス上の処理からAWS APIを呼ぶ",
+              "保存した長期アクセスキーより、用途に合うAWS IAM（Identity and Access Management）のロールと短期認証情報を優先します。アプリのDB資格情報とAWS APIを呼ぶ身元は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "実際に使える新しい値に切り替えてから現行版にします",
+      "body": "LambdaでDBのパスワードを更新する場合、障害や再試行で操作が重なることがあります。同じ更新を繰り返しても状態が壊れないようにする性質を、冪等性（idempotency）と呼びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ローテーション機能の具体条件",
+          "rows": [
+            [
+              "操作・状態",
+              "何をするか"
+            ],
+            [
+              "createSecret",
+              "新しい候補をAWSPENDINGとして作成します。同じ更新要求の識別子（ClientRequestToken）で再実行した場合は、作成済みの版を識別して再利用します。"
+            ],
+            [
+              "setSecret",
+              "DBやサービス側の認証情報を候補に変えます。対象DB・ユーザーが想定どおりかを確認して変更します。保管値を書き換えただけではDBのパスワードは更新されません。"
+            ],
+            [
+              "testSecret",
+              "候補の値で接続し、予定した権限で必要な操作ができるか確かめます。"
+            ],
+            [
+              "finishSecret",
+              "テスト後、候補に現行ラベルAWSCURRENTを付けます。旧現行版はAWSPREVIOUSになります。既定のGetSecretValueはAWSCURRENTを返します。"
+            ],
+            [
+              "Lambdaの接続と権限",
+              "更新関数には秘密の読み書き、必要に応じたKMSキー利用、DB等へ接続して認証情報を変える権限が必要です。Secrets Managerが関数を呼べるようにする許可と、関数が下流を呼ぶ実行ロールは別です。"
+            ],
+            [
+              "時間の制約",
+              "対応する設定では最短4時間ごとに更新でき、時間帯はUTCで指定します。設定した枠の中のいつ実行されるかは固定しません。"
+            ],
+            [
+              "単一ユーザーと交互ユーザー",
+              "単一は同じDBユーザーのパスワードを変更します。前の値を保持したアプリの新規接続が失敗し得ます。交互は対応DBで二つのログイン用ユーザーを交互に用い、切り替えの余裕を作ります。利用権限の一致と管理者用秘密が必要かを確認し、接続エラーが起きないと保証しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "access",
+      "title": "通信の入口、秘密の取得、KMSによる復号を検証します",
+      "body": "予約サイトはインターネットに出ない設計です。DBへの通信と、Secrets ManagerへのAPI通信は宛先が異なります。更新処理と読取処理に同じ広い権限を渡す必要もありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誰がどの経路で何をできるか",
+          "rows": [
+            [
+              "制御箇所",
+              "必要な設計"
+            ],
+            [
+              "Secrets ManagerへのAPI通信",
+              "AWS PrivateLinkのインターフェイスVPCエンドポイントを使い、非公開DNS（Domain Name System）とセキュリティグループを確認します。エンドポイントポリシーで利用主体・操作・秘密を絞っても、アプリロールそのものの許可は別です。"
+            ],
+            [
+              "DBまでの通信",
+              "LambdaからRDS等へ到達する経路と、DBのセキュリティグループが更新関数から必要な通信を受ける設定を確認します。Secrets ManagerエンドポイントだけではDBに届きません。対応テンプレートがDB制御APIを呼ぶ場合は、そのAPIへの経路も別に用意します。"
+            ],
+            [
+              "秘密の読取とKMS",
+              "アプリには対象秘密のGetSecretValueのみを基本に許可し、顧客管理のKMSキーから復号するなら必要なkms:Decryptを許します。外部アカウントから元の秘密を読む場合は秘密のリソースポリシー、利用側IAM、秘密の顧客管理KMSキーの許可が必要で、AWS管理キーaws/secretsmanagerでは共有できません。"
+            ],
+            [
+              "経路を強制する場合",
+              "aws:SourceVpceなどで入口を絞ると、更新関数やAWSサービスが代理で呼ぶ処理まで遮断することがあります。通常のアプリ取得・更新・障害時運用の各経路を分け、必要な例外を限定して検証します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "通常の更新と、障害復旧用の複製を分けます",
+      "body": "予約サイトでは更新のあとも接続に使える必要があります。別の地域にアプリとDBを復旧する場合は、読み取る秘密の切り替えだけでDBに接続できるとは考えません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "業務ケースと復旧の検証",
+          "rows": [
+            [
+              "ケース",
+              "採用案・受入条件"
+            ],
+            [
+              "予約DBの専用ユーザーを定期更新",
+              "権限を絞ったアプリ用DBユーザーを管理します。RDSが管理するマスターユーザーのパスワードをアプリへ渡さず、アプリ用の更新方式を別に設定します。通常は現行値を短くキャッシュし、新規DB接続が認証エラーなら対象値を再取得して接続を試し直します。業務トランザクション全体を無条件には繰り返しません。"
+            ],
+            [
+              "別リージョンへアプリとDBを復旧",
+              "同じアカウント内で複製先リージョンにシークレットを用意し、宛先リージョンのKMSキーを使います。通常は主側で更新した値が複製されます。復旧時は宛先の読み取り権限・接続先・DB上の認証情報をすべて照合します。宛先だけで以後の更新を行うなら独立シークレットへの昇格を検討し、主と宛先が同じDBのパスワードを競合更新しない手順にします。"
+            ],
+            [
+              "別アカウントで秘密を保有し、アクセス管理は各自で行う（別案件）",
+              "同じリージョンに限り、別アカウントへのネイティブ複製を選べます。受信側が顧客管理KMSキーで複製先を作成し、送信側が関連付けます。元1件につき別アカウントへの複製は最大1件で非同期です。値と版・ラベルなどを複製しますが、タグ・リソースポリシー・KMSキーは各アカウントで別に管理します。元の秘密を直接読む共有とも、同アカウントの別リージョン複製とも異なります。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "保存値が最新になっても、既存の実行環境は自動更新されません",
+      "body": "安全な更新とは、保管した値、認証先で有効な値、アプリが実際に使う値を整合させることです。失敗時にはこの順で確認し、古い版を戻す操作だけで完了としません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤認と正しい判断",
+          "rows": [
+            [
+              "誤認",
+              "正しい判断"
+            ],
+            [
+              "現行ラベルが変われば、動いているECSタスクにも新しい値が届く",
+              "起動時に環境変数へ注入した値は自動で変わりません。タスクを再作成するか、実行中にアプリが取得して更新する方式を選びます。CloudFormationの動的参照も、秘密だけ更新して既存リソースの値が差し替わるわけではありません。"
+            ],
+            [
+              "キャッシュは長い方が常に良い",
+              "キャッシュは取得遅延とAPI料金を下げますが、古い値を使う時間が伸びます。たとえばLambdaのAWS Parameters and Secrets拡張機能は既定300秒です。更新間隔、認証失敗時の再取得、DB接続の作り直し、API料金を合わせて検証します。"
+            ],
+            [
+              "AWSPREVIOUSへラベルを戻せば復元完了",
+              "ラベルは保管した版を指します。DBが旧パスワードを無効にしていれば旧値で接続できません。復旧時はDB側の状態、アプリの再取得、変更ログを確認してから成功とします。"
+            ],
+            [
+              "複製済みなら障害時も必ず最新の秘密を取得できる",
+              "複製状態を確認し、昇格やアプリの切り替えを演習します。複製でDB本体やその接続先が切り替わることはありません。料金は原本・複製先の保管、API呼び出し、必要なKMS・Lambda・ネットワークを分けて見積もります。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "保管値を変えることと、認証先の値を更新することを分けます。",
+    "実行中のアプリが新しい値を使うには、再取得やタスクの更新が必要です。"
+  ],
+  "sources": [
+    {
+      "title": "公式SAP-C03対象一覧（Secrets Manager）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "シークレットの版とラベル",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/whats-in-a-secret.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ローテーションの方式",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWSサービス管理のローテーション",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_managed.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "管理付き外部シークレット",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/managed-external-secrets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambdaローテーションの4手順",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_lambda-functions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "単一・交互ユーザー更新",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "更新の時間帯と設定",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotate-secrets_schedule.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambdaローテーションのネットワーク",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-function-network-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCのSecrets Managerへの入口",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/vpc-endpoint-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM権限とKMSの条件",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "秘密のリソースポリシーとエンドポイント条件",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_resource-policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別アカウントから直接元の秘密を取得",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "同アカウントの別リージョン複製",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別リージョンの複製を独立化",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/standalone-secret.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別アカウントの同リージョン複製",
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/cross-account-replicate-secrets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "コンテナ起動時の秘密注入",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Lambdaでの取得とキャッシュ",
+      "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-secrets-manager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "RDSのマスター認証情報の管理",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Parameter Storeの機能",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-a-parameter.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS AppConfigの機能",
+      "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFormationの動的参照",
+      "url": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Secrets Manager料金",
+      "url": "https://aws.amazon.com/secrets-manager/pricing/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S47/rotation-and-retrieval.svg",
+      "alt": "非公開VPC内のアプリと更新Lambdaが別の権限でSecrets Managerのインターフェイスエンドポイントを利用します。アプリは現行値を取得しRDSへ接続します。LambdaはRDSの認証情報を更新して試験し、Secrets Managerの現行版を切り替えます。",
+      "caption": "保管値を変更する通信と、RDSの認証情報を変更する通信は別です。アプリは更新済みの秘密を再取得してから新規接続を試します。",
+      "section": 4
+    }
+  ],
+  "memorization": [
+    "createSecret：新しい候補をAWSPENDINGとして作成します。同じ更新要求の識別子（ClientRequestToken）で再実行した場合は、作成済みの版を識別して再利用します。",
+    "setSecret：DBやサービス側の認証情報を候補に変えます。対象DB・ユーザーが想定どおりかを確認して変更します。保管値を書き換えただけではDBのパスワードは更新されません。",
+    "testSecret：候補の値で接続し、予定した権限で必要な操作ができるか確かめます。",
+    "finishSecret：テスト後、候補に現行ラベルAWSCURRENTを付けます。旧現行版はAWSPREVIOUSになります。既定のGetSecretValueはAWSCURRENTを返します。",
+    "Lambdaの接続と権限：更新関数には秘密の読み書き、必要に応じたKMSキー利用、DB等へ接続して認証情報を変える権限が必要です。Secrets Managerが関数を呼べるようにする許可と、関数が下流を呼ぶ実行ロールは別です。",
+    "時間の制約：対応する設定では最短4時間ごとに更新でき、時間帯はUTCで指定します。設定した枠の中のいつ実行されるかは固定しません。",
+    "単一ユーザーと交互ユーザー：単一は同じDBユーザーのパスワードを変更します。前の値を保持したアプリの新規接続が失敗し得ます。交互は対応DBで二つのログイン用ユーザーを交互に用い、切り替えの余裕を作ります。利用権限の一致と管理者用秘密が必要かを確認し、接続エラーが起きないと保証しません。"
+  ],
+  "comparisons": [
+    "DBや外部APIの認証情報を定期更新：Secrets Manager。対応するAWSサービスの管理ローテーションや対応パートナーの管理付き外部シークレットでは、利用者のLambdaなしで更新できます。対象外はLambdaによる更新を検討します。",
+    "アプリの参照先や暗号化した静的設定：AWS Systems Manager Parameter Store。パス階層で設定を整理でき、SecureStringの値はAWS KMSで暗号化できます。SecureStringだけでDBや外部APIのパスワードが自動更新されるわけではありません。",
+    "機能フラグや設定値を段階的に切り替える：AWS AppConfigを比較します。変更の検証・段階配布が目的で、データベースのパスワード変更の代替ではありません。",
+    "AWSサービス上の処理からAWS APIを呼ぶ：保存した長期アクセスキーより、用途に合うAWS IAM（Identity and Access Management）のロールと短期認証情報を優先します。アプリのDB資格情報とAWS APIを呼ぶ身元は別です。"
+  ],
+  "cases": [
+    "予約DBの専用ユーザーを定期更新：権限を絞ったアプリ用DBユーザーを管理します。RDSが管理するマスターユーザーのパスワードをアプリへ渡さず、アプリ用の更新方式を別に設定します。通常は現行値を短くキャッシュし、新規DB接続が認証エラーなら対象値を再取得して接続を試し直します。業務トランザクション全体を無条件には繰り返しません。",
+    "別リージョンへアプリとDBを復旧：同じアカウント内で複製先リージョンにシークレットを用意し、宛先リージョンのKMSキーを使います。通常は主側で更新した値が複製されます。復旧時は宛先の読み取り権限・接続先・DB上の認証情報をすべて照合します。宛先だけで以後の更新を行うなら独立シークレットへの昇格を検討し、主と宛先が同じDBのパスワードを競合更新しない手順にします。",
+    "別アカウントで秘密を保有し、アクセス管理は各自で行う（別案件）：同じリージョンに限り、別アカウントへのネイティブ複製を選べます。受信側が顧客管理KMSキーで複製先を作成し、送信側が関連付けます。元1件につき別アカウントへの複製は最大1件で非同期です。値と版・ラベルなどを複製しますが、タグ・リソースポリシー・KMSキーは各アカウントで別に管理します。元の秘密を直接読む共有とも、同アカウントの別リージョン複製とも異なります。"
+  ],
+  "pitfalls": [
+    "現行ラベルが変われば、動いているECSタスクにも新しい値が届く：起動時に環境変数へ注入した値は自動で変わりません。タスクを再作成するか、実行中にアプリが取得して更新する方式を選びます。CloudFormationの動的参照も、秘密だけ更新して既存リソースの値が差し替わるわけではありません。",
+    "キャッシュは長い方が常に良い：キャッシュは取得遅延とAPI料金を下げますが、古い値を使う時間が伸びます。たとえばLambdaのAWS Parameters and Secrets拡張機能は既定300秒です。更新間隔、認証失敗時の再取得、DB接続の作り直し、API料金を合わせて検証します。",
+    "AWSPREVIOUSへラベルを戻せば復元完了：ラベルは保管した版を指します。DBが旧パスワードを無効にしていれば旧値で接続できません。復旧時はDB側の状態、アプリの再取得、変更ログを確認してから成功とします。",
+    "複製済みなら障害時も必ず最新の秘密を取得できる：複製状態を確認し、昇格やアプリの切り替えを演習します。複製でDB本体やその接続先が切り替わることはありません。料金は原本・複製先の保管、API呼び出し、必要なKMS・Lambda・ネットワークを分けて見積もります。"
+  ]
+}
