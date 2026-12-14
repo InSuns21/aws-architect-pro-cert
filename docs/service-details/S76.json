@@ -1,0 +1,261 @@
+{
+  "id": "S76",
+  "status": "complete",
+  "overview": "毎時いくらを対象利用に充てるか約束し、その範囲を割引単価で使う料金契約です。サーバーやDBを作成せず、起動枠も確保しません。",
+  "understanding": [
+    "毎時いくらを対象利用に充てるか約束し、その範囲を割引単価で使う料金契約です。サーバーやDBを作成せず、起動枠も確保しません。",
+    "IaaS利用の行き先が変わる：EC2からFargateへの移行予定があるなら、対象の実行方式にまたがるComputeを比較する。",
+    "EC2の配置が固定：EC2の同じリージョン・ファミリーに長期の最低使用がある部分はEC2 Instanceも見積もる。"
+  ],
+  "memorization": [
+    "Compute（1年／3年）：対象のEC2・Fargate・Lambda。EC2のファミリーやリージョンを変えても適用できる。",
+    "EC2 Instance（1年／3年）：指定したリージョンのEC2インスタンスファミリーに限定。同じ範囲内ならサイズ、OS、テナンシーを変更できる。",
+    "Database（1年、前払いなし）：対象のAurora、RDS、DynamoDB、ElastiCache、OpenSearch Serviceなど。サービス名だけで判断せず、対応する使用項目を料金表で確認する。",
+    "SageMaker AI（1年／3年）：対象のSageMaker AIインスタンス使用に適用。インスタンスファミリー、サイズ、利用機能、リージョンをまたげる。",
+    "時間単位で消費：対象利用は割引後の単価で約束額を消費。未使用額は翌時に持ち越さず、超過した対象使用はオンデマンド料金。",
+    "割引の適用順：対象EC2では既存のRI（リザーブドインスタンス）が先。EC2 Instance Savings PlansをComputeより先に適用する。",
+    "複数アカウント：対象利用は購入アカウントに先に適用。余りは組織の共有設定や契約単位の共有範囲に従う。",
+    "対象外の費用：RDS for SQL ServerのMicrosoftライセンス料はDatabase Savings Plansの対象外。DB・サービスごとに対象項目を料金表で照合する。",
+    "購入後の変更：通常は契約を自由に変更・解約できない。購入ミスの返品は同じUTC暦月内かつ購入後7日以内、毎時100 USD以下などの条件がある。"
+  ],
+  "comparisons": [
+    "IaaS利用の行き先が変わる：EC2からFargateへの移行予定があるなら、対象の実行方式にまたがるComputeを比較する。",
+    "EC2の配置が固定：EC2の同じリージョン・ファミリーに長期の最低使用がある部分はEC2 Instanceも見積もる。",
+    "起動枠の確保が必要：指定AZで起動が必須ならOn-Demand Capacity Reservationなど容量を確保する仕組みを別に選ぶ。",
+    "DBの種類をまたぐ：RDSからDynamoDBなどへの段階移行では、両方の対象使用をDatabase Savings Plansで比較する。同一使用にRDS RIやDynamoDB予約済みキャパシティの割引は重ねない。"
+  ],
+  "cases": [
+    "動画処理：夜間も残る対象使用の割引後単価が毎時6 USDで、日中だけさらに4 USD増えるとする。毎時6 USDを契約する案では夜間に余らず、日中の追加分は別に支払う。対象使用が毎時4 USDまで下がれば、その時間の2 USDは使い切れない。購入前に移行後のFargate構成でも試算する。",
+    "注文DB：AuroraからDynamoDBへ注文履歴を段階移行する。両方とも対象の読み書き・計算使用だけを見積もり、保存や別料金の項目を分ける。既存RIが対象の利用に適用される場合は二重に割引を見込まず、移行後の底の利用量で約束額を見直す。"
+  ],
+  "pitfalls": [
+    "前払いなしでも、実際に使わなかった時間の約束額は支払う。",
+    "使用率とカバー率を混同しない。使用率は約束額をどれだけ使ったか、カバー率は利用がどれだけ割引で覆われたか。",
+    "AIという名前だけでSageMaker AI Savings PlansがBedrockへ適用されると考えない。",
+    "割引を買っても起動枠は保証されない。",
+    "推奨額は過去の使用からの試算。移行、廃止、他の契約の終了が決まっているなら、計画後の利用で検算する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "請求単価を下げる契約と、起動枠の確保は別",
+      "body": "毎時いくらを対象利用に充てるか約束し、その範囲を割引単価で使う料金契約です。サーバーやDBを作成せず、起動枠も確保しません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "購入する担当者が決めること",
+          "items": [
+            "割引の種類、対象利用が続く期間、毎時の約束額、支払方法と共有範囲を決める。AWSは対象利用へ割引を適用する。",
+            "対象となる利用が減ると、契約が余る。購入候補は一時的な最大値でなく、変更後にも残る利用量から比べる。"
+          ],
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "4種類の対象・期間と、請求の仕組み",
+      "body": "同じ名前のサービスでも、どの使用項目が対象になるかは料金表で確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "種類と適用条件",
+          "rows": [
+            [
+              "契約",
+              "対象と条件"
+            ],
+            [
+              "Compute（1年／3年）",
+              "対象のEC2・Fargate・Lambda。EC2のファミリーやリージョンを変えても適用できる。"
+            ],
+            [
+              "EC2 Instance（1年／3年）",
+              "指定したリージョンのEC2インスタンスファミリーに限定。同じ範囲内ならサイズ、OS、テナンシーを変更できる。"
+            ],
+            [
+              "Database（1年、前払いなし）",
+              "対象のAurora、RDS、DynamoDB、ElastiCache、OpenSearch Serviceなど。サービス名だけで判断せず、対応する使用項目を料金表で確認する。"
+            ],
+            [
+              "SageMaker AI（1年／3年）",
+              "対象のSageMaker AIインスタンス使用に適用。インスタンスファミリー、サイズ、利用機能、リージョンをまたげる。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "毎時の適用と例外",
+          "rows": [
+            [
+              "項目",
+              "確認すること"
+            ],
+            [
+              "時間単位で消費",
+              "対象利用は割引後の単価で約束額を消費。未使用額は翌時に持ち越さず、超過した対象使用はオンデマンド料金。"
+            ],
+            [
+              "割引の適用順",
+              "対象EC2では既存のRI（リザーブドインスタンス）が先。EC2 Instance Savings PlansをComputeより先に適用する。"
+            ],
+            [
+              "複数アカウント",
+              "対象利用は購入アカウントに先に適用。余りは組織の共有設定や契約単位の共有範囲に従う。"
+            ],
+            [
+              "対象外の費用",
+              "RDS for SQL ServerのMicrosoftライセンス料はDatabase Savings Plansの対象外。DB・サービスごとに対象項目を料金表で照合する。"
+            ],
+            [
+              "購入後の変更",
+              "通常は契約を自由に変更・解約できない。購入ミスの返品は同じUTC暦月内かつ購入後7日以内、毎時100 USD以下などの条件がある。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "移行後の候補と、別に必要な容量",
+      "body": "料金と起動容量を別々に決め、要件が変わったときに割引が残るかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要件から選ぶ",
+          "rows": [
+            [
+              "条件",
+              "採否の理由"
+            ],
+            [
+              "IaaS利用の行き先が変わる",
+              "EC2からFargateへの移行予定があるなら、対象の実行方式にまたがるComputeを比較する。"
+            ],
+            [
+              "EC2の配置が固定",
+              "EC2の同じリージョン・ファミリーに長期の最低使用がある部分はEC2 Instanceも見積もる。"
+            ],
+            [
+              "起動枠の確保が必要",
+              "指定AZで起動が必須ならOn-Demand Capacity Reservationなど容量を確保する仕組みを別に選ぶ。"
+            ],
+            [
+              "DBの種類をまたぐ",
+              "RDSからDynamoDBなどへの段階移行では、両方の対象使用をDatabase Savings Plansで比較する。同一使用にRDS RIやDynamoDB予約済みキャパシティの割引は重ねない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "二つの設計例：安定使用とDBの移行",
+      "body": "料金は説明用の値です。実際の単価は対象サービス・リージョンなどの条件で確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "前提と判断",
+          "items": [
+            "動画処理：夜間も残る対象使用の割引後単価が毎時6 USDで、日中だけさらに4 USD増えるとする。毎時6 USDを契約する案では夜間に余らず、日中の追加分は別に支払う。対象使用が毎時4 USDまで下がれば、その時間の2 USDは使い切れない。購入前に移行後のFargate構成でも試算する。",
+            "注文DB：AuroraからDynamoDBへ注文履歴を段階移行する。両方とも対象の読み書き・計算使用だけを見積もり、保存や別料金の項目を分ける。既存RIが対象の利用に適用される場合は二重に割引を見込まず、移行後の底の利用量で約束額を見直す。"
+          ],
+          "ordered": false
+        },
+        {
+          "type": "table",
+          "title": "毎時6 USDの契約を選んだ場合",
+          "rows": [
+            [
+              "対象利用の割引単価での合計",
+              "使う契約額",
+              "結果"
+            ],
+            [
+              "4 USD",
+              "4 USD",
+              "2 USD分は使い切れない"
+            ],
+            [
+              "6 USD",
+              "6 USD",
+              "使い切る"
+            ],
+            [
+              "10 USD",
+              "6 USD",
+              "残りの使用量はオンデマンド単価で請求。差額が4 USDとは限らない"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同しやすいこと",
+      "body": "割引、契約の消費、将来の起動容量の三つを別に判断します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "見落としやすい条件",
+          "items": [
+            "前払いなしでも、実際に使わなかった時間の約束額は支払う。",
+            "使用率とカバー率を混同しない。使用率は約束額をどれだけ使ったか、カバー率は利用がどれだけ割引で覆われたか。",
+            "AIという名前だけでSageMaker AI Savings PlansがBedrockへ適用されると考えない。",
+            "割引を買っても起動枠は保証されない。",
+            "推奨額は過去の使用からの試算。移行、廃止、他の契約の終了が決まっているなら、計画後の利用で検算する。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "title": "SAP-C03公式ガイド：分野3",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Savings Plansの種類",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "適用順と毎時の料金計算",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-applying.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Database Savings Plans料金・対象使用",
+      "url": "https://aws.amazon.com/savingsplans/database-pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Savings Plans FAQ",
+      "url": "https://aws.amazon.com/savingsplans/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "容量予約と料金契約の比較",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "共有範囲と適用順",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/ce-sp-sharing-preferences.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "購入分析",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-analyzer.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "契約の返品要件",
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/return-sp.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
