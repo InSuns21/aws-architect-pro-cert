@@ -1,0 +1,273 @@
+{
+  "id": "S86",
+  "status": "complete",
+  "overview": "AWS CodeCommitはAWS管理の非公開Gitリポジトリ。Git認証・ネットワーク・直接書込み制御・承認・配布を区別する。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "コードの保存先と配布工程を分ける",
+      "body": "開発チームは購入アプリのコードをAWS内で管理し、レビューを通った版だけを配布したい。AWS CodeCommitは共同作業用の非公開Gitリポジトリ（変更履歴の保存場所）。AWSは保存サービスを管理し、利用者は権限、承認、生成物の検査、配備先を決める。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "コードの保存先と配布工程を分ける：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Git",
+              "コミットは変更を記録した一つの版。ブランチは開発の流れを分ける参照。プルリクエストは変更を確認して指定ブランチへ取り込む依頼。"
+            ],
+            [
+              "構築と配布",
+              "CodeCommitは保存先。CodePipelineが工程をつなぎ、CodeBuildが構築・テストを実行する。CodeDeploy等が対応する配布先へ届けるので、Gitへの保存だけでは配布しない。"
+            ],
+            [
+              "提供状況",
+              "2024年の新規受付停止後、2025年11月25日に全面的な新規受付を再開。旧告知は現行の一般提供を表さない。対象リージョンは現行の一覧で確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "認証・ネットワーク・アクセス権を分ける",
+      "body": "開発者は社内の身元でログインし、ビルド処理はAWSのロールでリポジトリを読む。HTTPSで届くことと、誰が読み書きしてよいかは別に設定する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "認証・ネットワーク・アクセス権を分ける：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "一時認証情報",
+              "フェデレーション（外部の身元情報を使う認証）やIAMロールには、SDKの認証情報を利用できるgit-remote-codecommitを検討する。"
+            ],
+            [
+              "IAMユーザー",
+              "HTTPS用Git認証情報やSSH公開鍵をIAMユーザーに対応させる方式もある。運用で固定認証情報を配布する必要がないなら一時認証情報を優先する。"
+            ],
+            [
+              "コードの読取りと書込み",
+              "IAMでリポジトリを指定し、GitPull（履歴の取得）とGitPush（履歴の送信）を分ける。コンソール/APIの操作権限はこれらと別。"
+            ],
+            [
+              "VPCエンドポイント",
+              "インターネットを通らずサービスへ接続する口。Git通信用のgit-codecommitと、管理API用のcodecommitを利用経路に合わせて選ぶ。"
+            ],
+            [
+              "暗号化",
+              "保管データにはAWS KMS（暗号鍵を管理するサービス）の鍵を使う。AWS管理鍵か対象の顧客管理鍵かを確認し、鍵の利用とGitの権限を混同しない。"
+            ],
+            [
+              "監査",
+              "AWS CloudTrailの記録と、Gitの作者・コミット情報は別。アクセスしたAWS主体と変更版を両方記録して、後で関連を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "protection",
+      "title": "承認に頼るだけでmainを守らない",
+      "body": "開発者には作業ブランチへ変更できる権限が必要だが、承認前にmainを変えてはならない。レビュー条件と、レビューを通らない変更経路を分けて対策する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "承認に頼るだけでmainを守らない：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "承認ルールテンプレート",
+              "同じリージョンの対象リポジトリへ関連付け、取り込み先がmainのプルリクエストに必要人数と対象承認者を指定できる。"
+            ],
+            [
+              "直接更新を防ぐ",
+              "承認ルールはプルリクエストを対象とする。mainへの直接GitPushや、該当ブランチを変更するコンソール・API操作もIAMで別に制御する。公式の参照条件の例を採用し、通常ロールで拒否を試す。 GitPush拒否で codecommit:References を使う場合、AWS例が必須とする Null 条件も確認する。"
+            ],
+            [
+              "緊急の承認上書き",
+              "上書きできる権限は限定し、操作記録と照合する。上書きは一つのルールだけではなくそのプルリクエストの全ルールに及ぶ。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "AWSリポジトリか既存のGit提供元か",
+      "body": "チームがAWS内に閉じる必要がある場合と、既存のGitHubやGitLabにレビュー履歴と承認が残る場合を比べる。コードの移動自体を目的にしない。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "AWSリポジトリか既存のGit提供元か：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "AWS CodeCommit",
+              "AWS IAMのリポジトリ権限、VPC接続、AWSの工程連携が要件なら比較する。地域とチームのGit認証の運用を確認。"
+            ],
+            [
+              "既存Git＋AWS CodeConnections",
+              "既存のレビューと権限を維持し、対応提供元と接続してAWS側の配布工程を始める。接続設定と利用可能な地域を確認する。"
+            ],
+            [
+              "Amazon S3",
+              "版を固定した成果物を業務で保管する用途に利用できるが、Gitのブランチやプルリクエストを使う共同開発の代替ではない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "社内の開発と配布の受入を試す",
+      "body": "業務担当は、通常の開発方法で作業でき、mainを直接書き換えられず、検査したコミットだけが配布されることを確認したい。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "社内の開発と配布の受入を試す：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "閉域の社内開発",
+              "一時認証の開発ロール・対象Git用エンドポイントで取得。作業ブランチは許可、mainへの直接変更は拒否し、承認からの取り込みを別主体で試す。"
+            ],
+            [
+              "承認後の配布",
+              "承認済みコミットをCodePipelineの入力とし、CodeBuildの検査を通った成果物を配布。検査した版と実配布版が同じかを識別子で照合し、工程失敗時には本番を更新しない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "読める・承認済み・配布済みは別",
+      "body": "設問では開発者がどの操作をし、AWSがどこから実行するかを切り分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "読める・承認済み・配布済みは別：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "新規に作れない",
+              "2025年11月の公式再開より古い説明を混ぜない。"
+            ],
+            [
+              "リポジトリがVPCから見えれば書ける",
+              "接続経路とIAMによる権限を別に確認する。"
+            ],
+            [
+              "承認人数を決めれば直接更新も不可",
+              "プルリクエストの承認と、mainへの直接書込みの拒否を両方設定する。"
+            ],
+            [
+              "pushした版なら検査済み",
+              "コミット、検査結果、配布した成果物を記録で結び付ける。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Git：コミットは変更を記録した一つの版。ブランチは開発の流れを分ける参照。プルリクエストは変更を確認して指定ブランチへ取り込む依頼。",
+    "構築と配布：CodeCommitは保存先。CodePipelineが工程をつなぎ、CodeBuildが構築・テストを実行する。CodeDeploy等が対応する配布先へ届けるので、Gitへの保存だけでは配布しない。",
+    "提供状況：2024年の新規受付停止後、2025年11月25日に全面的な新規受付を再開。旧告知は現行の一般提供を表さない。対象リージョンは現行の一覧で確認する。"
+  ],
+  "memorization": [
+    "一時認証情報：フェデレーション（外部の身元情報を使う認証）やIAMロールには、SDKの認証情報を利用できるgit-remote-codecommitを検討する。",
+    "IAMユーザー：HTTPS用Git認証情報やSSH公開鍵をIAMユーザーに対応させる方式もある。運用で固定認証情報を配布する必要がないなら一時認証情報を優先する。",
+    "コードの読取りと書込み：IAMでリポジトリを指定し、GitPull（履歴の取得）とGitPush（履歴の送信）を分ける。コンソール/APIの操作権限はこれらと別。",
+    "VPCエンドポイント：インターネットを通らずサービスへ接続する口。Git通信用のgit-codecommitと、管理API用のcodecommitを利用経路に合わせて選ぶ。",
+    "暗号化：保管データにはAWS KMS（暗号鍵を管理するサービス）の鍵を使う。AWS管理鍵か対象の顧客管理鍵かを確認し、鍵の利用とGitの権限を混同しない。",
+    "監査：AWS CloudTrailの記録と、Gitの作者・コミット情報は別。アクセスしたAWS主体と変更版を両方記録して、後で関連を確認する。"
+  ],
+  "comparisons": [
+    "AWS CodeCommit：AWS IAMのリポジトリ権限、VPC接続、AWSの工程連携が要件なら比較する。地域とチームのGit認証の運用を確認。",
+    "既存Git＋AWS CodeConnections：既存のレビューと権限を維持し、対応提供元と接続してAWS側の配布工程を始める。接続設定と利用可能な地域を確認する。",
+    "Amazon S3：版を固定した成果物を業務で保管する用途に利用できるが、Gitのブランチやプルリクエストを使う共同開発の代替ではない。"
+  ],
+  "cases": [
+    "閉域の社内開発：一時認証の開発ロール・対象Git用エンドポイントで取得。作業ブランチは許可、mainへの直接変更は拒否し、承認からの取り込みを別主体で試す。",
+    "承認後の配布：承認済みコミットをCodePipelineの入力とし、CodeBuildの検査を通った成果物を配布。検査した版と実配布版が同じかを識別子で照合し、工程失敗時には本番を更新しない。"
+  ],
+  "pitfalls": [
+    "新規に作れない：2025年11月の公式再開より古い説明を混ぜない。",
+    "リポジトリがVPCから見えれば書ける：接続経路とIAMによる権限を別に確認する。",
+    "承認人数を決めれば直接更新も不可：プルリクエストの承認と、mainへの直接書込みの拒否を両方設定する。",
+    "pushした版なら検査済み：コミット、検査結果、配布した成果物を記録で結び付ける。"
+  ],
+  "sources": [
+    {
+      "title": "ドキュメント履歴",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/history.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "資格情報",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/setting-up.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAMアクセス制御",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/auth-and-access-control.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCエンドポイント",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/codecommit-and-interface-VPC.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "承認テンプレート",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/approval-rule-templates.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "承認の上書き",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-override-approval-rules.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対応リージョンとクォータ",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/limits.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "新規受付再開の公式発表",
+      "url": "https://aws.amazon.com/blogs/devops/aws-codecommit-returns-to-general-availability/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式試験範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ブランチの変更をIAMで制限",
+      "url": "https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-conditional-branch.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
