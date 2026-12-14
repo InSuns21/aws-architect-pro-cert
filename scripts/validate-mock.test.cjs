@@ -83,3 +83,33 @@ test('only a full, explicit A2 review sample can be attempted',()=>{
   const other={...a2,id:'B',questions:a2.questions.map(q=>({...q,id:q.id.replace('A2-','B-')}))};
   assert.equal(m.usablePaper(other,'B'),false);
 });
+
+
+test('the exact A3 log class rename preserves both in-progress and submitted attempts',()=>{
+  const current = require('../docs/mocks/A3.json');
+  const previous = structuredClone(current);
+  const q = previous.questions.find(q => q.id === 'A3-39');
+  q.stem = q.stem.replace("なお、Essentialsは旧 Infrequent Access の現在の名称である。", '');
+  q.en.stem = q.en.stem.replace(" Essentials is the current name for the former Infrequent Access class.", '');
+  q.options = q.options.map(s => s.replaceAll('Essentials', 'Infrequent Access'));
+  q.en.options = q.en.options.map(s => s.replaceAll('Essentials', 'Infrequent Access'));
+  assert.equal(m.create(previous,start).signature, 'd244b62d');
+  assert.equal(m.create(current,start).signature, '64f04b3b');
+  assert.deepEqual(q.correct,[2]);
+  const saved = m.create(previous,start);
+  saved.position = 38; saved.answers['A3-39'] = [2]; saved.marked = ['A3-39'];
+  const done = m.finish(saved,start+60_000);
+  for (const state of [saved,done]) {
+    const fs = fakeStorage(), store = m.storage(() => fs);
+    assert.equal(store.save(state),true);
+    assert.deepEqual(store.load(current),{state,error:null});
+    assert.equal(m.score(current,state.answers).correct,1);
+  }
+  const changed = structuredClone(current);
+  changed.questions[38].options.reverse();
+  assert.equal(m.validState(saved,changed),false);
+  assert.equal(m.validState({...saved,paper:'A2'},{...current,id:'A2'}),false);
+  assert.equal(m.validState({...saved,signature:'ffffffff'},current),false);
+  assert.equal(m.validState({...saved,answers:{'A3-39':[7]}},current),false);
+  assert.equal(m.validState({...saved,marked:['A3-00']},current),false);
+});

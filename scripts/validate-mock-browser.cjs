@@ -264,5 +264,61 @@ const makeFixture = () => ({
       await page.close();
       console.log(width,'mock A3 and B2: sample hidden, new links, three answers, exact scores, expiry and unchanged older records');
     }
+
+    for (const width of [360,1280]) for (const submitted of [false,true]) {
+      const page = await browser.newPage({viewport:{width,height:850}});
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      const startedAt=now.getTime()-60_000;
+      const saved = {
+        version:1,paper:'A3',signature:'d244b62d',startedAt,position:38,
+        answers:{'A3-39':[2]},marked:['A3-39'],
+        submittedAt:submitted ? startedAt+30_000 : null,reason:submitted ? 'manual' : null,
+      };
+      // The real A3 paper is fetched, not a synthetic fixture.
+      await page.addInitScript(state=>{
+        if (!localStorage.getItem('sap03-mock-v1-A3')) {
+          localStorage.setItem('sap03-mock-v1-A3',JSON.stringify(state));
+          localStorage.setItem('sap03-mock-v1-A','unrelated-history-sentinel');
+        }
+      },saved);
+      await page.clock.install({time:now});
+      await page.goto(base+'#mock-A3');
+      const panel=page.locator('#mock'), opt=panel.locator('input[name="mock-A3-39"]');
+      if (!submitted) {
+        const stem=panel.locator('legend.mock-stem');
+        await stem.filter({hasText:'Essentialsは旧 Infrequent Access'}).waitFor();
+        assert.equal(await opt.count(),4);
+        assert(await opt.nth(2).isChecked());
+        assert.equal(await panel.getByRole('button',{name:'見直し',exact:true}).getAttribute('aria-pressed'),'true');
+        assert.match(await panel.getByRole('timer').textContent(),/^02:(59:00|58:[0-5][0-9])$/);
+        assert.equal(await panel.locator('details.mock-result').count(),0);
+        assert.equal(await panel.getByText(/名称のみで/).count(),0);
+        await page.locator('#question-lang').selectOption('en');
+        await stem.filter({hasText:'Essentials is the current name'}).waitFor();
+        await page.reload();
+        await stem.filter({hasText:'Essentials is the current name'}).waitFor();
+        assert(await opt.nth(2).isChecked());
+        assert.equal(await panel.locator('details.mock-result').count(),0);
+        assert.equal(await panel.getByText(/rename only/).count(),0);
+        await panel.getByRole('button',{name:'提出',exact:true}).click();
+        await panel.getByRole('button',{name:'提出を確定',exact:true}).click();
+      }
+      await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+      const q39=panel.locator('details.mock-result').nth(38);
+      await q39.locator('summary').click();
+      await q39.locator('.mock-stem').filter({hasText:/Essentials/}).waitFor();
+      const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('sap03-mock-v1-A3')));
+      assert.equal(stored.startedAt,startedAt);
+      assert.equal(stored.reason,'manual');
+      if(submitted) assert.equal(stored.submittedAt,saved.submittedAt);
+      assert.deepEqual(stored.answers,saved.answers);
+      assert.deepEqual(stored.marked,saved.marked);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('sap03-mock-v1-A')),'unrelated-history-sentinel');
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);
+      await page.close();
+      console.log(width,'CloudWatch Logs Essentials rename: previous A3 '+(submitted?'submitted result':'live attempt')+' preserved');
+    }
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
