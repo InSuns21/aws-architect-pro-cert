@@ -1,0 +1,337 @@
+{
+  "id": "S91",
+  "status": "complete",
+  "overview": "AWS Schema Conversion Tool（AWS SCT）は、異なる種類のデータベースへ移るときに、テーブルや制約、データベース内の処理コードを評価し、変換案と手作業の一覧を作るツールです。定義を変える工程と行データを移す工程を区別し、実データで同じ業務結果が出ることを確かめます。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "定義を翻訳する工程と、データを運ぶ工程を分ける",
+      "body": "注文システムをOracleからAurora PostgreSQLへ移すと、表の行をコピーできても、採番、型、トランザクションや業務処理が同じ意味になるとは限りません。まず設計図に当たるスキーマとDB内のコードを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "先に分ける三つの対象",
+          "rows": [
+            [
+              "対象",
+              "何を確認するか"
+            ],
+            [
+              "テーブルや列・制約（スキーマ）",
+              "データ型、NULL、主キーと制約、インデックス、既定値。値を許可する規則と検索・保存効率は分ける。"
+            ],
+            [
+              "DB内外の処理",
+              "ビュー、ストアドプロシージャ（DBに登録して呼ぶ処理）、関数、アプリ内で書いたSQL。ツールで抽出・変換できる範囲を確認し、業務結果を検証。"
+            ],
+            [
+              "行データと継続変更",
+              "全件ロードで既存行、変更データ取得（CDC、Change Data Capture）で変更ログを基に追加・更新・削除を反映。SCTの定義変更とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "公式の現行案内",
+          "text": "SAP-C03の対象サービスにはAWS SCTが記載されています。AWS DMSの開始ガイドは対応パスではDMS Schema Conversionを推奨し、端末向けSCTをレガシーの選択肢として案内します。レガシーは製品名が変わったことや一律の提供終了を意味しません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "評価・変換・適用のそれぞれに合格条件を置く",
+      "body": "移行先にあとで作る機能を、導入前に見積もりたい案件があります。実DBができるより前に分かることと、実際に対象DBを使わなければ分からないことを切り分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "SCTの手順と制約",
+          "rows": [
+            [
+              "段階",
+              "試験で即答したい要点"
+            ],
+            [
+              "作業端末と接続",
+              "対応OS・対象エンジン・対応バージョンを照合。JDBCドライバー、ネットワーク経路、元のメタデータの読み取り権限を設定。対象に適用する権限と分ける。"
+            ],
+            [
+              "仮想ターゲット",
+              "対応するターゲットを論理的に選び、レポートとSQLを確認できる。仮想ターゲットでは移行先のJDBCドライバーは不要だが、性能や適用を実証しない。"
+            ],
+            [
+              "評価レポート",
+              "互換でない処理を作業項目（action items）として一覧化。見込み時間と行数ではなく、業務上の重要性と代表テストケースも添えて優先順位を付ける。"
+            ],
+            [
+              "SQLの保存と適用",
+              "生成SQLをファイルに保存し差分をレビューできる。生成しただけでは本番DBへ反映されない。検証用の対象で適用・型・権限・整合性を確認。"
+            ],
+            [
+              "拡張パック",
+              "移行元の機能を移行先で補うための追加定義など。採用するなら依存関係と保守担当を決める。使える機能は変換パスごとに確認。"
+            ],
+            [
+              "作業用データの保護",
+              "接続情報や生成物に内部名称・SQLが含まれる。必要な担当だけに絞り、共有時に機密の値を除く。元読み取りと先の変更権限を最小化。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "条件が変わるケース",
+          "text": "本番に適用したDDL（Data Definition Language、構造を定義するSQL）が問題なら、SCTレポートを消しても元に戻りません。対象のバックアップ、切替前の検証と切戻しの範囲を用意します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "端末ツール、マネージド変換、行移行を比較する",
+      "body": "移行チームには既存のSCTプロジェクトがあります。一方、新しい案件では作業端末の管理を減らしたいとします。最初に変換元・変換先、接続先の到達、クラウド側に置けるメタデータ、変換後のデータ移行方法をそろえます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "採用条件と代替しない機能",
+          "rows": [
+            [
+              "方式",
+              "採る条件",
+              "これだけではできないこと"
+            ],
+            [
+              "AWS SCT（端末向け）",
+              "既存のSCT評価・変換資産を使う、または端末から接続できる対応パスを使って移行先を比較する。",
+              "評価とSQL保存だけでは適用・データ同期・機能試験は済まない。"
+            ],
+            [
+              "DMS Schema Conversion（マネージド）",
+              "対応するリージョン・エンジンで、インスタンスプロファイル（接続・暗号化設定）、データプロバイダー（DB接続先）、移行プロジェクトを管理できる。対応するオフライン元や仮想先もある。",
+              "DDL変換の補助であって、行を運ぶ処理ではない。生成AI補助は対象リージョン・パス・対象オブジェクトに依存し、結果はレビューする。"
+            ],
+            [
+              "AWS DMSのデータ移行",
+              "実DBへ行を移し、対応ログから変更も追いたい。",
+              "移行元の手続き・ビュー・制約が全部そのまま再現されるとは限らない。準備済み表の DROP/再作成 を不用意に選ばない。"
+            ],
+            [
+              "同種DBの標準移行",
+              "移行元と移行先の互換性があり、標準のダンプ／復元またはDMSで要件を満たす。",
+              "エンジン固有コードを別エンジンへ移す要求には、追加の変換や再設計が必要。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "費用",
+          "text": "DMS Schema Conversion本体に変換の追加料金はありません。関連ストレージは課金対象。DMSの複製容量、試験用DB、ログ・ストレージは方式ごとに別に見積もります。現行の対応パス、リージョンと生成AI変換のクォータを公式表で確認します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "注文DBと分析用データウェアハウスの二つで判断する",
+      "body": "同じ「データベース移行」でも、注文DBでは切替時に未反映の注文を残さないこと、分析では既存集計と性能を再現することが優先です。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：Oracle注文DBからAurora PostgreSQLへ",
+          "ordered": true,
+          "items": [
+            "既存SCTで元DBを評価し、手続き・既定値・採番方式・アクセス権の手作業を洗い出す。代替のマネージド方式は対応する組み合わせと接続条件を確認する。",
+            "担当が生成SQLと拡張への依存を読み、検証用DBで適用。代表注文、例外処理、取引の確定・ロールバックと採番を比較し、結果が違えば定義またはアプリを修正。",
+            "本番切替には別工程としてAWS DMSの全件ロード＋CDCを計画。適用済み対象の構造を壊さない設定と、元の書込み停止後の最終反映・一致を確かめてから接続先を変える。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例2：オンプレミスのデータウェアハウスからAmazon Redshiftへ",
+          "ordered": true,
+          "items": [
+            "集計クエリと特徴的な型・関数を棚卸しし、対応パスのSCTでスキーマ評価を実施。変換率が高くても重要な帳票のクエリをテスト。",
+            "データ行の抽出は対応するSCTデータ抽出エージェントを候補にする。抽出用の接続とステージング（転送途中の仮置き）先の権限、転送後のファイル保持を設計。",
+            "集計結果・件数・NULL・時間を比較し、代表クエリの性能を測る。準リアルタイムの変更反映が必要なら、対応する別の仕組みを追加検討する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "変換率・適用・同期・業務切替を同じ成功とみなさない",
+      "body": "移行担当は「レポート作成済み」「テスト先へ定義適用済み」「データ反映済み」「業務接続を変更済み」を分けて報告します。失敗時にはどこで止めたかが分かるようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験と運用で混同しないこと",
+          "rows": [
+            [
+              "よくある飛躍",
+              "確認する条件"
+            ],
+            [
+              "定義の9割が変換できれば切替も成功",
+              "わずかな未変換の手続きが注文確定を担うこともある。影響度と業務テストを先に見る。"
+            ],
+            [
+              "DMS開始時に対象を作り直してよい",
+              "手直ししたDDLを守る場合は対象表の準備方式を確認。削除・再作成や切り捨てが必要な場合は許可とデータ復旧を別途判断。"
+            ],
+            [
+              "SCTで評価したら切戻しも自動",
+              "切替後に新DBで確定した書込みは旧DBに自動では戻らない。書込みの正本と再反映手順を設計する。"
+            ],
+            [
+              "仮想ターゲットで性能も確認済み",
+              "候補比較は可能でも実行はしない。実DBとアプリで同じ入力・出力・失敗時の振る舞い・所要時間を試す。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S91/schema-and-rows.svg",
+      "alt": "移行元Oracleからは、定義をSCTで評価・変換してレビュー後にAurora PostgreSQLへ適用する経路と、実際の行・変更をAWS DMSで準備済みターゲットに反映する経路がある。二つの工程は別に確認する。",
+      "caption": "矢印は移す内容の違いです。定義の適用・検証が先で、DMSで行を反映した後も業務テストと切替判断が残ります。",
+      "section": 4
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象サービス：AWS SCT",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03公式分野4：4.1.3・4.1.6",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Schema Conversion Toolの概要",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Welcome.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存SCTとDMS Schema Conversionの公式案内",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_GettingStarted.SCT.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCTの対応OSとインストール",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Installing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCT用JDBCドライバー",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Installing.JDBCDrivers.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCTの元DB接続・権限",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Source.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCTの仮想ターゲット",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Mapping.VirtualTargets.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCTの変換評価レポート",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_AssessmentReport.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "評価レポートの手作業項目",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_AssessmentReport.ActionItems.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "生成SQLの保存と移行先への適用",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Converting.SaveAndApply.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS SCTの拡張パック",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_ExtensionPack.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アプリ内SQLの変換",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/CHAP_Converting.App.Generic.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DMS Schema Conversionの対応範囲と構成",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_SchemaConversion.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DMS Schema Conversion生成AIのパス・クォータ",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/schema-conversion-convert.databaseobjects.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DMS移行タスクの対象表準備とCDC",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.Creating.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DMSのデータ検証",
+      "url": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.DataValidation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCTのウェアハウス抽出エージェント",
+      "url": "https://docs.aws.amazon.com/SchemaConversionTool/latest/userguide/agents.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS DMSの費用と変換工程FAQ",
+      "url": "https://aws.amazon.com/dms/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS DMSの料金",
+      "url": "https://aws.amazon.com/dms/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "understanding": [
+    "スキーマは、テーブルや列、型、主キー・制約など、データ構造の定義です。ビュー・ストアドプロシージャなどのデータベース内の処理も異種移行の互換性評価に含めます。",
+    "SCTは作業端末で動作するツールです。対応する元・先の組み合わせで、評価、変換案、手作業の箇所を確認できます。AWS公式は対応パスではマネージドなAWS DMS Schema Conversionを推奨しています。",
+    "変換案が得られても、目的の業務結果、権限、性能、切替手順の検証は利用者の責任。Oracleの手続きを新しいエンジンで同じように動かせるかは、行を比較しただけでは確認できません。"
+  ],
+  "memorization": [
+    "対応OSを確認して作業端末へSCTを配置する。JDBC（Java Database Connectivity、DB接続用ドライバー）、到達経路と接続権限が必要。移行先が仮想ターゲットなら対象のドライバーは不要。",
+    "実際の移行先がまだない場合でも、対応する仮想ターゲットに対して評価・SQLへの保存ができる。実際に適用したり、動作を確かめたりしたことにはならない。",
+    "評価レポート（Assessment report）は未変換の作業項目と工数の見込みを表す。自動変換の比率は業務機能・性能・規制の合格率ではない。",
+    "SCTの変換結果は生成しただけでは対象DBへ反映されない。レビュー後にSQLの保存と適用を分け、適用先を確認する。",
+    "拡張パックで移行元の機能を補う場合は、移行先の追加オブジェクト・権限と長期保守を評価。使えるかは移行元・先の組み合わせで確認する。",
+    "AWS DMSの行データ移行は別工程。全件ロードと変更データ取得（CDC）を使うなら、ログの保持、準備済みの対象テーブルを壊さない設定と最終一致を確認する。",
+    "SCTには一部のデータウェアハウス向けの抽出エージェント連携もある。通常のDBスキーマ変換や継続複製と同じ機能ではない。",
+    "DMS Schema Conversionの生成AI補助は対象リージョンと変換パス・作業項目に依存し、SQLが生成されても互換性と業務の再試験が必要。"
+  ],
+  "comparisons": [
+    "SCTとDMS Schema Conversion：端末側から到達でき既存プロジェクトを継続するならSCT。管理環境を持たず、対象パスを対応リージョンで使えるならAWS推奨のマネージド変換を比較。どちらも生成しただけで業務上の移行は完了しない。",
+    "AWS DMSのデータ移行：表の行や継続変更を動かす。格納構造と業務コードの変換・適用を代替しない。",
+    "同種DB移行：互換ならエンジンの標準のダンプ／復元や、停止時間を短くするDMSを比較。変換を前提にしない。"
+  ],
+  "cases": [
+    "Oracle注文DBからAurora PostgreSQLへ。既存SCTの評価を用いて手続きの例外と権限を調べ、検証先で変換SQLを適用してからDMS全件＋CDCを構成。業務結果と未反映変更を別々に確認して切替。",
+    "オンプレミスの分析用データウェアハウスをAmazon Redshiftへ。SCTで定義と手作業を評価し、対応パスではデータ抽出エージェントとステージングを別に構成する。クエリ結果、分布、性能を確認する。",
+    "移行先のエンジン候補だけを比較したい場合は、対応する仮想ターゲットに定義を変換してレポートを比較し、採用後に実DBで適用・性能・時刻処理などを測る。"
+  ],
+  "pitfalls": [
+    "評価レポートの変換可能割合を、そのまま業務機能の成功率にしない。",
+    "SQLファイルの生成、DBへの適用、データ同期、アプリ切替を別の完了条件で確認する。",
+    "DMSのテーブル準備設定によっては手直し済み定義を再作成する。準備済み対象表では挙動を先に検証する。",
+    "AWS SCTがレガシー推奨外という案内は、一律の提供終了を意味しない。最新の対応表とAWS推奨のマネージド方式を確認する。",
+    "SCTでSQLコードを変換しても、アプリの再試験、接続先の変更、切戻し後の書き込み判断は必要。"
+  ]
+}
