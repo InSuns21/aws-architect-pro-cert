@@ -1,0 +1,299 @@
+{
+  "id": "S111",
+  "status": "complete",
+  "overview": "Amazon EKS Anywhereは、自社施設の対応設備上でKubernetesを動かし、その作成や更新を自動化するための製品です。Kubernetesの管理面も現地に置けますが、AWS管理のAmazon EKSと違い、利用者がクラスターを運用します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "管理面も現地に置くと、誰が何を運用するのか",
+      "body": "工場の設備管理アプリは、外部回線がなくても設定変更とコンテナの再配置が必要です。すでにある自社の仮想基盤を使うため、アプリを動かす機器だけでなく、その配置を決める仕組みもどこに置くかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語と責任",
+          "rows": [
+            [
+              "用語",
+              "役割"
+            ],
+            [
+              "Kubernetesクラスター",
+              "複数の機器でコンテナ（アプリと必要な実行環境をまとめて動かす単位）を管理する仕組み。"
+            ],
+            [
+              "コントロールプレーン（管理面）",
+              "Kubernetes APIで構成の要求を受け、アプリの配置や状態を制御する。etcdは構成や状態を記録するデータベース。"
+            ],
+            [
+              "ワーカーノード",
+              "コンテナを実際に動かす機器。そこで動かすアプリの処理をワークロードと呼ぶ。"
+            ],
+            [
+              "EKS Anywhere",
+              "設備上にクラスターを作り、更新するための仕組み。利用者が現地の設備、管理面、ワーカー、ネットワークと復旧を運用する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWSへ運用を委ねる範囲",
+          "text": "Amazon EKS Hybrid Nodesはアプリを現地のノードで動かしますが、管理面はAWSリージョンでAWSが運用します。現地にワーカーがあるだけでは、回線断時にKubernetes APIを使えるとは限りません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "管理クラスターとアプリ用クラスターを分ける",
+      "body": "工場が複数の業務アプリを同じ種別のオンプレミス基盤で運用するとします。管理作業と一つのアプリの不具合が互いに影響しないよう、管理とワークロードをどこまで分けるか決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "構成上の選択",
+          "rows": [
+            [
+              "項目",
+              "判断に使う仕様"
+            ],
+            [
+              "独立型（standalone）",
+              "一つのクラスターが自身の管理を行い、アプリも動かせる。小規模で簡潔だが、管理作業と業務の影響範囲を分けたい本番では別クラスターを比較する。"
+            ],
+            [
+              "管理とワークロードを分離",
+              "管理クラスターは配下のクラスターの作成・更新等を担当。各ワークロードクラスターも、自分のKubernetes管理面を持つ。集中管理が止まることと、アプリ稼働が止まることは同じではない。"
+            ],
+            [
+              "Cluster API（CAPI）",
+              "望ましいクラスター構成を指定し作成・更新するKubernetesの仕組み。利用者は管理用端末、対応ツール、接続先と権限を準備。"
+            ],
+            [
+              "対応インフラ",
+              "クラスターは単一種類のprovider（設備・仮想基盤の種別）を使う。管理と配下のワークロードは同じ種類のproviderが前提。VMware vSphereやベアメタル等の現行対応を照合する。Docker providerは開発・試験用。"
+            ],
+            [
+              "可用性",
+              "管理面とetcdを複数の独立ホストに分散。etcdが更新に必要な過半数の合意を失わないよう、複数VMを同じ物理機器・電源に集中させない。"
+            ],
+            [
+              "Snowball Edge",
+              "旧Snow providerの手順は残るが、Snowball Edgeは新規顧客への提供が終わったため、新規で機器を調達できる前提を置かない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サポートと更新の責任",
+          "text": "Kubernetes版はEKS Anywhereでの発行から標準サポート14か月。対象のEnterprise Subscription（有償サポート契約）では、続く12か月のセキュリティ等の修正も利用できます。延長対象のKubernetes版で作成・更新するクラスターごとに、有効期限内のライセンストークン（利用資格を示す情報）が必要です。利用者が各クラスターの対応版と更新経路を確認し、適用します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "一時断線、完全隔離、AWSによる運用は別の要件",
+      "body": "現地設備を使うだけでは方式は決まりません。クラウドとの通信が恒久的に許されないのか、時々切れるだけか、管理面の運用を誰が担当できるかを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "管理面の場所で選ぶ",
+          "rows": [
+            [
+              "方式",
+              "採る条件と採らない条件"
+            ],
+            [
+              "EKS Anywhere",
+              "管理面とワーカーは対応する自社設備。完全隔離でも事前に成果物を持ち込める場合の候補。現地の運用人員と更新・バックアップが必要。"
+            ],
+            [
+              "EKS Hybrid Nodes",
+              "ワーカーは自社の設備、管理面はAWSリージョンでAWSが運用。現地ノードとAWS管理面の継続接続が前提。"
+            ],
+            [
+              "EKS on Outposts ローカルクラスター",
+              "AWS Outpostsラックに管理面とノードを配置。短期断線中にも現地でKubernetes APIを使える。サービスリンクは平時に必要で、クラスター作成やAWS依存機能まで恒久的に切り離せるとしない。"
+            ],
+            [
+              "EKS on Outposts 拡張クラスター",
+              "管理面はAWSリージョンに置き、Outpostsでワークロードを動かす。管理面の場所がローカルクラスターと違い、リージョンへの接続が必要。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "同じ『現地』でも異なる",
+          "text": "OutpostsはAWSの設備を置く方式です。EKS Anywhereは対応する自社設備を使えます。認証・DNS・イメージ取得・永続データのような依存先まで、外部接続なしで動くか試します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "隔離された拠点で導入だけでなく更新も続ける",
+      "body": "設備の拠点では外部に直接接続できず、設定変更と再起動を現地で完結させます。対応する仮想基盤があり、監査済みのファイルだけを持ち込めるとします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "隔離環境で用意するもの",
+          "items": [
+            "外部接続が許される準備用端末で、対応ツールと同じリリースの依存イメージを取得。承認済み経路で隔離側のローカルレジストリ（コンテナイメージの保管庫）へ登録する。",
+            "隔離側からレジストリに接続し、証明書・認証、DNS、ストレージ、管理者の現地アクセスを検証してクラスターを作る。運用が任意のクラウド連携に依存しないことを確認。",
+            "次のパッチも同じ経路で持ち込む。管理側・ワークロード側の更新順、etcdとアプリデータそれぞれのバックアップ・復元試験を用意する。"
+          ]
+        },
+        {
+          "type": "table",
+          "title": "前提が変わった場合",
+          "rows": [
+            [
+              "前提",
+              "判断"
+            ],
+            [
+              "AWSへ安定して接続できるが、現地で管理面を運用する人員がない",
+              "EKS Hybrid Nodesを比較。リージョンへの経路と遅延・認証を確認。恒久隔離なら採らない。"
+            ],
+            [
+              "Outpostsラックを使用中で一時的な断線が問題",
+              "ローカルクラスターを比較。断線中の認証・イメージ取得・名前解決も現地で成立するか確認。"
+            ],
+            [
+              "管理系の障害とアプリ障害の影響を分けたい",
+              "同じ対応基盤種別で管理と業務のクラスターを分ける。各ワークロード専用の管理面とetcdの可用性は個別に設計する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "稼働場所、運用責任、データ復元を混同しない",
+      "body": "オンプレミスに置くだけでは、障害耐性や更新が得られません。管理面が止まった場合とデータが壊れた場合を別々に試験します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤って選びやすい前提",
+          "items": [
+            "Enterprise SubscriptionはAWSの支援や対象機能のための契約であり、AWSへ管理面の運用を全面委託する契約ではない。",
+            "初回だけ成果物を搬入しても、隔離環境での更新・復旧は保証されない。更新版と依存イメージ、現地認証の持続性を決める。",
+            "etcdのバックアップはKubernetesの構成と状態を戻すためのもの。アプリの永続データは別に復元できるようにする。",
+            "Docker providerの動作で本番対応を判断しない。新規のSnowball Edgeを調達できる前提も置かない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "設備・運用とサポートの料金は別",
+          "text": "EKS Anywhereはオープンソースとして提供されます。企業向けサポートやAWS提供の追加パッケージ、延長サポートが必要ならEnterprise Subscriptionの対象と条件を確認し、現地の設備・保守要員の費用とは別に見積もります。"
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "EKS Anywhereは対応する自社の設備で管理面とワーカーを運用する。",
+    "自社ノードでもHybrid Nodesの管理面はAWSリージョン。接続と運用の要件で使い分ける。"
+  ],
+  "memorization": [
+    "独立型（standalone）：一つのクラスターが自身の管理を行い、アプリも動かせる。小規模で簡潔だが、管理作業と業務の影響範囲を分けたい本番では別クラスターを比較する。",
+    "管理とワークロードを分離：管理クラスターは配下のクラスターの作成・更新等を担当。各ワークロードクラスターも、自分のKubernetes管理面を持つ。集中管理が止まることと、アプリ稼働が止まることは同じではない。",
+    "Cluster API（CAPI）：望ましいクラスター構成を指定し作成・更新するKubernetesの仕組み。利用者は管理用端末、対応ツール、接続先と権限を準備。",
+    "対応インフラ：クラスターは単一種類のprovider（設備・仮想基盤の種別）を使う。管理と配下のワークロードは同じ種類のproviderが前提。VMware vSphereやベアメタル等の現行対応を照合する。Docker providerは開発・試験用。",
+    "可用性：管理面とetcdを複数の独立ホストに分散。etcdが更新に必要な過半数の合意を失わないよう、複数VMを同じ物理機器・電源に集中させない。",
+    "Snowball Edge：旧Snow providerの手順は残るが、Snowball Edgeは新規顧客への提供が終わったため、新規で機器を調達できる前提を置かない。",
+    "Kubernetesの標準サポートは14か月。次の12か月の延長は対象の有償契約と、作成・更新するクラスターごとの有効なライセンストークンが必要。"
+  ],
+  "comparisons": [
+    "EKS Anywhere：管理面とワーカーは対応する自社設備。完全隔離でも事前に成果物を持ち込める場合の候補。現地の運用人員と更新・バックアップが必要。",
+    "EKS Hybrid Nodes：ワーカーは自社の設備、管理面はAWSリージョンでAWSが運用。現地ノードとAWS管理面の継続接続が前提。",
+    "EKS on Outposts ローカルクラスター：AWS Outpostsラックに管理面とノードを配置。短期断線中にも現地でKubernetes APIを使える。サービスリンクは平時に必要で、クラスター作成やAWS依存機能まで恒久的に切り離せるとしない。",
+    "EKS on Outposts 拡張クラスター：管理面はAWSリージョンに置き、Outpostsでワークロードを動かす。管理面の場所がローカルクラスターと違い、リージョンへの接続が必要。"
+  ],
+  "cases": [
+    "AWSへ安定して接続できるが、現地で管理面を運用する人員がない：EKS Hybrid Nodesを比較。リージョンへの経路と遅延・認証を確認。恒久隔離なら採らない。",
+    "Outpostsラックを使用中で一時的な断線が問題：ローカルクラスターを比較。断線中の認証・イメージ取得・名前解決も現地で成立するか確認。",
+    "管理系の障害とアプリ障害の影響を分けたい：同じ対応基盤種別で管理と業務のクラスターを分ける。各ワークロード専用の管理面とetcdの可用性は個別に設計する。"
+  ],
+  "pitfalls": [
+    "Enterprise SubscriptionはAWSの支援や対象機能のための契約であり、AWSへ管理面の運用を全面委託する契約ではない。",
+    "初回だけ成果物を搬入しても、隔離環境での更新・復旧は保証されない。更新版と依存イメージ、現地認証の持続性を決める。",
+    "etcdのバックアップはKubernetesの構成と状態を戻すためのもの。アプリの永続データは別に復元できるようにする。",
+    "Docker providerの動作で本番対応を判断しない。新規のSnowball Edgeを調達できる前提も置かない。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S111/onsite-control-and-workloads.svg",
+      "alt": "隔離拠点の管理用端末と管理クラスターが、管理面も備えたワークロードクラスターの構成を管理する。現地レジストリが依存イメージを供給する。",
+      "caption": "管理用とアプリ用のクラスターを同じ種類の対応基盤上で分ける例。アプリ側にも管理面があります。",
+      "section": 2
+    }
+  ],
+  "sources": [
+    {
+      "title": "構成の役割",
+      "url": "https://anywhere.eks.amazonaws.com/docs/concepts/architecture/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対応provider",
+      "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/chooseprovider/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "隔離環境",
+      "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/airgapped/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Snowball Edge提供範囲",
+      "url": "https://anywhere.eks.amazonaws.com/docs/getting-started/snow/snow-getstarted/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "本番構成とFAQ",
+      "url": "https://anywhere.eks.amazonaws.com/docs/overview/faq/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Kubernetes版のサポート",
+      "url": "https://anywhere.eks.amazonaws.com/docs/concepts/support-versions/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Outpostsローカルクラスター",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-outposts-local-cluster-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EKS on Outpostsの配置",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-outposts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Hybrid Nodesと接続",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS EKS FAQのAnywhere比較",
+      "url": "https://aws.amazon.com/eks/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "延長サポート発表",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2025/02/kubernetes-versions-amazon-eks-anywhere/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03対象：Amazon EKS",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EKS Anywhere料金とサポート契約",
+      "url": "https://aws.amazon.com/eks/eks-anywhere/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Outpostsローカルクラスター断線時の認証と対策",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/eks-outposts-network-disconnects.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
