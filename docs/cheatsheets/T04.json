@@ -21,7 +21,8 @@
     "1.2.4",
     "2.5.1",
     "2.5.2",
-    "2.5.3"
+    "2.5.3",
+    "3.2.5"
   ],
   "terms": [
     "Bedrock",
@@ -120,6 +121,54 @@
         "en": "Assume the central account’s inference IAM role"
       },
       "source": "cross-account"
+    },
+    {
+      "id": "rag-delta-sync",
+      "answer": {
+        "ja": "データソースの同期",
+        "en": "a data source sync"
+      },
+      "source": "sync-index"
+    },
+    {
+      "id": "rag-ready-probe",
+      "answer": {
+        "ja": "認証・認可済みの利用者としてアプリの検索処理を試す",
+        "en": "test the application's retrieval path as an authenticated, authorized user"
+      },
+      "source": "sync-index"
+    },
+    {
+      "id": "rag-parent-context",
+      "answer": {
+        "ja": "階層チャンク",
+        "en": "hierarchical chunking"
+      },
+      "source": "chunk-context"
+    },
+    {
+      "id": "rag-version-filter",
+      "answer": {
+        "ja": "文書メタデータの検索フィルター",
+        "en": "a retrieval filter on document metadata"
+      },
+      "source": "s3-meta"
+    },
+    {
+      "id": "bedrock-billing-region",
+      "answer": {
+        "ja": "リクエストを行った送信元リージョン",
+        "en": "the source Region where the request was made"
+      },
+      "source": "source-bill"
+    },
+    {
+      "id": "bedrock-managed-routing-charge",
+      "answer": {
+        "ja": "Bedrock推論の経路に追加のルーティング・転送料はかからない",
+        "en": "Bedrock does not add a routing or transfer fee for its inference path"
+      },
+      "source": "routing-charge"
     }
   ],
   "sections": [
@@ -610,6 +659,251 @@
           }
         }
       ]
+    },
+    {
+      "id": "rag-ingestion",
+      "title": {
+        "ja": "S3の変更が検索に見えるまで",
+        "en": "From S3 changes to searchable evidence"
+      },
+      "blocks": [
+        {
+          "id": "rag-ingestion-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "問い合わせに回答するRAG（検索拡張生成）は、回答を書く前に許可された資料を検索します。ここではS3データソースをAmazon Bedrockのカスタムナレッジベースに接続し、元資料をチャンク（検索に使う小さな部分）に分け、埋め込み（文章の意味を表す数値列）をベクトルストアに登録します。"
+            ],
+            "en": [
+              "Retrieval-augmented generation (RAG) looks up authorized documents before generating an answer. In this example, a custom Amazon Bedrock knowledge base ingests an S3 data source, splits documents into retrievable chunks, and stores their embeddings (numeric representations of meaning) in a vector store."
+            ]
+          }
+        },
+        {
+          "id": "rag-ingestion-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "運用条件",
+              "判断と理由"
+            ],
+            "en": [
+              "Operating constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "S3の手順書を差し替え、古い手順書を削除した。S3をデータソースとして設定したカスタムナレッジベースを使う。変更や削除を検索索引に反映する次の操作は？"
+                ],
+                [
+                  {
+                    "hole": "rag-delta-sync"
+                  },
+                  "を実行する。同期では前回以降の追加・変更・削除を処理する。S3側の削除だけで検索索引の削除が済むとは考えない。"
+                ]
+              ],
+              [
+                [
+                  "Aurora以外のベクトルストアを使う。変更後の同期は完了したが、回答に新版の根拠が出ない。モデル設定を変える前に何をするか。"
+                ],
+                [
+                  {
+                    "hole": "rag-ready-probe"
+                  },
+                  "。同期完了後も検索反映に数分かかる場合がある。検索が空なら取込結果・反映待ち・フィルターを調べ、根拠が取れてから生成結果を調べる。"
+                ]
+              ],
+              [
+                [
+                  "規程の項目を小さな単位で検索し、回答用にはその項目を含む前後の文脈も返したい。データソース作成前に選ぶ分割方式は？"
+                ],
+                [
+                  {
+                    "hole": "rag-parent-context"
+                  },
+                  "を選ぶ。小さい子チャンクで一致を探し、より広い親チャンクを返す。既に接続したS3データソースの分割方式はその場で変えられない。"
+                ]
+              ],
+              [
+                [
+                  "認可済みの資料の中に、旧版と現行版の両方を監査用に残している。通常画面で現行版だけを検索するには何を使うか。"
+                ],
+                [
+                  {
+                    "hole": "rag-version-filter"
+                  },
+                  "を使う。S3コネクターで資料と対応付けた版・状態を取り込む。利用者が渡したフィルターだけで認可したことにはしない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A manual was replaced and an old one deleted in S3. With S3 as the data source for a custom knowledge base, what operation reflects these changes in the search index?"
+                ],
+                [
+                  "Run ",
+                  {
+                    "hole": "rag-delta-sync"
+                  },
+                  ". An incremental sync processes additions, changes, and deletions since the last sync. Deleting the object in S3 alone does not remove indexed content."
+                ]
+              ],
+              [
+                [
+                  "The vector store is not Aurora. The sync finished, but the generated answer lacks evidence from the new version. What should you do before adjusting the model?"
+                ],
+                [
+                  "First ",
+                  {
+                    "hole": "rag-ready-probe"
+                  },
+                  ". Index visibility can lag after sync. If retrieval is empty, check ingestion results, propagation and filters before examining generation."
+                ]
+              ],
+              [
+                [
+                  "Search policy details at a fine granularity but return their wider context for generation. Which chunking strategy should be chosen before creating the data source?"
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "rag-parent-context"
+                  },
+                  "; retrieval matches smaller child chunks and returns wider parent chunks. The chunking strategy of an already connected S3 data source cannot be changed in place."
+                ]
+              ],
+              [
+                [
+                  "Both old and current versions are retained among documents a caller is authorized to read. What limits ordinary searches to the current version?"
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "rag-version-filter"
+                  },
+                  "; ingest the version or status as metadata alongside the S3 document. Do not treat filters supplied by the caller as authorization."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "rag-ingestion-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "調査は「元の資料と取込権限 → 同期ジョブ → 取り出したチャンクと版 → 認証済み利用者の許可範囲 → 回答と引用」の順に行います。利用者を認証し、サーバー側で検索範囲を制限します。旧版を削除した直後に漏えいを防ぐ必要があれば、検索反映だけを待たずアプリ側でも該当範囲を止めます。"
+            ],
+            "en": [
+              "Check source documents and ingestion permissions, then the sync job, retrieved chunks and versions, the authenticated user’s permitted scope, and the final answer and citations. Enforce retrieval scope on the server. If access to withdrawn material must stop immediately, deny that scope in the app rather than waiting for the index to catch up."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cross-region-cost",
+      "title": {
+        "ja": "推論の実行地域と料金の基準地域",
+        "en": "Inference location and the billing Region"
+      },
+      "blocks": [
+        {
+          "id": "cross-region-cost-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "クロスリージョン推論プロファイルを使い、送信元のAWSリージョンからBedrockを呼び出します。どこで処理してよいか、推論単価をどこから引くか、アプリが別に転送するデータがあるかを別々に確認します。"
+            ],
+            "en": [
+              "Call Bedrock from a source AWS Region through a cross-Region inference profile. Check allowed processing locations, the pricing basis, and any separate application data movement independently."
+            ]
+          }
+        },
+        {
+          "id": "cross-region-cost-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "運用条件",
+              "判断と理由"
+            ],
+            "en": [
+              "Operating constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じモデルの呼び出しが、東京のBedrockエンドポイントから対応プロファイルを通り、別の対象リージョンで処理された。推論単価の基準は？"
+                ],
+                [
+                  "料金表では",
+                  {
+                    "hole": "bedrock-billing-region"
+                  },
+                  "の対象モデル・利用方式を確認する。実際の宛先のオンデマンド単価をそのまま適用しない。"
+                ]
+              ],
+              [
+                [
+                  "Bedrockが推論要求をサービス側で別リージョンへ回す。別に、アプリチームがS3の資料を別リージョンへ複製する。転送料の見積もりを一緒にしてよいか。"
+                ],
+                [
+                  {
+                    "hole": "bedrock-managed-routing-charge"
+                  },
+                  "。自分で行うS3複製・転送などは個別サービスの価格表で確認する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "A supported profile routes a model invocation from the Bedrock Tokyo endpoint to a different eligible processing Region. Which Region is the basis for inference pricing?"
+                ],
+                [
+                  "Look up the model and usage option for ",
+                  {
+                    "hole": "bedrock-billing-region"
+                  },
+                  ". Do not substitute the destination Region’s on-demand price."
+                ]
+              ],
+              [
+                [
+                  "Bedrock routes an inference request internally to another Region. Separately, the application team replicates source documents across Regions with S3. Can the two transfer estimates be treated alike?"
+                ],
+                [
+                  "No: ",
+                  {
+                    "hole": "bedrock-managed-routing-charge"
+                  },
+                  ". Check the separate S3 replication or transfer against S3 pricing."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "cross-region-cost-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "データ所在を満たさない構成は、推論単価の比較より先に除外します。Bedrock自身の推論転送の扱いは、利用者のVPC・ログ・索引・資料の転送費を免除しません。価格は利用モデル・送信元・契約条件ごとに現行表を確認します。"
+            ],
+            "en": [
+              "Exclude designs that fail residency requirements before comparing inference costs. Bedrock’s own inference routing does not waive charges for customer-managed VPC, log, index, or document transfers. Check current pricing for the model, source Region, and applicable terms."
+            ]
+          }
+        }
+      ]
     }
   ],
   "sources": [
@@ -751,6 +1045,76 @@
       },
       "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
       "locator": "Supported use cases and safeguard tiers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "sync-index",
+      "title": {
+        "ja": "S3データソースの同期と検索反映",
+        "en": "S3 ingestion and search availability"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+      "locator": "Incremental sync, deleted documents and query availability",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "s3-meta",
+      "title": {
+        "ja": "S3コネクターと文書メタデータ",
+        "en": "S3 connector and document metadata"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/s3-data-source-connector.html",
+      "locator": "Document metadata fields and chunking configuration",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "chunk-context",
+      "title": {
+        "ja": "固定・階層チャンク",
+        "en": "Fixed and hierarchical chunking"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html",
+      "locator": "Hierarchical chunking",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "source-bill",
+      "title": {
+        "ja": "Bedrockクロスリージョン推論の料金",
+        "en": "Bedrock cross-Region inference pricing"
+      },
+      "url": "https://aws.amazon.com/bedrock/pricing/",
+      "locator": "Cross-Region inference and model pricing",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "routing-charge",
+      "title": {
+        "ja": "Bedrock推論と別サービスの費用",
+        "en": "Bedrock inference routing and separate costs"
+      },
+      "url": "https://docs.aws.amazon.com/solutions/latest/generative-ai-application-builder-on-aws/cost.html",
+      "locator": "Bedrock pricing and cross-Region inference routing",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "model-routing",
+      "title": {
+        "ja": "クロスリージョン推論の一般条件",
+        "en": "Cross-Region inference considerations"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html",
+      "locator": "General considerations and destinations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "retrieve-filter",
+      "title": {
+        "ja": "Bedrock Retrieveの業務フィルター",
+        "en": "Bedrock Retrieve filters"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_Retrieve.html",
+      "locator": "Retrieval configuration and result inspection",
       "checked": "2026-12-14"
     }
   ]
