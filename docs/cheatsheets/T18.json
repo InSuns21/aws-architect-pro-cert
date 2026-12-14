@@ -1,0 +1,1024 @@
+{
+  "id": "T18",
+  "title": {
+    "ja": "分野横断設計パターン",
+    "en": "Cross-domain design"
+  },
+  "status": "complete",
+  "days": [
+    "27",
+    "28",
+    "42"
+  ],
+  "services": [
+    "S115"
+  ],
+  "terms": [
+    "AWS Well-Architected",
+    "共有責任モデル / Shared Responsibility Model",
+    "RTO / RPO",
+    "Amazon Bedrock",
+    "AWS Transform"
+  ],
+  "skills": [
+    "1.1.13",
+    "1.2.2",
+    "2.4.4",
+    "2.5.1",
+    "2.5.2",
+    "2.5.3",
+    "4.1.1",
+    "4.1.2",
+    "4.2.1",
+    "4.2.5",
+    "4.3.2",
+    "5.2.4",
+    "5.2.5"
+  ],
+  "holes": [
+    {
+      "id": "ec2-os",
+      "source": "shared",
+      "answer": {
+        "ja": "利用者がゲストOSとアプリに修正を適用",
+        "en": "The customer patches the guest OS and applications"
+      }
+    },
+    {
+      "id": "s3-access",
+      "source": "shared",
+      "answer": {
+        "ja": "利用者がデータへのアクセス許可を管理",
+        "en": "The customer manages permissions to the data"
+      }
+    },
+    {
+      "id": "evidence-split",
+      "source": "shared",
+      "answer": {
+        "ja": "AWS側の統制証跡と自社設定の証跡を分ける",
+        "en": "Separate AWS control evidence from customer configuration evidence"
+      }
+    },
+    {
+      "id": "safe-rollout",
+      "source": "ops",
+      "answer": {
+        "ja": "少量の通信で段階的に公開し、基準超過時は戻す",
+        "en": "Shift a small share of traffic first and roll back at threshold breach"
+      }
+    },
+    {
+      "id": "tenant-separation",
+      "source": "wa",
+      "answer": {
+        "ja": "認可とキャッシュの分離条件を同時に設計",
+        "en": "Design authorization and cache isolation together"
+      }
+    },
+    {
+      "id": "unit-cost",
+      "source": "cost",
+      "answer": {
+        "ja": "成功した注文1件あたりの費用",
+        "en": "Cost per successful order"
+      }
+    },
+    {
+      "id": "sustain-work",
+      "source": "sustain",
+      "answer": {
+        "ja": "成功した処理1件あたりの資源使用量",
+        "en": "Resource use per successful unit of work"
+      }
+    },
+    {
+      "id": "residency-first",
+      "source": "residency",
+      "answer": {
+        "ja": "許可されたリージョン内で複数AZ",
+        "en": "Use multiple AZs in the permitted Region"
+      }
+    },
+    {
+      "id": "warm-capacity",
+      "source": "strategy",
+      "answer": {
+        "ja": "ウォームスタンバイ（縮小した全体を稼働）",
+        "en": "Warm standby: a running, scaled-down full stack"
+      }
+    },
+    {
+      "id": "delete-copy",
+      "source": "dr",
+      "answer": {
+        "ja": "誤削除前に戻せる独立した復旧時点",
+        "en": "An independent recovery point before deletion"
+      }
+    },
+    {
+      "id": "recovery-test",
+      "source": "dr",
+      "answer": {
+        "ja": "依存先を含む復旧訓練で実測",
+        "en": "Measure both in a recovery exercise that includes dependencies"
+      }
+    },
+    {
+      "id": "authorized-retrieval",
+      "source": "kb",
+      "answer": {
+        "ja": "認証済みの利用者情報を使い、検索時に閲覧範囲を絞る",
+        "en": "Restrict retrieval by the authenticated user's document permissions"
+      }
+    },
+    {
+      "id": "no-invented-policy",
+      "source": "guard",
+      "answer": {
+        "ja": "根拠との整合性チェック（contextual grounding check）",
+        "en": "A contextual grounding check"
+      }
+    },
+    {
+      "id": "validated-state-change",
+      "source": "agent",
+      "answer": {
+        "ja": "提案をアプリに返し、アプリ側で権限と承認済み引数を確かめて実行",
+        "en": "Return the proposed action to the application and enforce permissions and approval against the exact arguments before executing"
+      }
+    },
+    {
+      "id": "ai-regression",
+      "source": "eval",
+      "answer": {
+        "ja": "同じ評価用データで旧版・新版を比較",
+        "en": "Compare old and new configurations on the same evaluation dataset"
+      }
+    },
+    {
+      "id": "exam-scope",
+      "source": "exam",
+      "answer": {
+        "ja": "試験ガイドの対象一覧と製品の提供条件を個別に確認",
+        "en": "Check exam scope and product availability separately"
+      }
+    },
+    {
+      "id": "discovery-transition",
+      "source": "ads",
+      "answer": {
+        "ja": "AWS Transformの調査・評価",
+        "en": "AWS Transform discovery and assessment"
+      }
+    },
+    {
+      "id": "hub-existing",
+      "source": "retire",
+      "answer": {
+        "ja": "既存顧客は終了予定日までは進行中のプロジェクトを継続できる",
+        "en": "Existing customers can continue ongoing projects until the planned retirement"
+      }
+    },
+    {
+      "id": "mgn-name",
+      "source": "exam",
+      "answer": {
+        "ja": "AWS Transform MGN",
+        "en": "AWS Transform MGN"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "responsibility",
+      "title": {
+        "ja": "運用を委ねる範囲と、利用者に残る責任",
+        "en": "Delegated operations and retained responsibility"
+      },
+      "blocks": [
+        {
+          "id": "responsibility-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "社内文書の配布基盤を作るチームが、EC2上のファイルサーバーとAmazon S3を比較します。OSを運用するかと、誰にどの文書を渡すかは別の判断です。"
+            ],
+            "en": [
+              "A team building an internal document distribution system compares an EC2 file server with Amazon S3. Operating an OS and deciding who receives each document are separate decisions."
+            ]
+          }
+        },
+        {
+          "id": "service-boundary-figure",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T18/shared-responsibility.svg",
+          "alt": {
+            "ja": "EC2の利用者はゲストOSとアプリに修正を適用しデータと権限を管理する。S3ではAWSがサービス基盤を運用し利用者にデータと権限の管理が残る。",
+            "en": "For EC2 the customer patches the guest OS and application and manages data and permissions. For S3 AWS operates the underlying service while the customer still manages data and permissions."
+          },
+          "caption": {
+            "ja": "EC2とS3ではAWSが運用する範囲が異なります。どちらを選んでも、預けるデータとアクセス許可は利用者が管理します。",
+            "en": "EC2 and S3 put different layers under AWS operations. The customer still governs data and access in both."
+          }
+        },
+        {
+          "id": "responsibility-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "EC2を選び、旧版ミドルウェアを継続する。AWSが物理設備と仮想化基盤を運用するが、自動修正機能は設定していない。"
+                ],
+                [
+                  {
+                    "hole": "ec2-os"
+                  },
+                  "する。物理設備の保守をAWSに任せても、ソフトウェアの保守計画は残る。"
+                ]
+              ],
+              [
+                [
+                  "オブジェクト配布をS3へ移行し、OSの修正作業をなくす。既存の部門別アクセスは維持する。"
+                ],
+                [
+                  {
+                    "hole": "s3-access"
+                  },
+                  "する。S3が基盤を運用しても、公開範囲・アクセス権・データ分類を利用者の代わりには決めない。"
+                ]
+              ],
+              [
+                [
+                  "監査担当が『AWSのデータセンターへの入退室』と『自社の設定でどの部門に閲覧を認めたか』を確認する。"
+                ],
+                [
+                  {
+                    "hole": "evidence-split"
+                  },
+                  "。AWS側の報告書だけでは、自社が設定した権限やその承認履歴を証明できない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "They retain legacy middleware on EC2. AWS operates the physical infrastructure and virtualization layer; no automated patching has been configured."
+                ],
+                [
+                  {
+                    "hole": "ec2-os"
+                  },
+                  "; AWS's maintenance of physical infrastructure does not remove the team's software maintenance duties."
+                ]
+              ],
+              [
+                [
+                  "They move object distribution to S3 to stop patching an OS, while retaining departmental access boundaries."
+                ],
+                [
+                  {
+                    "hole": "s3-access"
+                  },
+                  "; S3's infrastructure management does not decide the data classification, visibility, or entitlements for them."
+                ]
+              ],
+              [
+                [
+                  "An auditor needs evidence for AWS data-center access and for which department can read each dataset under customer configuration."
+                ],
+                [
+                  {
+                    "hole": "evidence-split"
+                  },
+                  ". An AWS-side report alone does not prove the customer's permissions or approval history."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "architecture-review",
+      "title": {
+        "ja": "六つの柱を、一つの変更案に適用する",
+        "en": "Applying the six pillars to one change"
+      },
+      "blocks": [
+        {
+          "id": "architecture-review-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "受注APIを作り直す。利用者に見える遅延だけを改善し、他の要件を悪化させてはいけない。本番への反映前に、運用上の優秀性、セキュリティ、信頼性、パフォーマンス効率、コスト最適化、持続可能性をそれぞれ確認する。"
+            ],
+            "en": [
+              "A team redesigns an ordering API. Improving visible latency must not undermine other requirements. Before rollout, consider operational excellence, security, reliability, performance efficiency, cost optimization, and sustainability separately."
+            ]
+          }
+        },
+        {
+          "id": "architecture-review-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "新バージョンは従来版とデータ互換。早く障害に気づき、影響が広がる前に戻したい。監視できるエラー率・遅延に基準値がある。"
+                ],
+                [
+                  {
+                    "hole": "safe-rollout"
+                  },
+                  "。移行で旧版が読めない書き込みを行う場合、この手順だけで安全には戻せない。"
+                ]
+              ],
+              [
+                [
+                  "キャッシュ導入で遅延を下げたい。顧客ごとに返してよい注文履歴は異なり、URLだけでは区別できない。"
+                ],
+                [
+                  {
+                    "hole": "tenant-separation"
+                  },
+                  "する。他の顧客へ共有され得るならキャッシュしない。速さの改善をセキュリティ低下と引き換えにしない。"
+                ]
+              ],
+              [
+                [
+                  "注文数が倍増し、月額も少し増えた。今の構成が費用効率を悪化させたかを調べる。"
+                ],
+                [
+                  {
+                    "hole": "unit-cost"
+                  },
+                  "を以前と比べる。月額増加だけでは単位あたりの効率の悪化とはいえない。"
+                ]
+              ],
+              [
+                [
+                  "同じ結果を作る2つの方式を比較する。値引きは請求額を変えるが、処理回数を変えない。"
+                ],
+                [
+                  {
+                    "hole": "sustain-work"
+                  },
+                  "を比較する。キューの重複処理削減などで、同じ成果に使う資源を減らせるかを見る。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The new version is data-compatible. The team needs to notice a regression and reverse it before impact spreads. Error rates and latency have measurable thresholds."
+                ],
+                [
+                  {
+                    "hole": "safe-rollout"
+                  },
+                  ". If the migration writes data that the old version cannot read, this rollout alone does not make reversal safe."
+                ]
+              ],
+              [
+                [
+                  "The team wants caching to reduce latency. Allowed order records differ by tenant, and the URL alone cannot distinguish tenants."
+                ],
+                [
+                  {
+                    "hole": "tenant-separation"
+                  },
+                  "; disable sharing if another tenant could receive the entry. Do not buy speed by weakening security."
+                ]
+              ],
+              [
+                [
+                  "Orders doubled and the monthly bill rose slightly. The team must tell whether the architecture became less cost-efficient."
+                ],
+                [
+                  {
+                    "hole": "unit-cost"
+                  },
+                  " should be compared with the baseline. A higher bill alone does not show worse unit efficiency."
+                ]
+              ],
+              [
+                [
+                  "Two designs produce the same result. A discount changes the bill but not the amount of processing."
+                ],
+                [
+                  {
+                    "hole": "sustain-work"
+                  },
+                  " reveals resource efficiency. Check whether eliminating redundant work, for example duplicate queue processing, reduces resources for the same outcome."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "recovery-constraints",
+      "title": {
+        "ja": "復旧目標・データ所在地・費用の優先順位",
+        "en": "Prioritizing recovery, data residency, and cost"
+      },
+      "blocks": [
+        {
+          "id": "recovery-constraints-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "請求システムを使う企業が、設備の故障、リージョンの停止、誤削除を別々に計画する。RTO（Recovery Time Objective）は許容停止時間、RPO（Recovery Point Objective）は許容するデータの巻き戻り時間。測定・合意と製品の機能を混同しない。"
+            ],
+            "en": [
+              "A billing provider plans separately for facility failure, Regional outages, and accidental deletion. The recovery time objective (RTO) limits downtime; the recovery point objective (RPO) limits the tolerable period of data loss. Agreed objectives and measured results are not product features."
+            ]
+          }
+        },
+        {
+          "id": "recovery-constraints-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "契約で全バックアップも特定の国内リージョンに置く必要があり、他リージョンへ元データを複製できない。AZ（独立した設備群）の障害は吸収したい。"
+                ],
+                [
+                  {
+                    "hole": "residency-first"
+                  },
+                  "に分散し、リージョン全体の停止は残存リスクとして明記する。別リージョン待機にして契約を破らない。"
+                ]
+              ],
+              [
+                [
+                  "別リージョンへの複製が許可されている。停止後は小容量でも先に受付を再開し、その後増強する。アプリを新規に起動してから受付を再開する時間はない。 平常時は復旧側へ本番トラフィックを送らない。"
+                ],
+                [
+                  {
+                    "hole": "warm-capacity"
+                  },
+                  "を候補にする。中核だけを動かすパイロットライトでは、受付前に残る起動作業が条件を満たさない。実際の増強・切り替え時間を確認する。平常時の縮小運転費に加え、増強時に必要な台数・割り当て上限も見積もる。"
+                ]
+              ],
+              [
+                [
+                  "設備の故障に備えて同期・複製しているが、誤削除も他のコピーに伝わる場合がある。停止対策だけでは削除前の状態に戻れない。"
+                ],
+                [
+                  {
+                    "hole": "delete-copy"
+                  },
+                  "を保持し、権限・保持期間・復元を検証する。別のコピーがあるだけでは履歴があるとは限らない。"
+                ]
+              ],
+              [
+                [
+                  "復旧手順書はあるが、認証・DNS・外部連携まで切り替えたことがない。監査では30分以内の業務再開と未反映取引の幅を確認したい。"
+                ],
+                [
+                  {
+                    "hole": "recovery-test"
+                  },
+                  "する。単体のヘルスチェック結果では業務再開やデータの復旧時点を証明できない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The contract requires all backups to stay in one identified in-country Region and forbids copying source data to another. The team must survive an Availability Zone (AZ), or isolated infrastructure group, outage."
+                ],
+                [
+                  {
+                    "hole": "residency-first"
+                  },
+                  " and document a whole-Region outage as residual risk. A standby in another Region would violate the contract."
+                ]
+              ],
+              [
+                [
+                  "Replication to a second Region is permitted. After an outage the service must accept requests even at reduced capacity, then scale up. There is no time to deploy the application tier first. The recovery site does not serve production traffic during normal operation."
+                ],
+                [
+                  {
+                    "hole": "warm-capacity"
+                  },
+                  " is a candidate. A pilot light runs only the core and leaves startup work before serving requests. Verify actual scaling and traffic failover time. Include steady-state standby cost, scale-up capacity and service quotas in the comparison."
+                ]
+              ],
+              [
+                [
+                  "Copies protect against infrastructure failure, but erroneous deletes can propagate. Availability alone cannot return the system to a pre-deletion state."
+                ],
+                [
+                  {
+                    "hole": "delete-copy"
+                  },
+                  " must be retained. Verify access controls, retention and restore. An extra copy alone does not imply usable history."
+                ]
+              ],
+              [
+                [
+                  "There is a runbook, but failover has not exercised authentication, DNS, and external integration. An audit needs evidence of service recovery within 30 minutes and the window of unreflected transactions."
+                ],
+                [
+                  {
+                    "hole": "recovery-test"
+                  },
+                  "; a component health check cannot establish business recovery or the recoverable data point."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-control",
+      "title": {
+        "ja": "生成AIの回答・文書の権限・更新操作を分ける",
+        "en": "Separating AI responses, document access, and state changes"
+      },
+      "blocks": [
+        {
+          "id": "ai-control-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "社内アシスタントが、問い合わせに答え、希望があれば経費申請を準備する。検索で見つけた社内文書を根拠にする方式をRAG（Retrieval-Augmented Generation、検索で得た情報をモデルに渡して回答を作る方式）と呼ぶ。正しそうな回答、閲覧可能な文書、実行してよい更新は別々に判定する。"
+            ],
+            "en": [
+              "An employee assistant answers questions and can prepare an expense claim when requested. Retrieval-Augmented Generation (RAG) sends information found by a search to a model as evidence for its response. Whether an answer appears correct, whether a document may be read, and whether an update may execute require different checks."
+            ]
+          }
+        },
+        {
+          "id": "ai-control-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "異なる部門の内部規程を同じ検索基盤に入れる。モデルが答えを作る前に、本人が閲覧できない文書が渡らないことを要件にする。"
+                ],
+                [
+                  {
+                    "hole": "authorized-retrieval"
+                  },
+                  "。対応するBedrock Managed Knowledge Baseの文書単位の権限フィルターを使う場合も、利用者の本人確認やアクセス権情報の更新をアプリ側で設計する。"
+                ]
+              ],
+              [
+                [
+                  "閲覧可能な文書だけを使っても、モデルが存在しない費用上限を加えることがある。主張と資料の裏付けを確認したい。 ここでは会話履歴を含まない単発の回答を確認する。"
+                ],
+                [
+                  {
+                    "hole": "no-invented-policy"
+                  },
+                  "を使い、指定した資料に裏付けがない回答を検出・除外する。真実性の保証や文書アクセス制御の代わりにはならない。"
+                ]
+              ],
+              [
+                [
+                  "申請者本人でも代理店口座の更新は不可。ツールが提案した申請内容を承認者が確認し、承認された内容だけを更新したい。"
+                ],
+                [
+                  {
+                    "hole": "validated-state-change"
+                  },
+                  "する。Bedrock AgentのRETURN_CONTROLでは実行をアプリ側に委ねる。回答フィルターを更新権限と考えない。"
+                ]
+              ],
+              [
+                [
+                  "モデルと検索設定を変更する。公開前に、正答例がある問い合わせで根拠の充足と回答の品質を比較したい。"
+                ],
+                [
+                  {
+                    "hole": "ai-regression"
+                  },
+                  "する。Bedrock Evaluationsでの比較試験は、本番実行時の認可や更新前の承認とは別の工程。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Departments share a search service for internal policies. A document the employee cannot read must not reach the model, even if its answer would not directly quote it."
+                ],
+                [
+                  {
+                    "hole": "authorized-retrieval"
+                  },
+                  ". With supported document-level filters in Bedrock Managed Knowledge Base, the application must still design caller authentication and how to keep access-control data current."
+                ]
+              ],
+              [
+                [
+                  "Even with authorized documents, the model can invent a reimbursement cap. The team wants to compare the answer with its references. This case tests one response, without conversation history."
+                ],
+                [
+                  {
+                    "hole": "no-invented-policy"
+                  },
+                  " can detect and filter answers unsupported by the provided source. It does not guarantee truth or replace document access control."
+                ]
+              ],
+              [
+                [
+                  "Even the caller cannot update a vendor account. An approver must review the proposed claim, and only the approved payload may change state."
+                ],
+                [
+                  {
+                    "hole": "validated-state-change"
+                  },
+                  "; Bedrock Agent RETURN_CONTROL leaves execution to the application. An answer filter does not authorize a state change."
+                ]
+              ],
+              [
+                [
+                  "The team changes the model and retrieval settings. Before release it must compare evidence coverage and response quality using questions with reference answers."
+                ],
+                [
+                  {
+                    "hole": "ai-regression"
+                  },
+                  ". Comparing configurations with Bedrock Evaluations is separate from production authorization and approval before a write."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "scope-and-availability",
+      "title": {
+        "ja": "試験範囲・製品名・提供条件を分けて読む",
+        "en": "Separating exam scope, product names, and availability"
+      },
+      "blocks": [
+        {
+          "id": "scope-and-availability-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "オンプレミス（自社設備）のサーバーをAWSへ移す。担当者は既存の教材とAWSの最新版を突き合わせる。試験ガイドに載るか、名称が変わったか、新しい顧客が使えるかは別の確認です。"
+            ],
+            "en": [
+              "A team moves servers from its own data center to AWS. It compares older study material with current AWS guidance. Exam coverage, renaming, and new-customer eligibility are separate checks."
+            ]
+          }
+        },
+        {
+          "id": "scope-and-availability-decisions",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "旧教材の一覧に名称がない。現行ガイドの対象かと、新規プロジェクトで利用可能かを両方調べたい。"
+                ],
+                [
+                  {
+                    "hole": "exam-scope"
+                  },
+                  "する。対象一覧は利用資格、個々のリージョンでの提供、移行期限を保証しない。"
+                ]
+              ],
+              [
+                [
+                  "2025年11月7日以降、未導入の顧客が自社サーバーの構成とアプリの依存関係を調べる。切り替え実行より、棚卸し・移行計画が先。"
+                ],
+                [
+                  {
+                    "hole": "discovery-transition"
+                  },
+                  "を候補にする。Application Discovery Serviceの新規受付終了は既存の調査プロジェクトの即時停止を意味しない。"
+                ]
+              ],
+              [
+                [
+                  "Migration Hubを以前から使う顧客の移行が進行中。新規受付終了の告知を参照して、いま管理中の移行の扱いを判断する。"
+                ],
+                [
+                  {
+                    "hole": "hub-existing"
+                  },
+                  "。AWSはMigration HubとApplication Discovery Serviceの終了日を2027年3月31日と案内しています。予定を再確認し、終了後まで続く移行はAWS Transformへの切り替えを計画する。"
+                ]
+              ],
+              [
+                [
+                  "C02の古い文書にAWS Application Migration Serviceとあり、現行C03ガイドを読み直してサーバー移行の名称を照合する。"
+                ],
+                [
+                  {
+                    "hole": "mgn-name"
+                  },
+                  "が現行ガイドの表記。調査・評価そのものと、サーバーを複製・起動して切り替える移行は工程が違う。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "An older study guide does not list the product. The team needs to verify current exam scope and availability for a new project."
+                ],
+                [
+                  {
+                    "hole": "exam-scope"
+                  },
+                  "; the exam list does not guarantee customer eligibility, Regional availability, or transition deadlines."
+                ]
+              ],
+              [
+                [
+                  "After November 7, 2025, a new customer needs an inventory of servers and application dependencies before executing the migration."
+                ],
+                [
+                  {
+                    "hole": "discovery-transition"
+                  },
+                  " is a candidate. Closure to new Application Discovery Service customers is not immediate termination of an existing discovery project."
+                ]
+              ],
+              [
+                [
+                  "An existing Migration Hub customer has a migration underway. The team must decide what the closure to new customers means for the live project."
+                ],
+                [
+                  {
+                    "hole": "hub-existing"
+                  },
+                  ". AWS lists March 31, 2027 as the retirement date for both Migration Hub and Application Discovery Service. Recheck the date and plan a transition to AWS Transform for migrations that extend beyond it."
+                ]
+              ],
+              [
+                [
+                  "An older C02 document says AWS Application Migration Service. The team checks the current C03 guide for the name associated with server migration."
+                ],
+                [
+                  {
+                    "hole": "mgn-name"
+                  },
+                  " is the current guide label. Discovering and assessing existing servers is a distinct phase from replicating, launching, and cutting over servers."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "c03-new-angles",
+          "type": "note",
+          "text": {
+            "ja": [
+              "SAP-C03では、生成AIの安全性と評価、耐障害性を調べる方法なども問われます。従来のネットワーク、権限、可用性、費用設計を置き換える話ではありません。本節の提供情報は2026年12月14日の確認結果です。新規受付、既存環境の継続、正式終了、単なる改称を区別し、本番設計や受験前にAWSの更新を再確認します。"
+            ],
+            "en": [
+              "SAP-C03 also covers topics such as generative AI safeguards and evaluations and how to validate resilience. These topics do not replace networking, identity, availability, and cost design. Availability notes were checked on December 14, 2026. Distinguish a new-customer closure, existing deployments, end of service, and a rename, and recheck AWS updates before implementation or the exam."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "shared",
+      "title": {
+        "ja": "共有責任モデル",
+        "en": "Shared Responsibility Model"
+      },
+      "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "locator": "Security of versus security in the cloud / EC2 and S3 examples",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "wa",
+      "title": {
+        "ja": "Well-Architectedの6つの柱",
+        "en": "Six Well-Architected pillars"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/userguide/waf.html",
+      "locator": "What is AWS Well-Architected Framework?",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ops",
+      "title": {
+        "ja": "運用上の優秀性の設計原則",
+        "en": "Operational excellence design principles"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html",
+      "locator": "Make frequent, small, reversible changes",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "dr",
+      "title": {
+        "ja": "事業要件に応じた災害復旧",
+        "en": "Disaster recovery by business impact"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html",
+      "locator": "Recovery objectives, strategies, testing and automation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "strategy",
+      "title": {
+        "ja": "復旧方式の選択",
+        "en": "Choosing recovery strategies"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_disaster_recovery.html",
+      "locator": "Pilot light, warm standby, backup restoration and active/active",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "residency",
+      "title": {
+        "ja": "マルチリージョンの設計条件",
+        "en": "Multi-Region design drivers"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/multi-region-architecture.html",
+      "locator": "Data residency and decision framework",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "sustain",
+      "title": {
+        "ja": "持続可能性の設計指針",
+        "en": "Sustainability design principles"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html",
+      "locator": "Sustainability in the cloud",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "exam",
+      "title": {
+        "ja": "SAP-C03対象・対象外サービス",
+        "en": "SAP-C03 in-scope and out-of-scope services"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "locator": "In-scope list, including AWS Transform MGN",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cert",
+      "title": {
+        "ja": "SAP-C03の改訂点",
+        "en": "What changed for SAP-C03"
+      },
+      "url": "https://aws.amazon.com/blogs/training-and-certification/september-2026-new-offerings/",
+      "locator": "What has changed in SAP-C03 and why",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ads",
+      "title": {
+        "ja": "Application Discovery Service提供変更",
+        "en": "Application Discovery Service availability change"
+      },
+      "url": "https://docs.aws.amazon.com/application-discovery/latest/userguide/application-discovery-service-availability-change.html",
+      "locator": "Service availability details and AWS Transform transition",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "hub",
+      "title": {
+        "ja": "Migration Hub提供変更",
+        "en": "Migration Hub availability change"
+      },
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html",
+      "locator": "New-customer closure and ongoing migration projects",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "kb",
+      "title": {
+        "ja": "Knowledge Basesの権限を考慮した検索",
+        "en": "Access-aware retrieval in Bedrock Knowledge Bases"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-acl.html",
+      "locator": "Document-level filtering and customer responsibility",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "guard",
+      "title": {
+        "ja": "Bedrock Guardrailsの根拠確認",
+        "en": "Bedrock Guardrails contextual grounding"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html",
+      "locator": "Reference, query, and answer; detect unsupported answers",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "agent",
+      "title": {
+        "ja": "Bedrock Agentの実行をアプリへ返す",
+        "en": "Return control to a Bedrock Agent client"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-action-add.html",
+      "locator": "RETURN_CONTROL and function confirmation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "eval",
+      "title": {
+        "ja": "Bedrock Evaluations",
+        "en": "Bedrock Evaluations"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html",
+      "locator": "Model and retrieval-augmented generation evaluations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "icons",
+      "title": {
+        "ja": "AWS公式構成図アイコン",
+        "en": "AWS Architecture Icons"
+      },
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "locator": "Amazon EC2 and Amazon S3 service icons",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cost",
+      "title": {
+        "ja": "業務成果と費用を結びつける",
+        "en": "Allocate costs to business outcomes"
+      },
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost02-bp02.html",
+      "locator": "Business outcome and unit metric",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "retire",
+      "title": {
+        "ja": "Migration HubとApplication Discovery Serviceの終了予定",
+        "en": "Migration Hub and Application Discovery Service retirement"
+      },
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/mha-managed-units.html",
+      "locator": "Service retirement notice: March 31, 2027",
+      "checked": "2026-12-14"
+    }
+  ]
+}
