@@ -1,0 +1,425 @@
+{
+  "id": "S48",
+  "status": "complete",
+  "overview": "AWS WAFは対応する公開入口でHTTP(S)要求を評価し、AWS Shieldは分散型サービス妨害（DDoS）から入口を守ります。Web要求の検査、通信集中の緩和、業務側の認可を別として設計し、HTTPの大量要求には現行のWAFの対策を含めて選びます。",
+  "understanding": [
+    "通販サイトには、注文APIへ不正な入力が届くことと、通信の急増で利用者が注文できなくなることの両方に備える必要があります。Web要求の中身を見て扱いを決めるのがAWS WAFです。大量の通信で利用を妨げるDDoSへの保護はAWS Shieldの役割です。HTTP要求の集中に対しては両者の機能が重なるため、対象の層、構成と有効化の条件を分けます。",
+    "保護パック（Web ACL）は入口に関連付けるルールの集合です。各ルールは条件と、条件に当てはまったときの動作を持ちます。最初に入口の種類を選び、次にルールの順序と、最後まで該当しなかったときの動作を決めます。",
+    "Web要求のパターン以前に、通信量や接続の集中で入口が使えなくなると、正常な利用者も失敗します。入口をAWSネットワーク全体で処理し、保護対象と対応体制を見直します。"
+  ],
+  "memorization": [
+    "関連付ける入口：CloudFrontなどのグローバル用と、ALBやAPI Gateway REST APIなどのリージョン用を区別します。 CloudFront用は `CLOUDFRONT` の範囲（APIやCLIでは米国東部・バージニア北部 `us-east-1`）、リージョン用は保護対象と同じリージョンです。CloudFront用のACLをALBと共用しません。",
+    "優先順位と既定動作：小さい優先番号から評価します。通常のAllow/Blockに一致すると評価を終え、どの規則でも終了しなければACLの既定動作が働きます。 前の許可で終了した要求は後続の検査を通りません。CloudFront側に付けても、配信元へ直接つながる経路までは保護しません。",
+    "Count、CAPTCHAとChallenge：Countは計測を行い、後続評価を続けます。CAPTCHA／Challengeは人や対応ブラウザの確認を要求する動作です。 有効な検証トークンがすでにある場合は計測に近い非終了動作です。ブラウザを持たないAPIクライアントに無条件に要求しません。",
+    "頻度ベースのルール：一定時間の要求数を、例えば送信元IPや条件に合うパスでまとめて評価します。 制限は近似で、厳密な秒間上限や利用者別の契約枠ではありません。中継のヘッダーを使う場合は、信頼できる中継による値か確認します。",
+    "本文の検査範囲：関連付けた入口ごとにAWS WAFに渡る要求本文の上限があります。ALBは既定8 KB、CloudFrontは既定16 KBで、どちらも設定で最大64 KBまで増やせます。AWS AppSyncは8 KB固定です。 上限を超えた場合の動作を決めます。gRPC要求の本文検査は対応していませんが、他のWAFルールは適用されます。サイズの拡張による追加料金も確認します。",
+    "Shield Standard：すべてのAWS利用者に自動で付く基本的なDDoS保護です。 追加契約不要です。CloudFront、Route 53、Global Accelerator標準型などの入口設計を組み合わせます。WAFのACLが自動で作られるわけではありません。",
+    "Shield Advancedの保護対象：有料で、対応する公開入口を保護対象に登録し、詳細な検出、通知、対応支援等を利用します。 CloudFront、Route 53のホストゾーン、Global Accelerator標準型、ALB/CLB、Elastic IPが対象です。NLBは対応するElastic IPを保護する形で、NLBへのWAF直接関連付けではありません。",
+    "ヘルスチェックと連絡：Amazon Route 53の正常性確認を保護対象に関連付け、障害の兆候を検出判断に連携できます。条件を満たして能動的連絡を設定すると、Shield Response Team（SRT、AWSの支援担当）の連絡を受けられます。 Advanced契約だけで連絡や復旧が無条件に保証されるわけではありません。保護登録と正常性監視、連絡先、必要なサポート契約を確認します。",
+    "費用と補助：保護対象の標準WAF機能は条件内で契約に含まれます。DDoS起因の対象料金への保護は、条件に従うサービスクレジットです。 標準WAFの対象は1,500 WCUまで・既定本文サイズ以内など。Bot Control、CAPTCHA等、基準を超えた検査、保護対象外のACLまで無条件で含まれません。"
+  ],
+  "comparisons": [
+    "Web要求の入力や頻度を検査：AWS WAFを実際に通る対応入口に関連付けます。 Shieldだけでは業務で許可する入力は決まりません。",
+    "大量の通信で公開入口が利用できなくなる：AWS Shieldと、CloudFront・Route 53等の入口／回復設計を組み合わせます。 キャッシュ、アプリの容量設計や利用者別認可は別に残ります。",
+    "VPC内外のIP通信や経路上の検査：AWS Network FirewallやGateway Load Balancer（検査装置へ転送を分配するサービス）を要件から選びます。 Web用ルールを付けただけではVPCの往復経路や暗号化通信の中身まで検査できません。",
+    "多数のアカウントへ同じ基準を適用：AWS Firewall Manager（組織でセキュリティ方針を統一するサービス）を比較します。 中央で配布する役割と、入口で要求を評価する役割を混同しません。"
+  ],
+  "cases": [
+    "例1：通販の入口でWeb要求を評価する：CloudFrontを公開入口にする場合は、同じ場所にWeb ACLを関連付けます。配信元のALBは対応するVPCオリジンなどで公開を避けるか、意図した配信経路以外を許さない構成にします。 管理ルールと注文API用の条件をまずCountで観測し、通常の注文や機械による正規アクセスを誤って止めないことを確かめます。必要に応じて現行のAnti-DDoS管理ルールを追加します。 注文の所有者確認はアプリで行います。WAFのログ、ALBの正常性、注文完了率を別に追い、保護範囲や対応体制が追加で必要ならShield Advancedを検討します。",
+    "例2：固定IPの接続基盤を守る：単一リージョンで固定IPが必要な通信サービスでは、対応するNLBにElastic IPを使う構成を比較します。要件に応じ、そのElastic IPをShield Advancedで保護します。 TCP/UDPの通信をWAFで検査できるとは考えません。正常性と再接続の方法、別AZや別リージョンで必要な容量、対応時の窓口を試します。"
+  ],
+  "pitfalls": [
+    "CloudFront側のWAFは、別に公開した配信元への直接通信を評価しません。",
+    "最初のAllowで終わる場合、後続のルールは実行されません。導入の観測にはCountを使います。",
+    "Shield Standardの自動保護と、Advancedの明示保護や対応体制を区別します。",
+    "HTTP要求のDDoS対策と、本人確認・注文ごとの操作許可・下流の容量監視は別に行います。",
+    "Shield Advancedの契約に、あらゆるWAF機能やDDoS関連料金が無条件に含まれるわけではありません。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. Web要求の選別と、通信の集中から守る対策は別です",
+      "body": "通販サイトには、注文APIへ不正な入力が届くことと、通信の急増で利用者が注文できなくなることの両方に備える必要があります。Web要求の中身を見て扱いを決めるのがAWS WAFです。大量の通信で利用を妨げるDDoSへの保護はAWS Shieldの役割です。HTTP要求の集中に対しては両者の機能が重なるため、対象の層、構成と有効化の条件を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "対象を区別する用語",
+          "rows": [
+            [
+              "用語",
+              "意味",
+              "通販サイトで確認すること"
+            ],
+            [
+              "WAF（Web Application Firewall）",
+              "HTTP(S)のWeb要求を入口で検査し、ルールで通す、遮断する、計測するなどの扱いを決めます。",
+              "注文のURIやヘッダーなど、どの入力をどの入口で確認するかを決めます。"
+            ],
+            [
+              "DDoS（Distributed Denial of Service、分散型サービス妨害）",
+              "多数の発信元からの通信で、回線、接続処理、またはアプリの処理能力を使い切らせる妨害です。",
+              "回線や接続の妨害と、HTTP要求が業務処理を圧迫する妨害を分けます。"
+            ],
+            [
+              "L3/L4とL7",
+              "L3/L4はIPやTCP・UDPの通信、L7はHTTPなどアプリケーションが使う情報を扱う層です。",
+              "汎用IP通信の検査と、注文API向けのHTTPの選別は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. AWS WAF：どこに関連付け、何を順に調べるか",
+      "body": "保護パック（Web ACL）は入口に関連付けるルールの集合です。各ルールは条件と、条件に当てはまったときの動作を持ちます。最初に入口の種類を選び、次にルールの順序と、最後まで該当しなかったときの動作を決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "判定に効く設定",
+          "rows": [
+            [
+              "設計項目",
+              "判断",
+              "見落としやすい条件"
+            ],
+            [
+              "関連付ける入口",
+              "CloudFrontなどのグローバル用と、ALBやAPI Gateway REST APIなどのリージョン用を区別します。",
+              "CloudFront用は `CLOUDFRONT` の範囲（APIやCLIでは米国東部・バージニア北部 `us-east-1`）、リージョン用は保護対象と同じリージョンです。CloudFront用のACLをALBと共用しません。"
+            ],
+            [
+              "優先順位と既定動作",
+              "小さい優先番号から評価します。通常のAllow/Blockに一致すると評価を終え、どの規則でも終了しなければACLの既定動作が働きます。",
+              "前の許可で終了した要求は後続の検査を通りません。CloudFront側に付けても、配信元へ直接つながる経路までは保護しません。"
+            ],
+            [
+              "Count、CAPTCHAとChallenge",
+              "Countは計測を行い、後続評価を続けます。CAPTCHA／Challengeは人や対応ブラウザの確認を要求する動作です。",
+              "有効な検証トークンがすでにある場合は計測に近い非終了動作です。ブラウザを持たないAPIクライアントに無条件に要求しません。"
+            ],
+            [
+              "頻度ベースのルール",
+              "一定時間の要求数を、例えば送信元IPや条件に合うパスでまとめて評価します。",
+              "制限は近似で、厳密な秒間上限や利用者別の契約枠ではありません。中継のヘッダーを使う場合は、信頼できる中継による値か確認します。"
+            ],
+            [
+              "本文の検査範囲",
+              "関連付けた入口ごとにAWS WAFに渡る要求本文の上限があります。ALBは既定8 KB、CloudFrontは既定16 KBで、どちらも設定で最大64 KBまで増やせます。AWS AppSyncは8 KB固定です。",
+              "上限を超えた場合の動作を決めます。gRPC要求の本文検査は対応していませんが、他のWAFルールは適用されます。サイズの拡張による追加料金も確認します。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "API Gatewayへの関連付けと私設入口",
+          "text": "AWS WAFを直接関連付けるAPI GatewayはREST APIです。HTTP APIとREST APIの選定では、署名付きトークン検証だけでなく、WAF直接関連付け、入力検証、利用プラン、Private API入口の違いを確認します。"
+        }
+      ]
+    },
+    {
+      "key": "waf-managed",
+      "title": "3. AWS WAF：管理ルールと運用を分ける",
+      "body": "管理ルールはAWSなどが提供する既知の条件や検出のまとめです。追加したまま永久に使うのではなく、自社の正常な通信を誤って遮断しないか、観測してから本番に適用します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "運用するルールの選択",
+          "rows": [
+            [
+              "方式",
+              "どの条件で使うか",
+              "何を確認するか"
+            ],
+            [
+              "AWS管理ルールと独自ルール",
+              "汎用のWeb入力検査は提供された集合を基にし、業務上のパスや接続元制限は独自条件にします。",
+              "既存通信でCountから確認します。容量単位（Web ACL Capacity Units、WCU）はルール評価の容量を示し、リクエスト数や帯域とは別です。"
+            ],
+            [
+              "Anti-DDoS管理ルールグループ",
+              "HTTP要求の集中に対するWAFの保護です。2026年3月26日以降の推奨標準で、Shield Advancedを別途契約しなくてもWAFで構成できます。",
+              "AWS WAFのWeb ACLに追加し、利用者の通信形態を考慮して運用します。旧Shield AdvancedのL7自動緩和は既存利用者向けの扱いが別です。"
+            ],
+            [
+              "API Security（2026年11月）",
+              "CloudFront、ALB、API Gateway REST APIの背後にあるAPIを発見し、観測に基づく異常の検出を補助します。",
+              "平常時の基準が出来るまで対象のふるまい検出は成立しません。アプリ自身が注文の所有者や操作権限を確認します。"
+            ],
+            [
+              "AIエンドポイント向け保護（2026年11月）",
+              "対応入口のAI向けAPIを発見し、AI Security管理ルールとAmazon Bedrock Guardrailsによる検査を比較します。",
+              "入力検査は業務の認可やデータ分離、ツールの操作権限を置き換えません。既存の制約を別に検証します。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "運用の確認",
+          "text": "AWS WAFのログやCloudWatch指標で、遮断した要求とサービス側の失敗を分けます。ログを保存する場合は、認証情報などの必要のない項目を記録しないようにします。"
+        }
+      ]
+    },
+    {
+      "key": "shield",
+      "title": "4. AWS Shield：StandardとAdvancedを比較する",
+      "body": "Web要求のパターン以前に、通信量や接続の集中で入口が使えなくなると、正常な利用者も失敗します。入口をAWSネットワーク全体で処理し、保護対象と対応体制を見直します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "Shieldの選択と設定",
+          "rows": [
+            [
+              "方式",
+              "保護と運用",
+              "条件"
+            ],
+            [
+              "Shield Standard",
+              "すべてのAWS利用者に自動で付く基本的なDDoS保護です。",
+              "追加契約不要です。CloudFront、Route 53、Global Accelerator標準型などの入口設計を組み合わせます。WAFのACLが自動で作られるわけではありません。"
+            ],
+            [
+              "Shield Advancedの保護対象",
+              "有料で、対応する公開入口を保護対象に登録し、詳細な検出、通知、対応支援等を利用します。",
+              "CloudFront、Route 53のホストゾーン、Global Accelerator標準型、ALB/CLB、Elastic IPが対象です。NLBは対応するElastic IPを保護する形で、NLBへのWAF直接関連付けではありません。"
+            ],
+            [
+              "ヘルスチェックと連絡",
+              "Amazon Route 53の正常性確認を保護対象に関連付け、障害の兆候を検出判断に連携できます。条件を満たして能動的連絡を設定すると、Shield Response Team（SRT、AWSの支援担当）の連絡を受けられます。",
+              "Advanced契約だけで連絡や復旧が無条件に保証されるわけではありません。保護登録と正常性監視、連絡先、必要なサポート契約を確認します。"
+            ],
+            [
+              "費用と補助",
+              "保護対象の標準WAF機能は条件内で契約に含まれます。DDoS起因の対象料金への保護は、条件に従うサービスクレジットです。",
+              "標準WAFの対象は1,500 WCUまで・既定本文サイズ以内など。Bot Control、CAPTCHA等、基準を超えた検査、保護対象外のACLまで無条件で含まれません。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "HTTP要求の集中対策の新旧",
+          "text": "現行のAWS公式はWAFのAnti-DDoS管理ルールをHTTP要求の集中に対する推奨方式としています。旧来のShield Advanced自動アプリケーション層緩和は、既存契約者が引き続き利用できる別の方式です。CloudFrontを公開入口にする構成では、背後のALBのみに頼らず、実際に利用者が通るCloudFrontの入口側でWeb要求を評価します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. 対処したい問題からサービスを選ぶ",
+      "body": "入口の機能が似て見えても、Web要求を読む、通信を処理する、ルールを複数アカウントへ一貫して配る、業務の権限を決めることは異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択の基準",
+          "rows": [
+            [
+              "課題",
+              "採用候補",
+              "代用しない仕組み"
+            ],
+            [
+              "Web要求の入力や頻度を検査",
+              "AWS WAFを実際に通る対応入口に関連付けます。",
+              "Shieldだけでは業務で許可する入力は決まりません。"
+            ],
+            [
+              "大量の通信で公開入口が利用できなくなる",
+              "AWS Shieldと、CloudFront・Route 53等の入口／回復設計を組み合わせます。",
+              "キャッシュ、アプリの容量設計や利用者別認可は別に残ります。"
+            ],
+            [
+              "VPC内外のIP通信や経路上の検査",
+              "AWS Network FirewallやGateway Load Balancer（検査装置へ転送を分配するサービス）を要件から選びます。",
+              "Web用ルールを付けただけではVPCの往復経路や暗号化通信の中身まで検査できません。"
+            ],
+            [
+              "多数のアカウントへ同じ基準を適用",
+              "AWS Firewall Manager（組織でセキュリティ方針を統一するサービス）を比較します。",
+              "中央で配布する役割と、入口で要求を評価する役割を混同しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 設計例：公開注文サイトと、固定IPを使う通信サービス",
+      "body": "一つ目はHTTPで注文を受け、二つ目はWeb以外のプロトコルで固定IPを提供します。各例で、保護の位置・障害監視・残る責任を確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：通販の入口でWeb要求を評価する",
+          "items": [
+            "CloudFrontを公開入口にする場合は、同じ場所にWeb ACLを関連付けます。配信元のALBは対応するVPCオリジンなどで公開を避けるか、意図した配信経路以外を許さない構成にします。",
+            "管理ルールと注文API用の条件をまずCountで観測し、通常の注文や機械による正規アクセスを誤って止めないことを確かめます。必要に応じて現行のAnti-DDoS管理ルールを追加します。",
+            "注文の所有者確認はアプリで行います。WAFのログ、ALBの正常性、注文完了率を別に追い、保護範囲や対応体制が追加で必要ならShield Advancedを検討します。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：固定IPの接続基盤を守る",
+          "items": [
+            "単一リージョンで固定IPが必要な通信サービスでは、対応するNLBにElastic IPを使う構成を比較します。要件に応じ、そのElastic IPをShield Advancedで保護します。",
+            "TCP/UDPの通信をWAFで検査できるとは考えません。正常性と再接続の方法、別AZや別リージョンで必要な容量、対応時の窓口を試します。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：防御の位置・終了条件・費用を読み違えない",
+      "body": "何が入口で、どのサービスが要求を判断し、障害が起きたときに誰が何を行うかを順番に確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤認を防ぐ点",
+          "items": [
+            "CloudFront側のWAFは、別に公開した配信元への直接通信を評価しません。",
+            "最初のAllowで終わる場合、後続のルールは実行されません。導入の観測にはCountを使います。",
+            "Shield Standardの自動保護と、Advancedの明示保護や対応体制を区別します。",
+            "HTTP要求のDDoS対策と、本人確認・注文ごとの操作許可・下流の容量監視は別に行います。",
+            "Shield Advancedの契約に、あらゆるWAF機能やDDoS関連料金が無条件に含まれるわけではありません。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Web ACL",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/web-acl.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "WAFの対象",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "関連付け",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-associating-aws-resource.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "優先順とルール動作",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-rule-actions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "個々のルール動作",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-action.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "頻度ベース",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "中継IPの扱い",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-forwarded-ip-address.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "本文の検査上限",
+      "url": "https://docs.aws.amazon.com/waf/latest/APIReference/API_Body.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "WCU",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/aws-waf-capacity-units.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "WAFログ",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/logging.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "WAF料金",
+      "url": "https://aws.amazon.com/waf/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Anti-DDoS管理ルール",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-anti-ddos.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "設定と観測",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-anti-ddos-deploying.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "API Security管理ルール",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-api-security-rg-using.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AIエンドポイント向け保護",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/waf-ai-endpoint-discovery-protection/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Shield Standard",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Shield Advancedの対象",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-protected-resources.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Shield Advancedの条件と費用",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Advancedの旧L7自動緩和と移行案内",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-automatic-app-layer-response.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "正常性判定",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-health-checks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudFrontのVPCオリジン",
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "本文検査の既定値・最大値とgRPC境界",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-setting-body-inspection-limit.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "API Securityの対象入口",
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-api-security.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S48/edge-and-web-acl.svg",
+      "section": 1,
+      "alt": "公開のCloudFront入口にAWS ShieldのDDoS保護とAWS WAFのWeb ACLを組み合わせ、通過した要求だけを配信元へ届ける例です。注文の所有者を確認するのは業務アプリ側です。",
+      "caption": "ShieldとWAFはCloudFrontの入口に組み合わせる保護です。要求が入口を通っても、注文を操作できることを業務アプリで別に判断します。"
+    }
+  ]
+}
