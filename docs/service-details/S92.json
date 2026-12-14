@@ -1,0 +1,554 @@
+{
+  "id": "S92",
+  "status": "complete",
+  "overview": "AWS Transfer Familyは、取引先のファイル転送クライアントや利用者のブラウザをAWSの保存先へつなぐ管理型サービスです。相手が接続を始めるサーバー方式と、AWSから相手のSFTP・AS2サーバーへ送るコネクタ方式を区別します。AWSは転送基盤を運用しますが、利用者が接続条件、認証、保存先の権限、途中失敗や重複への対応を設計します。",
+  "understanding": [
+    "取引先が自分のクライアントで送信するならサーバー、AWS側が相手のSFTPサーバーから引き取るならSFTPコネクタ。ファイルの向きと接続開始側を別に決める。",
+    "S3はオブジェクトの保管、EFSはPOSIX権限つきの共有ファイルシステム。受け口を同じSFTPにしても保存先の更新・名前変更・権限の意味は同一ではない。",
+    "対話的なブラウザ入出庫にはTransfer Family web apps。組織内S3の許可はIAM Identity Centerでの認証とS3 Access Grantsによる付与を分ける。"
+  ],
+  "memorization": [
+    "公開（Public）のサーバー方式はSFTPのみ。VPC内からだけ接続する方式と、Elastic IPアドレスを付けたVPCインターネット向けを区別する。",
+    "FTPは暗号化せずVPC内部限定。FTPSはVPCホストの明示的TLSで、認証は対応ADまたはカスタム。FTP/FTPSには制御とデータの別チャネルがある。",
+    "Transfer Family管理のユーザー認証はSFTP公開鍵。SFTPカスタム認証ではパスワード、鍵、OR、ANDを選択できる。ADやFTPSにAND設定を一般化しない。",
+    "S3の認可はIAMロールや必要に応じたセッションポリシー等。EFSはIAMに加えてUNIX系のPOSIXユーザーID・グループIDとファイル権限を確認する。",
+    "論理ホームは見えるパスを決め、保存先のIAMやPOSIX許可を付与するものではない。S3をFSとして扱わず、既存ファイルの上書きを伴うrenameやSETSTATに注意。",
+    "AS2受信はVPCに置くサーバーとS3。Transfer FamilyのAS2サーバー本体の受信はHTTP。メッセージ暗号化・署名とHTTP層のTLSを別に設計する。",
+    "SFTPコネクタはS3との送信・取得。既定のサービス管理経路はインターネット経由、VPC Lattice経路はVPCで到達できる相手に接続可能。",
+    "完了と途中切断は別ワークフローを設定できる。接続の成功、転送完了、後処理の成功、相手側での業務受理を同じ状態と考えない。",
+    "Transfer FamilyのSFTP/FTPS/FTPサーバーは、対応版のFSx for NetApp ONTAPへS3アクセスポイント経由でも接続できる。データはFSxにあり、rename・追記など非対応操作がある。",
+    "AS2メッセージはサーバーに添付されたTransfer Familyの管理ワークフローを起動しない。受信結果から別の後処理を設計できる。"
+  ],
+  "comparisons": [
+    "既存取引先から受ける移行はTransfer Familyのサーバー。NFS/SMBなど対応する保管場所同士の一括・差分移動ならAWS DataSyncを比較する。",
+    "相手が既存SFTPを持ちAWSから回収するならコネクタ。相手のサーバーに置かず自社が受付先を持つならサーバー。",
+    "利用者がブラウザでS3へ出し入れするならweb apps、相手が既存の転送クライアントを使うならプロトコル対応サーバー。"
+  ],
+  "cases": [
+    "取引先が固定宛先IPと送信元制限を要求。VPCインターネット向けSFTPを採用し、鍵・接続元・S3の取引先別キー接頭辞を別に制御する。",
+    "相手工場の非公開SFTPから夜間回収。回線で到達するVPCとAmazon VPC Lattice経路のSFTPコネクタを使い、完了・失敗を照合してS3に取り込む。",
+    "EDIの受領確認が必要。AS2のVPC受信とS3、署名・暗号化、取り決めたMDNを設計し、受信票と業務の確定を分離する。"
+  ],
+  "pitfalls": [
+    "インターネット公開という要件だけでPublic型にしない。固定IPや接続元の絞り込みが要るときはVPCインターネット向けを検討する。",
+    "SFTPとFTPSは異なる通信方式。SFTP対応というだけでTLS証明書やFTP用ポートが必要とは考えない。",
+    "S3にキーが現れただけでは完了や検品成功の証明ではない。途中切断、二重送信、後処理の失敗を扱う。",
+    "AS2のMDNは伝送側の受領処理の結果で、注文の承認ではない。AS2メッセージ保護とWebのTLSも異なる。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "管理型の受け口と、接続を始める側",
+      "body": "取引先の古い夜間処理は既存のファイル転送クライアントで納品します。クライアントを作り直さず、保存先はAWSへ移したい場面です。AWS Transfer Familyでは転送サーバーのOSを運用せずに受信でき、逆にAWS側から相手に接続する場合はコネクタを選べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "初出用語",
+          "rows": [
+            [
+              "用語",
+              "ここでの意味"
+            ],
+            [
+              "サーバーの接続先（endpoint）",
+              "相手のクライアントが接続を開始する宛先。アップロードでもダウンロードでも相手が接続を始める。"
+            ],
+            [
+              "コネクタ（connector）",
+              "AWS側から相手のサーバーへ接続して転送する設定。ファイルが入ってくる取得でも接続はAWS側から始まる。"
+            ],
+            [
+              "保存先（backend storage）",
+              "転送したデータが残る先。Amazon S3（Simple Storage Service）はオブジェクト、Amazon EFS（Elastic File System）は共有ファイルシステム。"
+            ],
+            [
+              "VPC（Virtual Private Cloud）",
+              "AWS内の仮想ネットワーク。どこから転送の入口へ到達できるかを決める設計に使う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "運用の分担",
+          "text": "AWSは転送サービス基盤を管理します。利用者は接続条件、利用者・相手先と鍵／証明書、保存先の権限、ログ、受信後の検品、失敗時の再送を管理します。基盤にSSH接続してOSコマンドを動かすサービスではありません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "プロトコルと接続先：FTP・SFTP・FTPS・AS2",
+      "body": "クライアントを変えられない取引先の場合、暗号化したいだけでは方式を選べません。既存クライアントの通信方式、インターネット利用の可否、相手が固定IPを要求するかを先に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "プロトコル別に残る条件",
+          "rows": [
+            [
+              "方式",
+              "サーバーの接続先",
+              "設計上の条件"
+            ],
+            [
+              "SFTP（SSH File Transfer Protocol）",
+              "Public、VPC内部、VPCインターネット向け",
+              "SSH（Secure Shell）の暗号化通信を使う。サーバーとクライアントが対応する鍵・暗号方式を確認。"
+            ],
+            [
+              "FTPS（File Transfer Protocol Secure）",
+              "VPC内部／VPCインターネット向け",
+              "FTPを通信路暗号化のTLS（Transport Layer Security）で保護。明示的TLSで開始し、ACM（AWS Certificate Manager）の証明書を設定。対応ADまたはカスタム認証。"
+            ],
+            [
+              "FTP（File Transfer Protocol）",
+              "VPC内部のみ",
+              "通信が暗号化されない。既存クライアントを移せない場合も公開ネットワーク向けに選ばない。対応ADまたはカスタム認証。"
+            ],
+            [
+              "AS2（Applicability Statement 2）",
+              "VPC内部／VPCインターネット向け（受信）",
+              "電子商取引のメッセージを伝送し、暗号化・署名・受領通知を取引先と合意。受信サーバーの保存はS3のみ。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "公開という要件を三つに分ける",
+          "rows": [
+            [
+              "条件",
+              "選ぶ入口"
+            ],
+            [
+              "インターネットからSFTP、指定の固定宛先IPや入口のセキュリティグループ制御は不要",
+              "Public型を比較。Publicのサービス名を「VPCで公開する方式」と同一視しない。"
+            ],
+            [
+              "インターネット上の取引先が固定宛先IPを許可リストに登録し、こちらも送信元の範囲を絞りたい",
+              "VPCインターネット向けでElastic IP（固定公開IPv4）を構成し、セキュリティグループ（通信の許可規則）も設計。"
+            ],
+            [
+              "社内ネットワークとVPCの間に専用線またはVPNがあり、公開経路を通さない",
+              "VPC内部。経路と名前解決および復旧先からの到達も確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "互換性とポート",
+          "text": "旧API値 VPC_ENDPOINT と現在の VPC を混同しません。FTPS/FTPは制御用21番と受動モードのデータ用8192–8200番を別に使います。SFTPの標準は22番で、VPCホストでは対応する代替ポートも選べます。通信が一部だけ通る障害を避けるため、実際のクライアントで一覧取得・転送まで確認します。"
+        }
+      ]
+    },
+    {
+      "key": "authorization",
+      "title": "相手の本人確認と、AWS保存先に許す範囲",
+      "body": "小売業者A・Bは同じサーバーを使いますが、互いの納品物を見てはいけません。先に転送ユーザーを認証し、次に保存先の操作範囲と見せるパスを別々に絞ります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "認証元を選ぶ",
+          "rows": [
+            [
+              "方式",
+              "向く要件",
+              "混同しやすい点"
+            ],
+            [
+              "Transfer Family管理ユーザー",
+              "少数の取引先をSFTP公開鍵で受け入れる",
+              "SFTPの鍵方式。FTP/FTPSのパスワードの管理先としては選ばない。クライアント用公開鍵と、相手がサーバーを確認するホスト鍵は別。"
+            ],
+            [
+              "対応するMicrosoft Active Directory（AD）",
+              "既存の社員用ディレクトリでパスワードを管理する",
+              "Transfer Familyの認証で使うAD。AWSアカウントを開くIAM Identity Centerの許可セットとは別。対応ディレクトリ・グループ・地域条件を確認。"
+            ],
+            [
+              "カスタム認証（AWS Lambda直接、またはAmazon API Gateway）",
+              "既存取引先台帳で利用者を調べ、個別のアクセス用ロールを返したい",
+              "SFTPではパスワード、鍵、いずれか、両方を設定できる。両方を要求する設定を「いずれか」と混同しない。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "保存先の操作を制限する",
+          "rows": [
+            [
+              "判定するもの",
+              "S3",
+              "EFS"
+            ],
+            [
+              "AWS Identity and Access Management（IAM、AWSの権限管理）のロール",
+              "対象バケットやオブジェクトのキー範囲、必要な読み書きだけを許可する。必要に応じてセッションポリシーで一時権限を狭める。",
+              "ファイルシステムへのアクセスに必要なIAM許可を確認。その上でPOSIXの確認が要る。"
+            ],
+            [
+              "ファイルの所有者と操作",
+              "オブジェクト名の共通先頭部分（prefix、接頭辞）で取引先を分ける。開く一覧と読み書きの権限は別々に確認する。",
+              "POSIX（UNIX系システムの共通仕様）の利用者ID・グループIDと、ディレクトリやファイルの所有者・読み書き権限が働く。"
+            ],
+            [
+              "論理ホームディレクトリ",
+              "画面のルートを取引先のパスに対応させ、実バケット名を隠す。実際の許可を付与するものではない。",
+              "見せるパスと実パスを対応付ける。対象ディレクトリを作り、その所有権や権限を別に設定する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "暗号化キーの役割",
+          "text": "通信を保護するSSHやTLSの鍵・証明書と、保管データを守るAWS Key Management Service（KMS）の鍵は別です。S3がKMS鍵を使う構成では、転送時に使用するIAMロールと鍵側ポリシーに適切な権限があるかも確認します。"
+        },
+        {
+          "type": "note",
+          "title": "既存のFSx for NetApp ONTAPを入口につなぐ場合",
+          "text": "保存先を新しくS3へ移さなくても、SFTP・FTPS・FTPからAmazon FSx for NetApp ONTAPの対応ボリュームへ、S3アクセスポイント（S3互換の接続窓口）経由で操作できます。データ実体はFSxに残ります。FSxのONTAP 9.17.1以降、保管先とアクセスポイントの同一AWSアカウント・同一リージョンが前提。アクセスポイントとボリュームの両方の認可が必要で、renameや追記はサポートされません。既存のSFTPクライアントが一時名から名前を変更して納品する場合は制約を先に検証します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "相手に接続するならコネクタ、ブラウザならweb apps",
+      "body": "工場は非公開のSFTPサーバーに日報を置きます。工場にAWSの受付へ送る改修はできません。AWS側が回収するなら、要求を受けるTransfer Familyサーバーではなく、相手へ接続する仕組みを選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "先に誰が接続するか、次に経路",
+          "rows": [
+            [
+              "前提",
+              "選択",
+              "確認点"
+            ],
+            [
+              "取引先のクライアントがAWSの置き場へ接続",
+              "Transfer Familyサーバー",
+              "利用者認証と相手が見るサーバーのホスト鍵、データ保存先への権限を別に管理する。"
+            ],
+            [
+              "AWSから相手の公開SFTPへ接続し、相手が固定送信元IPを要求",
+              "SFTPコネクタのサービス管理経路",
+              "AWSが提供する固定送信元IPを相手側で許可。AWSへの受信用Elastic IPとは別物。相手サーバーのホスト鍵を信頼設定し、接続資格情報を守る。"
+            ],
+            [
+              "公開されていない工場SFTPへAWS側から接続",
+              "SFTPコネクタのAmazon VPC Lattice経路",
+              "VPCから対象サーバーへ到達できる経路を先に作る。工場との専用線／VPNや、VPC Latticeの取得先設定・接続制御を確認する。"
+            ],
+            [
+              "社員がブラウザでS3に出し入れし、既存のSFTP機械連携は不要",
+              "Transfer Family web apps",
+              "IAM Identity Centerの利用者・グループとAmazon S3 Access Grants（利用者ごとにS3の場所への権限を割り当てる機能）。web appで使うS3バケットはweb appと同じAWSアカウント。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "同じ入口に詰め込まない",
+          "text": "ブラウザのweb appsはS3向け。EFSをブラウザから操作できる機能や、既に運用するSFTPクライアントをそのまま接続する代替口ではありません。SFTPコネクタの送信／取得もS3を使い、SFTPサーバーのS3/EFS対応と混同しません。"
+        }
+      ]
+    },
+    {
+      "key": "as2",
+      "title": "AS2の受取通知と業務の受理を分ける",
+      "body": "発注取引先は、単にファイルがS3に現れるだけでなく、合意した方式で受取通知が欲しいとします。既存の電子データ交換（EDI、Electronic Data Interchange）がAS2を前提としていれば、SFTPのファイル操作で置き換えず、署名・暗号化と受領確認を設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何が確認されたか",
+          "rows": [
+            [
+              "層",
+              "確認内容"
+            ],
+            [
+              "メッセージの暗号化・署名",
+              "取引相手との証明書とAS2 IDを管理し、相手が想定した鍵・署名で受け付けられることを確認。"
+            ],
+            [
+              "受領通知：MDN（Message Disposition Notification）",
+              "受信側がメッセージの処理結果を返す。同期は同じ応答、非同期は別のHTTPリクエストとして返す。対応方向と相手の設定をAWS公式表で確認する。"
+            ],
+            [
+              "通信路のTLS",
+              "マネージドAS2受信接続先はHTTP。HTTPSの入口が必須なら、前段でTLSを終端する設計を比較する。受信サーバー本体がHTTPSを直接提供するとは考えない。"
+            ],
+            [
+              "業務受理",
+              "発注書の重複や金額を確認し、発注処理へ反映する。MDNが返っても、業務受理を示すわけではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "HTTPSの方向",
+          "text": "送信側のAS2コネクタは条件を満たす相手HTTPS接続先に送れます。HTTPSの送信と、AWS側サーバーがHTTPSで直接受けることを区別します。"
+        },
+        {
+          "type": "note",
+          "title": "AS2の後処理",
+          "text": "AS2メッセージは、サーバーに添付されたTransfer Family管理ワークフローを起動しません。たとえばAS2の受信結果を受けるイベントとS3の取込記録を組み合わせ、発注番号の重複確認や検品を別に実行します。メッセージの暗号化は平文HTTPの経路で必要で、HTTPS終端を含む場合の例外はAWS公式の条件を確認します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：取引先納品と工場日報の回収",
+      "body": "選択はファイルの大きさだけで決まりません。既存クライアントを維持する期間、接続を始める側、転送終了後の処理条件を明記します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：小売取引先から毎日受信し、検品後に保管する",
+          "items": [
+            "相手のSFTPクライアントは維持。相手の許可リストに固定宛先IPが必要なためVPCインターネット向けで固定公開IPを設定する。許可する送信元も別の入口規則で制限。",
+            "S3の取引先別キー範囲に、ユーザーごとの最小権限と論理ホームを設定する。文書受領用の権限は出荷処理側へ流用しない。",
+            "転送完了を確認してから内容と件数を検品し、確定領域へ移す。途中切断時は検品に回さず、取引先へ連絡して再送や回収の対象にする。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：非公開の工場SFTPからAWS側が日報を回収する",
+          "items": [
+            "工場は受け口だけを維持し、工場側のAWS送信改修は不可。AWS側がVPC Lattice経由のSFTPコネクタで取得する。",
+            "専用線またはVPNで工場へ到達可能なことを確認する。相手のサーバー鍵と接続用認証、S3の保存権限を設定。",
+            "転送IDごとに送受結果を照合する。再実行は業務IDや保存済みの版を確認してから行い、2回読み込んで報告を重複計上しない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "似たサービスとの採否",
+          "rows": [
+            [
+              "目的",
+              "選択・反対条件"
+            ],
+            [
+              "相手の既存SFTP/FTPSやAS2を受付先として残す",
+              "Transfer Family。相手が接続する方式を維持する。DataSyncにファイル転送クライアント向けの受付機能を期待しない。"
+            ],
+            [
+              "対応するNFS/SMB等のファイル共有やオブジェクト保存先の間で、大量データを一括・差分転送",
+              "AWS DataSync。転送タスクとして両端を指定し管理する。不特定の取引先が都合のよい時に納品する入口とは別。"
+            ],
+            [
+              "業務アプリが低遅延の共有ファイルとして直接読む",
+              "EFS等の既存ファイルアクセスを採用し、Transfer Familyは別組織との受け渡しが必要な境界に限定。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "通信障害・途中ファイル・運用費を確認する",
+      "body": "取引先が再送する業務では、ファイル一覧と転送成功、検品成功を別に記録します。同じ名前の再送・部分送信も想定し、どこまで完了したかを見て次の手順を決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "障害時の判断",
+          "rows": [
+            [
+              "状況",
+              "確認と設計"
+            ],
+            [
+              "クライアントが書込中に切断",
+              "転送中のファイルを開いたまま切断した場合を部分アップロードとして扱う。OnPartialUpload用のワークフローで隔離や連絡を設定し、OnUploadの通常処理と区別する。"
+            ],
+            [
+              "転送は完了したが、復号・検品・業務反映のどれかが失敗",
+              "各段階の状態とIDをCloudWatch Logs等で記録し、どこから安全に再実行できるかを決める。再実行で業務を二重反映しない仕組みを持つ。"
+            ],
+            [
+              "SFTPコネクタの開始要求は成功したが、先方にはファイルが見当たらない",
+              "要求受理はファイル送受の成功ではない。個々のファイルの完了／失敗の結果を確認し、相手の保存先とも突き合わせる。"
+            ],
+            [
+              "ファイルを既存の名前へ変更・属性を設定したい",
+              "S3はディレクトリを持つ共有ファイルシステムではない。上書きを伴うrename・SETSTATなどのクライアント要求を実機で確認し、対応しない操作に依存するならEFSなどを比較する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "イベントと記録",
+          "text": "Amazon EventBridgeは転送完了／失敗などを後処理に渡せます。対象イベントの配信条件を確認し、業務側の処理記録・照合・重複除去を組み合わせます。イベントを受け取ったことを一度だけ業務が完了した根拠にしません。"
+        },
+        {
+          "type": "table",
+          "title": "見積りと定期点検",
+          "rows": [
+            [
+              "見る対象",
+              "確認する内容"
+            ],
+            [
+              "サーバー・各プロトコル",
+              "有効にする方式ごとの時間料金と、対象方式の転送量またはメッセージ数。少量でも待ち受けの料金を落とさない。"
+            ],
+            [
+              "コネクタ・web apps・後処理",
+              "サーバーと同じ料金形態ではない。コネクタの呼出し・処理量、web appの稼働単位、処理データ量、S3/EFS・ログ・鍵・回線の費用を分ける。"
+            ],
+            [
+              "クォータ・地域・鍵交換",
+              "対象リージョンでの機能と上限、平常時・再送時の同時接続、サーバーのホスト鍵や相手証明書の更新時期を確認。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "直前確認：三つの独立した設計判断",
+      "body": "設問の「公開」「ファイルが届いた」「認証を通過した」という言葉だけでは、要件を満たしたか決まりません。次の条件を切り離して選びます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "よくある誤認",
+          "items": [
+            "公開する＝Public型ではない。SFTPに固定IP・通信元制限が加わるならVPCインターネット向けを比較する。",
+            "認証できた＝すべての保存先が読める、ではない。S3のキー範囲、EFSのPOSIX権限、論理ホームの見た目を分ける。",
+            "ファイルができた＝転送完了や検品完了、ではない。部分アップロードと完了処理は分離し、AS2のMDNも業務受理とは分ける。",
+            "外部ファイルをS3に取得する＝外部側が接続する、ではない。SFTPコネクタで取得する場合はAWS側が接続を始める。"
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象AWSサービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Transfer Familyの全体像と転送方式",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対応プロトコル・認証方式・接続先の行列",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-for-transfer-family.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPCの内部とインターネット向け接続先",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "FTPの内部限定とデータポート",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-ftp.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "FTPSと証明書",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-ftps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SFTPカスタム認証のANDとOR",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/custom-idp-mfa.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ロール・セッションポリシーとEFSの権限",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/requirements-roles.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "S3とEFSの保存先構成",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/configure-storage.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "論理ホームの設定",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/implement-log-dirs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "実際の転送コマンドと制約",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-file.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SFTPコネクタでの接続とS3",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/creating-connectors.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SFTPコネクタのVPC経路",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/sftp-connectors-vpc-overview.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ブラウザ転送とS3 Access Grants",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/web-app.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AS2接続・署名・MDNの対応表",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/create-b2b-server.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AS2の送受・TLS終端",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/send-as2-messages.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "完了・途中のワークフロー",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/transfer-workflows.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Transfer Familyのイベント",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/events-detail-reference.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DataSyncの対象と利用目的",
+      "url": "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://aws.amazon.com/aws-transfer-family/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "リージョンとクォータ",
+      "url": "https://docs.aws.amazon.com/general/latest/gr/transfer-service.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式の構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "FSx for NetApp ONTAPとの連携・対応操作",
+      "url": "https://docs.aws.amazon.com/transfer/latest/userguide/fsx-s3-access-points.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "FTPSの明示的モードとサービス区分",
+      "url": "https://aws.amazon.com/aws-transfer-family/faqs/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S92/connection-direction.svg",
+      "section": 4,
+      "alt": "上段では取引先がTransfer Familyサーバーへ接続しS3に保存する。下段ではTransfer FamilyのSFTPコネクタが取引先のSFTPサーバーへ接続し、取得したデータをS3に保存する。",
+      "caption": "どちらもデータがS3へ届く例です。取引先が接続を始めるか、AWSが接続を始めるかで入口の構成が変わります。"
+    }
+  ]
+}
