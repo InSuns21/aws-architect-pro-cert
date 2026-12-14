@@ -1,0 +1,467 @@
+{
+  "id": "S104",
+  "status": "complete",
+  "overview": "AWS Artifactは、AWSや一部のAWS Marketplace出品者が提供する監査資料を取得し、AWSとの契約を確認・管理する窓口です。AWS側の統制の証拠と、利用者が自分のAWSアカウントで行った設定・操作の証拠は別です。Artifactの資料を取得しても、自組織の設定が修正されたり、監査の準備や認証が完了したりはしません。",
+  "understanding": [
+    "監査担当がAWSのデータセンター等の統制を確認するにはArtifactのAWSレポート。自社が行う暗号化・公開制御・操作の証拠はAWS ConfigやCloudTrail等で別に集める。",
+    "Reportsは提供者の資料の取得。AgreementsはAWSとの契約の範囲と状態の確認・受諾・終了。レポートのダウンロード条件への同意を業務上の契約の締結と考えない。",
+    "Assurance AssistantはAWS側の資料を根拠に質問回答を支援する。自社環境を評価するAWS Assuranceや、利用者が提出する監査証拠とは役割が異なる。"
+  ],
+  "memorization": [
+    "AWS reportsはAWS側の報告書や認証資料、Third-party reportsは対象のAWS Marketplace出品者の資料。両者は提供元・対象範囲・共有条件が異なる。",
+    "レポートは一覧だけで判断せず、対象サービス・期間・版・PDF内添付・適用条項を確認。最新が必要な監査期間をカバーするとは限らない。",
+    "ダウンロードした資料は取得者ごとの透かしがあり、資料ごとの条件に従う。機密指定レポートの共有先は社内・規制当局・監査人に限り、顧客やWebサイトへは共有しない。",
+    "契約の対象が単一AWSアカウントか、Organizations組織全体かで入口が異なる。全機能が有効なOrganizationsの管理アカウントで、適切な権限を持つ者が組織契約を受諾・終了する。",
+    "組織契約は既存・将来のメンバーアカウントに適用され、その組織を離れたアカウントは適用対象から外れる。対象ごとの契約と実環境の状態を再確認する。",
+    "レポート、契約、問い合わせのIAM権限は別に制限。レポートではCategoryやSeriesなどの条件を使え、管理アカウントでの契約実行権限を購読担当に渡さない。",
+    "更新通知は新しい文書への案内。CloudTrailのArtifact APIログは誰が操作したかの記録。どちらもレポートや自社リソースの構成証拠の代わりではない。",
+    "2026年7月に公開されたArtifactのAssurance AssistantはAWS側の資料を根拠にする質問回答機能。利用者側の構成に回答したり監査結果を保証したりはしない。"
+  ],
+  "comparisons": [
+    "AWS Artifactは提供者側の資料・AWSとの契約。AWS Configは自社AWSリソースの設定履歴とルール評価、CloudTrailは対応API等の操作履歴。",
+    "AWS Audit ManagerやAWS Assuranceは自社側の証拠を組み立てたり準備状況を評価する支援。ArtifactのAssurance AssistantとAWS Assuranceを同一機能と考えない。",
+    "AWSのSOC等のレポートとMarketplace製品の第三者レポートは発行者・対象サービスと利用条件が異なる。出品者のレポートも利用者の設定を証明しない。"
+  ],
+  "cases": [
+    "監査人がクラウド事業者の統制と、自社バケットの実運用の両方を確認。Artifactの対象期間のAWSレポート、AWS Configの対象ルール評価、CloudTrailの対象操作、承認履歴を別々に提示。",
+    "組織契約に含まれるアカウントを子会社へ分離。対象を管理アカウントで確認し、分離後の適用と自社の運用上の要件を担当者が別に確認。レポートのみを引き継いで契約も残ると考えない。",
+    "Marketplace製品を採用する購買審査。第三者レポートの対象製品・期間、再配布の条件、利用者側で必要な構成証拠を照合してから審査結果を作る。"
+  ],
+  "pitfalls": [
+    "レポートをダウンロード＝AWSとの規制対応契約の受諾、ではない。AWS側のレポート＝自社の適合、でもない。",
+    "組織契約に署名できる主体を通常のメンバーアカウントや委任管理に一般化しない。",
+    "最新版の資料を取れば対象期間を満たす、通知や透かしがあれば外部に転送できる、と考えない。",
+    "ArtifactのAssurance Assistant、AWS Assurance、既存のAWS Audit Managerを名前や用途だけでまとめない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "最初に分ける：提供者の資料、契約、自社の証拠",
+      "body": "監査人から『AWSのデータセンターの統制』と『あなたのバケットが公開されていなかった記録』を求められました。AWSと利用者の共有責任モデルでは、両者が担当する範囲が異なり、必要な証拠も別々です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "監査で問われた項目から資料を選ぶ",
+          "rows": [
+            [
+              "求められたもの",
+              "保有・記録する主体",
+              "使う機能"
+            ],
+            [
+              "AWSの施設など、AWS側が運用する範囲の統制",
+              "AWSや独立監査人が資料を作る",
+              "ArtifactのAWSレポート。対象サービス・地域・期間を確認。"
+            ],
+            [
+              "採用候補のAWS Marketplace製品の第三者評価",
+              "製品を提供する事業者とその監査人",
+              "対象のThird-party reports。AWS自身の報告書とは区別する。"
+            ],
+            [
+              "AWSとの契約がどのアカウントをカバーするか",
+              "AWSとの契約を管理する利用者側の担当",
+              "ArtifactのAgreements。対象アカウント・組織と契約状態を確認。"
+            ],
+            [
+              "暗号化・公開制御の実設定や変更者",
+              "AWS上で自社の運用を行う利用者",
+              "AWS Configの構成記録・ルール評価、AWS CloudTrailの操作記録、担当者の承認履歴。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ここでいう統制と証拠",
+          "text": "統制とは、許可されない操作を止めたり、異常を見つけたりする規則と仕組みです。監査証拠とは、その統制の設計や運用を検証するために提示できる記録・資料です。製品名や契約名を列挙するだけでは、運用したことの裏付けにはなりません。"
+        }
+      ]
+    },
+    {
+      "key": "reports",
+      "title": "Reports：発行者・期間・版を確認する",
+      "body": "監査期間中のAWS側統制と、取引先製品の統制を別々に確認します。目的が似ていても、発行した主体と評価対象を変えることはできません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "報告書の基本語",
+          "rows": [
+            [
+              "用語",
+              "見る対象"
+            ],
+            [
+              "SOC（System and Organization Controls）",
+              "サービスを提供する組織の統制について独立監査人が報告する枠組み。SOC 1とSOC 2は扱う目的が違い、SOC 3はより一般に紹介できる要約形式。求められた版と配布条件を確認。"
+            ],
+            [
+              "ISOの認証資料",
+              "国際標準化機構（International Organization for Standardization）の基準に基づく認証の資料。対象サービス・対象組織・スコープを確認。"
+            ],
+            [
+              "PCI DSS（Payment Card Industry Data Security Standard）",
+              "カード会員データの保護に関する基準。AWS提供範囲の資料を、自社サービス全体の適合性とはみなさない。"
+            ],
+            [
+              "AWS Marketplaceの出品者レポート",
+              "対象の独立系ソフトウェア提供事業者に関する資料。AWSのレポートと発行者や範囲を区別する。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "審査担当が取得前後に確認すること",
+          "items": [
+            "誰のどのサービス、地域や期間が必要かを監査依頼と照合する。",
+            "AWS reportsかThird-party reportsかを選び、詳細から対象版を確認する。必要なら過去の版を確認。文書の改訂日と監査対象期間を区別する。",
+            "対象文書に提示された条項を確認して取得する。PDFの中に補足資料が添付されることがあるため、添付を表示できる閲覧方法で確認する。",
+            "取得した版と取得日を監査記録に残し、対象期間の不足や追加資料が必要な点は担当に引き継ぐ。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "旧い案内を読み替える",
+          "text": "現行のダウンロード手順は文書ごとの条件が表示される場合があります。全報告書で同じ秘密保持契約（NDA、Non-Disclosure Agreement）に署名する旧い手順を一律に前提にしません。AWSとの個別契約や資料に適用される条件はそれぞれ確認します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Agreements：単一アカウントと組織契約の違い",
+      "body": "監査で『このアカウントがどの契約に含まれるか』を問われています。たとえば健康情報を扱う架空の環境には、AWSとの契約と利用者の処理条件の両方を確認する要件があります。ここではArtifactの製品機能を説明し、契約の要否や法令適合そのものは担当部門の判断とします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "契約の対象を決める",
+          "rows": [
+            [
+              "前提",
+              "使う機能",
+              "注意"
+            ],
+            [
+              "このAWSアカウントだけをAWSとの契約対象としたい",
+              "Account agreements（アカウント契約）",
+              "他のメンバーや将来のアカウントに自動で広げない。"
+            ],
+            [
+              "全メンバーに同じAWSとの契約を適用したい",
+              "Organization agreements（組織契約）",
+              "AWS Organizationsの全機能を有効にし、管理アカウントに適切なArtifact権限を持つ人が受諾・終了する。既存と将来のメンバーをカバー。"
+            ],
+            [
+              "メンバーとして、適用される契約を確認したい",
+              "対応する権限で組織契約の状態・文書を確認",
+              "例えばOrganizationsの組織情報を読み取る権限が必要。メンバーに組織契約の受諾・終了の権限を移せるという意味ではない。"
+            ],
+            [
+              "オンライン以外でAWSと締結していた",
+              "オフライン契約の手順や契約の管理経路を先に確認",
+              "オンライン操作で一律に承認済みと表示される、または終了できるとは考えない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "BAAと自社統制",
+          "text": "BAA（Business Associate Addendum、業務提携者に関する契約付属文書）はAWSとの契約の例です。締結状態を確認することと、対象サービス・データ・暗号化・アクセス・監査等の自社の要件を満たすことは別です。契約に同意しても利用者側の設定は変わりません。"
+        },
+        {
+          "type": "note",
+          "title": "アカウントの分離は契約範囲に影響",
+          "text": "組織を離れたアカウントはその組織契約の適用外になります。分離前に、管理側と移管先が扱うデータ・現行の契約を棚卸しし、必要な後継の扱いを法務・プライバシー・コンプライアンス担当と確認します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "監査で似て見えるサービスの使い分け",
+      "body": "監査資料の収集係がワークロードの運用状態を追う必要もあります。AWS Artifactで公開された資料と、そのワークロード固有の証拠を合流させるのは提出資料の作成段階で、発生源は異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "何が観測・評価できるか",
+          "rows": [
+            [
+              "サービス・機能",
+              "適した要件",
+              "代わりにならないもの"
+            ],
+            [
+              "AWS Artifact",
+              "AWS・対象の出品者の監査資料や、AWSとの契約状態を確認する",
+              "利用者のリソースを検査し、違反を発見・修正する機能ではない。"
+            ],
+            [
+              "AWS ConfigとAWS CloudTrail",
+              "Configは記録対象のリソースの構成履歴・ルールに照らした評価、CloudTrailは対象APIやイベントの操作記録",
+              "CloudTrailの操作履歴だけを、現在設定やすべてのデータアクセスの記録とみなさない。"
+            ],
+            [
+              "AWS Audit Manager",
+              "利用者側の既存の評価に、対応する構成・準拠・操作の証拠を集める",
+              "事業者側レポートの保管庫でも、法令適合の保証でもない。新規セットアップには提供上の制限がある。"
+            ],
+            [
+              "AWS Assurance",
+              "評価対象を指定し、利用者側の技術・非技術統制について証拠を集め、監査準備状況を評価する支援",
+              "Artifact内のAssurance Assistantとは別サービス。評価結果は監査人の結論や法令への適合の証明ではない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "既存Audit Managerの扱い",
+          "text": "AWS Audit Managerは、AWS公式によると2026年4月30日以降、新規アカウント等でセットアップできません。既存の単独アカウントは導入済みリージョンで継続でき、組織管理アカウントで導入済みの組織は同じ組織のアカウントを評価に追加できる場合があります。新規にはAWS Config、CloudTrail、手順書・人の承認証跡を要件に応じて組み合わせます。Configだけであらゆる監査枠組みを置換しません。"
+        }
+      ]
+    },
+    {
+      "key": "sharing",
+      "title": "IAMでの操作権限と資料の共有条件",
+      "body": "監査人に必要な報告書を確認してもらう一方で、不要な取引先・社内ユーザーへの開示を防ぎます。『AWS内で操作できるか』と『ファイルを受け取った人が再配布できるか』は別の判断です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "権限と規約を分ける",
+          "rows": [
+            [
+              "役割",
+              "必要な操作",
+              "許可しないこと"
+            ],
+            [
+              "日常の監査資料担当",
+              "必要なレポートの一覧・詳細・版の確認と取得。AWS Identity and Access Management（IAM）で、対応するReportCategoryやReportSeries（種別と系列）を使って読む範囲を絞る。",
+              "AWSとの契約を実行する権限や、すべての第三者レポートへの無条件アクセス。"
+            ],
+            [
+              "契約の承認者",
+              "対象アカウント・組織、契約の対象と有効状態を確認して承認。組織での操作は必要な管理アカウントの役割に限定。",
+              "通常の閲覧者や外部の監査人を組織契約の承認者にしない。"
+            ],
+            [
+              "監査人との資料共有担当",
+              "文書ごとの条件、機密の区分、許可された受領者を確認。必要な文書だけを保護された共有経路で渡す。",
+              "IAM権限を与えたことを再配布の許可と扱わない。公開URLやメール添付で機密資料を配布しない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "透かしと共有可否",
+          "text": "ダウンロードした資料は取得時に固有の透かし付きで提供されますが、透かしは第三者へ渡す許可ではありません。機密指定レポートの共有先は、社内・規制当局・監査人に限ります。顧客やWebサイトへは共有しません。機密指定のない文書にも個別条件があるため、共有前に表紙の条項や該当する契約・社内承認を確認します。"
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "更新通知・操作記録・質問への回答",
+      "body": "監査を繰り返すチームは、最新版が公開されたか、どの担当者が取得したか、AWS側の説明の根拠は何かを別々に追います。通知と質問の回答は作業を速めますが、証拠そのものにはなりません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "運用上の機能と確認対象",
+          "rows": [
+            [
+              "したいこと",
+              "選ぶ機能",
+              "誤認しない点"
+            ],
+            [
+              "レポート・契約の更新を知る",
+              "AWS User Notificationsに通知ハブを用意し、必要な種類のArtifact文書の更新通知を登録。",
+              "通知が来ても、対象期間や保存済み版の差し替え要否は人が判断する。"
+            ],
+            [
+              "誰がAWS上で操作したかを調べる",
+              "CloudTrailで、Artifactの対応APIイベントと文書取得等の操作を確認。長期保持要件に応じて別に記録を保全する。",
+              "APIログと、ダウンロード後に社外へどう共有したかの記録は別。"
+            ],
+            [
+              "AWS側の統制について出典付き回答を探す",
+              "ArtifactのAssurance Assistant。質問や対応形式の質問票に、AWSの資料に基づいた回答の作成を支援。",
+              "自社リソースの設定や自社の運用実装は回答対象外。引用や元資料を照合し、審査結果にそのまま転記しない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "サービス料金と運用費",
+          "text": "AWS Artifactのサービス利用に料金はかかりません。資料の保存・アクセス制限、CloudTrailや保存先の利用、通知基盤・社内手順に別の費用や制限がある場合は、それぞれの料金・上限を確認します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "設計例：AWSの証明と自社の証拠を並べて提出する",
+      "body": "提出の単位を決め、監査の対象期間と責任分担を先に確認します。分離や追加が発生したときには、取得したファイルの数ではなく、欠けた証拠がないかを見直します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：AWS自体と社内バケット運用の両方を監査",
+          "items": [
+            "AWS側の統制の資料は、対応するSOC等のレポートから期間・対象を照合して取得する。利用条件と監査人の受領資格を確認。",
+            "自社側は対象バケットについてAWS Configの構成と評価、CloudTrailの関連API記録、例外の承認履歴を確認する。記録を有効化していなかった期間を埋まったことにしない。",
+            "別の監査資料として資料名、期間、対象、説明できる範囲を記録する。AWSの報告書で自社設定の不足を補った扱いにはしない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：組織から子会社アカウントを分離",
+          "items": [
+            "対象アカウントと適用中の契約を確認し、離脱後は旧組織の契約では扱えないことを関係部門へ伝える。",
+            "後継の対象と契約条件を担当者が判断し、必要な承認・契約と実環境の制御が揃うまで処理移行の扱いを決める。",
+            "監査証跡には契約の対象の違いと移管前後の自社設定を別々に残す。レポートのPDFを渡しただけで契約の範囲は引き継がれない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前：取得、授権、準拠を一つにしない",
+      "body": "選択肢に『AWSから文書を取得して準拠を確認』『契約を受諾して監視を開始』と書かれていたら、1つの操作で別の責任まで果たせるという誤りがないかを確かめます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "条件を変えたときの判断",
+          "items": [
+            "AWS Marketplaceの製品の審査なら、AWS自身のSOCレポートでは製品の統制を証明できない。",
+            "監査で特定期間を求められたら、最新版を取るだけで完了にせず期間・対象・補足資料を確認。",
+            "契約の受諾は自社を自動で準拠にせず、契約の権限はレポートの閲覧や共有の権限と別。",
+            "質問回答に出典が付いていても自社の設定を収集したことにはならない。AWS Assuranceや担当者の判断と区別する。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象AWSサービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Artifactの概要",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "レポートの取得・版・共有制約",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/downloading-documents.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWSのコンプライアンス資料と枠組み",
+      "url": "https://aws.amazon.com/compliance/faq/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "顧客の共有先と文書条件",
+      "url": "https://aws.amazon.com/artifact/faq/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2020年からのレポート条件とAPI更新履歴",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/doc-history.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "契約の管理とオフライン契約",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/managing-agreements.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アカウント契約の受諾",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/accept-single-agreement.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織契約の受諾",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/accept-org-agreement.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織契約の終了・離脱",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/terminate-org-agreement.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Organizationsとの連携・サービスリンクロール",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-artifact.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "レポート種別・系列のIAM条件",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/using-condition-keys.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "操作権限・リソース・条件キー",
+      "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_artifact.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS管理ポリシー",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/security-iam-awsmanpol.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "文書更新の通知",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/managing-notifications.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudTrailでのAPI操作記録",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/cloudtrail-logging.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "共有責任モデル",
+      "url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Configルールの評価",
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Audit Managerの新規利用条件",
+      "url": "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Artifact内のAssurance Assistant",
+      "url": "https://docs.aws.amazon.com/artifact/latest/ug/managing-compliance-inquiries.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別サービスAWS Assuranceの役割",
+      "url": "https://docs.aws.amazon.com/assurance/latest/userguide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Artifact入門と料金",
+      "url": "https://aws.amazon.com/artifact/getting-started/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S104/evidence-boundaries.svg",
+      "section": 1,
+      "alt": "AWS Artifactの提供者側レポートと、自社AWS環境から収集するCloudTrailの操作記録、Configの設定記録を別々に集め、監査チームが対象期間と責任の範囲を確かめてまとめる。",
+      "caption": "提供者の監査資料と利用者側の構成・操作を別に集めます。監査資料を取得しても、自社環境の統制は検証されません。"
+    }
+  ]
+}
