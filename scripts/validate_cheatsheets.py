@@ -42,7 +42,9 @@ def validate(root, tasks, day_ids, service_ids, skill_ids):
                     refs[j].append(token['hole'])
         for sec in d['sections']:
             ident(sec['id']); bi(sec['title'],text); assert sec['blocks']
+            assert len({b['id'] for b in sec['blocks']})==len(sec['blocks'])
             for b in sec['blocks']:
+                ident(b['id'])
                 if b.get('title'):bi(b['title'],text)
                 kind=b['type']
                 if kind=='figure':
