@@ -57,6 +57,30 @@
       }
     },
     {
+      "id": "relocate",
+      "source": "seven",
+      "answer": {
+        "ja": "Relocate（環境ごとの移設）",
+        "en": "Relocate"
+      }
+    },
+    {
+      "id": "replatform",
+      "source": "seven",
+      "answer": {
+        "ja": "Replatform（基盤の一部を変更）",
+        "en": "Replatform"
+      }
+    },
+    {
+      "id": "repurchase",
+      "source": "seven",
+      "answer": {
+        "ja": "Repurchase（製品の買い替え）",
+        "en": "Repurchase"
+      }
+    },
+    {
       "id": "mgn",
       "source": "mgn",
       "answer": {
@@ -70,6 +94,14 @@
       "answer": {
         "ja": "AWS Elastic Disaster Recovery（DRS）",
         "en": "AWS Elastic Disaster Recovery (DRS)"
+      }
+    },
+    {
+      "id": "test-before-finalize",
+      "source": "mgn",
+      "answer": {
+        "ja": "テストインスタンスの起動と業務の受入確認",
+        "en": "Launch test instances and run business acceptance checks"
       }
     },
     {
@@ -110,6 +142,14 @@
       "answer": {
         "ja": "AWS Transform",
         "en": "AWS Transform"
+      }
+    },
+    {
+      "id": "keep-file-interface",
+      "source": "filegateway",
+      "answer": {
+        "ja": "Amazon S3 File Gateway",
+        "en": "Amazon S3 File Gateway"
       }
     }
   ],
@@ -169,6 +209,39 @@
                   },
                   "にまとめます。棚卸しだけで順を決めず、通信、認証、夜間処理も依存として拾います。"
                 ]
+              ],
+              [
+                [
+                  "VMware環境を移すが、ハイパーバイザーの環境を維持し、個々のアプリを再インストールしないことが要件。"
+                ],
+                [
+                  {
+                    "hole": "relocate"
+                  },
+                  "を選びます。個々のサーバーを別の実行環境に移すRehostとは移す単位が違います。"
+                ]
+              ],
+              [
+                [
+                  "PostgreSQLのアプリは変更を最小限に保ちつつ、DBのOS・バックアップ運用を管理型のRDSへ移す。"
+                ],
+                [
+                  {
+                    "hole": "replatform"
+                  },
+                  "です。構成の形を保ったまま移すRehost、アプリ設計自体を変更するRefactor/Re-architectと区別します。"
+                ]
+              ],
+              [
+                [
+                  "自社運用の商談管理を終了し、業務で使う機能を契約型のSaaSへ置き換える。"
+                ],
+                [
+                  {
+                    "hole": "repurchase"
+                  },
+                  "です。古い製品をただ廃止するのではなく、現行業務を別製品へ移します。"
+                ]
               ]
             ],
             "en": [
@@ -192,6 +265,39 @@
                     "hole": "wave"
                   },
                   " groups them. Inventory alone is not sufficient; map communication, authentication and batch dependencies."
+                ]
+              ],
+              [
+                [
+                  "Move a VMware environment while preserving its hypervisor environment and avoiding application-by-application reinstallation."
+                ],
+                [
+                  {
+                    "hole": "relocate"
+                  },
+                  " moves the environment as a unit. Rehost moves individual workloads to a new hosting environment."
+                ]
+              ],
+              [
+                [
+                  "Keep application changes minimal while moving PostgreSQL OS and backup operations to managed RDS."
+                ],
+                [
+                  {
+                    "hole": "replatform"
+                  },
+                  " changes part of the platform. It differs from rehosting with minimal platform change and refactoring/re-architecting the application."
+                ]
+              ],
+              [
+                [
+                  "Replace a self-managed sales application with a subscribed SaaS product that provides the business capability."
+                ],
+                [
+                  {
+                    "hole": "repurchase"
+                  },
+                  " replaces the product. The business moves to a new product rather than simply retiring the old one."
                 ]
               ]
             ]
@@ -254,6 +360,17 @@
                   },
                   "を検討します。平時から復旧先を準備し、切替・復旧試験・戻しを設計する恒常的な対策です。"
                 ]
+              ],
+              [
+                [
+                  "MGNで元サーバーのディスクを複製した。複製が正常でも、注文受付と夜間処理が新環境で成立するかは未確認。本番への通信はまだ切り替えない。"
+                ],
+                [
+                  {
+                    "hole": "test-before-finalize"
+                  },
+                  "を先に行います。メールや注文など本物の取引は遮断し、旧環境との整合と新環境の操作権限を確認します。"
+                ]
               ]
             ],
             "en": [
@@ -277,6 +394,17 @@
                     "hole": "drs"
                   },
                   " is designed for ongoing preparation, recovery testing, failover and return to the original site."
+                ]
+              ],
+              [
+                [
+                  "MGN has replicated the source disks, but order intake and nightly processing have not been proven. Production traffic stays on the source."
+                ],
+                [
+                  {
+                    "hole": "test-before-finalize"
+                  },
+                  " before production cutover. Block real outbound transactions and validate business results and permissions."
                 ]
               ]
             ]
@@ -446,6 +574,17 @@
                   },
                   "を現行候補にします。旧2サービスは2025年11月7日に新規受付を停止し、AWS公式では2027年3月31日に終了予定です（2026年12月14日確認）。"
                 ]
+              ],
+              [
+                [
+                  "ファイルを一度移すのではなく、社内アプリが使うSMB共有の入口を残し、データの格納先としてS3を使い続けたい。"
+                ],
+                [
+                  {
+                    "hole": "keep-file-interface"
+                  },
+                  "を検討します。DataSyncはファイルを場所間で転送する仕組みで、アプリ向けの常時のファイル共有入口にはなりません。"
+                ]
               ]
             ],
             "en": [
@@ -470,6 +609,17 @@
                   },
                   " is the current candidate. The two legacy services stopped accepting new customers on November 7, 2025; AWS lists retirement as March 31, 2027 (checked December 14, 2026)."
                 ]
+              ],
+              [
+                [
+                  "Instead of a one-time file move, retain an SMB interface for on-premises apps and keep storing data in S3."
+                ],
+                [
+                  {
+                    "hole": "keep-file-interface"
+                  },
+                  " is a candidate. DataSync transfers files between locations, rather than providing the ongoing file share endpoint for applications."
+                ]
               ]
             ]
           }
@@ -484,7 +634,7 @@
         "ja": "7Rs",
         "en": "Migration strategies"
       },
-      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-migration/detailed-portfolio-discovery.html",
       "locator": "Migration strategies",
       "checked": "2026-12-14"
     },
@@ -494,7 +644,7 @@
         "ja": "ウェーブの計画",
         "en": "Wave planning"
       },
-      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-portfolio-playbook/wave-planning.html",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-migration/detailed-portfolio-discovery.html",
       "locator": "Wave planning",
       "checked": "2026-12-14"
     },
@@ -564,8 +714,38 @@
         "ja": "旧サービスの終了予定",
         "en": "Planned service retirement"
       },
-      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/getting-started.html",
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/mha-managed-units.html",
       "locator": "Planned service retirement",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "filegateway",
+      "title": {
+        "ja": "S3 File Gateway",
+        "en": "Amazon S3 File Gateway"
+      },
+      "url": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+      "locator": "SMB or NFS interface for S3 objects",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "legacy-onboarding",
+      "title": {
+        "ja": "Migration Hub新規受付停止",
+        "en": "Migration Hub availability change"
+      },
+      "url": "https://docs.aws.amazon.com/migrationhub/latest/ug/migrationhub-availability-change.html",
+      "locator": "Service availability change",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "legacy-discovery",
+      "title": {
+        "ja": "Application Discovery Service新規受付停止",
+        "en": "Application Discovery Service availability change"
+      },
+      "url": "https://docs.aws.amazon.com/application-discovery/latest/userguide/application-discovery-service-availability-change.html",
+      "locator": "Service availability details",
       "checked": "2026-12-14"
     }
   ]
