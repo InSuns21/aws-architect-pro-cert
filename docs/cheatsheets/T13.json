@@ -1,0 +1,1053 @@
+{
+  "id": "T13",
+  "status": "complete",
+  "title": {
+    "ja": "コスト最適化",
+    "en": "Cost optimization"
+  },
+  "days": [
+    "16",
+    "17",
+    "18",
+    "19",
+    "39"
+  ],
+  "services": [
+    "S01",
+    "S13",
+    "S23",
+    "S24",
+    "S25",
+    "S29",
+    "S39",
+    "S65",
+    "S67",
+    "S68",
+    "S74",
+    "S75",
+    "S76",
+    "S106"
+  ],
+  "skills": [
+    "3.1.1",
+    "3.1.2",
+    "3.1.3",
+    "3.1.4",
+    "3.2.2",
+    "3.3.1",
+    "3.3.2",
+    "3.3.3",
+    "3.3.4",
+    "3.3.5",
+    "3.4.2",
+    "3.4.3",
+    "3.4.4"
+  ],
+  "terms": [
+    "Savings Plans",
+    "ODCR",
+    "CUR 2.0",
+    "Cost Categories",
+    "配賦",
+    "予算",
+    "gp3",
+    "バッチ推論"
+  ],
+  "sections": [
+    {
+      "id": "purchase",
+      "title": {
+        "ja": "起動枠を確保するか、利用単価を下げるか",
+        "en": "Reserve launch capacity or lower the usage rate"
+      },
+      "blocks": [
+        {
+          "id": "plant",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "工場の締切処理は、工場近くの指定AZ（リージョン内の障害分離区画）で週末の開始時刻にEC2を起動できなければ止まります。一方、同じ全社システムには毎時継続するWeb処理と、中断後に再実行できる集計があります。起動できる台数と割引は別々に設計します。"
+            ],
+            "en": [
+              "A factory misses its weekend deadline if it cannot start EC2 instances on time in a specified Availability Zone (an isolation boundary within a Region). Its company also has steady web traffic and batch jobs that can restart after interruptions. Design launch capacity and discounts separately."
+            ]
+          }
+        },
+        {
+          "id": "rank-purchase",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "週末だけ必要な指定AZで、インスタンスタイプ、OS等のプラットフォーム、テナンシーを指定し、空きがなくても使える枠を事前に保持したい。"
+                ],
+                [
+                  {
+                    "hole": "capacity"
+                  },
+                  "。枠を作成できた後は未使用分にも原則課金。Savings Plansだけでは枠を確保できない。"
+                ]
+              ],
+              [
+                [
+                  "割引したい毎時の利用下限があり、同じ企業で今後EC2からFargateやLambdaに移る可能性がある。起動枠は別途確保済み。"
+                ],
+                [
+                  {
+                    "hole": "compute-plan"
+                  },
+                  "。時間あたりの支出を約束する。EC2 Instance Savings Plansは指定ファミリー・リージョンのEC2に絞る選択。"
+                ]
+              ],
+              [
+                [
+                  "変動分の集計は途中経過を保存し、中断から再開できる。複数の型とAZに分散できる。"
+                ],
+                [
+                  {
+                    "hole": "spot"
+                  },
+                  "。締切まで中断不能な最小分はこの枠だけに依存させない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Hold a launch slot for the specified weekend AZ and matching instance type, platform, and tenancy, even if there is no spare capacity at launch."
+                ],
+                [
+                  {
+                    "hole": "capacity"
+                  },
+                  " After it is successfully created, unused capacity is generally charged. Savings Plans alone do not reserve a slot."
+                ]
+              ],
+              [
+                [
+                  "There is a recurring baseline to discount, but the organization may migrate from EC2 to Fargate or Lambda. Launch capacity is handled separately."
+                ],
+                [
+                  {
+                    "hole": "compute-plan"
+                  },
+                  " Commit to hourly spend. EC2 Instance Savings Plans are scoped to EC2 in a selected family and Region."
+                ]
+              ],
+              [
+                [
+                  "Variable batch jobs can checkpoint, resume after interruption, and run in several instance types and AZs."
+                ],
+                [
+                  {
+                    "hole": "spot"
+                  },
+                  " Do not depend solely on this capacity for the minimum workload that cannot be interrupted before its deadline."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "measurement",
+      "title": {
+        "ja": "先に観測し、同じ仕事量で比較する",
+        "en": "Measure first and compare equivalent work"
+      },
+      "blocks": [
+        {
+          "id": "season",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "EC2の月末精算で処理待ちが伸びます。平日2週間のCPU平均しかなければ、月末のピークやメモリ不足を見逃します。処理量、応答時間、メモリ、障害時の余裕を同時に見て、削減前後を同じ仕事量で比べます。"
+            ],
+            "en": [
+              "An EC2 settlement job backs up at month end. Two weekday weeks of average CPU can miss that peak or a memory shortage. Check throughput, response time, memory, and failure headroom; compare before and after at the same workload."
+            ]
+          }
+        },
+        {
+          "id": "measure",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "月末ピークを必ず含めてEC2の推奨サイズを確認する。通常の参照期間では月末を観測していない。"
+                ],
+                [
+                  {
+                    "hole": "lookback"
+                  },
+                  "。EC2のメモリ指標はCloudWatchエージェントなどで収集。推奨は変更許可ではないので段階的に試す。"
+                ]
+              ],
+              [
+                [
+                  "決済の途中で人の承認を待ち、1件が5分を超える。処理は継続時間ではなく、状態を移る回数を基準とした方式を比較したい。"
+                ],
+                [
+                  {
+                    "hole": "standard"
+                  },
+                  "。短時間の大量処理ならExpressの実行回数・所要時間・メモリを同じ処理量で試算する。外部への二重作用防止は別。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Include month-end peaks when checking EC2 sizing recommendations; the default window missed them."
+                ],
+                [
+                  {
+                    "hole": "lookback"
+                  },
+                  " Collect EC2 memory metrics with the CloudWatch agent or another supported source. A recommendation is not authorization to resize; test in stages."
+                ]
+              ],
+              [
+                [
+                  "A payment waits for manual approval and can exceed five minutes. Compare a workflow billed by state transitions rather than execution duration."
+                ],
+                [
+                  {
+                    "hole": "standard"
+                  },
+                  " For high-volume short executions, compare Express request, duration, and memory charges at the same workload. Protect external side effects from duplication separately."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "title": {
+        "ja": "通信の経路を変え、必要な課金だけ残す",
+        "en": "Change the data path and keep only necessary charges"
+      },
+      "blocks": [
+        {
+          "id": "private",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "既存のEC2はインターネットから直接到達できないサブネットにあります。同じリージョンのログ用S3へ毎月大量に転送し、現在は外部APIと共にNATゲートウェイ（内部から外部への通信を中継する装置）を通ります。外部APIの経路は維持し、S3だけを切り分けます。"
+            ],
+            "en": [
+              "Existing EC2 instances sit in subnets without public inbound access. They send many logs each month to S3 in the same Region, and use a NAT gateway for both S3 and an external API. Keep the external API path and change only the S3 route."
+            ]
+          }
+        },
+        {
+          "id": "routing",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じVPCのプライベートサブネットから、同じリージョンのS3のログ用バケットだけに書き込む。オンプレミスからこの経路を使う必要はない。"
+                ],
+                [
+                  {
+                    "hole": "s3-route"
+                  },
+                  "を対象ルートテーブルに追加。経路にNATを通さず、ゲートウェイ型自体の追加料金はない。S3本来の料金、バケット制限と経路を確認する。"
+                ]
+              ],
+              [
+                [
+                  "既存のゾーン型NATは維持する。別AZからこの1台を使う外部API通信があり、単一AZの故障の影響を減らしたい。"
+                ],
+                [
+                  {
+                    "hole": "nat-az"
+                  },
+                  "。各AZの処理量、転送単価、ゲートウェイ数と稼働時間、障害時の経路を同じ期間で比較。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Write to an S3 log bucket in the same Region from private subnets in the same VPC; on-premises access to this path is not required."
+                ],
+                [
+                  {
+                    "hole": "s3-route"
+                  },
+                  " Associate it with the relevant route tables. S3 traffic avoids NAT and the gateway endpoint has no additional charge. Check regular S3 charges, bucket controls, and routing."
+                ]
+              ],
+              [
+                [
+                  "Keep zonal NAT. External API traffic currently shares one NAT across AZs; reduce the impact of a single-AZ failure."
+                ],
+                [
+                  {
+                    "hole": "nat-az"
+                  },
+                  " Compare processed bytes, transfer rates, gateway count and hours, and failure paths over the same period."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "route-diagram",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T13/s3-nat-routes.svg",
+          "alt": {
+            "ja": "同一リージョンのVPC内のプライベートEC2から、同一リージョンのS3へはゲートウェイエンドポイント経由。外部APIだけは別の経路でNATとインターネットゲートウェイを通る。",
+            "en": "Private EC2 accesses S3 in the same Region through a gateway endpoint. Only the external API uses the separate NAT and internet gateway path shown."
+          },
+          "caption": {
+            "ja": "S3向けの宛先だけをルートテーブルで切り分けます。NATを残す場合も、S3通信にNAT処理料金はかかりません。",
+            "en": "Separate the S3 destinations in the route table. Keeping NAT for the API does not incur NAT processing charges on the S3 path."
+          }
+        },
+        {
+          "id": "regional-nat",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "公開インターネット向けを更改するなら、リージョン型NATも候補です。自動モードではAZへの拡張に時間がかかり、拡張完了前は別AZを経由し得ます。非公開NATにはゾーン型を使います。"
+            ],
+            "en": [
+              "For a public internet design that can change NAT types, compare Regional NAT: automatic expansion takes time and can route across AZs until it completes. Private NAT requires zonal mode."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "title": {
+        "ja": "データ費用は容量・操作・復元を分ける",
+        "en": "Separate storage, operations, and recovery costs"
+      },
+      "blocks": [
+        {
+          "id": "state-cost",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "DBの月額には保存容量だけでなく、動かす計算資源と操作も含まれます。先月と今月の請求を単純比較せず、同じリージョン・同じ期間・同じ処理量を両方の料金構成に当てます。"
+            ],
+            "en": [
+              "A database bill includes more than storage: running compute and operations can matter. Rather than comparing two different months, price the same Region, duration, and workload under each configuration."
+            ]
+          }
+        },
+        {
+          "id": "data-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じAuroraでI/Oの比率が高く、負荷も変動する。追加I/O単価のない料金構成と既存構成を比較したい。"
+                ],
+                [
+                  {
+                    "hole": "aurora-io"
+                  },
+                  "。計算資源・ストレージ単価も変わる。Database Savings Plansは対象利用の割引で、I/O課金方式の選択とは別。"
+                ]
+              ],
+              [
+                [
+                  "既存gp2は容量を増やさないと平常時の必要IOPS（1秒あたりのI/O回数）を満たさない。一般用途で容量は増やしたくない。"
+                ],
+                [
+                  {
+                    "hole": "gp3"
+                  },
+                  "。サイズとは別にIOPS・スループットを調整。基準性能を超す分の料金とEC2側の上限も確認する。"
+                ]
+              ],
+              [
+                [
+                  "直近は速く戻し、長期保存は対応バックアップだけ低頻度で復元する。180日保持し、取得30日後に低温へ移す計画。"
+                ],
+                [
+                  {
+                    "hole": "cold"
+                  },
+                  "。低温層は最低90日なので、30日後に移すなら保持は120日以上。実測した復元時間が業務要件を満たすかも見る。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Aurora I/O is a large share of spending and the load varies. Compare the current configuration with one that does not charge separately for I/O operations."
+                ],
+                [
+                  {
+                    "hole": "aurora-io"
+                  },
+                  " Compute and storage prices also differ. Database Savings Plans discount eligible usage; they do not select the I/O pricing model."
+                ]
+              ],
+              [
+                [
+                  "The existing general-purpose gp2 volume needs extra capacity to reach steady-state IOPS (I/O operations per second). The data does not need additional space."
+                ],
+                [
+                  {
+                    "hole": "gp3"
+                  },
+                  " Tune IOPS and throughput separately from size. Check charges above the included baseline and the EC2-side limits."
+                ]
+              ],
+              [
+                [
+                  "Restore recent backups quickly; rarely restore older eligible backups. Keep them for 180 days and transition at day 30."
+                ],
+                [
+                  {
+                    "hole": "cold"
+                  },
+                  " Cold storage requires at least 90 days after transition (120 days total would meet the stated lifecycle minimum). Measure restore time against the business requirement."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "title": {
+        "ja": "対話と夜間一括では、節約の仕方が違う",
+        "en": "Optimize interactive and overnight AI workloads differently"
+      },
+      "blocks": [
+        {
+          "id": "requests",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "同じ対応モデルで、対話はその場で返答が必要ですが、前夜にまとめた分類は朝までに終わればよいとします。現行と候補で、処理件数、モデル品質、応答期限、請求される入力・出力のトークン（モデルが処理する文字列の単位）を比べます。"
+            ],
+            "en": [
+              "Use the same supported model for an interactive app that requires immediate responses and a nightly classification job that only needs to finish by morning. Compare request volume, output quality, deadline, and billed input/output tokens (the units a model processes)."
+            ]
+          }
+        },
+        {
+          "id": "ai-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "分類は数万件。対応モデルを用い、入力・出力をファイルとして保管し、オンラインの即時応答は不要。"
+                ],
+                [
+                  {
+                    "hole": "batch"
+                  },
+                  "。上限・待ち時間と再実行する単位を確認する。対話の処理時間を縮める案ではない。"
+                ]
+              ],
+              [
+                [
+                  "対話では毎回同じ長い資料・指示を先頭に付けるが、質問は毎回違う。対応するオンデマンド推論を使う。"
+                ],
+                [
+                  {
+                    "hole": "prompt-cache"
+                  },
+                  "。最低長・有効時間とキャッシュ読み書きの単価を確認。回答の再利用ではなく入力の共通部分を再利用する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Classify tens of thousands of records with a supported model; save inputs and outputs in files, with no need for an interactive response."
+                ],
+                [
+                  {
+                    "hole": "batch"
+                  },
+                  " Check limits, wait times, and the unit of reprocessing. This is not a way to speed up interactive requests."
+                ]
+              ],
+              [
+                [
+                  "Interactive requests start with the same long material and instructions, but each question differs. Use supported on-demand inference."
+                ],
+                [
+                  {
+                    "hole": "prompt-cache"
+                  },
+                  " Check the minimum prefix length, lifetime, and cache read/write rates. It reuses the common input prefix, not an earlier answer."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "allocation",
+      "title": {
+        "ja": "請求明細、社内配賦、通知を混同しない",
+        "en": "Separate billing records, internal allocation, and alerts"
+      },
+      "blocks": [
+        {
+          "id": "finance",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "財務が知りたいことは、①どの部署で発生したか、②共通費を各部門にどう配るか、③予算超過や急増をいつ検知するか、の3つです。元の請求明細を書き換えず、使ったタグ・配賦規則・対象期間を記録します。"
+            ],
+            "en": [
+              "Finance needs to know which unit incurred the charge, how shared costs should be allocated, and when to detect overruns or sudden increases. Preserve the original bill and record the tags, allocation rules, and period used."
+            ]
+          }
+        },
+        {
+          "id": "billing-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・目的",
+              "選択・残る条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and caveat"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "リソースに付ける部署・環境のラベルを請求集計に出す。付け忘れた既存資産は別に検査し、対応する作成APIでは欠落を拒否したい。"
+                ],
+                [
+                  {
+                    "hole": "cost-tags"
+                  },
+                  "をBillingで有効化。タグポリシーで表記をそろえ、欠落を調べるConfigルールと、対応する作成APIに適用するサービスコントロールポリシー（SCP）の拒否を区別。"
+                ]
+              ],
+              [
+                [
+                  "毎月の明細行を自社の部署台帳と結合し、配賦根拠を再計算したい。画面での傾向確認だけでは足りない。"
+                ],
+                [
+                  {
+                    "hole": "cur"
+                  },
+                  "をData ExportsからS3へ。Cost Explorerは傾向確認に使い、配賦の再現には対象期間の元明細と変換規則を残す。"
+                ]
+              ],
+              [
+                [
+                  "共通費だけを規則で部門間に配り、社内説明に使う。AWSの明細に再配分結果を追記する必要はない。"
+                ],
+                [
+                  {
+                    "hole": "split"
+                  },
+                  "。分割結果はカテゴリ詳細画面とそこから出力するCSV。CURやCost Explorerへは反映しない。コンテナCPU・メモリの明細化とは別。"
+                ]
+              ],
+              [
+                [
+                  "月の費用の上限に近づいたことと、過去の支出から見て通常でない増加を、別々に通知したい。"
+                ],
+                [
+                  {
+                    "hole": "alert"
+                  },
+                  "。通常の請求集計には遅れがあるので、即時停止条件としない。対応AIサービス向けのAIコスト予算は別設定。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Expose department and environment labels in billing. Check existing resources for missing labels and reject missing labels on supported creation APIs."
+                ],
+                [
+                  {
+                    "hole": "cost-tags"
+                  },
+                  " Activate them in Billing. Standardize spelling using tag policies; distinguish AWS Config checks for missing tags from denying supported creation requests using a service control policy (SCP)."
+                ]
+              ],
+              [
+                [
+                  "Join monthly itemized charges to the internal department registry so allocations can be recalculated. An interactive trend view is not enough."
+                ],
+                [
+                  {
+                    "hole": "cur"
+                  },
+                  " Deliver it to S3 through Data Exports. Use Cost Explorer for trend inspection; retain raw line items and transformation rules for reproducibility."
+                ]
+              ],
+              [
+                [
+                  "Allocate shared charges across departments for internal reporting. The reallocation need not be added to AWS billing line items."
+                ],
+                [
+                  {
+                    "hole": "split"
+                  },
+                  " The split results appear in the category details and its CSV export, not in CUR or Cost Explorer. This differs from adding container CPU and memory costs to billing records."
+                ]
+              ],
+              [
+                [
+                  "Notify when the monthly limit is approached and, separately, when a rise is unusual for historical spend."
+                ],
+                [
+                  {
+                    "hole": "alert"
+                  },
+                  " Standard billing data can lag, so do not use an alert as a guaranteed immediate stop. AI cost budgets for supported services are separate."
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "capacity",
+      "answer": {
+        "ja": "EC2 On-Demand Capacity Reservation（ODCR）",
+        "en": "EC2 On-Demand Capacity Reservation (ODCR)"
+      },
+      "source": "odcr"
+    },
+    {
+      "id": "compute-plan",
+      "answer": {
+        "ja": "Compute Savings Plans",
+        "en": "Compute Savings Plans"
+      },
+      "source": "sp"
+    },
+    {
+      "id": "spot",
+      "answer": {
+        "ja": "EC2 Spot Instances",
+        "en": "EC2 Spot Instances"
+      },
+      "source": "spot"
+    },
+    {
+      "id": "lookback",
+      "answer": {
+        "ja": "AWS Compute Optimizerの観測期間を見直す（有料拡張は最大93日）",
+        "en": "Adjust the AWS Compute Optimizer lookback (paid option: up to 93 days)"
+      },
+      "source": "optimizer"
+    },
+    {
+      "id": "standard",
+      "answer": {
+        "ja": "Step Functions Standard Workflows",
+        "en": "Step Functions Standard Workflows"
+      },
+      "source": "step"
+    },
+    {
+      "id": "s3-route",
+      "answer": {
+        "ja": "S3 ゲートウェイエンドポイント",
+        "en": "S3 gateway endpoint"
+      },
+      "source": "s3"
+    },
+    {
+      "id": "nat-az",
+      "answer": {
+        "ja": "利用AZごとのNATと同じAZ内の経路",
+        "en": "A NAT gateway in each workload AZ, with routes using the local AZ"
+      },
+      "source": "nat"
+    },
+    {
+      "id": "aurora-io",
+      "answer": {
+        "ja": "Aurora I/O-Optimized",
+        "en": "Aurora I/O-Optimized"
+      },
+      "source": "aurora"
+    },
+    {
+      "id": "gp3",
+      "answer": {
+        "ja": "EBS gp3",
+        "en": "EBS gp3"
+      },
+      "source": "ebs"
+    },
+    {
+      "id": "cold",
+      "answer": {
+        "ja": "AWS Backupのライフサイクルで低温層に移行",
+        "en": "Transition to cold storage with an AWS Backup lifecycle"
+      },
+      "source": "backup"
+    },
+    {
+      "id": "batch",
+      "answer": {
+        "ja": "Amazon Bedrockのバッチ推論",
+        "en": "Amazon Bedrock batch inference"
+      },
+      "source": "bedrock"
+    },
+    {
+      "id": "prompt-cache",
+      "answer": {
+        "ja": "プロンプトキャッシュ",
+        "en": "Prompt caching"
+      },
+      "source": "prompt"
+    },
+    {
+      "id": "cost-tags",
+      "answer": {
+        "ja": "コスト配分タグ",
+        "en": "Cost allocation tags"
+      },
+      "source": "tags"
+    },
+    {
+      "id": "cur",
+      "answer": {
+        "ja": "Cost and Usage Report 2.0（CUR 2.0）",
+        "en": "Cost and Usage Report 2.0 (CUR 2.0)"
+      },
+      "source": "cur"
+    },
+    {
+      "id": "split",
+      "answer": {
+        "ja": "Cost Categoriesの分割配賦",
+        "en": "Cost Categories split charge rules"
+      },
+      "source": "split"
+    },
+    {
+      "id": "alert",
+      "answer": {
+        "ja": "AWS Budgetsの予算しきい値とAWS Cost Anomaly Detection",
+        "en": "AWS Budgets thresholds and AWS Cost Anomaly Detection"
+      },
+      "source": "anomaly"
+    }
+  ],
+  "sources": [
+    {
+      "id": "guide",
+      "title": {
+        "ja": "公式分野3",
+        "en": "AWS SAP-C03 exam guide: cost-optimized architecture"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "locator": "Skills in Tasks 3.1 to 3.4",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "odcr",
+      "title": {
+        "ja": "EC2オンデマンドキャパシティ予約",
+        "en": "EC2 On-Demand Capacity Reservations"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html",
+      "locator": "Matching attributes, billing and differences from Savings Plans",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "sp",
+      "title": {
+        "ja": "Savings Plansの種類",
+        "en": "AWS Savings Plans types"
+      },
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html",
+      "locator": "Compute, EC2 Instance and Database Savings Plans",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "spot",
+      "title": {
+        "ja": "EC2 Spotの設計",
+        "en": "Best practices for Amazon EC2 Spot"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-best-practices.html",
+      "locator": "Prepare for interruption and instance type flexibility",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "optimizer",
+      "title": {
+        "ja": "Compute Optimizerの指標",
+        "en": "AWS Compute Optimizer metrics"
+      },
+      "url": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/metrics.html",
+      "locator": "Default and enhanced lookback and EC2 memory metrics",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "step",
+      "title": {
+        "ja": "Step Functionsの実行方式",
+        "en": "Choose AWS Step Functions workflow type"
+      },
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+      "locator": "Maximum duration, workflow billing, and execution behavior",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "s3",
+      "title": {
+        "ja": "S3ゲートウェイエンドポイント",
+        "en": "Amazon S3 gateway endpoints"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html",
+      "locator": "No additional charge, same Region, route tables and limitations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "nat",
+      "title": {
+        "ja": "NATゲートウェイの基礎",
+        "en": "Amazon VPC NAT gateway basics"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html",
+      "locator": "Availability Zone and shared NAT availability",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "aurora",
+      "title": {
+        "ja": "Auroraの料金構成",
+        "en": "Amazon Aurora storage"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+      "locator": "Aurora Standard and Aurora I/O-Optimized storage configurations",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ebs",
+      "title": {
+        "ja": "EBS汎用SSDの比較",
+        "en": "Amazon EBS General Purpose SSD volumes"
+      },
+      "url": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+      "locator": "gp3, gp3a and gp2 storage, IOPS, throughput",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "backup",
+      "title": {
+        "ja": "AWS Backupのライフサイクル",
+        "en": "AWS Backup plan options and configuration"
+      },
+      "url": "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html",
+      "locator": "90-day minimum cold retention, applicable resources, archive eligibility",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "bedrock",
+      "title": {
+        "ja": "Bedrockの容量と性能",
+        "en": "Amazon Bedrock capacity and performance"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/capacity-limits-cost-optimization.html",
+      "locator": "On-demand vs batch and asynchronous constraints",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "prompt",
+      "title": {
+        "ja": "Bedrockのプロンプトキャッシュ",
+        "en": "Amazon Bedrock prompt caching"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
+      "locator": "Cache checkpoints, on-demand scope, token minima and TTL",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tags",
+      "title": {
+        "ja": "コスト配分タグ",
+        "en": "Track costs using AWS cost allocation tags"
+      },
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html",
+      "locator": "Activate billing tags separately after applying resource tags",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "tag-policy",
+      "title": {
+        "ja": "Organizationsタグポリシー",
+        "en": "AWS Organizations tag policy best practices"
+      },
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-best-practices.html",
+      "locator": "Tag consistency and SCP request guardrails",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "config",
+      "title": {
+        "ja": "AWS Configの必須タグ",
+        "en": "AWS Config required-tags rule"
+      },
+      "url": "https://docs.aws.amazon.com/config/latest/developerguide/required-tags.html",
+      "locator": "Check required tags for supported resource types",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "cur",
+      "title": {
+        "ja": "Data Exportsの標準エクスポート",
+        "en": "Create a standard AWS Data Export"
+      },
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/dataexports-create-standard.html",
+      "locator": "CUR 2.0 table and S3 destination",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "split",
+      "title": {
+        "ja": "Cost Categoriesの分割配賦",
+        "en": "Split charges within AWS Cost Categories"
+      },
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html",
+      "locator": "Where split results appear and do not appear",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scad",
+      "title": {
+        "ja": "明細の配賦データ",
+        "en": "AWS Data Exports split cost allocation data"
+      },
+      "url": "https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html",
+      "locator": "Per container task/pod CPU and memory costs",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "anomaly",
+      "title": {
+        "ja": "Cost Anomaly Detectionの設定",
+        "en": "Get started with AWS Cost Anomaly Detection"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/getting-started-ad.html",
+      "locator": "Cost monitor and threshold notifications",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "budgets",
+      "title": {
+        "ja": "AWS Budgetsによる管理",
+        "en": "Managing your costs with AWS Budgets"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html",
+      "locator": "Budget thresholds",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ai-budget",
+      "title": {
+        "ja": "AIコスト予算の作成",
+        "en": "Create an AI cost budget"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/create-ai-cost-budget.html",
+      "locator": "Supported AI services and data timing",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "timeliness",
+      "title": {
+        "ja": "費用データの配信",
+        "en": "AWS cost data delivery"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/cost-data-delivery.html",
+      "locator": "Cost delivery delay for monitoring services",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "regional-nat",
+      "title": {
+        "ja": "リージョン型NATゲートウェイ",
+        "en": "Regional NAT gateways"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+      "checked": "2026-12-14",
+      "locator": "When to use regional NAT gateways; How regional NAT gateways work"
+    }
+  ]
+}
