@@ -308,6 +308,33 @@
           "type": "note",
           "title": "EKSやECSの自動復旧が別リージョンまで届くとは限らない",
           "text": "管理元や依存が障害範囲に含まれると、同じ設定を持つだけでは起動できません。使用リージョンの実効権限と容量を別環境で確認します。"
+        },
+        {
+          "type": "paragraph",
+          "title": "ECSの待機サービスで、注文APIを再開できる条件",
+          "text": "会社は注文APIをAmazon ECS on AWS Fargateで動かしています。別リージョンにも小規模なECSサービスがあります。障害試験では予備側のタスクが起動しても、注文DBは読み取り専用のままで、注文を確定できませんでした。平時に同じ規模の処理を二重に動かさず、障害後は必要な件数の注文を受けられるよう、待機サービスの設定と業務データ、入口の切替を同じ手順に組み込みます。"
+        },
+        {
+          "type": "table",
+          "title": "待機側に事前に用意し、切替の直前に確かめるもの",
+          "rows": [
+            [
+              "何を用意するか",
+              "切替の条件"
+            ],
+            [
+              "ECSサービスと必要な処理能力",
+              "独立したクラスターにサービスとタスク定義を配備し、復旧先のECRに本番版のダイジェスト（内容の識別値）があるか確かめます。既存イメージは複製設定だけではさかのぼって移りません。イメージの取得にはタスク実行ロールを使い、アプリがAWSを操作する権限はタスクロールに設定します。待機中は小規模にとどめ、切替時に必要なタスク数と負荷に耐えることを確認します。"
+            ],
+            [
+              "業務データと書き込める拠点",
+              "別リージョンのDBを使える状態にし、非同期複製で戻らなかった更新の範囲を調べます。旧側からの書き込みを遮断し、復旧側だけで確定できることを試験します。旧側の状態が分からないときは、書き込み先が一つに限定されたと確認するまでは新規の書き込みを受け付けません。リージョンを切り替えても、キューや一時ファイルは自動では引き継がれません。"
+            ],
+            [
+              "アプリの入口と利用者の確認",
+              "待機サービスの稼働確認だけでトラフィックを送らず、必要台数と、復旧DBを使った代表注文の確定を確認してから、ARCとRoute 53などで入口を切り替えます。残ったDNSキャッシュや接続が旧側へ届いても書き込めないようにします。"
+            ]
+          ]
         }
       ],
       "rows": [
@@ -685,6 +712,21 @@
     {
       "title": "関連解説：AWS Resilience HubとAWS FIS",
       "url": "https://insuns21.github.io/aws-architect-pro-cert/#service-S66",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon ECS：サービスとクラスター、必要タスク数",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Aurora Global Database：計画切替と障害時のフェイルオーバー",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon ECS：タスク実行ロールとタスクロール",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-iam-roles.html",
       "checked": "2026-12-14"
     }
   ]
