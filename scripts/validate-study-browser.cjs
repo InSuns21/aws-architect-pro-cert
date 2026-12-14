@@ -6,6 +6,26 @@ const base=process.env.MOCK_BROWSER_URL||'http://127.0.0.1:8781/';
 (async()=>{const browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});try{
 const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();assert(await page.locator('.lesson-toc a').count()>=7);
+const brief=page.getByRole('region',{name:'案件：ネット通販の注文受付と後続処理'});
+assert.deepEqual(await brief.locator('dt').allTextContents(),['担当','現在の構成','目的','制約','この日の判断']);
+assert.equal(await brief.locator('ul li').count(),3);
+assert(await brief.locator('dd').last().getByText(/第5節だけは倉庫の温度記録/).count());
+const tocButton=page.getByRole('button',{name:'目次',exact:true});
+assert(!(await tocButton.isVisible()));
+assert(await page.locator('#lesson-toc-items').isVisible());
+await page.setViewportSize({width:360,height:800}); await tocButton.waitFor();
+assert.equal(await tocButton.getAttribute('aria-expanded'),'false');
+assert(!(await page.locator('#lesson-toc-items').isVisible()));
+await tocButton.focus(); await page.keyboard.press('Enter');
+assert.equal(await tocButton.getAttribute('aria-expanded'),'true');
+await page.locator('#lesson-toc-items a[href="#day-02/section-4"]').focus();
+await page.keyboard.press('Enter');
+assert.equal(await page.evaluate(()=>document.activeElement.id),'lesson-section-4');
+await tocButton.focus(); await page.keyboard.press('Space');
+assert(!(await page.locator('#lesson-toc-items').isVisible()));
+assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await page.setViewportSize({width:1280,height:900}); await page.locator('#lesson-toc-items').waitFor();
+
 assert(await page.locator('.lesson-section').filter({has:page.locator('h3',{hasText:'注文ファンアウト'})}).locator('figure').count()>=1);
 await page.locator('.lesson-section').locator('a[href="#service-S21"]').first().click();await page.locator('#services > h2#service-title').filter({hasText:'SNS'}).waitFor();assert.equal(await page.locator('#services .service-entry').count(),1);
 await page.goto(base+'#services');await page.locator('.service-category-grid').waitFor();assert(await page.locator('.service-category-grid li').count()>=10);assert.equal(await page.locator('.service-entry').count(),0);

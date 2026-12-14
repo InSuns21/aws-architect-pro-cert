@@ -76,12 +76,36 @@ function question(parent,q,day,idx,review=false){
   expanded=true;renderText();inputs.forEach(x=>x.disabled=true);btn.disabled=true;
  };
 }
+let lessonTocController;
+function renderLessonCase(article, c){
+ if(!c)return;
+ const section=add(article,'section',undefined,{class:'lesson-case','aria-labelledby':'lesson-case-heading'});
+ prose(section,'h3','案件：'+c.title,{id:'lesson-case-heading'});
+ const list=add(section,'dl');
+ for(const [label,text] of [['担当',c.owner],['現在の構成',c.current],['目的',c.goal],['制約',c.constraints],['この日の判断',c.decision]]){
+  const row=add(list,'div',undefined,{class:'lesson-case-row'});
+  add(row,'dt',label);
+  if(Array.isArray(text)){
+   const ul=add(add(row,'dd'),'ul');
+   text.forEach(item=>prose(ul,'li',item));
+  }else prose(row,'dd',text);
+ }
+}
 function renderDay(d){
- const p=$('#lesson');p.replaceChildren();const layout=add(p,'div',undefined,{class:'lesson-layout'});const aside=add(layout,'aside',undefined,{class:'lesson-sidebar'});const nav=add(aside,'nav',undefined,{'aria-label':'講義目次',class:'lesson-toc'});add(nav,'a','← 学習計画',{href:'#'});add(nav,'strong','Day '+d.id+' 目次');const toc=add(nav,'ol');const article=add(layout,'article',undefined,{class:'lesson-article'});window.sapCheat.related(article,'days',d.id);
+ const p=$('#lesson');p.replaceChildren();const layout=add(p,'div',undefined,{class:'lesson-layout'});const aside=add(layout,'aside',undefined,{class:'lesson-sidebar'});const nav=add(aside,'nav',undefined,{'aria-label':'講義目次',class:'lesson-toc'});add(nav,'a','← 学習計画',{href:'#'});
+ const heading=add(nav,'strong','Day '+d.id+' 目次',{class:'lesson-toc-heading'});
+ const toggle=add(nav,'button','目次',{type:'button',class:'lesson-toc-toggle','aria-controls':'lesson-toc-items'});
+ const toc=add(nav,'ol',undefined,{id:'lesson-toc-items'});const article=add(layout,'article',undefined,{class:'lesson-article'});window.sapCheat.related(article,'days',d.id);
+ const mobile=matchMedia('(max-width: 820px)');let expanded=false;
+ const syncToc=()=>{heading.toggleAttribute('hidden',mobile.matches);toggle.toggleAttribute('hidden',!mobile.matches);toc.hidden=mobile.matches&&!expanded;toc.style.display=toc.hidden?'none':'';toggle.setAttribute('aria-expanded',String(!toc.hidden))};
+ toggle.onclick=()=>{expanded=!expanded;syncToc()};
+ lessonTocController=new AbortController();
+ mobile.addEventListener('change',syncToc,{signal:lessonTocController.signal});syncToc();
  const anchor=(text,id)=>{const li=add(toc,'li');const a=add(li,'a',text,{href:'#day-'+d.id+'/'+id});a.onclick=e=>{e.preventDefault();history.replaceState(null,'',a.getAttribute('href'));sectionJump('lesson-'+id)}};
  add(article,'h2','Day '+d.id+' — '+d.title);if(d.id==='27'||d.id==='29')add(article,'a','模試 '+(d.id==='27'?'A':'B'),{href:'#mock-'+(d.id==='27'?'A':'B')});
  add(article,'p','試験タスク：'+d.task+' / '+d.target,{class:'muted'});
  const data=lessons[d.id]||{status:'sample',summary:'講義未作成',sections:[],diagrams:[],sources:[]};if(data.status!=='complete')add(article,'p','講義準備中',{role:'status',class:'muted'});
+ renderLessonCase(article,data.caseStudy);
  paragraphs(article,data.summary);
  const related=serviceIndex.filter(s=>s.day===d.id||[data.summary,...data.sections.flatMap(s=>[s.title,s.body,...(s.rows||[]).flat(),...(s.blocks||[]).flatMap(b=>[b.title,b.text,...(b.items||[]),...(b.rows||[]).flat()])])].some(v=>aliases.some(a=>a.id===s.id&&String(v).toLowerCase().includes(a.name.toLowerCase()))));
  if(related.length){const links=add(article,'div',undefined,{class:'related-services'});add(links,'strong','関連サービス');const list=add(links,'div');related.forEach(s=>add(list,'a',s.name,{href:'#service-'+s.id}))}
@@ -93,7 +117,7 @@ function renderDay(d){
  anchor('参考資料','sources');add(article,'h3','参考資料',{id:'lesson-sources',tabindex:'-1'});sources(article,data.sources);
  if(dayComplete(d.id)){const b=add(article,'button',done[d.id]?'学習済みを解除':'学習完了',{type:'button'});const status=add(article,'p','',{role:'status'});b.onclick=()=>{done[d.id]=!done[d.id];status.textContent=write('sap03-done',done)?'保存しました。':'保存に失敗しました。';b.textContent=done[d.id]?'学習済みを解除':'学習完了';refresh();list()}}
 }
-function route(){const h=location.hash;const [base,sub]=h.split('/');const d=days.find(v=>base==='#day-'+v.id);const review=h==='#review';const serviceId=/^#service-(S\d+)$/.exec(h)?.[1];const categoryId=/^#services-category-([a-z]+)$/.exec(h)?.[1];const svc=h==='#services'||!!serviceId||!!categoryId;$('#services').hidden=!svc;if(svc)renderServices(serviceId,categoryId);const flashDay=/^#flashcards-(\d+)$/.exec(h)?.[1];const flash=h==='#flashcards'||!!flashDay;$('#flashcards').hidden=!flash;if(flash)renderFlash(flashDay);const cheat=window.sapCheat.route(h);const mock=window.sapMock?.route(h)??false;$('#home').hidden=!!d||review||flash||svc||mock||cheat;$('#lesson').hidden=!d;$('#review').hidden=!review;document.body.classList.toggle('lesson-page',!!d);if(d)renderDay(d);if(review){const p=$('#review');p.replaceChildren();add(p,'h2','誤答復習');const qs=Object.values(mistakes).flatMap(m=>{const q=quizzes[m.day]?.questions.find(x=>x.id===m.id);return q?[{q,day:m.day}]:[]});if(!qs.length)add(p,'p','誤答はありません。');qs.forEach((x,i)=>question(p,x.q,x.day,i,true));}if(d&&sub)requestAnimationFrame(()=>sectionJump('lesson-'+sub));else if(!cheat)window.scrollTo(0,0)}
+function route(){lessonTocController?.abort();const h=location.hash;const [base,sub]=h.split('/');const d=days.find(v=>base==='#day-'+v.id);const review=h==='#review';const serviceId=/^#service-(S\d+)$/.exec(h)?.[1];const categoryId=/^#services-category-([a-z]+)$/.exec(h)?.[1];const svc=h==='#services'||!!serviceId||!!categoryId;$('#services').hidden=!svc;if(svc)renderServices(serviceId,categoryId);const flashDay=/^#flashcards-(\d+)$/.exec(h)?.[1];const flash=h==='#flashcards'||!!flashDay;$('#flashcards').hidden=!flash;if(flash)renderFlash(flashDay);const cheat=window.sapCheat.route(h);const mock=window.sapMock?.route(h)??false;$('#home').hidden=!!d||review||flash||svc||mock||cheat;$('#lesson').hidden=!d;$('#review').hidden=!review;document.body.classList.toggle('lesson-page',!!d);if(d)renderDay(d);if(review){const p=$('#review');p.replaceChildren();add(p,'h2','誤答復習');const qs=Object.values(mistakes).flatMap(m=>{const q=quizzes[m.day]?.questions.find(x=>x.id===m.id);return q?[{q,day:m.day}]:[]});if(!qs.length)add(p,'p','誤答はありません。');qs.forEach((x,i)=>question(p,x.q,x.day,i,true));}if(d&&sub)requestAnimationFrame(()=>sectionJump('lesson-'+sub));else if(!cheat)window.scrollTo(0,0)}
 async function init(){try{const res=await fetch('manifest.json');if(!res.ok)throw Error('manifest');days=await res.json();try{const s=await fetch('services.json');if(s.ok){serviceIndex=await s.json();buildAliases()}}catch{}try{const r=await fetch('service-categories.json');if(r.ok)serviceCategories=await r.json()}catch{}await Promise.all(days.flatMap(d=>[[lessons,'content'],[quizzes,'questions'],[decks,'flashcards']].map(async ([store,dir])=>{try{const r=await fetch(dir+'/'+d.id+'.json');if(r.ok)store[d.id]=await r.json()}catch{}})));const lang=$('#question-lang');lang.value=questionLang;lang.onchange=()=>{questionLang=lang.value;write('sap03-question-lang',questionLang);document.querySelectorAll('fieldset').forEach(f=>f.updateQuestionLanguage?.())};for(const [name,v] of domains){const row=add($('#domains'),'div',undefined,{class:'domain'});add(row,'span',name);const bar=add(row,'div',undefined,{class:'bar','aria-hidden':'true'});add(bar,'span',undefined,{style:'width:'+v/25*100+'%'});add(row,'span',v+'%')}refresh();list();route();addEventListener('hashchange',route)}catch{add($('#days'),'p','学習計画の読み込みに失敗しました。',{role:'alert'})}}init();
 let flashProgress=read('sap03-flash-progress',{}),flashCursor=read('sap03-flash-cursor',{});
 function localDay(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
