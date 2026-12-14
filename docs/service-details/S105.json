@@ -1,0 +1,292 @@
+{
+  "id": "S105",
+  "status": "complete",
+  "overview": "Amazon Application Recovery Controller（ARC）は、障害などのとき、稼働を続けられる環境へ業務を切り替えるための仕組みです。同じリージョン内のAZ退避、複数リージョン間の宛先選択、アプリ全体の復旧手順を区別します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "どこから退避し、何を切り替えるか",
+      "body": "通販サイトを二つのAZ（Availability Zone、同じAWSリージョン内の独立した設備群）で動かしています。一方の処理だけが失敗する場合は同じリージョンの別AZで継続できますが、リージョン全体の障害なら別リージョンでデータや処理能力まで用意します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "要求に合うARCの機能",
+          "rows": [
+            [
+              "どこまで復旧するか",
+              "採る機能"
+            ],
+            [
+              "1リージョン・障害AZから一時退避",
+              "対応するリソースのゾーンシフト（zonal shift）。利用者が判断して開始。AWSが検知したAZ障害にも自動退避させるならゾーン自動シフト（zonal autoshift）を事前に有効化。"
+            ],
+            [
+              "複数リージョン・準備済みの入口を選択",
+              "ルーティングコントロール（routing control）。操作可能なオン／オフでRoute 53の専用ヘルスチェック状態を通じてDNSの宛先を制御する。"
+            ],
+            [
+              "複数リージョン・復旧作業も手順化",
+              "Region switch。Amazon ECSの容量調整、対応DBの切替、承認と宛先変更などを、対応する実行ブロックを並べた計画として検証・実行する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "準備の責任",
+          "text": "ARCは代替AZやリージョンを自動構築する仕組みではありません。受入先の容量、依存先の可用性、データ複製、権限、復旧時点目標（RPO: Recovery Point Objective、許容する失われた更新の時間幅）、復旧時間目標（RTO: Recovery Time Objective、業務再開までに許す時間）を別途設計します。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "同じリージョンの中でAZを一時的に外す",
+      "body": "負荷分散先の一つのAZで新規要求が遅くなり、他のAZの処理は正常だとします。退避する前に、残るAZで到着するトラフィックを引き受けられるかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "手動と自動で異なる開始条件",
+          "rows": [
+            [
+              "項目",
+              "考え方"
+            ],
+            [
+              "ゾーンシフト",
+              "手動の一時的な退避。同一リージョンの対応リソースが対象で、開始時に最長3日の期限を指定（延長可）。別リージョンへ移さない。"
+            ],
+            [
+              "ゾーン自動シフト",
+              "対象ごとに事前有効化。AWS内部の観測でAZの障害の可能性を検知して開始し、その兆候がなくなれば終了する。アプリ固有の不具合で何でも自動開始するものではない。"
+            ],
+            [
+              "練習実行（practice run）",
+              "自動シフト導入時に残るAZへ処理を寄せてもアプリが継続するかを試す。対応条件・結果・停止用など設定したアラームを確認する。"
+            ],
+            [
+              "既存通信と容量",
+              "移す通信の挙動はリソースごとに異なる。ALB（Application Load Balancer）では退避対象へ新しい要求を送らなくなるが、既存の接続が即座に移ると仮定しない。残存AZの余力を平時に測る。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "障害がアプリの更新に起因するとき",
+          "text": "利用者が影響AZを特定したなら手動シフトを選べます。AWSの自動検出だけを待たず、不具合のある版のロールバック（前の版へ戻すこと）も検討します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "DNSの切替と、復旧手順の実行は別",
+      "body": "二つのリージョンに同じアプリ入口があります。ただし待機リージョンのDBを安全に昇格できるまでは本番書込みを送れません。『入口だけを制御する方法』と『入口より先に行う作業も管理する方法』を比べます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "入口制御と復旧作業の比較",
+          "rows": [
+            [
+              "候補",
+              "採用条件と境界"
+            ],
+            [
+              "Route 53標準のフェイルオーバー",
+              "実際のエンドポイントのヘルスチェック等に応じたDNS切替で足りる場合。DB昇格の順序や業務側の承認を自動で管理しない。"
+            ],
+            [
+              "ARCルーティングコントロール",
+              "人または自動化がオン／オフを更新し、Route 53のルーティングコントロール用ヘルスチェックとDNSレコードを介して到達先を制御。通常のアプリ疎通検査の代わりではない。"
+            ],
+            [
+              "ARC Region switch",
+              "業務計画に対応する実行ブロック、必要なIAM（AWSのリソース操作権限を管理する仕組み）の許可、承認を設定し、作業の順序と結果を管理する。手動実行とCloudWatchアラームを契機にした自動実行が可能。データの整合や、同じ操作をやり直しても注文が二重にならないことまでは保証しない。"
+            ],
+            [
+              "Readiness check（旧来の準備状況の点検）",
+              "既存利用向け。2026年4月30日から新規利用者には提供されない。仮に既存点検が合格でも、トラフィック切替や復旧作業の実行を意味しない。 新規では、Region switchの計画評価で、設定した復旧手順が実行可能な状態かを継続して見直す。アプリの業務試験は別に行う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "操作先と抑止策",
+          "text": "ARCルーティングコントロールのクラスタには、状態の取得・更新に使える五つの独立したリージョンのエンドポイントがあります。アプリを五地域に置く要件ではありません。安全ルールは、少なくとも一方をオンにする表明ルール（assertion rule）や、特定の制御の変更を許すかどうかを決めるゲーティングルール（gating rule）として使います。すべてのDNSレコードが異常になった場合、Route 53が最終手段として異常を無視して回答する場合があります。そのため、すべてをオフにすることを通信遮断として使いません。一方のみ書込みを確定する仕組みはDBやアプリにも必要です。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "業務が再開できる順序で切り替える",
+      "body": "主リージョンには受注DBの書込み先があり、副リージョンに読取可能な複製と待機アプリがあります。最優先は在庫を二重に引き当てないこと、次に副リージョンで処理を再開するまでの時間を短くすることです。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "リージョン障害への設計順序",
+          "items": [
+            "停止する旧側の書込みを確定させない仕組みを準備し、副側の複製位置と不足データを確認する。旧側が止められたと確認できなければ新側の書込みを開けない。",
+            "対応する実行ブロックで、必要な処理能力の確保とDBの役割変更を行う。個別リソースの状態だけでなくテスト受注と整合性を確認できる手順を組む。",
+            "アプリ入口を変更し、DNSのTTL（Time To Live、参照結果を保持できる時間）や既存接続の影響を踏まえて処理が移ったことを観測。切り戻す場合もデータの正本と経路を別に確認する。"
+          ]
+        },
+        {
+          "type": "table",
+          "title": "前提が変わるケース",
+          "rows": [
+            [
+              "前提",
+              "判断"
+            ],
+            [
+              "障害が1AZに限定され、他AZで業務と容量が足りる",
+              "対応リソースのゾーンシフト。リージョン全体のDB昇格は不要。"
+            ],
+            [
+              "全リージョンではなく片方の入口だけが故障し、副側は完全に稼働済み",
+              "DNS切替だけならRoute 53標準または運用者が制御するARCルーティングコントロールを選ぶ。"
+            ],
+            [
+              "DB昇格・容量調整と承認の順序を管理したい",
+              "Region switchを検討。運用者が本番反映前に、計画を実行できる権限、前提条件、各処理の失敗時判断を試験する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "復旧を宣言する前に確認すること",
+      "body": "切替操作の成功と、利用者が注文を完了できることは別です。自動化のログと、業務の再開条件を照合します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "混同しやすい点",
+          "items": [
+            "ゾーンシフト・自動シフトは同一リージョンのAZ退避。受入側の容量やデータはARCだけでは準備されない。",
+            "ルーティングコントロールはDNS応答の制御。TTLや既存接続のため、すべての利用者が直ちに切り替わるとは限らない。",
+            "安全ルールはルーティング状態の変更を制約する。DBの書込み競合や二重注文は、それとは別に防ぐ。",
+            "旧Readiness checkの合格、Region switchの計画の評価、実際の復旧演習と業務確認を混同しない。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "費用の軸",
+          "text": "ゾーンシフトと自動シフト自体は追加料金なし。Region switchは計画単位、ルーティングコントロールはクラスタ単位の料金。待機側インフラ、複製、データ転送の料金は別です。"
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "同一リージョンのAZ退避はゾーンシフト、自動開始はAWS観測に基づくゾーン自動シフト。",
+    "複数リージョンのDNS宛先制御と、DB等の復旧作業の実行は別。"
+  ],
+  "memorization": [
+    "ゾーンシフト：手動の一時的な退避。同一リージョンの対応リソースが対象で、開始時に最長3日の期限を指定（延長可）。別リージョンへ移さない。",
+    "ゾーン自動シフト：対象ごとに事前有効化。AWS内部の観測でAZの障害の可能性を検知して開始し、その兆候がなくなれば終了する。アプリ固有の不具合で何でも自動開始するものではない。",
+    "練習実行（practice run）：自動シフト導入時に残るAZへ処理を寄せてもアプリが継続するかを試す。対応条件・結果・停止用など設定したアラームを確認する。",
+    "既存通信と容量：移す通信の挙動はリソースごとに異なる。ALB（Application Load Balancer）では退避対象へ新しい要求を送らなくなるが、既存の接続が即座に移ると仮定しない。残存AZの余力を平時に測る。",
+    "ルーティングコントロールのクラスタは、状態取得・更新用に五つのリージョンのエンドポイントを持つ。",
+    "Readiness checkは2026-04-30から新規利用者へ提供されない。",
+    "ルーティング表明・ゲーティングは状態の制約。DB書込みを直接フェンシングしない。"
+  ],
+  "comparisons": [
+    "Route 53標準のフェイルオーバー：実際のエンドポイントのヘルスチェック等に応じたDNS切替で足りる場合。DB昇格の順序や業務側の承認を自動で管理しない。",
+    "ARCルーティングコントロール：人または自動化がオン／オフを更新し、Route 53のルーティングコントロール用ヘルスチェックとDNSレコードを介して到達先を制御。通常のアプリ疎通検査の代わりではない。",
+    "ARC Region switch：業務計画に対応する実行ブロック、必要なIAM（AWSのリソース操作権限を管理する仕組み）の許可、承認を設定し、作業の順序と結果を管理する。手動実行とCloudWatchアラームを契機にした自動実行が可能。データの整合や、同じ操作をやり直しても注文が二重にならないことまでは保証しない。",
+    "Readiness check（旧来の準備状況の点検）：既存利用向け。2026年4月30日から新規利用者には提供されない。仮に既存点検が合格でも、トラフィック切替や復旧作業の実行を意味しない。 新規では、Region switchの計画評価で、設定した復旧手順が実行可能な状態かを継続して見直す。アプリの業務試験は別に行う。"
+  ],
+  "cases": [
+    "障害が1AZに限定され、他AZで業務と容量が足りる：対応リソースのゾーンシフト。リージョン全体のDB昇格は不要。",
+    "全リージョンではなく片方の入口だけが故障し、副側は完全に稼働済み：DNS切替だけならRoute 53標準または運用者が制御するARCルーティングコントロールを選ぶ。",
+    "DB昇格・容量調整と承認の順序を管理したい：Region switchを検討。運用者が本番反映前に、計画を実行できる権限、前提条件、各処理の失敗時判断を試験する。"
+  ],
+  "pitfalls": [
+    "ゾーンシフト・自動シフトは同一リージョンのAZ退避。受入側の容量やデータはARCだけでは準備されない。",
+    "ルーティングコントロールはDNS応答の制御。TTLや既存接続のため、すべての利用者が直ちに切り替わるとは限らない。",
+    "安全ルールはルーティング状態の変更を制約する。DBの書込み競合や二重注文は、それとは別に防ぐ。",
+    "旧Readiness checkの合格、Region switchの計画の評価、実際の復旧演習と業務確認を混同しない。"
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S105/dns-and-recovery.svg",
+      "alt": "ARCがRoute 53の宛先を選び、利用者が選ばれたリージョンのアプリへ接続する。副リージョンのデータと容量の準備は入口変更と別に確認。",
+      "caption": "ARCによる宛先の制御は利用者の通信経路とは別です。副リージョンの業務再開条件を先に確認します。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "ARCの機能",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ルーティングコントロール",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "コンポーネントと五つのエンドポイント",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/introduction-components-routing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "安全ルール",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.safety-rules.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Region switchの計画実行",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/plan-execution-rs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Readiness check提供状況",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-readiness-availability-change.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ALBのゾーンシフト",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/zonal-shift.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ARCのFAQ",
+      "url": "https://aws.amazon.com/application-recovery-controller/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ARCの料金",
+      "url": "https://aws.amazon.com/application-recovery-controller/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03災害復旧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain4.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Route 53のDNSフェイルオーバー",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon Route 53 DNSレコードとTTL",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-basic.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ゾーン自動シフトと練習実行",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ARC公式対象サービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Route 53の全異常時の最終手段",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-problems.html",
+      "checked": "2026-12-14"
+    }
+  ]
+}
