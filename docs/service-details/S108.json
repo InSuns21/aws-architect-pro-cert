@@ -1,0 +1,390 @@
+{
+  "id": "S108",
+  "status": "complete",
+  "overview": "Amazon ECS Service Connectは、ECSサービス間で固定の接続名を使い、入れ替わるタスクへ接続を振り分ける機能です。ECSがタスクに中継用コンテナを追加し、AWS Cloud Mapで名前の所属を管理します。名前、ネットワークの到達性、業務操作の認可は別々に設計します。",
+  "understanding": [
+    "注文受付サービスから在庫サービスを呼び出す構成を考えます。Amazon Elastic Container Service（Amazon ECS）でコンテナを動かす単位をタスクと呼びます。更新や増減でタスクのIPアドレスは変わりますが、注文側が使う接続名は固定したいとします。Service Connectは、ECSサービス間で安定した接続名と、タスクへの接続の振り分けを提供します。",
+    "在庫アプリは8080番で待ち受けます。注文アプリが使う名前とポート、ネットワーク上で在庫側プロキシが受けるポート、在庫アプリ自体の待受は別の設定です。",
+    "サービスの実行基盤が同じでも、通信経路や設定の更新順を誤ると呼び出しに失敗します。新しい接続名の導入を例に、順に確認します。"
+  ],
+  "memorization": [
+    "`portName`／`containerPort`：名前付きポート割当をタスク定義から選ぶ。8080はアプリの待受。",
+    "`discoveryName`：ECSがCloud Mapに作るサービスの名前。省略時はポート名。",
+    "`clientAliases`：注文アプリが開く名前とポート。例では80をネットワーク上の受信ポートとして公開する必要はない。",
+    "`ingressPortOverride`：在庫側プロキシへ届く受信ポート。`awsvpc`の既定は `containerPort`。変更したら必要な経路と受信ルールも更新。",
+    "負荷分散と異常の検出：送り元プロキシが候補を順に選ぶ（ラウンドロビン）。失敗を観測して、異常な候補をしばらく避ける（受動的な異常検出）。",
+    "再試行・期限：公式の再試行回数は2。HTTP/HTTP2/gRPCのリクエスト期限は既定15秒。未使用接続の期限はHTTP系で5分、TCPで1時間。",
+    "アプリのプロトコル：`appProtocol`はHTTP・HTTP/2・gRPCを指定して対応する監視・処理を選ぶ。未指定ではTCPとして扱う。作成後に同じサービスの設定を変更できない。",
+    "通信の暗号化：`awsvpc`で、AWS Private Certificate Authority（AWS Private CA）の私設認証局とECSのインフラストラクチャ用IAMロールを指定。TLS 1.3のみ。標準では証明書を5日ごとに更新。",
+    "容量と費用：標準目安としてタスクにCPU 256ユニット、メモリ64 MiB以上を上乗せし、負荷や名前空間の規模に応じて増やす。Service Connect用のCloud Map利用に追加料金はない。"
+  ],
+  "comparisons": [
+    "ECSのCloud Mapサービス検出（DNS）：タスクアドレスをDNSで取得できればよく、相手の選び方や失敗時の処理をアプリなどで管理できる。 DNS名からアドレスを得るだけでは、中継での再試行や異常な宛先の回避は付かない。",
+    "Amazon VPC Lattice：ECS以外も含め、複数VPCやアカウントのサービスを共通のサービスネットワークにまとめ、対応する方式でIAMを使った呼び出しの許可などを管理したい。 ECSだけなら、Service Connectを選んでLatticeを別に運用しない構成も候補。IAMはポリシー設定と呼び出し側の対応が必要。",
+    "Application Load Balancer（ALB）：公開ウェブのHTTP(S)受付や、パスなどで別のアプリへ振り分けを行う入口が必要。 ECS内の通信だけなら入口をサービスごとに増やさず、公開ALBと内部のService Connectを組み合わせられる。"
+  ],
+  "cases": [
+    "事例A：既存注文サービスへ在庫照会を追加：在庫を先に名前空間へ登録し、必要な受信ポートだけを許可する。検証用の注文タスクから疎通を確認。 既存注文サービスを再デプロイして新しい接続名を取り込ませる。失敗率とレイテンシーを監視し、直接IPへの切替で問題を隠さない。 将来、ECS外のアプリも接続し、アカウント横断で呼び出しの認可が必要になれば、VPC Latticeなども比較する。",
+    "事例B：同じ接続名のまま本番を段階移行：新旧を並行稼働させるECSネイティブのブルー／グリーン、または少しずつ本番流量を移すカナリア／線形移行で、Service Connectを通信経路として使える。既存のService Connect接続名を維持したまま新版へ振り分けるので、この切替のために呼び出し側を再デプロイする必要はない。第3節のように別の接続先名を追加する場合とは異なる。 `appProtocol` にHTTP・HTTP/2・gRPCを指定すると、所定のHTTPヘッダー（本文とは別の付加情報）で検証リクエストを新版へ振り分けられる。未指定の単純なTCPではヘッダー条件を使えないため、検証用ポートで経路を分ける。 切替後も業務成功率・エラーを確認し、基準未達なら旧版へ戻す。旧来のCodeDeployによるECSブルー／グリーンや外部デプロイ方式まで対応すると読み替えない。"
+  ],
+  "pitfalls": [
+    "クライアント専用設定では、他サービス向けの着信用接続名は公開しない。",
+    "名前空間を共有しても、別VPCとの通信経路、SG、アプリの認可は付かない。",
+    "新しい接続先を作っただけでは、既存クライアントがその名前を使えるとは限らない。",
+    "TLSの成功は、業務操作が認可されたことや、再試行が二重更新を起こさないことの証明ではない。",
+    "ECS内蔵のデプロイ方式と、CodeDeployが制御する旧来の方式を区別する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. 何を解決するか：変わるタスクのIPをアプリに覚えさせない",
+      "body": "注文受付サービスから在庫サービスを呼び出す構成を考えます。Amazon Elastic Container Service（Amazon ECS）でコンテナを動かす単位をタスクと呼びます。更新や増減でタスクのIPアドレスは変わりますが、注文側が使う接続名は固定したいとします。Service Connectは、ECSサービス間で安定した接続名と、タスクへの接続の振り分けを提供します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "用語",
+          "rows": [
+            [
+              "用語",
+              "意味",
+              "注文の例"
+            ],
+            [
+              "プロキシ（proxy）",
+              "アプリに代わり接続を中継するプログラム。ECSがアプリと同じタスクに別コンテナとして追加する。",
+              "注文側のプロキシが在庫タスクを選び、在庫側のプロキシが在庫アプリに渡す。"
+            ],
+            [
+              "名前空間（namespace）",
+              "接続名を管理する論理的なグループ。AWS Cloud Mapをサービスの所在を示す登録台帳として使う。",
+              "同じ `orders` 名前空間の中で、在庫の接続名を決める。"
+            ],
+            [
+              "クライアントのみ／クライアント兼サーバー",
+              "前者は同じ名前空間へ発信するだけ。後者は発信でき、他の対応タスクから着信する接続名も公開する。",
+              "注文は前者（外部からは別の入口）、在庫は後者。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. 接続名、待受ポート、通信経路",
+      "body": "在庫アプリは8080番で待ち受けます。注文アプリが使う名前とポート、ネットワーク上で在庫側プロキシが受けるポート、在庫アプリ自体の待受は別の設定です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "名前とポートの切り分け",
+          "rows": [
+            [
+              "設定",
+              "例",
+              "誰が使うか"
+            ],
+            [
+              "`portName`／`containerPort`",
+              "`inventory-http`／8080",
+              "名前付きポート割当をタスク定義から選ぶ。8080はアプリの待受。"
+            ],
+            [
+              "`discoveryName`",
+              "`inventory-registry`",
+              "ECSがCloud Mapに作るサービスの名前。省略時はポート名。"
+            ],
+            [
+              "`clientAliases`",
+              "`inventory:80`",
+              "注文アプリが開く名前とポート。例では80をネットワーク上の受信ポートとして公開する必要はない。"
+            ],
+            [
+              "`ingressPortOverride`",
+              "15080（必要な場合）",
+              "在庫側プロキシへ届く受信ポート。`awsvpc`の既定は `containerPort`。変更したら必要な経路と受信ルールも更新。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "経路を読む",
+          "items": [
+            "注文アプリが `inventory:80` に接続し、同じタスク内のプロキシが受ける。",
+            "注文側のプロキシが在庫タスクを選び、対応する受信ポートまで接続する。",
+            "在庫側のプロキシが同じタスクのアプリへ渡す。`awsvpc`ではIPv4のみと両対応は `127.0.0.1`、IPv6のみは `::1`。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "note",
+          "title": "ECSの管理範囲",
+          "text": "1つのECSサービスが所属する名前空間は1つで、対応するのはECSサービスが起動したタスクです。接続先名と発見用の名前は、それぞれ同じ名前空間で重複させません。直接IPや外部への一般通信をすべて代行する仕組みではありません。"
+        }
+      ]
+    },
+    {
+      "key": "deployment",
+      "title": "3. 導入と更新：名前が見えることと到達できることは別",
+      "body": "サービスの実行基盤が同じでも、通信経路や設定の更新順を誤ると呼び出しに失敗します。新しい接続名の導入を例に、順に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "導入時の確認",
+          "rows": [
+            [
+              "順",
+              "確認すること",
+              "つまずきやすい点"
+            ],
+            [
+              "1",
+              "ECSで使用できるFargateのプラットフォームバージョンまたはEC2用のECS対応イメージ・エージェント、名前付きポートを確認。",
+              "Fargate Linuxは1.4.0以降。タスク定義だけ変えても既存タスクは置き換わらない。"
+            ],
+            [
+              "2",
+              "先に呼び出される側を有効化し、名前空間に接続先を登録する。",
+              "ECSが作るCloud Mapサービス・インスタンスを手動で登録解除しない。"
+            ],
+            [
+              "3",
+              "受信ポート、経路表、セキュリティグループ（SG）、ネットワークアクセス制御リスト（ACL）を確認。",
+              "VPCをまたぐ場合は実際に届く接続が必要。名前空間を共有しても経路や許可規則は作られない。"
+            ],
+            [
+              "4",
+              "呼び出し側を再デプロイし、新しい接続名を実際に疎通確認する。",
+              "すでに起動しているタスクには、後から名前空間へ足した接続先が自動追加されない。DNSキャッシュの期限を待つだけでは直らない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "別アカウントでも利用できる条件",
+          "text": "同一リージョンなら、AWS Resource Access Manager（AWS RAM）で共有されたCloud Map名前空間を利用できます。指定の管理アクセス許可 `AWSRAMPermissionCloudMapECSFullPermission` と共有先の設定を確認します。共有名前空間はネットワーク接続や呼び出し認可を提供しません。"
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "4. 再試行・暗号化・負荷監視",
+      "body": "断続的な接続失敗なら中継側で別のタスクを試せます。しかし、接続だけの問題なのか、相手が処理を終えたが応答を失ったのかを、これだけで見分けられるとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "挙動と運用",
+          "rows": [
+            [
+              "機能",
+              "覚える事項",
+              "設計上の意味"
+            ],
+            [
+              "負荷分散と異常の検出",
+              "送り元プロキシが候補を順に選ぶ（ラウンドロビン）。失敗を観測して、異常な候補をしばらく避ける（受動的な異常検出）。",
+              "注文が正しく記録されたかまで調べる機能ではない。業務上の成功率も別に監視する。"
+            ],
+            [
+              "再試行・期限",
+              "公式の再試行回数は2。HTTP/HTTP2/gRPCのリクエスト期限は既定15秒。未使用接続の期限はHTTP系で5分、TCPで1時間。",
+              "決済や予約では、同じ依頼の識別子を使い、繰り返し受けても二重処理しない設計にする。"
+            ],
+            [
+              "アプリのプロトコル",
+              "`appProtocol`はHTTP・HTTP/2・gRPCを指定して対応する監視・処理を選ぶ。未指定ではTCPとして扱う。作成後に同じサービスの設定を変更できない。",
+              "異なる設定が必要ならサービスを作り直すか別サービスを作り、呼び出し側を再デプロイする。"
+            ],
+            [
+              "通信の暗号化",
+              "`awsvpc`で、AWS Private Certificate Authority（AWS Private CA）の私設認証局とECSのインフラストラクチャ用IAMロールを指定。TLS 1.3のみ。標準では証明書を5日ごとに更新。",
+              "ECSが管理する中継間の区間が対象。利用者の操作権限、アプリ内の認証、外部入口の暗号化と別。AWS Secrets Manager上の鍵情報へのアクセスも制限。"
+            ],
+            [
+              "容量と費用",
+              "標準目安としてタスクにCPU 256ユニット、メモリ64 MiB以上を上乗せし、負荷や名前空間の規模に応じて増やす。Service Connect用のCloud Map利用に追加料金はない。",
+              "Fargate/EC2のタスク実行資源、使う場合はPrivate CAの証明書・Secrets Manager・ログ等を含め設計する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. DNS・VPC Lattice・ロードバランサーとどう選び分けるか",
+      "body": "接続先名が欲しいだけなのか、失敗時の処理や呼び出しの認可が欲しいのか、インターネット向けの入口を作りたいのかで選択が変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択表",
+          "rows": [
+            [
+              "方式",
+              "採用条件",
+              "他の方式が向く境界"
+            ],
+            [
+              "ECS Service Connect",
+              "同じ名前空間に参加するECSサービスに、短い接続名とECS管理の中継・負荷分散・再試行が必要。",
+              "ECS外のクライアントがこの短い名前をそのまま利用する入口ではない。"
+            ],
+            [
+              "ECSのCloud Mapサービス検出（DNS）",
+              "タスクアドレスをDNSで取得できればよく、相手の選び方や失敗時の処理をアプリなどで管理できる。",
+              "DNS名からアドレスを得るだけでは、中継での再試行や異常な宛先の回避は付かない。"
+            ],
+            [
+              "Amazon VPC Lattice",
+              "ECS以外も含め、複数VPCやアカウントのサービスを共通のサービスネットワークにまとめ、対応する方式でIAMを使った呼び出しの許可などを管理したい。",
+              "ECSだけなら、Service Connectを選んでLatticeを別に運用しない構成も候補。IAMはポリシー設定と呼び出し側の対応が必要。"
+            ],
+            [
+              "Application Load Balancer（ALB）",
+              "公開ウェブのHTTP(S)受付や、パスなどで別のアプリへ振り分けを行う入口が必要。",
+              "ECS内の通信だけなら入口をサービスごとに増やさず、公開ALBと内部のService Connectを組み合わせられる。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 二つの設計判断：新しい接続先を足す／本番切替を進める",
+      "body": "一方は安定した接続先名をどう導入するか。もう一方は稼働中のサービスをどの順で置き換えるか。どちらも名前空間を設定するだけでは完了しません。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "事例A：既存注文サービスへ在庫照会を追加",
+          "items": [
+            "在庫を先に名前空間へ登録し、必要な受信ポートだけを許可する。検証用の注文タスクから疎通を確認。",
+            "既存注文サービスを再デプロイして新しい接続名を取り込ませる。失敗率とレイテンシーを監視し、直接IPへの切替で問題を隠さない。",
+            "将来、ECS外のアプリも接続し、アカウント横断で呼び出しの認可が必要になれば、VPC Latticeなども比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "事例B：同じ接続名のまま本番を段階移行",
+          "items": [
+            "新旧を並行稼働させるECSネイティブのブルー／グリーン、または少しずつ本番流量を移すカナリア／線形移行で、Service Connectを通信経路として使える。既存のService Connect接続名を維持したまま新版へ振り分けるので、この切替のために呼び出し側を再デプロイする必要はない。第3節のように別の接続先名を追加する場合とは異なる。",
+            "`appProtocol` にHTTP・HTTP/2・gRPCを指定すると、所定のHTTPヘッダー（本文とは別の付加情報）で検証リクエストを新版へ振り分けられる。未指定の単純なTCPではヘッダー条件を使えないため、検証用ポートで経路を分ける。",
+            "切替後も業務成功率・エラーを確認し、基準未達なら旧版へ戻す。旧来のCodeDeployによるECSブルー／グリーンや外部デプロイ方式まで対応すると読み替えない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前に区別すること",
+      "body": "設定にある名前、ネットワークの到達性、業務として許可された呼び出しはそれぞれ異なります。要件がどれを求めるかを確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "誤認しやすい点",
+          "items": [
+            "クライアント専用設定では、他サービス向けの着信用接続名は公開しない。",
+            "名前空間を共有しても、別VPCとの通信経路、SG、アプリの認可は付かない。",
+            "新しい接続先を作っただけでは、既存クライアントがその名前を使えるとは限らない。",
+            "TLSの成功は、業務操作が認可されたことや、再試行が二重更新を起こさないことの証明ではない。",
+            "ECS内蔵のデプロイ方式と、CodeDeployが制御する旧来の方式を区別する。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象サービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Service Connect概要・料金",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "設定の概要",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-concepts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "中継の挙動・導入条件",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-concepts-deploy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サービス定義パラメータ",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "サービスの構成 API",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_ServiceConnectService.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "呼び出し名の API",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_ServiceConnectClientAlias.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSサービス間の接続方式",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/interconnecting-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "VPC LatticeとECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-vpc-lattice.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "共有名前空間",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-shared-namespaces.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "共有の手順",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-shared-namespaces-setup.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "通信の暗号化",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-tls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "TLSの設定",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/enable-service-connect-tls.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSネイティブのデプロイ資源",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-blue-green.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "デプロイ戦略",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_service-options.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSのクォータ",
+      "url": "https://docs.aws.amazon.com/general/latest/gr/ecs-service.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S108/task-proxy.svg",
+      "section": 2,
+      "alt": "注文アプリが同じタスクのプロキシへ接続し、在庫タスクのプロキシがアプリの待受まで中継する。Cloud Mapは接続名の台帳で要求本体は通らない。",
+      "caption": "名前はCloud Mapで管理し、実際の要求は注文側と在庫側のプロキシを経由します。"
+    }
+  ]
+}
