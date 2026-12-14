@@ -1,0 +1,352 @@
+{
+  "id": "S96",
+  "status": "complete",
+  "overview": "AWS CloudHSMは、クラウド内の専用暗号モジュール（Hardware Security Module、HSM）で鍵を保管・使用するサービスです。アプリがHSMを直接呼ぶ構成と、AWS KMSの呼出し方法を維持しつつ鍵素材をCloudHSMに置く構成では、権限・対応鍵・障害時の責任が異なります。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "専用暗号機器に任せる処理と、利用者の運用を分ける",
+      "body": "署名の秘密鍵をアプリのファイルやプロセスから直接読み出せないようにし、扱う人を限定したい案件があります。HSMで署名を実行すると、署名用の鍵の扱いとアプリが受け取る署名値を分離できます。サービスと利用者で責任を分けて設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "担当と確認事項",
+          "rows": [
+            [
+              "役割",
+              "責任・確認すること"
+            ],
+            [
+              "AWS CloudHSM",
+              "暗号機器とクラスタの提供、復旧用バックアップなど基盤機能。クラスタはAWSリージョン内に配置する。"
+            ],
+            [
+              "運用管理者",
+              "IAM（AWSリソースの身元・操作権限）でクラスタ構成を管理し、HSM内ではAdminが利用者・認証要件を管理。"
+            ],
+            [
+              "暗号機能の利用者",
+              "Crypto User（CU、暗号利用者）が許可された鍵を使う。アプリの接続設定、証明書、鍵の利用許可、有効期間・ローテーションを管理する。"
+            ],
+            [
+              "既存アプリとの接続",
+              "PKCS #11（Public-Key Cryptography Standards #11、暗号トークンを使うAPI仕様）、Java JCE（Java Cryptography Extension、Javaで暗号機能を使う仕組み）等、対象のクライアントライブラリと対応アルゴリズムを確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "鍵素材と出力を混同しない",
+          "text": "署名の結果を外へ受け取ることは秘密鍵を取り出すことと違います。移行やバックアップで可能な鍵操作は属性・モード・利用者権限を別に確認し、鍵の流通を無条件に許す設計にはしません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "現行HSMタイプ・ユーザー・冗長化を確認する",
+      "body": "利用要件にFIPS 140-3 Level 3があり、チーム内の一人が新しい署名者を勝手に追加できないようにします。機器の認証とモード、権限の制御、復元できる仕組みは別々に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "試験と設計で確認する条件",
+          "rows": [
+            [
+              "項目",
+              "判断に効く制約"
+            ],
+            [
+              "現行タイプと認証",
+              "hsm2m.mediumはFIPS 140-3 Level 3（米国のFederal Information Processing Standardsの暗号モジュール認証）。hsm1.mediumは旧FIPS 140-2タイプで2026年3月31日にサポート終了。契約に該当する認証範囲とクラスタのモードを確認。"
+            ],
+            [
+              "FIPS／非FIPS",
+              "FIPSは承認済みの暗号方式を使うモード。非FIPSは対応方式が広い場合があり同じ適合性を主張できない。SDK・アルゴリズム・モードの支持表を別々に読む。"
+            ],
+            [
+              "組織内の承認",
+              "AdminとCUを分離。M-of-N（N人中M人分の承認）で対応する利用者管理や鍵操作を保護できる。承認担当と運用継続に必要な人数を両方確保。"
+            ],
+            [
+              "AZをまたぐ稼働",
+              "同じリージョンの異なるAZに最低2基を置く構成を推奨。クラスタ内の永続鍵は同期されるが、1基で故障に備えられるわけではない。"
+            ],
+            [
+              "復旧用バックアップ",
+              "ユーザー、鍵、証明書等を保つ暗号化バックアップの保持を設定。別リージョンへのコピーと新クラスタの復元は、接続の見直しと復旧時点の確認が必要。"
+            ],
+            [
+              "監査",
+              "CloudTrailのAWS API操作とCloudWatch LogsのHSM監査ログ、アプリ側の結果は観測対象が違う。誰の操作がどこへ残るかを検証する。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "現行の暗号方式を断定で覚えない",
+          "text": "例えばML-DSA（耐量子署名）は対応するhsm2m.mediumのFIPSモードで2026年9月1日からPKCS #11 Client SDK 5の対応に含まれます。CloudHSMを直接使う選択と、KMSカスタムキーストアで非対称鍵を作れるかは別です。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "CloudHSMの直接利用、標準KMS、キーストアを選ぶ",
+      "body": "同じ暗号化でも、既存の署名用アプリから暗号装置を操作する案件と、Amazon RDS等から既存のKMS APIを使い続けたい案件があります。アプリへの入口、鍵素材の保管場所、障害時に自社で管理する範囲は別の要件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択肢ごとの前提",
+          "rows": [
+            [
+              "候補",
+              "採る条件",
+              "残る条件"
+            ],
+            [
+              "標準AWS KMS",
+              "KMS APIと対応サービスで鍵を利用。専用クラスタの管理責任が要らず、標準の対応鍵や自動ローテーション、マルチリージョン機能を使いたい。",
+              "鍵ポリシーとIAM、監査を設定。必要な認証と保管要件は自社要件と照合。"
+            ],
+            [
+              "CloudHSMの直接利用",
+              "既存アプリがPKCS #11等で接続し、専用HSM内で鍵とユーザー、署名者の承認を管理したい。",
+              "クライアント、接続、容量、バックアップ、HSM内権限を自社側で運用する。KMS APIが追加されるわけではない。"
+            ],
+            [
+              "KMSのCloudHSMキーストア",
+              "既存のKMS APIと対応AWSサービス連携を保ち、鍵素材は自社管理のCloudHSMに置く。",
+              "同一アカウント・リージョン。対応するクラスタを接続し、信頼元の証明書、KMS専用CU（kmsuser）、2つ以上の異なるAZの稼働中HSMを確認。"
+            ],
+            [
+              "KMS外部キーストア",
+              "組織の規定で鍵をAWS外で管理し、対応KMS連携を維持する必要がある。",
+              "AWS内のCloudHSMとは別の方式。外部装置とプロキシへの接続・待ち時間・障害対応を利用者が担う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "CloudHSMキーストアの接続と対応鍵",
+          "text": "キーストアからクラスタへの通信はIPv4で、クラスタ側の相互TLS（mTLS、双方が証明書を提示する方式）には対応しません。mTLS必須のクラスタをそのまま共用しません。KMS生成の対称暗号化鍵のみで、自動ローテーション、鍵素材のインポート、非対称/HMAC、マルチリージョンキーは対象外です。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "既存署名アプリとKMS連携を別の試験で確認する",
+      "body": "A社の署名アプリには既存のPKCS #11接続を残す要件があります。一方、B社はRDSでKMSの暗号化連携と運用インターフェースを残しながら、自社が管理するHSMに鍵を置きたいとします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：署名アプリから専用HSMへ直接接続",
+          "ordered": true,
+          "items": [
+            "hsm2m.mediumのFIPSモードと対応するAPI・鍵の種類を契約と照合。鍵利用者と管理者を分け、必要な操作だけをクォーラムの対象にする。",
+            "同じリージョンの複数AZにHSMを配置し、アプリが対応クライアントで接続できる条件を検証する。",
+            "片側の停止や復元を検証環境で試し、署名と検証、復元鍵・ユーザー、誤操作時の監査が要件を満たすかを確認。バックアップ時点以降の鍵も想定する。"
+          ]
+        },
+        {
+          "type": "list",
+          "title": "例2：既存KMS APIのまま、鍵素材をCloudHSMに置く",
+          "ordered": true,
+          "items": [
+            "対応サービスと同じリージョンに条件を満たすキーストアを用意し、新しく作成する対称鍵と既存鍵を区別する。既存の標準KMS鍵が自動で移るとは考えない。",
+            "キーストア接続、稼働中HSM、KMSポリシーを別々に確認する。対象サービスで暗号化・復号、接続障害時の挙動、負荷を検証。",
+            "別リージョンのクラスタへ同じバックアップを使っても、そこで作った別のKMS鍵が元のKMS暗号文を復号できるわけではない。復旧の鍵とデータを一組として再設計する。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "復旧、互換性、稼働台数の費用を最後に点検する",
+      "body": "試験では『FIPS認証』『専用HSM』『AWSサービスに対応』『別リージョンに復旧』が同時に出ても、ひとつの設定で満たされるとは限りません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "よくある取り違え",
+          "rows": [
+            [
+              "取り違え",
+              "確かめること"
+            ],
+            [
+              "同じリージョンの複数AZなら全災害に対応",
+              "リージョンを越えるバックアップと復元試験を別に設計。クラスタ内同期と離れたクラスタへの対応は同じではない。"
+            ],
+            [
+              "KMS APIの利用許可があればHSMにも入れる",
+              "KMS/CloudHSMのAWS API操作と、HSM内のAdmin・CUの権限は別。"
+            ],
+            [
+              "KMSの通常の機能を専用ストアにも全部適用できる",
+              "対応鍵の種類・更新・インポート・リージョン機能を先に確認。不可なら標準キーか別方式を選ぶ。"
+            ],
+            [
+              "コストは鍵の数だけで決まる",
+              "CloudHSMはクラスタに割り当てたHSMの台数と時間（暗号操作がない時間も）が費用に影響。KMS等を併用する場合は対応する料金、負荷、アカウントとリージョン単位のクォータも確認。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S96/kms-cloudhsm-boundary.svg",
+      "alt": "同一リージョンでAWSサービスがKMS APIを呼び、CloudHSMキーストアが対応クラスタへ接続。異なる二つのAZにCloudHSMを置き、KMSの鍵素材は暗号モジュールから外へ出さない。",
+      "caption": "KMSのAPI・権限と、CloudHSMクラスタで鍵素材を扱う経路を分けます。AZ冗長と別リージョン復旧は別です。",
+      "section": 3
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象サービス：AWS CloudHSM",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SAP-C03分野2：2.2.3専用HSM",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain2.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMの概要",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのタイプと対応範囲",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/hsm-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのFIPS認証",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/fips-validation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMの旧型サポート通知",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/compliance-dep-notif.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのFIPS／非FIPSクラスタモード",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-hsm-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSM Client SDK 5のPKCS #11鍵タイプ",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/pkcs11-key-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのHSM内ユーザー種別",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/understanding-users.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのクォーラム（M-of-N）",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/key-quorum-auth-chsm-cli.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMクラスタ内の鍵同期",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/understand-key-sync.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMの可用性・異なるAZの推奨配置",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-high-availability-load-balancing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMのバックアップと復元",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/backups-using.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSMの対応リージョンとバックアップコピー",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/regions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CloudHSM監査ログとAWS API監査",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/bp-monitoring.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMSのCloudHSMキーストアの制約",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMS CloudHSMキーストアの同一リージョン、稼働数と接続条件",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-keystore.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "KMS CloudHSMキーストアで作れる鍵と前提",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/create-cmk-keystore.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS KMSの外部キーストア",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS CloudHSMのFAQ",
+      "url": "https://aws.amazon.com/cloudhsm/faqs/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS CloudHSMの料金",
+      "url": "https://aws.amazon.com/cloudhsm/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS CloudHSMのサービスクォータ",
+      "url": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/limits.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "understanding": [
+    "HSMは、鍵素材を保護し、署名・暗号化・復号などを機器内で行う暗号モジュール。CloudHSMを選ぶ主な理由は、専用HSMで利用者が鍵とHSM内ユーザーを管理する要件や、PKCS #11などを使う既存アプリとの互換性。",
+    "CloudHSMのクラスタとHSMの作成やネットワーク設定に使うIAMと、HSM内のユーザー・鍵権限は別。IAMで機器を作れても署名できるとは限らない。",
+    "KMSを通して既存AWSサービスの暗号化連携を維持したい場合は、標準KMSとCloudHSMキーストアを比較する。アプリがHSMを直接使う案に、KMSポリシーをそのまま当てはめない。"
+  ],
+  "memorization": [
+    "現行のhsm2m.mediumはFIPS 140-3 Level 3認証。hsm1.mediumはFIPS 140-2の旧タイプで、公式のサポート終了は2026年3月31日。旧資料を現行仕様として選ばない。",
+    "FIPSモードでは承認された鍵とアルゴリズムに制約される。hsm2m.mediumの非FIPSモードは選択肢が異なり、FIPS要件の代替にならない。",
+    "HSMの管理はCloudHSM CLIのAdminとCrypto User（CU）を分ける。Adminのユーザー管理、CUの許可された暗号操作、AWS IAMのクラスタ管理を分ける。",
+    "対象操作にはM-of-Nのクォーラム（登録したN人中M人分の承認）を設定できる。複数台の同期待ちの設定ではない。",
+    "クラスタ内の永続鍵（トークン鍵）は同期する。複数AZのHSMを持つ構成を推奨し、AZ障害の耐性とリージョン障害の復旧は別に設計する。",
+    "暗号化されたバックアップの保持とリージョン間コピーは、別リージョンへ連続同期する機能ではない。復元した鍵の世代・利用者・アプリ接続を確認する。",
+    "KMSのCloudHSMキーストアは同一アカウントかつ同一リージョンの対応クラスタに接続。異なるAZに稼働中のHSMを最低2台、対応サブネット、信頼証明書、専用CUを整える。",
+    "KMSのCloudHSMキーストアに作るのはKMS生成の対称暗号化鍵。インポート、マルチリージョン、非対称・HMAC、自動ローテーションは利用できない。"
+  ],
+  "comparisons": [
+    "標準AWS KMS：鍵のプラットフォーム運用をAWSに任せ、対応するAWSサービスから利用する。利用者側の専用クラスタ管理を要件としないなら、まず標準を検討。",
+    "CloudHSMの直接利用：PKCS #11やJava JCE等の既存アプリで、ユーザー・鍵・クォーラムをHSM内で管理。AWS KMSポリシーやAWSサービス暗号化が勝手に使えるわけではない。",
+    "KMSのCloudHSMキーストア：既存のKMS API／連携を保ちながら鍵素材を管理する専用クラスタに置く。対応対称鍵、ネットワーク、稼働台数、課金と運用が追加条件。",
+    "KMS外部キーストア：鍵をAWS外で運用する契約などで比較。AWS内のCloudHSMを使う方法とは保管場所と接続維持の責任が違う。"
+  ],
+  "cases": [
+    "決済用の署名アプリがPKCS #11と認証済み専用HSMを要求。現行hsm2m.mediumのFIPSモードを選び、異AZ2台、署名用CUと管理者、対象操作の承認、復旧時の鍵で署名・検証まで分ける。",
+    "RDS等で既存のKMS API連携を保ちつつ顧客管理HSMへ鍵素材を置く場合、KMSのCloudHSMキーストアを比較。対応対称鍵、接続条件、失敗時の業務影響、既存キーとの共存を確認。",
+    "標準KMSのマルチリージョンキーが必須であれば、CloudHSMカスタムキーストアを選ばない。バックアップから別リージョンで復元しても、別キーが元のKMS暗号文をそのまま復号しない。"
+  ],
+  "pitfalls": [
+    "IAMロールの作成権限とHSM内の暗号処理の権限は別。",
+    "FIPS認証のデバイスを入れるだけでは、利用モード、アプリ、鍵運用やシステムの規制順守まで保証しない。",
+    "2 AZの冗長化だけでリージョン災害を越えられるとは考えない。バックアップ時点と接続を試す。",
+    "CloudHSMの直接利用と、KMSのCloudHSMキーストアの対応機能を混同しない。後者の鍵素材インポート、自動回転、マルチリージョン鍵は不可。",
+    "KMSのキーストア向けにAWS外の鍵管理基盤での運用をAWS内CloudHSMと同一視しない。サービス連携する場合は対象サービスとリージョンを確認。"
+  ]
+}
