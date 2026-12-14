@@ -158,6 +158,94 @@
               ]
             ]
           }
+        },
+        {
+          "id": "ec2-ri-premise",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "別の事業では、安定したEC2処理を今後1年以上続けます。EC2 Reserved Instances（RI）は対象となるEC2利用の割引契約です。契約期間（1年または3年）、割引を適用できる場所、AWSが容量を確保する場所、構成を変えられる範囲を別々に決めます。DynamoDBの予約済み容量は別契約で、EC2インスタンスを起動する枠にはなりません。"
+            ],
+            "en": [
+              "A separate business expects steady EC2 usage for at least one more year. An EC2 Reserved Instance (RI) is a discount commitment for eligible EC2 usage. Decide separately on the term (one or three years), discount scope, where AWS reserves capacity, and permitted configuration changes. DynamoDB reserved capacity is a different commitment and never reserves a launch slot for EC2."
+            ]
+          }
+        },
+        {
+          "id": "ec2-ri-scope",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "割引範囲と起動枠"
+            ],
+            "en": [
+              "Premise and goal",
+              "Discount scope and launch capacity"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存EC2のRI契約を更新する。同じリージョンで、既定のテナンシー（共用ハードウェア）の対応Linux/UNIXを使い、同じファミリー内でサイズやAZを変える。割引範囲を広げたいが、特定AZでの起動枠は不要。"
+                ],
+                [
+                  {
+                    "hole": "ec2-regional-ri"
+                  },
+                  "。リージョン内の適格な利用に適用。サイズの柔軟性は条件付きで、どのAZでも容量が予約されるわけではない。"
+                ]
+              ],
+              [
+                [
+                  "既存のEC2 RIを更新する。今後も指定AZの同一インスタンスタイプ・プラットフォーム・テナンシーを使い続ける。1年の割引契約と、そのAZで適合するEC2を起動する容量枠を一つの選択で確保したい。"
+                ],
+                [
+                  {
+                    "hole": "ec2-zonal-ri"
+                  },
+                  "。指定した属性に合うEC2の枠をそのAZに確保する。別AZへ割引や枠をそのまま移せない。短期間だけ枠を確保し割引は別に選ぶなら、オンデマンドキャパシティ予約を比較する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Renew an existing EC2 RI commitment. The workload will change sizes within a family and move between AZs in that Region, using eligible Linux/UNIX with default tenancy (shared hardware). Expand discount coverage without reserving a launch slot in an AZ."
+                ],
+                [
+                  {
+                    "hole": "ec2-regional-ri"
+                  },
+                  " The discount applies to eligible Regional usage. Size flexibility is conditional; the RI does not reserve capacity in any AZ."
+                ]
+              ],
+              [
+                [
+                  "Renew an EC2 RI for the same instance type, platform, and tenancy in one specified AZ. Want both a one-year discount commitment and matching launch capacity in that AZ from a single choice."
+                ],
+                [
+                  {
+                    "hole": "ec2-zonal-ri"
+                  },
+                  " It reserves matching launch capacity in that AZ. Discount and capacity do not automatically follow usage to another AZ. For short-term capacity with a separate discount decision, compare an On-Demand Capacity Reservation."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "ri-offering-class",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "Regional／Zonalは適用範囲、Standard／Convertibleは契約の種類です。Standardでも対応する変更はできますが、異なるファミリーなどへ柔軟に乗り換えたい場合は、条件を満たすConvertible RIの交換を検討します。交換は自動ではなく、割引が適用される利用や、交換後の容量枠を個別に確認します。"
+            ],
+            "en": [
+              "Regional versus Zonal is the scope; Standard versus Convertible is the offering class. Standard RIs allow supported modifications. If you need to move to a different family or other configuration, consider an eligible Convertible RI exchange. It is not automatic; check which usage the discount covers and what launch capacity remains after the exchange."
+            ]
+          }
         }
       ]
     },
@@ -860,6 +948,82 @@
               ]
             ]
           }
+        },
+        {
+          "id": "explorer-investigation",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "財務は支出が増えた二つの週について、利用実績のどの費用が増えたかを調べます。前週と今週で集計がそろった同じ曜日数を選び、日別に同じ費用指標を使います。月の着地見込みを求めるときは、同じ範囲の過去実績を使う予測と、実績の集計を区別します。"
+            ],
+            "en": [
+              "Finance investigates two weeks of rising spend to identify which costs grew. Compare equally complete windows with the same weekdays, daily granularity, and the same cost metric. When projecting month-end spend, distinguish forecasts based on past costs in the same scope from actual costs."
+            ]
+          }
+        },
+        {
+          "id": "explorer-cases",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "可視化と後日の再計算"
+            ],
+            "en": [
+              "Premise and goal",
+              "Visualization and later reconciliation"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "二つの週の日別の増額要因を知りたい。当初は増額したサービスも利用したメンバーアカウントも分からない。請求の明細を別の台帳へ結合する作業はまだ不要。"
+                ],
+                [
+                  {
+                    "hole": "cost-explorer-trends"
+                  },
+                  "。サービス別に増額を確認し、該当サービスへ絞ってメンバーアカウント（必要なら使用タイプ）で分ける。日別・月別の予測は過去実績に基づく幅のある見積りで、即時の通知や確定額ではない。"
+                ]
+              ],
+              [
+                [
+                  "EC2 RIの契約時に払った前払い金を、支払った日だけの増額として扱わず、利用する期間に配って週単位の傾向を見たい。請求書の支払額そのものは再計算しない。"
+                ],
+                [
+                  {
+                    "hole": "cost-explorer-amortized"
+                  },
+                  "。比較する両期間で同じ費用指標を使う。後日、確定請求と社内台帳を明細単位で照合するなら、対象請求期間の更新済みCUR 2.0明細と変換規則を保存する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Find the driver of daily cost growth across two weeks. The service and member account behind the increase are unknown. There is no need to join billing line items to another registry yet."
+                ],
+                [
+                  {
+                    "hole": "cost-explorer-trends"
+                  },
+                  " Group by service to find the change, then filter to that service and group by member account or usage type. Daily and monthly forecasts are estimates with a range based on historical costs, not real-time alerts or final charges."
+                ]
+              ],
+              [
+                [
+                  "Analyze weekly trends by spreading an EC2 RI upfront payment over the period it covers instead of treating it as a spike on the payment date. You do not need to reconcile the actual invoice amount."
+                ],
+                [
+                  {
+                    "hole": "cost-explorer-amortized"
+                  },
+                  " Use the same cost metric for both periods. For later reconciliation against a final bill and departmental records, retain the updated CUR 2.0 line items for that billing period and the transformation rules."
+                ]
+              ]
+            ]
+          }
         }
       ]
     }
@@ -1032,6 +1196,38 @@
         "en": "Per-request metadata tagging with model invocation logs"
       },
       "source": "bedrock-cost-request"
+    },
+    {
+      "id": "ec2-regional-ri",
+      "answer": {
+        "ja": "リージョン指定のEC2 RI（Regional RI）",
+        "en": "Regional EC2 RI"
+      },
+      "source": "ec2-ri-scope"
+    },
+    {
+      "id": "ec2-zonal-ri",
+      "answer": {
+        "ja": "AZ指定のEC2 RI（Zonal RI）",
+        "en": "Zonal EC2 RI"
+      },
+      "source": "ec2-ri-scope"
+    },
+    {
+      "id": "cost-explorer-trends",
+      "answer": {
+        "ja": "AWS Cost Explorer",
+        "en": "AWS Cost Explorer"
+      },
+      "source": "cost-explorer-chart"
+    },
+    {
+      "id": "cost-explorer-amortized",
+      "answer": {
+        "ja": "按分した費用（Amortized Cost）",
+        "en": "Amortized Cost"
+      },
+      "source": "cost-explorer-amortized"
     }
   ],
   "sources": [
@@ -1354,6 +1550,86 @@
       "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
       "checked": "2026-12-14",
       "locator": "Supported APIs, payloads, destinations and permissions"
+    },
+    {
+      "id": "ec2-ri-scope",
+      "title": {
+        "ja": "EC2 RIのリージョン・AZの適用範囲",
+        "en": "EC2 Regional and Zonal RI scopes"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/reserved-instances-scope.html",
+      "checked": "2026-12-14",
+      "locator": "Capacity reservation, Availability Zone and size flexibility"
+    },
+    {
+      "id": "ec2-ri-modification",
+      "title": {
+        "ja": "EC2 RIの変更条件",
+        "en": "EC2 RI modifications"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-modifying.html",
+      "checked": "2026-12-14",
+      "locator": "Supported changes; Regional and Zonal scope changes"
+    },
+    {
+      "id": "ec2-ri-exchange",
+      "title": {
+        "ja": "EC2 Convertible RIの交換",
+        "en": "EC2 Convertible RI exchange"
+      },
+      "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-convertible-exchange.html",
+      "checked": "2026-12-14",
+      "locator": "Eligible exchanges and retained term end"
+    },
+    {
+      "id": "ec2-ri-terms",
+      "title": {
+        "ja": "Savings PlansとEC2 RIの比較",
+        "en": "Compute Savings Plans and EC2 Reserved Instances"
+      },
+      "url": "https://docs.aws.amazon.com/savingsplans/latest/userguide/sp-ris.html",
+      "checked": "2026-12-14",
+      "locator": "Term options and commitment differences"
+    },
+    {
+      "id": "cost-explorer-chart",
+      "title": {
+        "ja": "Cost Explorerの期間・粒度と集計軸",
+        "en": "Cost Explorer chart grouping and granularity"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-modify.html",
+      "checked": "2026-12-14",
+      "locator": "Date range, time granularity, grouping and forecasting"
+    },
+    {
+      "id": "cost-explorer-forecast",
+      "title": {
+        "ja": "Cost Explorerの予測",
+        "en": "Forecasting with Cost Explorer"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-forecast.html",
+      "checked": "2026-12-14",
+      "locator": "Past costs and uncertainty; estimates are not final billing"
+    },
+    {
+      "id": "cost-explorer-amortized",
+      "title": {
+        "ja": "Cost Explorerの按分費用",
+        "en": "Cost Explorer amortized costs"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-exploring-data.html",
+      "checked": "2026-12-14",
+      "locator": "RI and Savings Plans upfront/recurring cost treatment"
+    },
+    {
+      "id": "cost-explorer-filters",
+      "title": {
+        "ja": "Cost Explorerの絞り込み",
+        "en": "Cost Explorer filter options"
+      },
+      "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/ce-filtering.html",
+      "checked": "2026-12-14",
+      "locator": "Service, linked account and usage type dimensions"
     }
   ]
 }
