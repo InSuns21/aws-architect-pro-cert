@@ -380,7 +380,7 @@
         make(notice,'h4',lang === 'en' ? 'Current specification (this edition’s score is unchanged)' : '現行仕様の補足（この版の採点は変更しません）');
         make(notice,'p',lang === 'en'
           ? 'Agentless replication in AWS Transform MGN is no longer available for new deployments. For a new migration, AWS recommends installing the AWS Replication Agent on each source server. If software cannot be installed on the guest operating systems, reassess that constraint or consider another migration approach rather than applying this edition’s historical answer.'
-          : 'AWS Transform MGNのエージェントレス複製は、新規導入には利用できません。新規の移行では、AWSは移行元の各サーバーにAWS Replication Agentを入れる方式を推奨しています。ゲストOSへのソフト追加が禁止されたままなら、その制約の見直し、または別の移行方法を検討します。この版の旧正答を新規導入には適用しません。');
+          : 'AWS Transform MGNのエージェントレス複製は、新規導入には利用できません。新規の移行では、AWSは移行元の各サーバーにAWS Replication Agentを入れる方式を推奨しています。ゲストOSへのソフトウェアの導入が禁止されたままなら、その制約の見直し、または別の移行方法を検討します。この版の旧正答を新規導入には適用しません。');
         link(notice,lang === 'en' ? 'AWS documentation: Agentless replication overview' : 'AWS公式：エージェントレス複製の概要',
           'https://docs.aws.amazon.com/mgn/latest/ug/installing-vcenter-overview-mgn.html');
       }
