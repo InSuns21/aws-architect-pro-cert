@@ -275,10 +275,10 @@
           "type": "paragraph",
           "text": {
             "ja": [
-              "監視担当が複数アカウントを調べ、別の監査担当は記録の複製・長期保管が必要です。表示の共有だけでは保管先にコピーされません。"
+              "監視担当は複数アカウントを調べ、別の監査担当は対象記録を独立して複製し、長期間保管する必要があります。監視用の共有だけでは監査用S3に記録は保管されません。"
             ],
             "en": [
-              "Monitoring staff investigate across accounts, while auditors need copied records and long-term retention. Sharing a view does not create a retained copy."
+              "Monitoring staff investigate across accounts, while auditors need separate copies of the required records for long-term retention. Monitoring access alone does not archive records in the audit S3 bucket."
             ]
           }
         },
@@ -299,13 +299,13 @@
             "ja": [
               [
                 [
-                  "同じリージョンのソースアカウントのログ・トレース・メトリクスを、中央監視アカウントから複製せず見たい。何を使う？"
+                  "同じリージョンの複数アカウントのログとメトリクス（指標）を、中央監視アカウントから元のデータを参照して調べたいです。何を使いますか？"
                 ],
                 [
                   {
                     "hole": "oam-view"
                   },
-                  "。Observability Access Manager（OAM）の監視先と共有リンクを構成する。保管目的で複製したいなら別の仕組みを使う。"
+                  "。Observability Access Manager（OAM）では、監視側の共有先（sink）と送信元からの共有リンクを設定します。AWS X-Rayのトレース（要求が通った経路の記録）も選んで共有できますが、その共有にはコピーが伴います。どちらも監査用の独立したS3保管の代わりにはなりません。"
                 ]
               ],
               [
@@ -334,13 +334,13 @@
             "en": [
               [
                 [
-                  "View source-account logs, traces, and metrics from a monitoring account in the same Region without creating copies. What fits?"
+                  "A central monitoring account needs to query logs and metrics in their source accounts within the same Region. What should it use?"
                 ],
                 [
                   {
                     "hole": "oam-view"
                   },
-                  ". Configure the Observability Access Manager (OAM) monitoring sink and links. Use a copy mechanism for retention."
+                  ". Configure a monitoring sink and source-account links in Observability Access Manager (OAM). You can also choose to share AWS X-Ray traces (records of the path a request took), but sharing traces involves copying them. Neither replaces a separate S3 archive for auditing."
                 ]
               ],
               [
@@ -772,13 +772,13 @@
             "ja": [
               [
                 [
-                  "Amazon Bedrockの本番で、推論要求を送ってから最後のトークン（文章を処理する単位）が届くまでが長くなったかを見る指標は？"
+                  "本番アプリは、Amazon Bedrockのbedrock-runtimeエンドポイントで対応する推論操作を呼び出します。要求を送ってから最後のトークン（文章を処理する単位）を受け取るまでが長くなったかを見る指標は何ですか？"
                 ],
                 [
                   {
                     "hole": "latency"
                   },
-                  "。入力・出力トークンやエラー率と併せて変化を調べる。遅延が低くても、回答が適切な根拠を使えたかは独立評価する。"
+                  "。入力・出力トークン数やエラー率と併せて変化を調べます。遅延が短くても必要な根拠を使ったかは別に評価します。別のエンドポイント（bedrock-mantle）の推論には、そのエンドポイント用の指標を使います。"
                 ]
               ],
               [
@@ -796,13 +796,13 @@
             "en": [
               [
                 [
-                  "Which Amazon Bedrock metric measures whether the time from sending a production inference request to receiving the last token has increased?"
+                  "A production application calls a supported inference operation through the Amazon Bedrock bedrock-runtime endpoint. Which metric shows whether the time from sending a request to receiving the last token (a unit of text processing) has increased?"
                 ],
                 [
                   {
                     "hole": "latency"
                   },
-                  ". Inspect input/output tokens and errors alongside latency. Low latency does not prove the answer used adequate evidence."
+                  ". Inspect input and output token counts and error rates alongside it. Evaluate separately whether an answer used the required evidence, even when latency is low. For inference through the separate bedrock-mantle endpoint, use its own metrics."
                 ]
               ],
               [
@@ -947,9 +947,9 @@
         "ja": "Cross-account observability",
         "en": "Cross-account observability"
       },
-      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Cross-Account-Methods.html",
+      "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Unified-Cross-Account.html",
       "checked": "2026-12-14",
-      "locator": "Cross-account observability"
+      "locator": "Shared telemetry, linking, and pricing"
     },
     {
       "id": "src-log-copy",
