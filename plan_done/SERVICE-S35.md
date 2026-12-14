@@ -15,5 +15,12 @@
 7. 公式ソースを具体URL・確認日付きで引用。REFERENCES.md の公開資料も参考として別記し、AWS仕様の根拠と区別。
 
 ## 完了条件
-- [ ] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
-- [ ] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+- [x] 理解・暗記・比較・ケース・落とし穴をすべて実データに記載（複合名の各サービスを個別に扱う）
+- [x] 技術・出典・図・表示・CIを検証し完了記録、plan_doneへ移動
+
+## 検証記録（2026-12-14 JST）
+- SERVICE-S35・索引Lake Formation・本文AWS Lake Formation・公式SAP-C03対象をclaim前・PR前に照合。7節7表2例、11一次資料、担当外全節試読でS3登録/SELECT、LF-TBAC/行列、IAM/ハイブリッド、Resource Link、2026年11月拡張TIPを別々に確認。
+- FLASH-09の連携候補：DATA_LOCATION_ACCESSと読取、ハイブリッドオプトイン、Resource Linkと元台帳の権限、拡張TIPの2経路。共有カードや他サービスは未変更。
+- REFERENCES.mdのBrains4Cloud公開学習案内を比較の観点に参照。仕様根拠はAWS一次資料。転載なし。
+- AWS Architecture Icons 2026-07-31のAthena、Lake Formation、S3 64pxを未改変（SHA-256 03844d38ca3ed4fdcd102d9e654c35aa091c1f11b4c04fa4eb76dab864d6deba / c91be3ace19037185acbcd7780e65c6e6fe85fba507d2fdf8a2585047ee36363 / b92c5101cc6565dd12df37655802279f8fba0c719279f62f93106d26750b36c6）。
+- スキーマ・全計画・差分、Chrome 1280/360で見出し、7表、図、目次、Day09、横溢れ・JS例外なし。最終ValidateとStudy browser成功後に通常マージ。
