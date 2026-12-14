@@ -9,4 +9,9 @@
 4. 競合・補完・構成方式との比較2件以上、設計例2件以上、試験の落とし穴3件以上。
 5. 必要ならAWS公式アイコン図。公式ドキュメント・FAQ・料金・クォータの該当URLと確認日。市井教材は説明観点のみ参考。
 
-- [ ] 本文執筆 [ ] 技術・出典・表示監査 [ ] CI [ ] 完了記録・plan_doneへ移動
+- [x] 本文執筆 [x] 技術・出典・表示監査 [x] CI [x] 完了記録・plan_doneへ移動
+
+## 検証記録（2026-12-14 JST）
+- SERVICE-S98・索引・本文・公式SAP-C03同一名をclaim前とPR前に照合。6節6表2例、Cedar判定とアプリ権限、Web入口とRDS/TCPクライアント、IPv6機能とインターネット回線を区別。担当外の全節試読を反映。
+- 公式Architecture-Service-Icons_07312026のVerified AccessとELB各64pxを未改変で埋込（SHA-256 bc603fb41ef15f3fa73884961c0210f8405a88046d0f8550a21c9d912d7c8855 / eaaf3465e26d6e7cfae47d2da7bb8d727fe1bd3a118ed06614349e07039f8caa）。
+- 計画・JSON検証とChromiumで1280/360幅、入口タイトル・6節6表・公式図・目次キー操作・Day33リンク・横溢れなし。最終ValidateとStudy browser成功をマージ条件とする。
