@@ -30,12 +30,13 @@
     "S119"
   ],
   "skills": [
+    "1.1.10",
+    "1.1.12",
     "1.1.2",
     "1.1.6",
     "1.1.7",
     "1.1.8",
     "1.1.9",
-    "1.1.10",
     "1.4.5",
     "4.3.3",
     "5.4.3"
@@ -239,6 +240,38 @@
         "en": "Route 53 latency-based routing"
       },
       "source": "route"
+    },
+    {
+      "id": "lattice-denial-reason",
+      "answer": {
+        "ja": "authDeniedReason",
+        "en": "authDeniedReason"
+      },
+      "source": "scope-lattice-logs"
+    },
+    {
+      "id": "sc-target-latency",
+      "answer": {
+        "ja": "TargetResponseTime",
+        "en": "TargetResponseTime"
+      },
+      "source": "scope-sc-metrics"
+    },
+    {
+      "id": "websocket-connect-route",
+      "answer": {
+        "ja": "$connect",
+        "en": "$connect"
+      },
+      "source": "scope-ws-connect"
+    },
+    {
+      "id": "websocket-gone",
+      "answer": {
+        "ja": "GoneException",
+        "en": "GoneException"
+      },
+      "source": "scope-ws-callback"
     }
   ],
   "sections": [
@@ -711,6 +744,114 @@
               ]
             ]
           }
+        },
+        {
+          "id": "mesh-troubleshoot-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "注文サービスが在庫サービスを呼ぶと、切替後に一部の呼び出しだけが失敗します。同じ名前空間のECS間ならService Connect、別アカウントのEKSなどにも公開しサービス単位で認可するならVPC Latticeを候補にします。原因を調べる順は、名前、接続経路、認可、最後に処理時間です。"
+            ],
+            "en": [
+              "Some calls from the order service to the inventory service fail after a rollout. Consider Service Connect for ECS services in the same namespace, and VPC Lattice to expose the service to clients such as cross-account EKS workloads with service-level access control. Check name resolution, network reachability, authorization, then processing time."
+            ]
+          }
+        },
+        {
+          "id": "mesh-troubleshoot",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "症状・要件",
+              "何を確かめ、どう対処するか"
+            ],
+            "en": [
+              "Symptom or requirement",
+              "What to check and do"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "ECSの特定クライアントだけ短い名前で呼べない。"
+                ],
+                [
+                  "Service Connectの参加設定、名前空間と接続先の別名・ポートを確認。名前の設定と、通信経路・セキュリティグループの許可は別に確認する。"
+                ]
+              ],
+              [
+                [
+                  "Lattice経由の新クライアントが拒否される、または応答がない。"
+                ],
+                [
+                  "名前解決、サービスネットワークへのクライアント側VPCの関連付け等による接続経路を確認。アクセスログの ",
+                  {
+                    "hole": "lattice-denial-reason"
+                  },
+                  " が認可拒否を示す場合は、ネットワーク・サービスの認可ポリシーと呼び出し元の権限を調べる。ログ未着だけで拒否や原因を断定しない。"
+                ]
+              ],
+              [
+                [
+                  "呼び出しは成功するが一部だけ遅い。"
+                ],
+                [
+                  "CloudWatchで要求数・遅延の推移を絞り、個別要求のアクセスログで応答コード・時間を見る。Service Connectの ",
+                  {
+                    "hole": "sc-target-latency"
+                  },
+                  " は宛先側プロキシとアプリ間の処理時間で、呼び出し元が体感する全区間ではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Only some ECS clients cannot call the target by its short name."
+                ],
+                [
+                  "Check participation in Service Connect, the namespace, and the destination alias and port. Check network reachability and security group permissions separately from name configuration."
+                ]
+              ],
+              [
+                [
+                  "A new client calling through Lattice is denied or gets no response."
+                ],
+                [
+                  "Check name resolution and the network path, such as the client VPC’s association with the service network. If the access log’s ",
+                  {
+                    "hole": "lattice-denial-reason"
+                  },
+                  " identifies an authorization denial, inspect the network and service auth policies and the caller’s permissions. Missing logs alone do not prove an access denial or its cause."
+                ]
+              ],
+              [
+                [
+                  "Calls succeed, but some are slow."
+                ],
+                [
+                  "Use CloudWatch request and latency trends to narrow the problem, then check status codes and timing in per-request access logs. Service Connect’s ",
+                  {
+                    "hole": "sc-target-latency"
+                  },
+                  " measures the time between the destination proxy and application; it is not the full latency experienced by the caller."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "mesh-logs-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "CloudWatchのメトリクスは集計値で、アクセスログは個別通信の記録です。Latticeでは対象のアクセスログ配信を有効にし、Service Connectではプロキシのログ設定とアクセスログ設定を両方指定します。"
+            ],
+            "en": [
+              "CloudWatch metrics are aggregates; access logs describe individual requests. Enable access log delivery for the relevant Lattice resource. In Service Connect, configure both proxy logging and access logging."
+            ]
+          }
         }
       ]
     },
@@ -858,6 +999,118 @@
                     "hole": "socket"
                   },
                   " enables two-way messaging. Track connection IDs and handle closed connections."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "socket-subscription-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "注文サイトでは、出荷が確定したら、ページを開いている本人のブラウザーへ数秒以内に通知したいとします。発行・購読（Publish–Subscribe）では、出荷処理は出荷イベントだけを発行し、配信側が購読条件と現在の接続先を照合します。一定間隔の取得で足りる場合は、接続の状態を持たないHTTPの定期取得が簡潔です。"
+            ],
+            "en": [
+              "An order site wants to notify the authorized customer’s open browser within seconds of shipment confirmation. With publish–subscribe, the shipment service publishes just the shipment event; the delivery service looks up matching subscriptions and current connections. If periodic updates suffice, HTTP polling avoids maintaining connection state."
+            ]
+          }
+        },
+        {
+          "id": "socket-subscription-flow",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "症状・要件",
+              "何を確かめ、どう対処するか"
+            ],
+            "en": [
+              "Symptom or requirement",
+              "What to check and do"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "接続時に、利用者を識別し接続の可否を決める。"
+                ],
+                [
+                  "API Gateway WebSocket APIのLambdaオーソライザーは ",
+                  {
+                    "hole": "websocket-connect-route"
+                  },
+                  " にだけ設定できる。接続時に確認した利用者と接続IDをバックエンドに記録する。"
+                ]
+              ],
+              [
+                [
+                  "接続済みの利用者が「この注文の出荷を知りたい」と指定する。"
+                ],
+                [
+                  "購読ルートのバックエンドで、接続IDから特定した利用者にその注文の閲覧権限があるか確認し、許可した注文と接続IDの対応だけ保存する。接続の許可を注文の許可と見なさない。"
+                ]
+              ],
+              [
+                [
+                  "出荷処理の完了後、元のブラウザー要求と別に通知を送る。"
+                ],
+                [
+                  "出荷イベントをAmazon SNSのトピック（配信先をまとめる窓口）へ発行し、購読するLambdaが注文と接続先の対応を引く。Lambdaには execute-api:ManageConnections を付け、API Gateway Management APIの @connections で有効な宛先へ送る。権限の取り消しがあり得るなら配信前にも確認する。"
+                ]
+              ],
+              [
+                [
+                  "配信時に接続がすでに切断されている。"
+                ],
+                [
+                  "確立済みだった接続への送信で ",
+                  {
+                    "hole": "websocket-gone"
+                  },
+                  " が返れば、古い接続IDと購読を削除する。切断通知だけに頼らず、再接続後に通常のHTTP取得で注文状態を回復できるようにする。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Identify the user and decide whether to allow the connection."
+                ],
+                [
+                  "API Gateway WebSocket API supports a Lambda authorizer only on ",
+                  {
+                    "hole": "websocket-connect-route"
+                  },
+                  ". Store the verified user and connection ID in the backend."
+                ]
+              ],
+              [
+                [
+                  "A connected user asks to receive shipment updates for a particular order."
+                ],
+                [
+                  "In the subscription route’s backend, look up the user from the connection ID and check permission to view that order. Store only authorized order-to-connection mappings. Permission to connect is not permission to view the order."
+                ]
+              ],
+              [
+                [
+                  "Send an update after shipment completes, separately from the original browser request."
+                ],
+                [
+                  "Publish the shipment event to an Amazon SNS topic, a logical delivery channel. A subscribed Lambda function looks up the order-to-connection mappings. Grant the function execute-api:ManageConnections so it can send via the API Gateway Management API @connections. Recheck eligibility before delivery if access can be revoked."
+                ]
+              ],
+              [
+                [
+                  "The connection has closed before delivery."
+                ],
+                [
+                  "If posting to a previously established connection returns ",
+                  {
+                    "hole": "websocket-gone"
+                  },
+                  ", remove the stale connection ID and its subscriptions. Do not rely only on disconnect notifications; let clients retrieve current order state by HTTP after reconnecting."
                 ]
               ]
             ]
@@ -1218,6 +1471,86 @@
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-14",
       "locator": "AWS approved icons / Icon package"
+    },
+    {
+      "id": "scope-lattice-logs",
+      "title": {
+        "ja": "VPC Latticeのアクセスログ",
+        "en": "VPC Lattice access logs"
+      },
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html",
+      "locator": "Enable access logs / Access log contents",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-lattice-metrics",
+      "title": {
+        "ja": "VPC LatticeのCloudWatchメトリクス",
+        "en": "VPC Lattice CloudWatch metrics"
+      },
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-cloudwatch.html",
+      "locator": "Service metrics / Target group metrics",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-sc-logs",
+      "title": {
+        "ja": "Service Connectのプロキシアクセスログ",
+        "en": "Service Connect proxy access logs"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-connect-envoy-access-logs.html",
+      "locator": "Access log configuration",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-sc-metrics",
+      "title": {
+        "ja": "ECSのCloudWatchメトリクス",
+        "en": "ECS CloudWatch metrics"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/available-metrics.html",
+      "locator": "TargetResponseTime",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-ws-connect",
+      "title": {
+        "ja": "WebSocketの接続と切断ルート",
+        "en": "WebSocket connect and disconnect routes"
+      },
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-route-keys-connect-disconnect.html",
+      "locator": "$connect / $disconnect",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-ws-callback",
+      "title": {
+        "ja": "バックエンドからWebSocketへ送信",
+        "en": "Send WebSocket callbacks from the backend"
+      },
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+      "locator": "IAM authorization and GoneException",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-ws-iam",
+      "title": {
+        "ja": "WebSocketのIAM権限と接続操作",
+        "en": "WebSocket IAM permissions and connection management"
+      },
+      "url": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-control-access-iam.html",
+      "locator": "ManageConnections",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "scope-sns-pubsub",
+      "title": {
+        "ja": "SNSの発行と購読",
+        "en": "SNS publish and subscribe"
+      },
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+      "locator": "How it works",
+      "checked": "2026-12-14"
     }
   ]
 }
