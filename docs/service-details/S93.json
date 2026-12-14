@@ -1,0 +1,309 @@
+{
+  "id": "S93",
+  "status": "complete",
+  "overview": "AWS Network Firewallで必要な経路を検査し、Stateless／Stateful、往復の対称性、出口・TLSの方式を分ける。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "検査したい通信が実際に通る場所に置く",
+      "body": "運用チームは、複数VPCのアプリが外へ出る通信を同じ規則で検査したい。AWS Network FirewallはVPCネットワークの通信を検査するマネージドサービス。配置しただけではパケットは通らないので、選んだ配備方式の経路と戻りを確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検査したい通信が実際に通る場所に置く：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "ポリシーとルールグループ",
+              "ポリシーは処理規則をまとめた設定。ルールグループは許可・拒否などの規則のまとまり。AWSが検査基盤を運用し、利用者が経路、規則、ログ、変更手順を決める。"
+            ],
+            [
+              "エンドポイント",
+              "VPCに配置する方式では、検査へ渡す接続口を専用サブネットに置く。アプリ等と検査口の置き場所を分ける。"
+            ],
+            [
+              "通信の上と下",
+              "パケット単位の判定と、接続の前後関係を追う検査を分ける。暗号化された通信の本文を読むには別途TLS検査の条件を満たす。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "パケット単位と接続の状態を分ける",
+      "body": "承認済みの接続だけを許可し、その接続の途中に届くパケットも正しく扱いたい。規則の順序を決める前に、両方向を同じ検査口へ通す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "パケット単位と接続の状態を分ける：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Stateless（状態を持たない）",
+              "パケットごとに評価。許可、破棄、Stateful検査への転送などを指定。通常パケットと断片化パケットの既定処理は別に確認する。"
+            ],
+            [
+              "Stateful（接続状態を追う）",
+              "往復のパケットから接続を認識し、条件に応じて通信を検査。前段で直接許可した通信を後段で検査するとは考えない。"
+            ],
+            [
+              "対称経路",
+              "従来の経路方式は要求も応答も同じファイアウォールエンドポイントへ。別の検査口へ戻すと、状態を前提とする判定が正しく働かない。"
+            ],
+            [
+              "ルール評価",
+              "Strict order（指定順）とアクション順の評価方式を区別する。新規ポリシーの既定と、既存のポリシーの設定は同じと決めず、未一致時の処理と合わせて確認する。"
+            ],
+            [
+              "TLS検査",
+              "TLSは通信を暗号化する仕組み。対象の証明書と検査範囲を設定し、復号・再暗号化する。UDPベースのQUICやStartTLSは非対応。負荷分散装置で既に終了した外部側TLSをその後ろで復号することはできない。"
+            ],
+            [
+              "ログ",
+              "Flow（接続の記録）、Alert（規則で検知した記録）、TLSのログを用途で選ぶ。ログ出力は設定が必要で、通らない経路の通信を自動で記録できない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "routing",
+      "title": "分散・集中・出口専用を選ぶ",
+      "body": "チームは多数のVPCを守りたいが、一律に同じ配備方式にする必要はない。経路の管理担当と、対象通信が外向きかVPC間かを先に確認する。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "分散・集中・出口専用を選ぶ：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "分散VPC方式",
+              "VPCごとに検査口を置いて境界を分ける。検査口と経路の数が増えるため、設定のばらつきと費用も確認する。"
+            ],
+            [
+              "集中検査VPC",
+              "Transit Gateway（ネットワークの中継）と検査VPCを使う従来型。検査VPC側のアプライアンスモードや往復の経路表で、同じ検査口を通るか確認。"
+            ],
+            [
+              "Transit Gateway直接接続",
+              "対応するネットワーク機能アタッチメントならAWSが裏側の検査基盤を用意し、専用の検査VPCは不要。利用者は検査対象の経路・検査拠点を選ぶ。"
+            ],
+            [
+              "NAT/Proxy firewall",
+              "2026年11月一般提供。関連するNAT Gatewayから外へ出し、送信元はNATのIPになる。対応リージョン（東京など）と用途を確認。明示プロキシ（アプリが中継先を指定）と従来のネットワーク経路検査を混同しない。"
+            ],
+            [
+              "Automated internet firewall",
+              "インターネットゲートウェイの通信を中央で管理する2026年11月の別機能はPreview。これを既存の全VPC、全通信、一般提供済みの前提にはしない。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "ネットワーク・ウェブ・名前解決を分ける",
+      "body": "業務の障害対策をするとき、何を調べ、どこで止めるかによってAWS機能を使い分ける。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ネットワーク・ウェブ・名前解決を分ける：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "Network Firewall",
+              "経路上のTCP、UDP等のネットワーク検査をAWS管理の方式で行う場合。"
+            ],
+            [
+              "AWS WAF",
+              "対応サービスに届くHTTP(S)要求の内容を検査する。一般のVPC間通信や任意のTCP検査を置き換えない。"
+            ],
+            [
+              "Gateway Load Balancer",
+              "第三者の検査装置へ分配する場合。ロードバランサー自身が検査の規則を判断するわけではない。"
+            ],
+            [
+              "SG／NACL",
+              "セキュリティグループはリソースの通信を状態付きで許可し、ネットワークACLはサブネット境界でパケット単位に許否。経路上の詳細検査とは役割が違う。"
+            ],
+            [
+              "DNSとResolved IP Validation",
+              "DNS Firewallは名前解決の段階を制御。Network FirewallのResolved IP ValidationはVPC Resolverがその名前に対して解決した宛先IPを接続時に照合する機能。適用できる構成と設定を確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "業務VPCの外向き通信とHTTP受付",
+      "body": "管理チームは外と通信する宛先を絞り、公開アプリでは入力内容も検査したい。ネットワークの経路・暗号・アプリの応答を別々に試す。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "業務VPCの外向き通信とHTTP受付：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "外向きの集中検査",
+              "対象VPCをTransit Gateway側へ接続し、対象の要求と戻りが検査経路に入ることを確認。Flow/Alertで許可・拒否を照合し、アプリ断や誤拒否に備え段階的に規則を入れる。"
+            ],
+            [
+              "公開ウェブと内部の通信",
+              "HTTPの入力条件はWAFで扱い、内部のネットワーク検査は必要な経路にNetwork Firewallを配置。本文の復号が必要なら対象と証明書に加え、暗号がどこで終了するかを先に確認する。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "検査口を作ることと検査できることは別",
+      "body": "試験では、検査方式、往復経路、未一致処理、暗号の扱いを別々に読む。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "検査口を作ることと検査できることは別：判断条件",
+          "rows": [
+            [
+              "条件・用語",
+              "判断"
+            ],
+            [
+              "片道だけ通ればよい",
+              "従来の状態付き検査では往復を同じ検査口に通す。"
+            ],
+            [
+              "暗号化されていても本文が見える",
+              "ポート・名前で判定できる場合と、TLS本文の復号が必要な場合は別。"
+            ],
+            [
+              "ポリシー更新が瞬時に全接続へ反映",
+              "反映には時間差があり、Stateful規則の変更は新しいフローに適用。既存接続も即座に変わるとは考えない。"
+            ],
+            [
+              "Previewなら全ての経路で使える",
+              "一般提供済みの方式とPreviewを区別し、実施対象、利用リージョン、制約を確認。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "ポリシーとルールグループ：ポリシーは処理規則をまとめた設定。ルールグループは許可・拒否などの規則のまとまり。AWSが検査基盤を運用し、利用者が経路、規則、ログ、変更手順を決める。",
+    "エンドポイント：VPCに配置する方式では、検査へ渡す接続口を専用サブネットに置く。アプリ等と検査口の置き場所を分ける。",
+    "通信の上と下：パケット単位の判定と、接続の前後関係を追う検査を分ける。暗号化された通信の本文を読むには別途TLS検査の条件を満たす。"
+  ],
+  "memorization": [
+    "Stateless（状態を持たない）：パケットごとに評価。許可、破棄、Stateful検査への転送などを指定。通常パケットと断片化パケットの既定処理は別に確認する。",
+    "Stateful（接続状態を追う）：往復のパケットから接続を認識し、条件に応じて通信を検査。前段で直接許可した通信を後段で検査するとは考えない。",
+    "対称経路：従来の経路方式は要求も応答も同じファイアウォールエンドポイントへ。別の検査口へ戻すと、状態を前提とする判定が正しく働かない。",
+    "ルール評価：Strict order（指定順）とアクション順の評価方式を区別する。新規ポリシーの既定と、既存のポリシーの設定は同じと決めず、未一致時の処理と合わせて確認する。",
+    "TLS検査：TLSは通信を暗号化する仕組み。対象の証明書と検査範囲を設定し、復号・再暗号化する。UDPベースのQUICやStartTLSは非対応。負荷分散装置で既に終了した外部側TLSをその後ろで復号することはできない。",
+    "ログ：Flow（接続の記録）、Alert（規則で検知した記録）、TLSのログを用途で選ぶ。ログ出力は設定が必要で、通らない経路の通信を自動で記録できない。"
+  ],
+  "comparisons": [
+    "Network Firewall：経路上のTCP、UDP等のネットワーク検査をAWS管理の方式で行う場合。",
+    "AWS WAF：対応サービスに届くHTTP(S)要求の内容を検査する。一般のVPC間通信や任意のTCP検査を置き換えない。",
+    "Gateway Load Balancer：第三者の検査装置へ分配する場合。ロードバランサー自身が検査の規則を判断するわけではない。",
+    "SG／NACL：セキュリティグループはリソースの通信を状態付きで許可し、ネットワークACLはサブネット境界でパケット単位に許否。経路上の詳細検査とは役割が違う。",
+    "DNSとResolved IP Validation：DNS Firewallは名前解決の段階を制御。Network FirewallのResolved IP ValidationはVPC Resolverがその名前に対して解決した宛先IPを接続時に照合する機能。適用できる構成と設定を確認する。"
+  ],
+  "cases": [
+    "外向きの集中検査：対象VPCをTransit Gateway側へ接続し、対象の要求と戻りが検査経路に入ることを確認。Flow/Alertで許可・拒否を照合し、アプリ断や誤拒否に備え段階的に規則を入れる。",
+    "公開ウェブと内部の通信：HTTPの入力条件はWAFで扱い、内部のネットワーク検査は必要な経路にNetwork Firewallを配置。本文の復号が必要なら対象と証明書に加え、暗号がどこで終了するかを先に確認する。"
+  ],
+  "pitfalls": [
+    "片道だけ通ればよい：従来の状態付き検査では往復を同じ検査口に通す。",
+    "暗号化されていても本文が見える：ポート・名前で判定できる場合と、TLS本文の復号が必要な場合は別。",
+    "ポリシー更新が瞬時に全接続へ反映：反映には時間差があり、Stateful規則の変更は新しいフローに適用。既存接続も即座に変わるとは考えない。",
+    "Previewなら全ての経路で使える：一般提供済みの方式とPreviewを区別し、実施対象、利用リージョン、制約を確認。"
+  ],
+  "sources": [
+    {
+      "title": "方式と責任境界",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ポリシー設定",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policy-settings.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "対称経路",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/troubleshooting-general-issues.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "TLS検査の制約",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/tls-inspection-considerations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "経路方式とログ",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/creating-firewall.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "規則変更の反映",
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-managing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Transit Gateway直接接続",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "NAT/Proxy一般提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-proxy-nat-gateway/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Automated internet firewall Preview",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/network-firewall-automated-internet/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "宛先IP照合",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/10/network-firewall-route-53-ip-validation/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式試験範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S93/symmetric-endpoint.svg",
+      "alt": "送信元と接続先の往復通信が、経路方式で同一のNetwork Firewallエンドポイントを通る。",
+      "caption": "従来の経路方式の概念図。VPC、NATや中継の有無にかかわらず、状態付き検査では同じ検査口を往復させる。",
+      "section": 2
+    }
+  ]
+}
