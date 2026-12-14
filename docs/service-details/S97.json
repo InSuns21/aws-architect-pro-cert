@@ -1,0 +1,463 @@
+{
+  "id": "S97",
+  "status": "complete",
+  "overview": "AWS Directory Serviceは、Microsoft Active Directory（AD）をAWSで管理型として使うか、既存のADへAWSサービスをつなぐためのサービス群です。既存の一つのドメインへ問い合わせを中継するAD Connector、新しい管理型ドメインを作るAWS Managed Microsoft ADのStandard／Enterprise、既存ドメイン自体を延長するHybrid Editionを区別します。IAM Identity CenterはAWSアカウントへの入口と権限割り当てを担い、Windows端末のディレクトリそのものではありません。",
+  "understanding": [
+    "既存ADの利用者を対応AWSサービスで使い続け、AWS側にドメインコントローラーは不要ならAD Connector。既存ADとそこへの回線の運用は残る。",
+    "Windowsアプリや機器を新しいAWS管理下のMicrosoft ADへ参加させるならStandard/Enterprise。既存ドメインと信頼を結ぶ場合も2つの異なるドメインは残る。",
+    "独立ドメインを作らず、既存ドメインにAWS管理の実ドメインコントローラーを追加する要件ならHybrid Edition。接続・評価・権限・既存側のAD運用を確認。"
+  ],
+  "memorization": [
+    "AD Connectorは単一接続ドメインへの中継で、独自のドメインコントローラーやクラウドへの台帳のキャッシュを提供しない。",
+    "AD Connectorが接続するVPCから既存ADのDNS・LDAP・Kerberosとドメインコントローラーへ到達できる必要がある。中継先や回線が失われれば既存ADの新規認証に影響する。",
+    "Managed Microsoft ADのStandard／Enterpriseは新しいドメインを作り、初期に異なる2つのAZへドメインコントローラーを置く。組み込みのマルチリージョン複製はEnterpriseのみ。",
+    "Hybrid Editionは既存ADにAWS管理のドメインコントローラーを加入させる。別フォレストへの信頼による連携とは異なり、前提条件に従う必要がある。",
+    "別の自己管理ADとManaged Microsoft ADを信頼で結び、既存社員をIdentity Centerに使う場合は双方向。特定アプリの一方向信頼の可否と区別する。",
+    "Simple ADはSamba 4ベースの互換ディレクトリ、新規顧客は利用開始できない。既存顧客は新しいSimple ADディレクトリの作成を含めて継続できる。Identity Center接続と他ドメインとの信頼は非対応。",
+    "Managed Microsoft ADの利用者の管理は委任された範囲。AWSに管理を委ねてもDirectory Service／IAM Identity CenterのAWS API権限、ADオブジェクトの権限、アプリ権限は別。",
+    "Identity CenterはDirectory Service経由でADに認証を渡し、利用者とグループの情報を割り当てに使う。SAML/SCIMを使う外部IdPとは別経路。"
+  ],
+  "comparisons": [
+    "既存単一ADへ中継するAD Connectorと、新しいAWS管理ADのStandard／Enterpriseを比較する。中継経路で障害を吸収できない条件なら既存ADに実DCを足すHybrid Editionも候補。",
+    "既存ドメインと別の管理の境界を作りたいならStandard/Enterpriseと必要な方向の信頼。既存ドメインをそのまま延長したいならHybrid。信頼と複製は別。",
+    "IAM Identity Center単体はADの代わりにならない。Windowsドメイン機能が不要で既存外部IdPによる社員ログインが主目的ならSAML/SCIM連携を比較する。"
+  ],
+  "cases": [
+    "工場の既存AD単一ドメインを保ち、AWS管理のドメインは作らずWorkSpaces等の対応サービスへ認証を中継する。冗長な既存ADと回線を用意して現地で認証・ディレクトリ参照の復帰を試験。",
+    "AWS側Windowsアプリを独立管理し、既存AD社員のAWSへのログインも必要。新規Managed Microsoft ADを作って双方向の信頼とIdentity Centerの許可セットを設計し、社員台帳とAWS権限を混同しない。",
+    "既存ドメインにAWS管理DCを追加する制約ならHybrid Editionを比較。AWS側に別ドメインを立てず、評価・名前解決・時刻・複製経路、既存AD運用の責任を確認する。"
+  ],
+  "pitfalls": [
+    "AD Connectorをクラウド側のAD複製や災害復旧用のドメインコントローラーと考えない。",
+    "Hybrid EditionをStandard／Enterpriseの2つのドメイン間の信頼と考えない。",
+    "信頼関係があっても社員にAWSの操作権限が自動で付かない。割り当て先と許可セットを設計する。",
+    "Simple AD新規顧客の受付終了を既存のディレクトリが停止したと解釈しない。従来の機能制約は残る。",
+    "マルチAZはリージョン全体の障害に対する複製ではない。ADの複製とアプリの可用性、バックアップも区別する。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "AD、認証、AWSの操作権限を切り離す",
+      "body": "社員がAWSでWindows端末や社内向け業務アプリを利用します。既存の利用者名を使いたいことと、クラウド側でWindows端末を管理したいこと、AWSアカウントを操作できることは別の要件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "最初に区別する用語",
+          "rows": [
+            [
+              "用語",
+              "何をするか"
+            ],
+            [
+              "AD（Active Directory）",
+              "利用者、グループ、端末などを管理し、Windows環境の認証やアクセス制御に使う台帳と仕組み。"
+            ],
+            [
+              "ドメインとフォレスト",
+              "ドメインは認証や管理を共有する単位。フォレストは一つ以上のドメインからなり、共通の構成を持つADの上位の境界。"
+            ],
+            [
+              "DC（Domain Controller、ドメインコントローラー）",
+              "台帳の参照や本人確認を実行するサーバー。複数DCの同じ台帳は複製で更新を共有する。"
+            ],
+            [
+              "信頼関係（trust）",
+              "別のドメインの認証結果を利用する関係。両ドメインの利用者データやグループを一つにするわけではない。"
+            ],
+            [
+              "OU（Organizational Unit、組織単位）とGPO（Group Policy Object）",
+              "OUはAD内の利用者・端末などをまとめ、管理を委任する階層。GPOは端末や利用者に適用する設定。AWS OrganizationsのOUとは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWSと利用者の責任",
+          "text": "管理型の方式でAWSは担当するDCの基盤と保守を管理します。利用者は対象の利用者・グループ、委任された管理範囲、信頼、ネットワーク、認証とアプリ権限を設計します。AD Connectorを使う場合は自己管理ADそのものの保守を利用者に残します。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "既存ドメインの参照、新設、そのまま拡張",
+      "body": "既存ADがあり、その台帳を社員の正本とします。どの方式を選ぶかは、AWS側の実際のドメインコントローラーが必要か、必要なら管理の境界を新しく分けるかで決まります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "方式と採らない条件",
+          "rows": [
+            [
+              "方式",
+              "採用する前提",
+              "採らない条件"
+            ],
+            [
+              "AD Connector",
+              "対応するAWSサービスから、既存の単一ドメインへ問い合わせを中継する。クラウド側に実DC・台帳コピーは要らない。",
+              "既存回線の断絶時もAWS側の同じADを使いたい、または独立した新しいドメインが要る。"
+            ],
+            [
+              "AWS Managed Microsoft AD Standard／Enterprise",
+              "AWS管理の新規Microsoft ADを作り、クラウド上の端末やアプリを参加させる。必要なら既存ドメインとの信頼を作る。",
+              "新しいドメインを作らず既存台帳の範囲へ実DCを追加したい。"
+            ],
+            [
+              "AWS Managed Microsoft AD Hybrid Edition",
+              "AWS管理のDCを既存の自己管理ADドメインへ参加させ、同じドメインをAWSまで延長したい。",
+              "別ドメインにして管理境界を分ける要件や、既存ADにDCを追加する許可・前提を満たせない。"
+            ],
+            [
+              "Simple AD",
+              "既存顧客が対応するSamba 4ベースの互換ディレクトリを継続。",
+              "新規顧客、Microsoft ADの完全な機能、他ドメインの信頼、IAM Identity Center接続が必要。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "2026年12月時点のSimple AD",
+          "text": "新規顧客のオンボーディングは終了しています。既存顧客は機能を継続でき、新規のSimple ADディレクトリも作成可能です。既存台帳を中継する場合と新しいMicrosoft ADが必要な場合では、AWSが案内する代替手段も異なります。"
+        }
+      ]
+    },
+    {
+      "key": "connector",
+      "title": "AD Connector：中継の可用性と既存ADを分ける",
+      "body": "工場の既存ADは単一ドメインで、対応するAWSアプリに社員の名前とパスワードを使います。台帳をAWSに新設しないので、いつでも中継側から既存ADの認証先に到達できるかを確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "アプリのサインインが通るまで",
+          "items": [
+            "AWSアプリからAD Connectorへ認証の要求を渡す。AD Connectorは対応している自己管理ADの認証を中継する設定を使う。",
+            "AD Connectorは既存側の名前解決と通信経路を使い、適切なDCへ届ける。DNS（Domain Name System）は名前解決、LDAP（Lightweight Directory Access Protocol）は台帳の検索、Kerberosは認証に使う。",
+            "認証の結果をAWSアプリに返す。アプリ側の権限は別に確認する。IAM Identity Centerであればアクセス割り当てを管理する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "table",
+          "title": "障害の切り分け",
+          "rows": [
+            [
+              "観測",
+              "確認する条件"
+            ],
+            [
+              "AWSからDCへ到達しない",
+              "VPC（Virtual Private Cloud、AWS内の仮想ネットワーク）と既存環境の回線、DNS応答、必要な通信・セキュリティグループを調べる。"
+            ],
+            [
+              "接続するドメインの利用者は認証できるが、他のドメインの利用者は見つからない",
+              "Identity CenterとAD Connectorの組み合わせが参照する単一ドメインを確認する。複数ドメインやフォレストの要件ではManaged Microsoft ADを比較する。"
+            ],
+            [
+              "一部DCや回線が停止した",
+              "冗長化した別のDCに到達できるかを確認。Connectorの中継を冗長にしても自己管理ADの複製や認証の継続を代替しない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "中継と同期は別",
+          "text": "AD Connectorがクラウドに台帳キャッシュを持たないことと、IAM Identity Centerがアクセス割り当てのために利用者とグループの情報を同期することは矛盾しません。後者はConnector自体がADを複製するものではありません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "Managed Microsoft AD：規模・運用範囲・Hybridの前提",
+      "body": "WindowsアプリはAWSで実際のDCを必要とします。新規ドメインにするなら利用規模、分離、リージョン数を決めます。拡張が必要なら既存ADの管理者と統合を計画します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "エディションと配置",
+          "rows": [
+            [
+              "条件",
+              "判断",
+              "先に確認"
+            ],
+            [
+              "新しいAWS管理ADを1リージョンで使い、必要な対象数がStandardに収まる",
+              "Standardを候補にする。初期のDCは異なる2つのAZ（Availability Zone、リージョン内の分離された設備群）。",
+              "利用者だけでなく端末やグループも対象数に含む。アプリの復旧とADの高可用性は別。"
+            ],
+            [
+              "同じ管理型ディレクトリを別リージョンへ組み込み方式で複製する、または大きい対象数が必要",
+              "Enterpriseを候補にする。AWS Managed Microsoft ADの複数リージョン複製機能はEnterpriseのみ。",
+              "対応リージョン・上限・アプリの対応条件。ディレクトリとアプリの両方のアクセス方針を用意。"
+            ],
+            [
+              "同じ既存ADにAWS管理DCを加入させ、異なるドメイン間の信頼を使わない",
+              "Hybrid Edition。標準でAWS側に実DCを2台置き、既存の自己管理ドメインへ参加させる。",
+              "対応リージョンと既存ADの評価、DNS、Kerberos、時刻とネットワーク、必要な権限。既存環境の管理責任は残る。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "AWS管理の意味",
+          "text": "Standard／Enterpriseでも利用者がDCのDomain Adminを自由に得る構成ではありません。AWS側が保持する管理領域と、利用者に委任された範囲を区別します。既存ドメインの中へ実DCを延長するHybridでは、単なる問い合わせ転送を分離要件としていた場合に選ばないでください。"
+        }
+      ]
+    },
+    {
+      "key": "trust",
+      "title": "信頼の向きとIAM Identity Centerへの連携",
+      "body": "既存の自己管理ADとAWS管理ADは独立したまま、社員にAWSアカウントのログインを許します。どちらのADが相手の認証を利用するかに加え、Identity Centerが割り当てに使う台帳情報を読めるかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じAD連携でも異なる要件",
+          "rows": [
+            [
+              "目的",
+              "必要なもの"
+            ],
+            [
+              "自己管理AD社員が、信頼でつないだManaged Microsoft ADを通してIdentity Centerを使う",
+              "双方向の信頼。認証の信頼だけでなく、Identity Centerによる既存ドメインの利用者・グループ情報の読み取りが必要。"
+            ],
+            [
+              "対応するEC2/RDS/FSxで、既存社員がAWS側の特定資源を使う",
+              "サービスの要件を確認して一方向または双方向を選ぶ。Identity Centerの双方向要件をすべてのワークロードへ一般化しない。"
+            ],
+            [
+              "社員のAWSアカウント操作を絞る",
+              "Identity Centerで対象グループ・AWSアカウント・許可セットを割り当てる。ADへのサインインができてもAWSアカウント操作が自動で許可されるわけではない。"
+            ],
+            [
+              "会社の外部IdP（Identity Provider、本人を確認する認証基盤）からAWSへ入れたいが、WindowsのAD機能は不要",
+              "IAM Identity Centerの外部IdP連携。ログインにSAML（Security Assertion Markup Language）、台帳の同期にSCIM（System for Cross-domain Identity Management）。Directory Serviceの中継・複製とは別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "連携時の境界",
+          "text": "Managed Microsoft ADを使うIdentity Centerはリージョンとアカウント配置の公式前提を確認します。対応する委任管理の構成は通常の管理アカウント前提と区別します。Identity Center用のVPCエンドポイントを必須にする設計では、その構成の制約としてADをIDソースにできないことを確認します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "選び分ける設計例：工場と全社のWindowsアプリ",
+      "body": "サービス名が似ていても、他の環境と管理を分けたいか、回線断中にもAWS側で認証が必要かで結論が変わります。下記では代替案を捨てた理由まで確認します。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "例1：工場の台帳そのままで、対応アプリに認証を中継",
+          "items": [
+            "要件：既存の単一ADの利用者を対応するAWSアプリに使う。AWS側に台帳を複製しない。",
+            "選択：AD Connector、独立した複数DCへの到達と名前解決、回線の冗長性を検証する。既存ADの運用を維持。",
+            "見直し：現地と切断中でも同じ台帳でAWS側DCが動くことを要求されたら、中継だけでは不足。複製・障害復旧を許す要件に変わればHybridの条件を比較する。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "例2：AWSで管理境界を分けたWindowsアプリと社員のAWSログイン",
+          "items": [
+            "要件：AWS内のWindowsアプリ・端末は新しい管理下のドメインで扱う。既存ADを社員台帳の正本とし、社員に一部AWSアカウントの操作を許す。",
+            "選択：AWS Managed Microsoft AD Standard／Enterpriseの新規ドメインを作る。Identity Centerが既存AD社員を使う経路として双方向の信頼と台帳情報の読み取りを確認し、部署ごとの許可セットを割り当てる。",
+            "見直し：別リージョンへ同じディレクトリを複製するならEnterpriseの対応確認。逆に新しいドメインの禁止が追加されたらHybridの組織・ネットワーク・権限の要件を調べる。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "operations",
+      "title": "運用・監査・費用を見積もる",
+      "body": "ADへの一度の接続成功だけでは、障害時に認証やアプリが回復するとはいえません。認証の入口、台帳の状態、対象サービスへのアクセスを別々に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "障害時の優先確認",
+          "rows": [
+            [
+              "観測",
+              "対処の判断"
+            ],
+            [
+              "DNS・通信の不良",
+              "VPCと既存側で名前やDCが解決されるか、ドメイン照会と時刻同期が正常かを確認。権限の拡大で接続障害を直そうとしない。"
+            ],
+            [
+              "Managed Microsoft ADの片側DCが障害",
+              "もう片側のDCを利用して認証・台帳の参照を試す。アプリが単一の固定IPだけに依存していないかも点検する。"
+            ],
+            [
+              "操作履歴が必要",
+              "ADのDCセキュリティログは対応するManaged Microsoft ADからCloudWatch Logsへ転送できる。AWS管理APIの監査やアプリで何を許したかの記録とは別に保つ。"
+            ],
+            [
+              "誤操作や広域障害",
+              "DCが複数でも誤変更は複製され得る。対応するManaged Microsoft ADのスナップショットを管理し、アプリ・権限・ディレクトリの復旧確認を別に行う。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "コストと上限",
+          "text": "Directory Serviceはエディションや稼働時間、追加DC、共有・リージョン構成などで費用が変わります。AD ConnectorでAWSの費用を抑えても自己管理ADと回線の運用は残ります。対象数、追加DC、共有、リージョン、信頼・バックアップなどの条件は最新の料金表・クォータで見積もります。"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験直前：台帳、信頼、クラウド権限の混同を避ける",
+      "body": "サービスを「社員がAWSでログインできる」の一言で比較しません。台帳をどこで運用し、どの認証結果を信頼し、誰に何を許すかを分けます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "選択を逆転させる条件",
+          "items": [
+            "同じドメインのAWS側に実DCが必要になれば、AD Connectorの中継では不足する。別ドメインを作らないならHybridの条件を確認。",
+            "別ドメインを信頼しても、Identity Centerの対象アカウント／許可セットが自動で割り当たらない。",
+            "別リージョンに複製が必要なら、Standardの初期2AZでは足りない。",
+            "Simple ADをIAM Identity Centerへ接続できると考えない。既存顧客の利用継続と、Sambaベースの機能の制約は別。",
+            "既存アプリで一方向の信頼が成立しても、同じ構成でIdentity Centerが既存社員の属性を読めるとは限らない。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象AWSサービス",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Directory Service 製品概要",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Microsoft ADとConnectorの用語",
+      "url": "https://docs.aws.amazon.com/whitepapers/latest/active-directory-domain-services/terminology-and-definitions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AD Connector の責務",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_ad_connector.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AD Connectorの接続前提",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ad_connector_getting_started.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Managed Microsoft AD各エディション",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_microsoft_ad.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Standard／Enterpriseの初期構成",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_getting_started_what_gets_created.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Enterpriseの複数リージョン複製",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/multi-region-how-it-works.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Hybrid Editionの設計",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/aws-hybrid-directory.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Hybridの加入と構成手順",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/hybrid_directory_understanding_creation_steps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Hybrid導入条件",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/create_hybrid_directory_prereqs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ドメイン信頼関係とサービス別要件",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_setup_trust.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Identity Centerから自己管理ADへの接続",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/connectonpremad.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Identity CenterでのADと配置条件",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/manage-your-identity-source-ad.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Identity CenterのVPCエンドポイント制約",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/vpc-interface-endpoints.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "外部IdPのSAMLとSCIM",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/other-idps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Simple ADの機能と限界",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Simple AD提供の変更",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/simple-ad-availability-change.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "管理権限と委任",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_getting_started_admin_account.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "DCのセキュリティログ",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_enable_log_forwarding.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スナップショットと復元",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_snapshots.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "クォータ",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ms_ad_limits.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "提供リージョン",
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/regions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://aws.amazon.com/directoryservice/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS構成図の公式素材",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S97/identity-boundaries.svg",
+      "section": 2,
+      "alt": "上段ではIAM Identity CenterとAD Connectorが既存ADへ認証を中継し、AWSに実DCは追加しない。下段ではManaged Microsoft AD Hybrid EditionのAWS管理DCを、既存ADと同じドメインへ参加させる。別ドメインの信頼と異なる。",
+      "caption": "AD Connectorは問い合わせを中継します。Hybrid EditionはAWS管理の実DCを既存の同じドメインへ加える方式です。どちらもIAM Identity Centerの許可セット割り当てとは別の話です。"
+    }
+  ]
+}
