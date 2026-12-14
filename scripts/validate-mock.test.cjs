@@ -85,16 +85,31 @@ test('only a full, explicit A2 review sample can be attempted',()=>{
 });
 
 
+const priorPremiseText = require('./fixtures/mock-precise-premises-before.json');
+function beforePremiseRevision(paper) {
+  const prior = structuredClone(paper);
+  for (const q of prior.questions) {
+    const v = priorPremiseText[q.id];
+    if (!v) continue;
+    assert.deepEqual(q.correct,v.correct);
+    q.stem = v.stem;
+    q.options = v.options;
+    q.en.stem = v.enStem;
+    q.en.options = v.enOptions;
+  }
+  return prior;
+}
+
 test('the exact A3 log class rename preserves both in-progress and submitted attempts',()=>{
   const current = require('../docs/mocks/A3.json');
-  const previous = structuredClone(current);
+  const previous = beforePremiseRevision(current);
   const q = previous.questions.find(q => q.id === 'A3-39');
   q.stem = q.stem.replace("なお、Essentialsは旧 Infrequent Access の現在の名称である。", '');
   q.en.stem = q.en.stem.replace(" Essentials is the current name for the former Infrequent Access class.", '');
   q.options = q.options.map(s => s.replaceAll('Essentials', 'Infrequent Access'));
   q.en.options = q.en.options.map(s => s.replaceAll('Essentials', 'Infrequent Access'));
   assert.equal(m.create(previous,start).signature, 'd244b62d');
-  assert.equal(m.create(current,start).signature, '64f04b3b');
+  assert.equal(m.create(current,start).signature, '78a2dd8d');
   assert.deepEqual(q.correct,[2]);
   const saved = m.create(previous,start);
   saved.position = current.questions.findIndex(q => q.id === 'A3-39');
@@ -118,4 +133,40 @@ test('the exact A3 log class rename preserves both in-progress and submitted att
   assert.equal(m.validState({...saved,signature:'ffffffff'},current),false);
   assert.equal(m.validState({...saved,answers:{'A3-39':[7]}},current),false);
   assert.equal(m.validState({...saved,marked:['A3-00']},current),false);
+});
+
+test('wording revisions resume only exact A3 and B2 predecessors without migrating saved records',()=>{
+  const versions = [
+    {id:'A3', old:'64f04b3b', next:'78a2dd8d', focus:'A3-53', other:'7237a7af'},
+    {id:'B2', old:'7237a7af', next:'aa49577b', focus:'B2-66', other:'64f04b3b'},
+  ];
+  for (const {id,old,next,focus,other} of versions) {
+    const current = require('../docs/mocks/' + id + '.json');
+    const prior = beforePremiseRevision(current);
+    assert.equal(m.create(prior,start).signature,old);
+    assert.equal(m.create(current,start).signature,next);
+    const fingerprintIndependentKey = p => p.questions.map(q => [q.id,q.task,q.options.length,q.en.options.length,q.correct]);
+    assert.deepEqual(fingerprintIndependentKey(current),fingerprintIndependentKey(prior));
+    const saved = m.create(prior,start);
+    saved.position = current.questions.findIndex(q => q.id === focus);
+    saved.answers[focus] = current.questions[saved.position].correct;
+    saved.marked = [focus];
+    const submitted = m.finish(saved,start+60_000);
+    const expired = m.reconcile(saved,start+m.duration+1);
+    assert.equal(expired.submittedAt,start+m.duration);
+    assert.equal(expired.reason,'expired');
+    for (const state of [saved,submitted,expired]) {
+      const fs = fakeStorage(), store = m.storage(() => fs);
+      assert.equal(store.save(state),true);
+      const raw = fs.getItem('sap03-mock-v1-'+id);
+      assert.deepEqual(store.load(current),{state,error:null});
+      assert.equal(fs.getItem('sap03-mock-v1-'+id),raw);
+      assert.deepEqual(m.score(current,state.answers),m.score(prior,state.answers));
+      assert.equal(m.validState({...state,signature:other},current),false);
+      assert.equal(m.validState({...state,signature:'ffffffff'},current),false);
+      const changed = structuredClone(current);
+      changed.questions[0].stem += ' Different content.';
+      assert.equal(m.validState(state,changed),false);
+    }
+  }
 });

@@ -12,3 +12,9 @@
 AWS一次資料: https://docs.aws.amazon.com/datasync/latest/apireference/API_Options.html 、https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-schedule-context-attributes.html 、https://docs.aws.amazon.com/codeartifact/latest/ug/create-s3-gateway-endpoint.html 、https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html 。
 
 PC・スマホで日英両方、改訂前の進行中・提出済み・期限切れの再現、未知署名の拒否、他版の初期化・混線なしを確認。該当全肢を独立再読し、CI・マージ・通常Pagesを確認する。
+
+## 実施記録（2026-12-14 JST）
+
+- #1093 登録、#1095 claim。A3-53/74 と B2-66/75 の日英の前提・選択肢・解説だけを明確にし、両版の75問・ID・順序・分野・正答とA/B/A2を保持。
+- 現行の署名 78a2dd8d / aa49577b に対してのみ、確認済みの旧A3 2種とB2 1種を同じ版へ受け入れる。通常の期限切れ処理を除き読出し時には保存データを書き換えない。
+- 両幅の日英表示、未提出・提出済み・期限切れ・未知署名・別版を実ブラウザで検証し、AWS一次資料、独立試読、両CI、通常マージ、Pagesの一致を確認する。

@@ -327,6 +327,66 @@ const makeFixture = () => ({
       console.log(width,'CloudWatch Logs Essentials rename: previous A3 '+mode+' preserved');
     }
 
+    for (const width of [360,1280]) for (const [id, prior, other, focus] of [
+      ['A3','64f04b3b','7237a7af','A3-53'],
+      ['B2','7237a7af','64f04b3b','B2-66'],
+    ]) for (const mode of ['active','submitted','expired','unknown','cross-edition']) {
+      const actual = require('../docs/mocks/' + id + '.json');
+      const pos = actual.questions.findIndex(q => q.id === focus);
+      const ans = actual.questions[pos].correct;
+      const page = await browser.newPage({viewport:{width,height:850}});
+      const startedAt = now.getTime() - (mode === 'expired' ? duration + 1000 : 60_000);
+      const key = 'sap03-mock-v1-' + id;
+      const otherKey = 'sap03-mock-v1-' + (id === 'A3' ? 'B2' : 'A3');
+      const stale = ['unknown','cross-edition'].includes(mode);
+      const record = {
+        version:1,paper:id,signature:mode === 'unknown' ? 'ffffffff' : mode === 'cross-edition' ? other : prior,
+        startedAt,position:pos,answers:{[focus]:ans},marked:[focus],
+        submittedAt:mode === 'submitted' ? startedAt + 30_000 : null,reason:mode === 'submitted' ? 'manual' : null,
+      };
+      await page.addInitScript(({key,otherKey,record}) => {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key,JSON.stringify(record));
+        if (localStorage.getItem(otherKey) === null) localStorage.setItem(otherKey,'other-paper-record');
+      },{key,otherKey,record});
+      await page.clock.install({time:now});
+      await page.goto(base+'#mock-'+id);
+      const panel = page.locator('#mock');
+      const saved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)),key);
+      if (stale) {
+        await panel.getByText('保存済みの模試を読み込めませんでした。',{exact:true}).waitFor();
+        assert.equal(await panel.locator('details.mock-result').count(),0);
+        assert.deepEqual(await saved(),record);
+      } else if (mode === 'active') {
+        const stem = panel.locator('legend.mock-stem');
+        await stem.filter({hasText:actual.questions[pos].stem}).waitFor();
+        const input = panel.locator('input[name="mock-'+focus+'"]').nth(ans[0]);
+        assert(await input.isChecked());
+        assert.equal(await panel.getByRole('button',{name:'見直し',exact:true}).getAttribute('aria-pressed'),'true');
+        assert.match(await panel.getByRole('timer').textContent(),/^02:(59:00|58:[0-5][0-9])$/);
+        assert.deepEqual(await saved(),record);
+        await page.locator('#question-lang').selectOption('en');
+        await stem.filter({hasText:actual.questions[pos].en.stem}).waitFor();
+        await page.reload();
+        await stem.filter({hasText:actual.questions[pos].en.stem}).waitFor();
+        assert(await input.isChecked());
+        assert.deepEqual(await saved(),record);
+        assert.equal(await panel.locator('details.mock-result').count(),0);
+      } else {
+        await panel.getByText('正答 1 / 75（1%）',{exact:true}).waitFor();
+        const result = panel.locator('details.mock-result').nth(pos);
+        await result.locator('summary').click();
+        await result.locator('.mock-stem').filter({hasText:actual.questions[pos].stem}).waitFor();
+        await page.locator('#question-lang').selectOption('en');
+        await panel.locator('details.mock-result').nth(pos).locator('summary').click();
+        await panel.locator('details.mock-result').nth(pos).locator('.mock-stem').filter({hasText:actual.questions[pos].en.stem}).waitFor();
+        assert.deepEqual(await saved(),mode === 'submitted' ? record : {...record,submittedAt:startedAt+duration,reason:'expired'});
+      }
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),otherKey),'other-paper-record');
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.close();
+      console.log(width,id,mode,'precise premises exact compat');
+    }
+
     const a2Paper = require('../docs/mocks/A2.json');
     const a2Index = a2Paper.questions.findIndex(q=>q.id==='A2-50');
     const mockCore = require('../docs/mock.js');

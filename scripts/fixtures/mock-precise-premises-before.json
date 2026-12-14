@@ -1,0 +1,65 @@
+{
+  "A3-53": {
+    "stem": "電子書籍会社は別リージョンのS3読取り用バケットへ移行する。大半を事前コピーしたが、最終切り替え前には前回までにコピーされたオブジェクトも含め、全対象を移行元と照合する必要がある。両バケットは検証機能に対応する同じ種類の汎用バケットで、検証中は書き込みを停止できる。通信量は抑えたいので、変更のないオブジェクトは再送しない。切り替え判定をどのように行うか。",
+    "enStem": "An ebook company is cutting over reads to an S3 bucket in another Region. Most data was pre-copied, but before cutover it must reconcile all in-scope objects, including those already copied, against the source. Both buckets are general purpose buckets of a class supported by verification. The team can freeze writes during reconciliation. To limit traffic, do not retransmit unchanged objects. How should the team decide when to cut over?",
+    "options": [
+      "書き込みを止めてDataSyncのBasicモードで全対象を再送し、全対象を検証する。照合完了後に切り替える。",
+      "DataSyncのEnhancedモードで差分を転送し、今回転送したオブジェクトだけを照合する。成功を切り替え条件にする。",
+      "DataSyncのBasicモードで差分を転送し、今回転送したオブジェクトだけを照合する。成功を切り替え条件にする。",
+      "書き込みを止めてDataSyncのBasicモードで差分を転送し、全対象を検証する。照合完了後に切り替える。"
+    ],
+    "enOptions": [
+      "Freeze writes and retransmit all objects in DataSync Basic mode. Verify the entire scope and cut over once reconciliation completes.",
+      "Transfer differences in DataSync Enhanced mode and verify only the objects in this transfer. Cut over on success.",
+      "Transfer differences in DataSync Basic mode and verify only the objects in this transfer. Cut over on success.",
+      "Freeze writes and transfer differences in DataSync Basic mode. Verify the entire scope and cut over once reconciliation completes."
+    ],
+    "correct": [
+      3
+    ]
+  },
+  "A3-74": {
+    "stem": "保守契約の集計を、対象拠点の現地時刻で毎平日朝6時15分から開始する。現地では夏時間でUTCとの差が変わる。監査では15分を超える配信遅延を見つけたいが、遅れた集計が次の処理に紛れ込むより、期限を過ぎたら起動しない方がよい。EventBridge Schedulerの送信先は作業キューで、キュー受け取り後の実行障害は別監視にする。作業側には予定時刻と同じ集計を二度確定しない確認も入れられる。予定どおりの起動、遅延と失敗の識別、期限後の未実行を満たす三つを選べ。",
+    "enStem": "A maintenance settlement job starts at 06:15 local time on weekdays at one site that observes daylight saving time. Auditors must detect delivery more than 15 minutes late. It is safer to skip expired work than to insert it into a later settlement run. An EventBridge Scheduler schedule sends a message to a work queue; failures after the queue accepts a message are monitored separately. The worker can verify the scheduled occurrence time and atomically claim an occurrence's key to prevent duplicate settlement commits. Which THREE choices meet the scheduling, late-delivery, and execution requirements?",
+    "options": [
+      "予定時刻をメッセージに含め、配信時刻との差を記録する。期限切れを拒否し、確定前に予定時刻のキーを原子的に取得する。",
+      "固定UTCのrate(1 day)を使い、夏時間と平日判定はスケジューラが自動検出すると見なす。",
+      "キューへの配信成功を集計の成功と見なし、作業側では予定と確定済み状態を検査しない。",
+      "現地時刻を表すタイムゾーンを指定したcronで平日の開始枠を設定する。",
+      "柔軟な実行時間枠を15分にして、通知や配送失敗保管を使わず遅延を検知する。",
+      "柔軟な時間枠を無効にし、配信再試行の有効期間と失敗を送る専用キューを設定する。"
+    ],
+    "enOptions": [
+      "Include scheduled time in the message and log the difference from delivery time. Reject expired work and atomically claim the scheduled-time key before committing settlement.",
+      "Use a fixed UTC rate(1 day) schedule and rely on it to infer daylight saving time and weekdays.",
+      "Treat successful delivery to the queue as successful settlement and omit deadline and duplicate checks from the worker.",
+      "Use a weekday cron schedule with an explicit local time zone.",
+      "Enable a flexible 15-minute window and rely on it alone to report late or failed delivery.",
+      "Disable the flexible window and configure a delivery retry age and a separate dead-letter queue."
+    ],
+    "correct": [
+      0,
+      3,
+      5
+    ]
+  },
+  "B2-66": {
+    "stem": "製造会社は Java サービスの CodeBuild を、検査データを置いたテスト DB と同じ VPC で動かす。審査済み Maven の JAR はすべて同じリージョンの CodeArtifact にあり、未承認の外部依存を取り込ませたくない。インターネット経路は新設せず、ビルド時に読み取り専用 DB シークレットを取得し、接続先や依存部品に問題があれば失敗として記録する。ソース・成果物・ログと Secrets Manager への非公開経路は設定済みだが、CodeArtifact が部品本体を置く S3 バケットへの許可はまだない。どの設計が要件を満たすか。",
+    "enStem": "A manufacturer runs CodeBuild for a Java service in the VPC containing its test database. All approved Maven JARs are already in a same-Region CodeArtifact repository. Unapproved external dependencies must not be fetched, and no internet path can be added. The build must obtain a read-only database secret at runtime and report failure if dependencies or database connectivity fail. Private paths for source, artifacts, logs, and Secrets Manager already exist, but the CodeArtifact package-asset bucket is not yet reachable. Which design meets these requirements?",
+    "options": [
+      "非公開サブネットで開始し、CodeArtifact の API・リポジトリーの両エンドポイントから取得する。Secrets Manager で接続情報を読み、設定や接続の失敗を記録して終了する。",
+      "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。読み取り専用の接続情報はリポジトリーに置き、設定や接続の失敗を記録して終了する。",
+      "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 の部品取得経路を使う。Secrets Manager で対象シークレットを読み、依存取得または接続に失敗したら記録して終了する。",
+      "非公開サブネットで開始し、CodeArtifact の API・リポジトリーエンドポイントと S3 経路で取得する。Secrets Manager で接続情報を読み、依存取得に失敗した場合は一時的な公開プロキシから取得して記録する。"
+    ],
+    "enOptions": [
+      "Start in private subnets, use CodeArtifact API and repository endpoints, retrieve connection details from Secrets Manager, and stop and log failures in setup or connectivity.",
+      "Start in private subnets, use CodeArtifact API and repository endpoints and S3, read the database credentials from source control, and stop and log failures in setup or connectivity.",
+      "Start in private subnets, use CodeArtifact API and repository endpoints and the S3 package-asset path, fetch the scoped secret from Secrets Manager, and stop and log dependency or connectivity failures.",
+      "Start in private subnets, use CodeArtifact API and repository endpoints and S3, fetch the secret from Secrets Manager, and log a fallback to a temporary public proxy if dependency downloads fail."
+    ],
+    "correct": [
+      2
+    ]
+  }
+}
