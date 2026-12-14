@@ -48,7 +48,9 @@
     "1.4.2",
     "1.4.3",
     "1.4.4",
-    "1.4.5"
+    "1.4.5",
+    "3.2.1",
+    "3.2.4"
   ],
   "holes": [
     {
@@ -210,6 +212,70 @@
         "ja": "AWS WAF",
         "en": "AWS WAF"
       }
+    },
+    {
+      "id": "dual-stack-entrance",
+      "answer": {
+        "ja": "デュアルスタック（IPv4とIPv6の併用）",
+        "en": "Dual stack (IPv4 and IPv6 together)"
+      },
+      "source": "alb-dualstack"
+    },
+    {
+      "id": "validate-both-families",
+      "answer": {
+        "ja": "IPv4・IPv6を分けた実通信の確認",
+        "en": "End-to-end tests over IPv4 and IPv6 separately"
+      },
+      "source": "ipv6-vpc-migration"
+    },
+    {
+      "id": "ipv4-retirement-gate",
+      "answer": {
+        "ja": "IPv4の依存を解消するまで両方の経路を維持",
+        "en": "Keep both paths until the IPv4 dependencies are resolved"
+      },
+      "source": "dns64-vpc"
+    },
+    {
+      "id": "privatelink-endpoint-units",
+      "answer": {
+        "ja": "PrivateLinkのエンドポイント稼働AZ時間と処理GB",
+        "en": "PrivateLink endpoint AZ-hours and processed GB"
+      },
+      "source": "endpoint-price"
+    },
+    {
+      "id": "transit-gateway-units",
+      "answer": {
+        "ja": "Transit Gatewayのアタッチメント時間と流入処理GB",
+        "en": "Transit Gateway attachment hours and ingress processing GB"
+      },
+      "source": "tgw-price"
+    },
+    {
+      "id": "cache-key-fragmentation",
+      "answer": {
+        "ja": "追跡IDをキャッシュキーから除く",
+        "en": "Exclude the tracking ID from the cache key"
+      },
+      "source": "cf"
+    },
+    {
+      "id": "cloudfront-origin-shield",
+      "answer": {
+        "ja": "CloudFront Origin Shield",
+        "en": "CloudFront Origin Shield"
+      },
+      "source": "cf-shield"
+    },
+    {
+      "id": "cloudfront-origin-group",
+      "answer": {
+        "ja": "CloudFrontオリジングループのフェイルオーバー",
+        "en": "CloudFront origin group failover"
+      },
+      "source": "cf-failover"
     }
   ],
   "sections": [
@@ -445,6 +511,117 @@
                 ]
               ]
             ]
+          }
+        },
+        {
+          "id": "dual-stack-migration",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "予約サイトは今IPv4で、同じ公開名を使う旧端末を止めず、一部利用者をIPv6へ移します。入口のApplication Load Balancer（ALB、HTTP要求を健全な接続先に振り分けるロードバランサー）と、後ろにあるIPv4サーバー群は別です。既存のIPv4経路は残したまま段階導入し、入口と後方の通信を別々に検証します。"
+            ],
+            "en": [
+              "The booking site currently uses IPv4. Keep old clients on the same public hostname while introducing IPv6 for others. The entry Application Load Balancer (ALB), which routes HTTP requests to healthy targets, is separate from its existing IPv4 targets. Keep the IPv4 route during rollout and verify client-side and back-end connectivity independently."
+            ]
+          }
+        },
+        {
+          "id": "dual-stack-checkpoints",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "移行の段階と停止条件"
+            ],
+            "en": [
+              "Premise and goal",
+              "Migration phases and stop conditions"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "IPv4しか使えない端末が残るが、同じALBの同じ名前でIPv6でも利用したい。背後の既存ターゲットは当面IPv4のまま使う。最初に何を残して追加する？"
+                ],
+                [
+                  {
+                    "hole": "dual-stack-entrance"
+                  },
+                  "。ALBのサブネットに両方を用意し、入口のA（IPv4）を残してAAAA（IPv6）を追加。IPv6の経路とセキュリティグループ（通信許可）をIPv4とは別に確認する。ターゲットがIPv4でも入口は併用できる。"
+                ]
+              ],
+              [
+                [
+                  "DNSのAとAAAAは返るが、利用者はどちらか一方が失敗するともう一方で接続できる場合がある。AAAAを広く使う前に、設定が正しいと何で確認する？"
+                ],
+                [
+                  {
+                    "hole": "validate-both-families"
+                  },
+                  "。両方を指定してHTTPSで接続し、応答と接続失敗を計測する。失敗時は対象の経路と許可を確認。IPv6経路に問題が残るならIPv4を維持し、AAAAの追加を取り消す手順を決め、以前のDNS応答が残る時間も見込む。"
+                ]
+              ],
+              [
+                [
+                  "試験環境のIPv6接続は成功したが、旧端末のほかに、外部連携が接続先をIPv4アドレスで直指定している。IPv6専用の構成へ切り替えてよいか。"
+                ],
+                [
+                  {
+                    "hole": "ipv4-retirement-gate"
+                  },
+                  "。DNS64は名前解決で合成するためIPv4直指定には働かない。既存のIPv4サブネットをその場でIPv6専用へ変えず、依存解消後に対応する資源を新しいIPv6専用サブネットへ段階移行する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Some clients are still IPv4-only, but others must reach the same ALB hostname over IPv6. Keep existing IPv4 targets in the short term. What is added while preserving service?"
+                ],
+                [
+                  {
+                    "hole": "dual-stack-entrance"
+                  },
+                  " Provision both address families on the ALB subnets. Keep the A (IPv4) record and add AAAA (IPv6). Verify IPv6 routes and security-group permissions separately. The ALB can keep IPv4 back-end targets."
+                ]
+              ],
+              [
+                [
+                  "A and AAAA records exist, but some clients can fall back to one address family when the other fails. What evidence is needed before broadly relying on AAAA?"
+                ],
+                [
+                  {
+                    "hole": "validate-both-families"
+                  },
+                  " Force HTTPS over each address family and check responses and connection failures. Diagnose routes and permissions for the failing family. Keep IPv4 if IPv6 has unresolved issues; plan removal of AAAA and allow for cached DNS answers."
+                ]
+              ],
+              [
+                [
+                  "IPv6 tests pass, but old clients remain and an integration connects using a literal IPv4 address. Is it safe to make the affected components IPv6-only?"
+                ],
+                [
+                  {
+                    "hole": "ipv4-retirement-gate"
+                  },
+                  " DNS64 synthesizes an address only during name resolution, so it does not help with IPv4 literals. Do not convert existing IPv4 subnets in place. Move compatible resources into new IPv6-only subnets after resolving dependencies."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "dual-stack-figure",
+          "type": "figure",
+          "src": "diagrams/cheatsheets/T05/dual-stack-cutover.svg",
+          "alt": {
+            "ja": "同じDNS名でIPv4端末はAからIPv4接続、IPv6端末はAAAAからIPv6接続。同じデュアルスタックALBに入り、ALBから背後の既存ターゲットへはIPv4で接続する。",
+            "en": "IPv4 clients use A records and IPv4. IPv6 clients use AAAA records and IPv6. Both connect to the same dual-stack ALB, whose existing target group remains IPv4."
+          },
+          "caption": {
+            "ja": "入口にIPv6を足しても背後のIPv4を同時に撤去する必要はありません。A・AAAAは名前解決、矢印は実際の通信です。",
+            "en": "Adding IPv6 to the entry point does not require removing IPv4 from its targets at the same time. A and AAAA are DNS answers; the arrows show network traffic."
           }
         }
       ]
@@ -704,6 +881,82 @@
               ]
             ]
           }
+        },
+        {
+          "id": "same-region-network-cost",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "同じリージョンの4つの部門VPCと提供側のVPCを比べます。APIはすでにNetwork Load Balancer（NLB、TCPなどの接続を振り分ける装置）の背後にあります。小さなアプリのAPIだけを提供する場合と、複数ネットワークでIP経路を共有したい場合は別の要件です。同じ稼働時間・AZ数と往復の通信量を置き、許される通信範囲が同じ前提で見積もります。"
+            ],
+            "en": [
+              "Compare four department VPCs with a provider VPC in one Region. The API is already behind a Network Load Balancer (NLB), which distributes TCP connections. Exposing only that API and sharing IP routes between networks are different requirements. Use the same hours, AZ footprint, and two-way traffic when pricing candidates with equivalent permitted reachability."
+            ]
+          }
+        },
+        {
+          "id": "network-price-comparison",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "接続方式と課金点"
+            ],
+            "en": [
+              "Premise and goal",
+              "Connectivity choice and billing units"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "4部門が既存NLBの単一TCP APIだけに到達する。各部門は2AZで入口を常時使い、部門間のIP接続は不要。入口の時間料金と処理量をどう数える？"
+                ],
+                [
+                  {
+                    "hole": "privatelink-endpoint-units"
+                  },
+                  "。4 VPC×2 AZで毎時8 AZ分のエンドポイントを見積もり、通過量と既存NLB側の料金を別に数える。API以外もIPで到達させる代替ではない。"
+                ]
+              ],
+              [
+                [
+                  "同じ構成候補で、重複しない4部門VPCから共有VPCの複数サービスへIP経路が必要になった。部門間の経路は許さず、5 VPCを経路ハブにつなぐ。固定費とGBをどう数える？"
+                ],
+                [
+                  {
+                    "hole": "transit-gateway-units"
+                  },
+                  "。通常のVPC接続なら5アタッチメントの時間料。部門の要求と共有側の応答はそれぞれ送信側VPCからTGWへ入るため双方の量を数え、標準転送料は別軸で確認する。要件が単一APIだけに戻ればPrivateLinkと比べ直す。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Four departments only need the one existing NLB-backed TCP API. Each needs its entry point running in two AZs; no interdepartment IP connectivity is necessary. How are entry hours and processed traffic counted?"
+                ],
+                [
+                  {
+                    "hole": "privatelink-endpoint-units"
+                  },
+                  " Estimate eight endpoint AZ-hours per hour (4 VPCs × 2 AZs), then count processed traffic and provider NLB costs separately. This is not a general IP path to other services."
+                ]
+              ],
+              [
+                [
+                  "The same four department VPCs have non-overlapping addresses and now require IP routes to multiple services in a shared VPC. Connect five VPCs to a routing hub but deny interdepartment routes. How should fixed and per-GB costs be counted?"
+                ],
+                [
+                  {
+                    "hole": "transit-gateway-units"
+                  },
+                  " For ordinary VPC connections, price five attachment-hours per hour. Requests and responses are sent into the hub by their respective VPCs, so count both directions and check standard data-transfer charges separately. Reconsider PrivateLink if the requirement returns to just one API."
+                ]
+              ]
+            ]
+          }
         }
       ]
     },
@@ -807,6 +1060,104 @@
                     "hole": "tcp-entry"
                   },
                   " uses fixed entry IPs and sends new connections to healthy supported endpoints. It does not guarantee migration of an existing TCP connection."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "cdn-origin-decisions",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "動画サイトのGET要求は応答が同じでも、広告追跡用のIDがURLに付くだけで別キャッシュとみなされ、配信元へ要求が集中します。配信元はコンテンツを実際に取り出す場所（オリジン）です。このケースでは追跡を別に済ませており、IDで応答も権限も変わりません。キーの整理、複数拠点の取り直しの集約、配信元障害時の切り替えは別の対策です。"
+            ],
+            "en": [
+              "A video site gets identical GET responses, but ad tracking IDs in URLs fragment its cache and send excess fetches to the origin, the location that supplies the content. Tracking is handled separately and the ID affects neither responses nor permissions here. Fix cache keys, consolidate misses from multiple locations, and handle origin failure as three separate decisions."
+            ]
+          }
+        },
+        {
+          "id": "cdn-origin-comparison",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提と目的",
+              "改善策と適用範囲"
+            ],
+            "en": [
+              "Premise and goal",
+              "Decision and scope"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "同じ動画への要求がIDの違いだけで別々に保存される。追跡は配信元へ送る必要がなく、動画や権限の出し分けには使わない。先に何を直す？"
+                ],
+                [
+                  {
+                    "hole": "cache-key-fragmentation"
+                  },
+                  "。応答を変えるパラメータは残す。キーの分裂を直さないまま追加のキャッシュ層を入れても、同じ要求にまとまらない。"
+                ]
+              ],
+              [
+                [
+                  "キーを修正しても、複数の地域エッジキャッシュから同じ取得要求が同時に一つの配信元へ届く。配信元は健全で、別の配信元へ切り替える必要はない。取り直しをまとめる機能は？"
+                ],
+                [
+                  {
+                    "hole": "cloudfront-origin-shield"
+                  },
+                  "。配信元に低遅延のリージョンの追加キャッシュを候補とし、対象の追加要求費と配信元の計算・取得費の削減量を比較する。全要求が有料層を経由するとはみなさない。"
+                ]
+              ],
+              [
+                [
+                  "配信元が稼働不能または指定の失敗応答になっても、別の配信元に用意した同じ内容でGETを継続したい。キャッシュの命中率改善だけでは足りない。"
+                ],
+                [
+                  {
+                    "hole": "cloudfront-origin-group"
+                  },
+                  "。主・副と失敗条件を設定。既定の優先順ではキャッシュにない要求ごとに主を試し、副へ固定したままにはしない。切り替え対象はGET、HEAD、キャッシュ対象に設定したOPTIONS。POSTなどの書込みやデータの同期は別に設計する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Requests for the same video are cached separately just because the ID differs. Tracking does not need to reach the origin and affects neither content nor authorization. What should be fixed first?"
+                ],
+                [
+                  {
+                    "hole": "cache-key-fragmentation"
+                  },
+                  " Keep parameters that change responses. An extra cache layer does not fix a cache key that still treats these requests as different."
+                ]
+              ],
+              [
+                [
+                  "After fixing the keys, multiple Regional Edge Caches still fetch the same object simultaneously from one healthy origin. There is no need to switch origins. What consolidates the fetches?"
+                ],
+                [
+                  {
+                    "hole": "cloudfront-origin-shield"
+                  },
+                  " Consider an additional caching layer in a low-latency Region relative to the origin. Compare the additional charges on eligible requests with reduced origin compute and fetch costs. Not every request incurs the extra layer charge."
+                ]
+              ],
+              [
+                [
+                  "Continue serving GET requests using matching content on another origin when the primary is unreachable or returns configured failures. Higher cache hit rates alone are insufficient."
+                ],
+                [
+                  {
+                    "hole": "cloudfront-origin-group"
+                  },
+                  " Configure primary and secondary origins and failure criteria. Under default selection, each cache miss tries the primary first; the secondary does not become the permanent destination. Only GET, HEAD, and OPTIONS configured as a cached method can fail over. Design writes such as POST and data synchronization separately."
                 ]
               ]
             ]
@@ -1070,6 +1421,106 @@
       "url": "https://docs.aws.amazon.com/waf/latest/developerguide/cloudfront-waf-use-cases.html",
       "checked": "2026-12-14",
       "locator": "Viewer request inspection"
+    },
+    {
+      "id": "alb-dualstack",
+      "title": {
+        "ja": "ALBのIPアドレスタイプ",
+        "en": "Application Load Balancer IP address types"
+      },
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html",
+      "checked": "2026-12-14",
+      "locator": "Dualstack front-end; target group IP type is configured independently"
+    },
+    {
+      "id": "ipv6-vpc-migration",
+      "title": {
+        "ja": "VPCのIPv6対応と併用",
+        "en": "IPv6 support for a VPC"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-migrate-ipv6.html",
+      "checked": "2026-12-14",
+      "locator": "Dual-stack setup; no in-place IPv4-only to IPv6-only subnet migration"
+    },
+    {
+      "id": "ipv6-dns-records",
+      "title": {
+        "ja": "Route 53のAとAAAA",
+        "en": "Route 53 A and AAAA records"
+      },
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html",
+      "checked": "2026-12-14",
+      "locator": "IPv4 A versus IPv6 AAAA"
+    },
+    {
+      "id": "dns64-vpc",
+      "title": {
+        "ja": "VPCのDNS64とNAT64",
+        "en": "Amazon VPC DNS64 and NAT64"
+      },
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-nat64-dns64.html",
+      "checked": "2026-12-14",
+      "locator": "DNS synthesis for named IPv4-only destinations"
+    },
+    {
+      "id": "endpoint-price",
+      "title": {
+        "ja": "PrivateLinkの料金",
+        "en": "AWS PrivateLink pricing"
+      },
+      "url": "https://aws.amazon.com/privatelink/pricing/",
+      "checked": "2026-12-14",
+      "locator": "Interface endpoint AZ-hours, data processing charges"
+    },
+    {
+      "id": "tgw-price",
+      "title": {
+        "ja": "Transit Gatewayの料金",
+        "en": "AWS Transit Gateway pricing"
+      },
+      "url": "https://aws.amazon.com/transit-gateway/pricing/",
+      "checked": "2026-12-14",
+      "locator": "VPC attachment hourly charges, data processed when sent into TGW, and transfer"
+    },
+    {
+      "id": "cf-shield",
+      "title": {
+        "ja": "CloudFront Origin Shield",
+        "en": "Using CloudFront Origin Shield"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html",
+      "checked": "2026-12-14",
+      "locator": "Cache consolidation, Region selection and cost estimates"
+    },
+    {
+      "id": "cf-failover",
+      "title": {
+        "ja": "CloudFrontのオリジンフェイルオーバー",
+        "en": "CloudFront origin failover"
+      },
+      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+      "checked": "2026-12-14",
+      "locator": "Origin groups, failure criteria and eligible viewer methods"
+    },
+    {
+      "id": "sap-c03-d3-network",
+      "title": {
+        "ja": "SAP-C03公式ガイド：分野3",
+        "en": "Official SAP-C03 guide: domain 3"
+      },
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/solutions-architect-professional-03-domain3.html",
+      "checked": "2026-12-14",
+      "locator": "Skills 3.2.1 and 3.2.4"
+    },
+    {
+      "id": "aws-icons",
+      "title": {
+        "ja": "公式AWS Architecture Icons",
+        "en": "Official AWS Architecture Icons"
+      },
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14",
+      "locator": "Official distribution dated 2026-07-31"
     }
   ]
 }
