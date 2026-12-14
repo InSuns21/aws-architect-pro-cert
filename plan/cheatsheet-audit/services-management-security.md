@@ -21,7 +21,7 @@
 | Amazon Verified Permissions | 確認: T10/app-access · business-action | ログイン済みの利用者に、個別の業務リソースと操作を許可するかをアプリから照会。ネットワーク入口の認可ではない。 | [Verified Permissions](https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html) |
 | AWS Certificate Manager | 確認: T11/tls-certificates · tls-choice、tls-renewal | DNS検証した公開証明書、社内信頼ルートへ連なる証明書、持込証明書の再インポート、リスナーのTLSポリシーを区別。 | [ACM公開証明書の検証](https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html)・[管理更新](https://docs.aws.amazon.com/acm/latest/userguide/renew-private-cert.html) |
 | AWS CloudHSM | 確認: T11/keys · dedicated-hsm | 検証条件を満たす場合に、自分が管理する専用HSMとKMS連携を選ぶ。通常のKMS鍵だけを選ぶ条件とは別。 | [CloudHSMキーストア](https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html) |
-| AWS Directory Service | 欠落 | ADを実行するAWS Managed Microsoft ADと、既存ADへ認証を転送するAD Connector、Identity Centerの連携を選ぶ設計例がない。 | [Directory Serviceの方式](https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html) |
+| AWS Directory Service | 確認: T10/directory-service · directory-choices | AD Connectorの既存単一ドメイン中継、AWS管理ドメイン、Identity Centerの双方向信頼、Simple ADの新規利用条件を区別。 | [Directory Serviceの方式](https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html) |
 | IAM | 確認: T10/policy · trust、deny、boundary、resource-direct | 引き受ける側を決める信頼ポリシー、実行権限、明示拒否、境界により許可範囲がどう変わるか。 | [ポリシー評価](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html) |
 | AWS KMS | 確認: T11/keys · cross-account-key、key-rotation | 鍵ポリシーと相手アカウントのIAM権限をそろえ、ローテーション後も既存データが自動再暗号化されないことを区別。 | [別アカウントの鍵利用](https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html) |
 | AWS Secrets Manager | 確認: T11/keys · two-db-users | DB資格情報のローテーションでアプリが更新を継続できるよう、交互ユーザーとアプリ側再取得を検討。鍵のローテーションとは別。 | [交互ユーザー方式](https://docs.aws.amazon.com/secretsmanager/latest/userguide/tutorials_rotation-alternating.html) |
@@ -30,4 +30,4 @@
 | AWS Verified Access | 確認: T10/app-access · private-entry | 社内Webアプリへのアクセスを利用者・端末条件から判断。アプリ内の業務操作認可は別。 | [Verified Access](https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html) |
 | AWS WAF | 確認: T11/traffic · web-acl / T05/inspection · web-filter | HTTP要求の条件による制限と、通信経路のステートフル検査やDDoS緩和を分離。 | [AWS WAFの概要](https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html) |
 
-管理は確認10。セキュリティは確認14・欠落1（Directory Service）。T10の他改訂との重複を避け、同サービスの選択を独立改訂で補完する。
+初回は管理確認10、セキュリティ確認14・欠落1。#794（main de72b8e8）のT10は公開JSON blob 174ae88126d026be1ad00007f18bebd3d80927e4 と一致。現在は両分類25/25確認。
