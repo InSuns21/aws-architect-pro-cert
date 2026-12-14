@@ -490,11 +490,46 @@
             "ja": [
               [
                 [
+                  "同じ月の表・GSI両方について、項目サイズと読み取りの整合性条件をそろえ、毎時の必要容量を測れた。同じ処理量で使った要求の料金と、時間ごとに確保する容量の料金を比べる。予測できる時間帯の高い基準負荷を容量指定で運用するなら何を組み合わせる？"
+                ],
+                [
+                  {
+                    "hole": "ddb-auto-capacity"
+                  },
+                  "。表とGSIの読み書きを別に見積もり、伸縮の遅れに備えた余力も含める。需要が読めず空き容量が多いなら、実際の要求数に応じるオンデマンド方式を比較する。"
+                ]
+              ],
+              [
+                [
+                  "単一リージョンのStandardクラスの表と索引で、指定容量のうち契約期間中も使い続ける部分が分かった。今の設定容量は維持して、対象分だけを割り引きたい。"
+                ],
+                [
+                  {
+                    "hole": "ddb-regional-reservation"
+                  },
+                  "。適格な読み書き容量に適用。Standard-IAクラス、オンデマンド要求、複製書き込み容量はこの予約の対象外。同じ処理にDatabase Savings Plansと重ねて割り引かない。"
+                ]
+              ],
+              [
+                [
+                  "Auroraの対応エンジン・リージョンで計算負荷が時間帯により大きく変わる。測った応答時間を保ちつつ、各DBインスタンスの容量を自動調整したい。"
+                ],
+                [
+                  {
+                    "hole": "aurora-serverless-capacity"
+                  },
+                  "。ACU（Aurora Capacity Unit）は計算容量の単位。上下限を決め、同じ性能でACU時間と固定サイズの料金を比べる。停止からの再開が許されない場合に0 ACUを前提にしない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
                   "Size and read-consistency assumptions are fixed, and hourly demand has been measured for both the table and its GSI. Compare per-request charges and provisioned-capacity charges at the same workload. What adjusts provisioned capacity to this measured baseline?"
                 ],
                 [
                   {
-                    "hole": "同じ月の表・GSI両方について、項目サイズと読み取りの整合性条件をそろえ、毎時の必要容量を測れた。同じ処理量で使った要求の料金と、時間ごとに確保する容量の料金を比べる。予測できる時間帯の高い基準負荷を容量指定で運用するなら何を組み合わせる？"
+                    "hole": "ddb-auto-capacity"
                   },
                   " Price reads and writes for the table and GSI separately, including headroom for scaling delay. Compare on-demand request pricing if demand is unpredictable and provisioned capacity would often be idle."
                 ]
@@ -505,7 +540,7 @@
                 ],
                 [
                   {
-                    "hole": "単一リージョンのStandardクラスの表と索引で、指定容量のうち契約期間中も使い続ける部分が分かった。今の設定容量は維持して、対象分だけを割り引きたい。"
+                    "hole": "ddb-regional-reservation"
                   },
                   " It applies to eligible provisioned read and write capacity. Standard-IA, on-demand requests, and replicated write capacity are ineligible for this reservation. Do not stack this discount with Database Savings Plans on the same workload."
                 ]
@@ -516,44 +551,9 @@
                 ],
                 [
                   {
-                    "hole": "Auroraの対応エンジン・リージョンで計算負荷が時間帯により大きく変わる。測った応答時間を保ちつつ、各DBインスタンスの容量を自動調整したい。"
+                    "hole": "aurora-serverless-capacity"
                   },
                   " An Aurora Capacity Unit measures compute capacity. Configure lower and upper limits and price ACU-hours against fixed-sized instances at equivalent performance. Do not count on zero ACUs if resume latency is unacceptable."
-                ]
-              ]
-            ],
-            "en": [
-              [
-                [
-                  "プロビジョンドモード＋DynamoDB Auto Scaling"
-                ],
-                [
-                  {
-                    "hole": "同じ月の表・GSI両方について、項目サイズと読み取りの整合性条件をそろえ、毎時の必要容量を測れた。同じ処理量で使った要求の料金と、時間ごとに確保する容量の料金を比べる。予測できる時間帯の高い基準負荷を容量指定で運用するなら何を組み合わせる？"
-                  },
-                  "ddb-mode"
-                ]
-              ],
-              [
-                [
-                  "DynamoDBの予約済みプロビジョンド容量"
-                ],
-                [
-                  {
-                    "hole": "単一リージョンのStandardクラスの表と索引で、指定容量のうち契約期間中も使い続ける部分が分かった。今の設定容量は維持して、対象分だけを割り引きたい。"
-                  },
-                  "ddb-reserved"
-                ]
-              ],
-              [
-                [
-                  "Aurora Serverless（ACUで計算容量を自動調整）"
-                ],
-                [
-                  {
-                    "hole": "Auroraの対応エンジン・リージョンで計算負荷が時間帯により大きく変わる。測った応答時間を保ちつつ、各DBインスタンスの容量を自動調整したい。"
-                  },
-                  "aurora-runtime"
                 ]
               ]
             ]
@@ -814,11 +814,35 @@
             "ja": [
               [
                 [
+                  "`bedrock-runtime` のConverseで、同じモデルを呼ぶアプリ別の費用をCost ExplorerとCURに出したい。モデルごとにタグを付けられる呼出先を使う。"
+                ],
+                [
+                  {
+                    "hole": "bedrock-billed-attribution"
+                  },
+                  "。モデルIDの代わりにプロファイルのARN（AWSリソース識別子）を渡し、タグをBillingで有効化。集計した請求額であり要求別の行は作らない。ResponsesやChat Completionsにこの方式を流用しない。"
+                ]
+              ],
+              [
+                [
+                  "同じConverseアプリで、呼び出しごとに異なる部署IDを付け、入力・出力・キャッシュの使用量を要求単位で照合したい。"
+                ],
+                [
+                  {
+                    "hole": "bedrock-request-tokens"
+                  },
+                  "。対応API・呼出元リージョンでログを設定し、料金表の入力・出力・キャッシュ単価で見積もる。請求明細にはならない。ログに本文が含まれ得るので、閲覧権限・保存期間・暗号化を限定する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
                   "Use Converse on bedrock-runtime and expose billed cost per application in Cost Explorer and CUR. Each application can call a tagged, model-specific target."
                 ],
                 [
                   {
-                    "hole": "`bedrock-runtime` のConverseで、同じモデルを呼ぶアプリ別の費用をCost ExplorerとCURに出したい。モデルごとにタグを付けられる呼出先を使う。"
+                    "hole": "bedrock-billed-attribution"
                   },
                   " Pass the profile ARN (AWS resource identifier) in place of the model ID and activate the tags in Billing. Outputs are aggregated billed dollars, not per-request rows. Do not apply this approach to Responses or Chat Completions."
                 ]
@@ -829,33 +853,9 @@
                 ],
                 [
                   {
-                    "hole": "同じConverseアプリで、呼び出しごとに異なる部署IDを付け、入力・出力・キャッシュの使用量を要求単位で照合したい。"
+                    "hole": "bedrock-request-tokens"
                   },
                   " Configure logging in the calling Region for a supported API and estimate cost using rates for input, output, and cache. This does not generate billing line items. Logs can contain payloads; scope access, retention, and encryption."
-                ]
-              ]
-            ],
-            "en": [
-              [
-                [
-                  "アプリケーション推論プロファイルのコスト配分タグ"
-                ],
-                [
-                  {
-                    "hole": "`bedrock-runtime` のConverseで、同じモデルを呼ぶアプリ別の費用をCost ExplorerとCURに出したい。モデルごとにタグを付けられる呼出先を使う。"
-                  },
-                  "bedrock-cost-aip"
-                ]
-              ],
-              [
-                [
-                  "要求別メタデータとモデル呼び出しログ"
-                ],
-                [
-                  {
-                    "hole": "同じConverseアプリで、呼び出しごとに異なる部署IDを付け、入力・出力・キャッシュの使用量を要求単位で照合したい。"
-                  },
-                  "bedrock-cost-request"
                 ]
               ]
             ]
@@ -994,39 +994,44 @@
       "source": "anomaly"
     },
     {
-      "id": "同じ月の表・GSI両方について、項目サイズと読み取りの整合性条件をそろえ、毎時の必要容量を測れた。同じ処理量で使った要求の料金と、時間ごとに確保する容量の料金を比べる。予測できる時間帯の高い基準負荷を容量指定で運用するなら何を組み合わせる？",
+      "id": "ddb-auto-capacity",
       "answer": {
-        "ja": "Provisioned mode with DynamoDB Auto Scaling",
-        "en": "。表とGSIの読み書きを別に見積もり、伸縮の遅れに備えた余力も含める。需要が読めず空き容量が多いなら、実際の要求数に応じるオンデマンド方式を比較する。"
-      }
+        "ja": "プロビジョンドモード＋DynamoDB Auto Scaling",
+        "en": "Provisioned mode with DynamoDB Auto Scaling"
+      },
+      "source": "ddb-mode"
     },
     {
-      "id": "単一リージョンのStandardクラスの表と索引で、指定容量のうち契約期間中も使い続ける部分が分かった。今の設定容量は維持して、対象分だけを割り引きたい。",
+      "id": "ddb-regional-reservation",
       "answer": {
-        "ja": "DynamoDB reserved provisioned capacity",
-        "en": "。適格な読み書き容量に適用。Standard-IAクラス、オンデマンド要求、複製書き込み容量はこの予約の対象外。同じ処理にDatabase Savings Plansと重ねて割り引かない。"
-      }
+        "ja": "DynamoDBの予約済みプロビジョンド容量",
+        "en": "DynamoDB reserved provisioned capacity"
+      },
+      "source": "ddb-reserved"
     },
     {
-      "id": "Auroraの対応エンジン・リージョンで計算負荷が時間帯により大きく変わる。測った応答時間を保ちつつ、各DBインスタンスの容量を自動調整したい。",
+      "id": "aurora-serverless-capacity",
       "answer": {
-        "ja": "Aurora Serverless (compute scales in ACUs)",
-        "en": "。ACU（Aurora Capacity Unit）は計算容量の単位。上下限を決め、同じ性能でACU時間と固定サイズの料金を比べる。停止からの再開が許されない場合に0 ACUを前提にしない。"
-      }
+        "ja": "Aurora Serverless（ACUで計算容量を自動調整）",
+        "en": "Aurora Serverless (compute scales in ACUs)"
+      },
+      "source": "aurora-runtime"
     },
     {
-      "id": "`bedrock-runtime` のConverseで、同じモデルを呼ぶアプリ別の費用をCost ExplorerとCURに出したい。モデルごとにタグを付けられる呼出先を使う。",
+      "id": "bedrock-billed-attribution",
       "answer": {
-        "ja": "Cost allocation tags on an application inference profile",
-        "en": "。モデルIDの代わりにプロファイルのARN（AWSリソース識別子）を渡し、タグをBillingで有効化。集計した請求額であり要求別の行は作らない。ResponsesやChat Completionsにこの方式を流用しない。"
-      }
+        "ja": "アプリケーション推論プロファイルのコスト配分タグ",
+        "en": "Cost allocation tags on an application inference profile"
+      },
+      "source": "bedrock-cost-aip"
     },
     {
-      "id": "同じConverseアプリで、呼び出しごとに異なる部署IDを付け、入力・出力・キャッシュの使用量を要求単位で照合したい。",
+      "id": "bedrock-request-tokens",
       "answer": {
-        "ja": "Per-request metadata tagging with model invocation logs",
-        "en": "。対応API・呼出元リージョンでログを設定し、料金表の入力・出力・キャッシュ単価で見積もる。請求明細にはならない。ログに本文が含まれ得るので、閲覧権限・保存期間・暗号化を限定する。"
-      }
+        "ja": "要求別メタデータとモデル呼び出しログ",
+        "en": "Per-request metadata tagging with model invocation logs"
+      },
+      "source": "bedrock-cost-request"
     }
   ],
   "sources": [
