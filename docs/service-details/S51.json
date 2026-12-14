@@ -1,0 +1,408 @@
+{
+  "id": "S51",
+  "status": "complete",
+  "overview": "AWS Security Hubは複数の所見を関連付け、どこから調査・対応するかを決めるためのサービスです。AWS Security Hub CSPMは、AWSなどのリソース設定をセキュリティ基準と照らして評価します。設定の評価、実際の脅威の検知、優先順位、修正の実行を分けて設計します。",
+  "understanding": [
+    "Security Hub CSPMは設定を評価し、Security Hubは複数の所見から優先して対応するリスクを見つけます。",
+    "所見を関連付ける処理、通知や修正の実行、実リソースの再評価は別工程です。"
+  ],
+  "memorization": [
+    "Security Hubの所見はOCSF、CSPM固有の所見はASFFです。",
+    "Security Hubではリージョンのリンクだけで各アカウントのサービスは有効になりません。",
+    "CSPM単独でAWS基準を評価する場合は、必要なAWS Configの記録を自分で構成します。",
+    "同じアカウント・リージョンでSecurity HubとCSPMが有効なら、CSPM用サービス連携レコーダーが自動で作成されます。",
+    "Security Hubではリンク前の所見はリンク後に更新されない限り集約先に複製されません。",
+    "EventBridgeのSecurity HubイベントはFindings Imported V2、CSPMはSecurity Hub Findings - Importedです。"
+  ],
+  "comparisons": [
+    "GuardDutyは脅威、Inspectorは対応資産の脆弱性やネットワーク露出、CSPMは設定と基準、Security Hubはリスクの関連付けと対応順位を扱います。",
+    "優先順位付けが必要ならSecurity Hubと検出元を組み合わせます。設定基準の適合だけを確認するなら、CSPMを単独で有効化できます。"
+  ],
+  "cases": [
+    "複数リージョンの小売企業は、公開経路と脆弱性が重なる対象を優先し、選んだ所見を起票します。",
+    "設定基準の監査だけを始める部署はCSPMと必要なAWS Config記録を設定し、対象外を明記します。"
+  ],
+  "pitfalls": [
+    "Security Hubの集約設定だけでは検査範囲は増えません。各アカウント・リージョンの有効化を確認します。",
+    "所見の重要度・状態を変えても、実リソースは修正されません。",
+    "有効な設定基準への適合は侵害がない証明ではありません。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "設定の評価と、優先順位の決定",
+      "body": "小売会社は東京と大阪で複数のAWSアカウントを運用しています。監査担当は設定が社内基準を満たすかを知り、対応担当は多数の通知から先に対処する対象を見つけたいと考えています。所見（finding）は、何のリソースで何を検出したかを記録した結果です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "二つの要求を分ける",
+          "rows": [
+            [
+              "問い",
+              "担当",
+              "得られる結果"
+            ],
+            [
+              "どの設定が基準から外れていますか",
+              "AWS Security Hub CSPM（Cloud Security Posture Management、クラウドのセキュリティ設定状況の管理）",
+              "基準を構成する個別のチェック項目（コントロール）ごとの合否・所見です。"
+            ],
+            [
+              "どの対象から調べるべきですか",
+              "AWS Security Hub",
+              "ソフトウェアの脆弱性や外部からの到達可能性など、複数の根拠を結び付けて示すリスク所見（exposure finding）です。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "名前の読み方",
+          "text": "旧資料で「Security Hub」が設定基準・ASFF・コントロールを指す場合、現行の資料では主に「Security Hub CSPM」と読み替えます。現行のSecurity Hubも、CSPMなどから受け取った所見を使います。"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "同じ資産を異なる目的で見る",
+      "body": "公開サイトを動かす仮想サーバー（Amazon EC2）で、設定の不備、修正可能な脆弱性、実際の不審な活動が同時に見つかることがあります。各担当者が欲しい証拠を先に決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "同じEC2でも判断の軸は別",
+          "rows": [
+            [
+              "サービス",
+              "判断・制約",
+              "費用と運用"
+            ],
+            [
+              "Amazon GuardDuty",
+              "不審なAPI操作や通信など、対応するデータ元から脅威を検出します。設定基準の適合性やパッチ一覧の代わりにはなりません。",
+              "必要な保護機能と対象を選びます。Security HubのThreat Analyticsに含まれる機能か、個別課金かを確認します。"
+            ],
+            [
+              "Amazon Inspector",
+              "対応するEC2、コンテナイメージ、Lambdaなどを調べ、対象に応じてソフトウェアの脆弱性やネットワーク到達可能性を所見にします。実際に悪用された証明ではありません。",
+              "対象種別とスキャン範囲を確認します。統合対象と別課金の機能を分けます。"
+            ],
+            [
+              "Security Hub CSPM",
+              "有効な標準・コントロールで設定を評価します。所見がないだけでは合格と判断できません。",
+              "単独ではチェックなどの使用量に基づき、必要なAWS Config記録も別に確認します。"
+            ],
+            [
+              "Security Hub",
+              "複数の所見を関連付け、リソース別に優先順位を判断できます。元の検出サービスを置き換えません。",
+              "対応する資産を基にしたEssentialsの料金に、選んだ追加機能などが加わります。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "優先順位と侵害の断定",
+          "text": "インターネットから到達でき、深刻な脆弱性があるという組み合わせで優先します。侵害が起きたかどうかは、GuardDutyなどの所見と追加調査で判定します。"
+        }
+      ]
+    },
+    {
+      "key": "configuration",
+      "title": "どのアカウント・リージョンで有効にするか",
+      "body": "AWS Organizationsはアカウントを組織にまとめ、組織単位（Organizational Unit、OU）ごとに管理できます。組織の管理アカウントが運用用の別アカウントに役割を委任し、運用担当が対象のOU・リージョン・機能を指定します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "有効化と集め方は別々に設定",
+          "rows": [
+            [
+              "操作",
+              "手順と確認"
+            ],
+            [
+              "Security Hubの組織展開",
+              "組織の管理アカウントが委任管理者と委任ポリシーを設定します。委任管理者は自分のアカウントで有効化し、メンバー向け設定ポリシーでサービスや機能を指定します。"
+            ],
+            [
+              "CSPMの組織展開",
+              "各リージョンの有効化・標準・コントロールを定めます。現行推奨はOrganizationsの宣言型ポリシーです。従来のCSPM中央設定では、同じポリシーがホームとすべてのリンクリージョンに適用されます。有効化を含むポリシーを使っていれば、リンクの追加でそのリージョンにも適用されます。宣言型との併用で別OUだけ試す設計にはしません。"
+            ],
+            [
+              "AWS Configの記録",
+              "CSPM単独でAWS向けの基準を評価する場合は、チェックに必要なリソース種別を各対象リージョンで記録します。Security HubとCSPMが同じアカウント・リージョンで有効なら、CSPM用のサービス連携レコーダーが自動作成されます。"
+            ],
+            [
+              "ホームリージョンへの集約",
+              "各サービスで有効化を確認したうえで、集約先（ホームリージョン）と集約元（リンクリージョン）を選びます。委任管理者は対象のメンバーを管理しますが、メンバーに他メンバーの閲覧権限は付きません。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "従来のCSPM中央設定から移る場合",
+          "text": "宣言型ポリシーが最初の1アカウントを管理し始めると、従来の中央設定が組織全体で無効になります。宣言型の対象外となったアカウントは設定値を維持しますが、その後は自分で管理します。一部だけに試験適用せず、公式の移行機能で既存割当を確認し、移行後に各リージョンでの有効化と集約を別々に確かめます。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "所見の形式・集約範囲・操作を見分ける",
+      "body": "同じ東京の画面に所見があっても、どのサービスが出したかで形式、集約する内容、通知を受ける条件が異なります。既存の通知処理を移す場合は、入力例を採取してから切り替えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "現行サービスごとの確認点",
+          "rows": [
+            [
+              "比較軸",
+              "Security Hub",
+              "Security Hub CSPM"
+            ],
+            [
+              "表示する所見の形式",
+              "Open Cybersecurity Schema Framework（OCSF）",
+              "AWS Security Finding Format（ASFF）"
+            ],
+            [
+              "リージョン間で集めるもの",
+              "所見、リソース、傾向、ソフトウェア／パッケージ情報を対象にします。",
+              "所見、その更新、インサイト（条件で絞ってまとめた所見）、コントロールの適合状況、セキュリティスコアを対象にします。"
+            ],
+            [
+              "リージョン追加直後",
+              "過去の所見は、リンク後に更新されなければ複製されません。リンク前からのリソースは通常24～48時間程度で複製されます。",
+              "既存所見を全件さかのぼって複製する機能ではありません。新規・更新分を集める前提で確認します。"
+            ],
+            [
+              "EventBridge（イベントを条件に応じて配送するサービス）の種類",
+              "Findings Imported V2",
+              "Security Hub Findings - Imported"
+            ],
+            [
+              "所見の自動処理",
+              "所見の属性を変える自動化ルールと、EventBridgeから通知・調査・修正処理を呼び出す設定を分けます。",
+              "ASFFの属性でルールを構成します。CSPMの所見を修正処理に渡す場合も、実行先と権限は別に設定します。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "空欄は安全の証明ではありません",
+          "text": "所見がない場合は、組織の対象範囲、発生元サービスと機能の有効化、対象リージョン、必要な記録、集約先、所見の更新有無を分けて確認します。"
+        }
+      ]
+    },
+    {
+      "key": "cost",
+      "title": "オンにする機能と費用を対応させる",
+      "body": "経理は、統合料金へ移したら既存の監視費用がすべて消えると考えています。運用担当は、機能単位で対象内かを確かめ、別料金の機能や既存契約を残す判断をします。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "見積もりを混ぜない",
+          "rows": [
+            [
+              "構成",
+              "見積もりの軸"
+            ],
+            [
+              "Security Hub Essentials",
+              "対応リソースを基に料金を見積もります。CSPMやInspectorの含まれる機能を別に有効化・支払いする必要はなく、同じ対象機能を二重計上しません。"
+            ],
+            [
+              "追加機能",
+              "GuardDutyを利用したThreat AnalyticsやInspectorを利用したLambdaコードスキャンなどは、選んだ機能を別に見積もります。対象外の機能は元サービスの料金を確認します。"
+            ],
+            [
+              "CSPM単独",
+              "セキュリティチェック、取り込む所見、ルールでの評価などに関するCSPM単独の料金表と、利用者が設定したAWS Config記録などを確認します。"
+            ],
+            [
+              "リージョン間集約",
+              "Security Hubのデータ複製自体に追加料金はありません。検査対象を増やす費用や、通知先・ログの保存など後続処理の費用は別です。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "見積もりと請求の確認",
+          "text": "クラウド資産の数、機能の範囲、試用期間後の見積もりをリージョンごとに確認します。Security Hubの使用状況で機能・アカウント別に見直し、CSPM単独で必要な範囲と比較します。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "運用ケース：緊急対応と監査",
+      "body": "同じ会社でも、対応順位を決めたい担当と、手順通りに基準適合性を確認したい担当とでは構成が異なります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "条件が変わると採用案が変わる",
+          "rows": [
+            [
+              "ケース",
+              "設計と合格判定"
+            ],
+            [
+              "小売サイトの当番が初動を一本化",
+              "東京・大阪の対象アカウントで必要な検出とSecurity Hubを有効にし、指定ホームへ集めます。検証用の所見で、同一リソースの設定・脆弱性が関連付き、承認対象だけ当番へ起票されることを確かめます。"
+            ],
+            [
+              "監査部門は構成基準の合否だけが必要",
+              "CSPMを単独で有効にし、AWS Configの必要な記録と基準を各対象リージョンに設定します。チェック対象の一覧と、既知の適合・不適合を使って結果を照合します。脅威の確認や調査の順位が必要になった時点でSecurity HubやGuardDutyを追加検討します。"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "title": "通知後に実リソースを修正する場合",
+          "items": [
+            "EventBridgeは所見を選んで後続処理に渡します。起票や通知だけでセキュリティグループなどの設定は変わりません。",
+            "実際に修正する処理には対象を絞った権限を渡し、人の承認が必要な変更と自動で許可する変更を分けます。重複通知で二重処理しないようにし、最後に実リソースと再評価の結果を確かめます。"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "試験で混同しやすい境界",
+      "body": "設問では、設定の評価、実際の挙動の検出、同じ場所に表示、対応の実行のどれを求めているかを先に見分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "誤りと判断の根拠",
+          "rows": [
+            [
+              "先に捨てる判断",
+              "確認すべき事実"
+            ],
+            [
+              "ホームを選べばすべてのメンバー・リージョンが監視される",
+              "サービス有効化と組織割当、対応する発生元、リージョンの集約は別です。リンクに過去の所見の全量取込みを期待しません。従来のCSPM中央設定でリンクの変更がポリシー適用範囲に影響する場合は、実際の有効化を別に確かめます。"
+            ],
+            [
+              "CSPMに合格したので攻撃は起きていない",
+              "有効チェックへの適合と不審な行動の検出は別です。対象外・記録漏れも調べます。"
+            ],
+            [
+              "高重要度の所見を抑制したので修正できた",
+              "所見の分類・抑制と、対象リソースの設定変更・パッチ適用は別です。"
+            ],
+            [
+              "CSPMのASFF処理にHubのOCSFをそのまま渡す",
+              "イベントの種類と属性への参照を変え、通知条件をサンプルで検証します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security HubとCSPMの関係",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/what-are-securityhub-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubの概念と所見",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-concepts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMの設定評価",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubの組織・単独有効化",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-enable.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織メンバーの構成ポリシー",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-da-policy.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMの宣言型ポリシーと従来の中央設定",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/orgs-policies-and-central-config.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMの従来の中央設定とリンクリージョン",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/aggregation-central-configuration.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMのAWS Configレコーダーの条件",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-setup-prereqs.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubのリージョン間集約",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/security-hub-region-aggregation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMのリージョン間集約",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/finding-aggregation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security HubのOCSF形式",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-ocsf.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMのASFF形式",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-findings.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubの自動化",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-automations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security HubのEventBridgeイベント",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-v2-cwe-event-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPMのEventBridgeイベント",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-cwe-integration-types.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubの料金",
+      "url": "https://aws.amazon.com/security-hub/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "CSPM単独の料金",
+      "url": "https://aws.amazon.com/security-hub/cspm/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Security Hubの使用量と費用",
+      "url": "https://docs.aws.amazon.com/securityhub/latest/userguide/security-hub-usage-page.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S51/findings-and-response.svg",
+      "alt": "メンバーアカウントのGuardDuty、Inspector、Security Hub CSPMが、それぞれ脅威、脆弱性、設定の所見を発生させます。ホームリージョンのSecurity Hubで対応順を判断し、EventBridgeから承認つきの起票・修正手順へ渡します。",
+      "caption": "検出、集約と優先順位、実際の対応は別です。ホームリージョンへ集める前に対象アカウント・リージョンの有効化を確認します。",
+      "section": 6
+    }
+  ]
+}
