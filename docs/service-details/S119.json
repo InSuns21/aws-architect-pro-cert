@@ -1,0 +1,310 @@
+{
+  "id": "S119",
+  "status": "complete",
+  "overview": "Amazon EC2 Auto Scalingは、Amazon EC2の台数や容量を、希望値に近づけるサービスです。Auto Scaling group（ASG）に属するインスタンスが異常と判定されると、現在の起動設定で代わりを用意します。この解説は需要増減の方式だけでなく、Day31の障害交換、入れ替え中の利用可能台数、アベイラビリティーゾーン（Availability Zone、AZ）障害を扱います。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "配信中のサーバーが片側だけ壊れたら",
+      "body": "通販サイトはアプリを三つのAZに配置し、あるAZに問題が起きても販売を続けたいとします。負荷分散の接続先から不調なサーバーを外すこと、サーバーを交換すること、そもそも増やすことは三つの判断です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "稼働を支える構成要素",
+          "rows": [
+            [
+              "仕組み",
+              "役割・区別"
+            ],
+            [
+              "最小・希望・最大容量",
+              "最小と最大はグループの設定範囲、希望容量は実現させたい台数などの容量です。希望値が満たされるまでの起動時間や物理容量は保証しません。"
+            ],
+            [
+              "起動テンプレート（launch template）",
+              "起動時に適用するAmazon Machine Image（AMI、OSや構成を含む起動イメージ）、インスタンスタイプ、ネットワークなどを指定します。交換する新インスタンスはASGの現在の設定を使います。"
+            ],
+            [
+              "Application Load Balancer（ALB）",
+              "HTTPの受け口で、正常と判定された転送先への配信を管理します。ALBが異常と判定して送信経路から外すことと、ASGがEC2を交換することは別設定です。"
+            ],
+            [
+              "スケーリングポリシー",
+              "負荷を見て希望容量を変えます。異常交換は通常、希望容量はそのままで補充。CPUが低くても破損やアプリ停止は起こります。増減方式の比較はAuto Scalingの解説（Day26関連）を参照。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "異常の観測を、配信停止と交換に結び付ける",
+      "body": "アプリが応答しなくなってもOSは起動していることがあります。どの機能が何を観測し、どの判定を交換へ結び付けたかを確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "ヘルスチェック（正常性確認）の選択",
+          "rows": [
+            [
+              "観測",
+              "何が起きるか"
+            ],
+            [
+              "EC2の既定チェック",
+              "インスタンスの状態とEC2のステータスチェックを利用。例えば停止したインスタンスは、起動後の監視猶予中でも交換対象になります。"
+            ],
+            [
+              "ELB連携のヘルスチェック",
+              "Elastic Load Balancing（ELB）は正常な転送先を使いますが、すべて不調のときに配信を続ける例外（フェイルオープン。正常な転送先がないときも異常な転送先へ送る動作）があります。ASG側でもELBの異常を交換理由に使う設定を有効にした場合は、異常のEC2を交換できます。"
+            ],
+            [
+              "EC2 Application status checks",
+              "2026年8月10日提供開始。EC2でHTTP/HTTPSのアプリ用応答先をチェックし、各インスタンスに自動で付くグループ名のシステムタグ（aws:autoscaling:groupName）で関連付ける。各インスタンスの集約結果が impaired（異常）のときASGが交換し、集約から除外したチェックや抑止したチェックは交換を駆動しません。ASGの追加有効化は不要。"
+            ],
+            [
+              "その他の異常",
+              "構成に応じてVPC Lattice、Amazon EBS（ブロックストレージ）、カスタムのヘルスチェックを使えます。説明を読んでから対象シグナルを有効化し、共通の依存先の停止で全部が同時に交換されないかを検討。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "startup",
+      "title": "起動直後の猶予と準備完了を区別する",
+      "body": "新しいEC2は起動していても、設定の取得が終わっていなければ注文を受けられません。起動に必要な作業、負荷分散器が配信できる状態、ASGが増減を安定して判断できる状態は同時に成立しません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "立ち上がり時の3つの制御",
+          "rows": [
+            [
+              "制御",
+              "使いどころと失敗例"
+            ],
+            [
+              "ライフサイクルフック",
+              "起動中の指定段階を一時停止し、アプリや監視設定の準備を完了させてから先へ進める。フックの処理時間や失敗を監視し、終わらない場合の扱いも決めます。"
+            ],
+            [
+              "ヘルスチェックの猶予期間（grace period）",
+              "稼働状態（InService）になった直後に未準備だけで交換されないよう待つ。猶予は動作確認の代用ではなく、EC2がrunningでなくなった場合は猶予中でも異常。作成時の既定値はコンソール300秒、AWS CLIやSDKは0秒。実際のASGの設定を確認します。"
+            ],
+            [
+              "既定のインスタンスウォームアップ",
+              "新規インスタンスが負荷計測に加わるまでの待ち時間。交換ポリシーでも、最小健全容量を支える準備済みとして数える時期に影響します。ALBの配信許可をする設定ではありません。"
+            ],
+            [
+              "ALB側の準備",
+              "ターゲット（転送先）のヘルスチェックに合格したか確認。ASGの猶予中でも、ALBはALB側のチェックに従うので混同しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "交換中の台数を維持するか、追加の費用を抑えるか",
+      "body": "希望容量が10台で、古いAMIを計画交換したいとします。ピーク時に必要な10台を維持したいなら先に新しいインスタンスを確保します。一方、追加起動の費用や上限が厳しく、8台で運用できる時間なら先に一部を停止する選択もあります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "インスタンス保守ポリシーの値を読む",
+          "rows": [
+            [
+              "値・条件",
+              "意味とトレードオフ"
+            ],
+            [
+              "最小健全割合",
+              "希望容量に対して、交換中に稼働・正常・準備済みの状態で維持したい容量。100%なら希望10台を維持する方針。AZや既存インスタンスの突然の障害まで防ぐ保証ではありません。"
+            ],
+            [
+              "最大健全割合",
+              "交換中に稼働・正常の台数に加え、起動待ちも含めて増やせる割合。例：10台で120%なら、この割合からの上限は12台相当。起動クォータや確保可能容量まで引き上げるわけではありません。"
+            ],
+            [
+              "入れ替えの対象を意図的に更新",
+              "インスタンスリフレッシュを使って、起動テンプレートの変更を計画的に展開できます。既存インスタンスが起動テンプレートを変えただけで直ちに置き換わるわけではありません。"
+            ],
+            [
+              "縮退保護と異常交換",
+              "スケールイン保護は需要減などによる台数削減で、対象の終了を防ぐ設定。異常交換やSpot中断を防ぐ手段と混同しません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "一台の故障とAZの障害を切り替える",
+      "body": "一台の不調なら正常な台へ配信しつつ交換します。しかしAZ全体に障害が疑われる場合は、別のAZに十分な処理能力があるか、負荷分散の経路と再配置の指示がそろっているかを先に確かめます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "2つの障害を切り分ける",
+          "rows": [
+            [
+              "状況",
+              "設計・運用"
+            ],
+            [
+              "アプリだけが故障し、EC2自体は動作",
+              "正常な転送先がある場合、ALBで不調な転送先へ配信しない。ASGにもELBチェックを使わせるか、EC2のApplication status checksで集約異常を交換へ結び付ける。根本原因が共通DBなどなら、全部を交換する設定を安易に追加しない。"
+            ],
+            [
+              "1つのAZが不調",
+              "Amazon Application Recovery Controller（ARC）のゾーンシフトにASGが対応するよう設定し、ASGが新規容量を健全AZへ向ける構成を用意。ロードバランサーのトラフィック側はリソース設定を別に確認し、不調AZを除いて容量が足りるか試算します。"
+            ],
+            [
+              "AZ内で異常をどう扱うか",
+              "Replace unhealthyでは不調AZにある異常インスタンスも交換対象です。新規起動は健全AZに向けます。Ignore unhealthyでは不調AZにあるインスタンスを異常と見ても、シフト中はその判定で交換しません。健全AZ側の異常交換と処理能力も別に確認します。"
+            ],
+            [
+              "シフト中の動的増減",
+              "シフトが有効な間は、動的スケーリングポリシーからの希望容量の減少をブロックします。増加はその理由ではブロックしません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "容量を戻せても、アプリ・データが戻るとは限らない",
+      "body": "ASGが希望容量に近づいても、作業者が再開できることや注文データが残っていることまでは確認していません。観測値ごとに復旧したもの・していないものを分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "障害のあとに見るもの",
+          "rows": [
+            [
+              "見えた状態",
+              "追加で確かめること"
+            ],
+            [
+              "希望台数に戻った",
+              "ALBで健全な転送先と処理量が戻ったか、地域別のエラー率や遅延を確認。台数と処理容量は別。"
+            ],
+            [
+              "起動が待機したまま、または失敗",
+              "ASGのアクティビティ（操作履歴）でクォータ不足、起動設定、指定AZの容量不足などを切り分ける。希望容量を上げるだけで物理容量は用意されません。"
+            ],
+            [
+              "交換後に注文の状態が消えた",
+              "データの配置・バックアップ・復元を別に設計。インスタンス交換が、旧インスタンスのローカルデータを再現するとは限りません。"
+            ],
+            [
+              "通知だけで復旧完了とする",
+              "CloudWatchなどのメトリクスでエラー率・遅延、ASGと負荷分散の状態を照合する。Amazon EC2 Auto Scaling自体には追加料金がなく、稼働・一時的な追加容量、負荷分散、ストレージなどの料金を分けます。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "ASGの異常交換は希望容量を満たす補充。ALBの経路から外すこと、スケーリングポリシーで希望値を変更することは別。",
+    "交換されるEC2は現在の起動設定に従う。新しい台が準備済みで処理を始められるかを測る。"
+  ],
+  "memorization": [
+    "EC2既定、ELBの追加、EC2のApplication status checks（集約impaired）を区別。",
+    "EC2がrunningでなくなれば、猶予中でも交換対象になる。",
+    "ライフサイクルフック、チェック猶予、ウォームアップは別。",
+    "保守ポリシーの最小は準備済み、最大は起動待ちも含む。",
+    "ゾーンシフト中は新規容量を健全AZへ、動的縮小を抑止。",
+    "スケールイン保護は異常交換やSpot中断を防がない。"
+  ],
+  "comparisons": [
+    "ALBは配信先を選ぶ仕組み、ASGは容量の補充と増減。",
+    "一台異常はチェックと交換、AZ障害はARC等と残り容量をセットで制御。"
+  ],
+  "cases": [
+    "アプリだけ異常ならALBが外し、必要な判定をASGにも連携して交換する。",
+    "不調AZから新規配備を外し健全AZで必要容量を確保、ロードバランサー側の通信も確認。"
+  ],
+  "pitfalls": [
+    "希望10台は起動できる物理容量を予約しない。",
+    "猶予はALBからの配信許可ではない。",
+    "最小健全の値は計画交換時の方針で既存の突然故障を防がない。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式対象サービス（Amazon EC2）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ASGの正常性確認と交換",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "EC2 Application status checks 2026年8月提供",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/08/amazon-ec2-application-status-checks/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Application status checksのASG連携・集約判定",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/use-application-status-checks-auto-scaling-group.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ヘルスチェック猶予期間",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既定のインスタンスウォームアップ",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ライフサイクルフック",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "インスタンス保守ポリシー",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-maintenance-policy-overview-and-considerations.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "インスタンスリフレッシュ",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ASGのゾーンシフト",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-zonal-shift.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スケールイン保護",
+      "url": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-instance-protection.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Amazon EC2 Auto Scaling料金",
+      "url": "https://aws.amazon.com/ec2/autoscaling/pricing/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ALBのターゲットヘルスチェックとフェイルオープン",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S119/health-and-replacement.svg",
+      "alt": "ALBから各AZの正常なEC2に送る経路と、EC2 Auto Scalingによる不調なEC2の交換を別に示す。",
+      "caption": "ロードバランサーが不調な転送先を避けても、EC2 Auto Scalingが交換するかはASGの正常性チェックの設定によります。",
+      "section": 2
+    }
+  ]
+}
