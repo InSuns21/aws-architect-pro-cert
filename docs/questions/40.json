@@ -400,6 +400,68 @@
           "checked": "2026-12-14"
         }
       ]
+    },
+    {
+      "id": "40-08",
+      "task": "4.2",
+      "stem": "卸売会社は注文APIをAmazon ECS on AWS Fargateで提供しています。主リージョンに障害が起きると、別リージョンの縮小したECSサービスを増強して注文受付を再開します。無停止は不要ですが、別リージョンでゼロから本番を配備した試験では復旧時間目標を超えました。待機側のAurora Global Databaseは通常読み取り専用で、主側の停止前に複製できなかった分の損失は許容範囲を確認します。旧側の書き込み経路は運用手順で遮断できます。DNS切替後に旧側からも注文が確定してはいけません。必要な二つはどれですか。",
+      "options": [
+        "待機側クラスターに縮小サービスを配備し、復旧先から取得できる本番イメージのダイジェストと実行権限を確認します。切替時にサービスを増強して必要な処理量を試します。",
+        "待機リージョンにタスク定義だけを保存します。障害時にクラスターを新設し、主リージョンのECRからイメージを取得します。",
+        "旧側の書き込みを遮断し、復旧先で戻る注文データの時点が許容範囲か確認し、復旧先のDBを新しい書き込み先にします。必要な処理能力と代表注文の確定を確認してからDNSを切り替えます。",
+        "待機側で必要なECSタスク数に達したら、DBが読み取り専用でもDNSを先に切り替えます。利用者が失敗した注文は後で再試行します。",
+        "DNSの応答先を待機側だけに変えます。旧側への既存接続には手を加えず、主側が復旧するまで両DBの書き込みを許可します。"
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "rationales": [
+        "事前配備なら障害時のゼロからの構築を避けられます。復旧先でイメージを取得し、必要な処理能力まで増やせることも別に確認します。",
+        "新規構築は試験で目標を超えました。障害範囲内にある主リージョンのイメージ取得に頼る構成も不適切です。",
+        "許容できるデータ損失か確認してから書き込み先を一つにし、データとタスクが揃っただけでなく業務が実際に成功してから利用者を送ります。",
+        "ECSが必要台数で起動しても、読み取り専用のDBに注文を確定できません。先に利用者を送ると停止が続きます。",
+        "DNS変更は古い接続の書き込みを止めません。データ同期だけでも二重確定は防げません。"
+      ],
+      "en": {
+        "stem": "A wholesaler runs its order API on Amazon ECS with AWS Fargate. When the primary Region fails, it expands a reduced service in another Region to resume order intake. Zero downtime is not required, but building the production deployment from scratch in recovery exceeded the RTO in testing. The standby Aurora Global Database cluster is normally read-only, and the team will check that any loss from unapplied replication is acceptable. The runbook can fence off the old write path. Orders must not continue to commit at the old site after DNS cutover. Which TWO actions are needed?",
+        "options": [
+          "Deploy a reduced service in the standby cluster. Check that the production image digest and execution permissions are available there, and test that scaling at cutover provides the required throughput.",
+          "Keep only the task definition in the standby Region. Create its cluster during the outage and pull images from the primary Region's ECR repository.",
+          "Block old-side writes and verify the recoverable order data point is within tolerance. Make the recovery database the new writer. Verify required throughput and a representative order commit before changing DNS.",
+          "Switch DNS as soon as the standby reaches the required ECS task count, even if the database is read-only. Let users retry failed orders later.",
+          "Return only the standby address in DNS. Leave existing connections to the old site unchanged and allow both databases to accept writes until the primary recovers."
+        ],
+        "rationales": [
+          "Predeployment avoids building from scratch during the outage. Separately confirm access to the image and the ability to reach the required throughput.",
+          "Building from scratch missed the objective. Relying on an image repository in the affected Region introduces another dependency in the failure scope.",
+          "Verify that data loss is within tolerance, keep one writer, then verify business success rather than relying on task and database status before sending customer traffic.",
+          "The desired ECS task count does not make a read-only database able to commit orders. Routing before readiness prolongs the outage.",
+          "Changing DNS does not stop writes on old connections. Data synchronization alone does not prevent duplicate business effects."
+        ]
+      },
+      "sources": [
+        {
+          "title": "Amazon ECS：サービスとクラスター、必要タスク数",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service_definition_parameters.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Aurora Global Database：計画切替と障害時のフェイルオーバー",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ECR：プライベートイメージの複製",
+          "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon ARC：Region switchの復旧ブロック",
+          "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch-plans.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
