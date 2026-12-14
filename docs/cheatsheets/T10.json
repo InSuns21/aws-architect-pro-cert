@@ -15,7 +15,8 @@
     "S43",
     "S44",
     "S45",
-    "S46"
+    "S46",
+    "S97"
   ],
   "terms": [
     "IAM",
@@ -190,6 +191,38 @@
       "answer": {
         "ja": "新規サインインと、発行済みポータル／IAMロールのセッションを別々に止める",
         "en": "Block new sign-ins and address existing portal and IAM role sessions separately"
+      }
+    },
+    {
+      "id": "ad-existing-domain-gateway",
+      "source": "ad-connector",
+      "answer": {
+        "ja": "AD Connector",
+        "en": "AD Connector"
+      }
+    },
+    {
+      "id": "ad-new-windows-domain",
+      "source": "managed-microsoft-ad",
+      "answer": {
+        "ja": "AWS Managed Microsoft ADのStandardまたはEnterprise Edition",
+        "en": "AWS Managed Microsoft AD, Standard or Enterprise Edition"
+      }
+    },
+    {
+      "id": "ad-two-way-trust",
+      "source": "ad-identity-center",
+      "answer": {
+        "ja": "両ADの双方向の信頼関係",
+        "en": "A two-way trust between the two AD directories"
+      }
+    },
+    {
+      "id": "simple-ad-not-new",
+      "source": "simple-ad-limit",
+      "answer": {
+        "ja": "Simple ADはこの構成に採用しない",
+        "en": "Do not select Simple AD for this design"
       }
     }
   ],
@@ -567,6 +600,147 @@
                   ". For emergency containment, use a prepared explicit deny, such as a service control policy (SCP) scoped to the affected user ID, to prevent actions from active IAM role sessions within its scope. Separately review direct and group-based assignments, disable the identity at the external IdP, and end the portal session. Use a separate procedure outside the SCP's scope; disabling the identity by itself does not invalidate all credentials already issued."
                 ]
               ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "directory-service",
+      "title": {
+        "ja": "既存のActive Directoryを中継するか、独立したドメインを持つか",
+        "en": "Forward to an existing Active Directory or run a separate domain"
+      },
+      "blocks": [
+        {
+          "id": "directory-context",
+          "type": "note",
+          "text": {
+            "ja": [
+              "Active Directory（AD）は、Windows環境を中心に利用者・グループ・機器を管理するディレクトリです。ドメインは、この管理と認証を共有する範囲です。ドメインコントローラーはそこで本人確認や台帳の参照を担うサーバーです。ドメイン間の信頼関係は、一方の認証結果を別のドメインが受け入れる取り決めで、全利用者に操作権限を与えるものではありません。"
+            ],
+            "en": [
+              "Active Directory (AD) is a directory for managing users, groups, and devices, primarily in Windows environments. A domain is the scope that shares directory administration and authentication. A domain controller is a server that authenticates users and serves directory lookups. A domain trust lets one domain accept authentication from another; it does not automatically authorize every user to act."
+            ]
+          }
+        },
+        {
+          "id": "directory-choices",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提・要件",
+              "選択と理由"
+            ],
+            "en": [
+              "Context and requirements",
+              "Decision and reason"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "既存の社内ADは単一ドメイン。同じ利用者・パスワードを対応するAWSサービスで使うが、AWSに新たなドメインや利用者台帳の複製を作らない。"
+                ],
+                [
+                  {
+                    "hole": "ad-existing-domain-gateway"
+                  },
+                  "で既存ADに問い合わせを中継する。認証は既存のドメインコントローラーが行う。VPCから既存ADへの疎通とDNS（Domain Name System、名前解決）を事前に確認する。接続先を失ってもAWS側で認証を代行する仕組みではない。"
+                ]
+              ],
+              [
+                [
+                  "Windowsの業務アプリとEC2端末を新しいAWS側のドメインに参加させる。既存ADの中継ではなく、実際のMicrosoft ADをAWSに管理させたい。"
+                ],
+                [
+                  {
+                    "hole": "ad-new-windows-domain"
+                  },
+                  "で新しい管理下のADドメインを作る。AWSはドメインコントローラーを管理し、利用者は委任された範囲で利用者・グループ、機器やグループポリシーを管理する。既存の自己管理ADをAWS側へ拡張するHybrid Editionとは目的が異なる。"
+                ]
+              ],
+              [
+                [
+                  "既存の自己管理ADと別に作ったAWS Managed Microsoft ADを接続する。既存ドメインの社員に、IAM Identity Centerを通じて複数AWSアカウントへアクセスさせたい。"
+                ],
+                [
+                  {
+                    "hole": "ad-two-way-trust"
+                  },
+                  "が必要。IAM Identity Centerは既存ADの認証を信頼し、割り当てに必要なユーザー・グループ情報を読み取る。一方向の信頼ではこのIAM Identity Centerの連携は成立しない。AWSアカウントで許す操作は、別途IAM Identity Centerの許可セットを割り当てて決める。"
+                ]
+              ],
+              [
+                [
+                  "新規利用者が、旧教材のSambaベースのSimple ADを候補にした。新しい環境でIAM Identity CenterへのAD接続と別ドメインとの信頼関係が必要。"
+                ],
+                [
+                  {
+                    "hole": "simple-ad-not-new"
+                  },
+                  "。新規受付は終了しており、既存利用の継続とは別。IAM Identity Centerの接続対象ではなく、ドメイン間の信頼関係もサポートしない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "The company has one on-premises AD domain. Compatible AWS services must use its existing users and passwords, without creating an AWS-side domain or a replica of the user directory."
+                ],
+                [
+                  {
+                    "hole": "ad-existing-domain-gateway"
+                  },
+                  " proxies requests to the existing AD. Its own domain controllers authenticate the user. Verify connectivity and DNS (Domain Name System) resolution from the VPC to the existing AD. The connector does not provide local authentication if it loses access to the existing directory."
+                ]
+              ],
+              [
+                [
+                  "A Windows application and EC2 computers must join a new domain in AWS. The company needs an actual Microsoft AD managed by AWS, not a proxy to an existing AD."
+                ],
+                [
+                  {
+                    "hole": "ad-new-windows-domain"
+                  },
+                  " creates a new managed AD domain. AWS manages the domain controllers; the customer administers users, groups, machines, and group policies within delegated rights. This differs from Hybrid Edition, which extends an existing self-managed AD into AWS."
+                ]
+              ],
+              [
+                [
+                  "A new AWS Managed Microsoft AD is connected to an existing self-managed AD. Employees in the existing domain must access multiple AWS accounts through IAM Identity Center."
+                ],
+                [
+                  {
+                    "hole": "ad-two-way-trust"
+                  },
+                  " is required. IAM Identity Center trusts authentication in the original domain and reads user and group metadata to support assignments. One-way trust does not work for this IAM Identity Center integration. Assign permission sets separately to determine what users may do in AWS accounts."
+                ]
+              ],
+              [
+                [
+                  "A new customer sees the Samba-based Simple AD in older material and wants a new directory that connects to IAM Identity Center and trusts another AD domain."
+                ],
+                [
+                  {
+                    "hole": "simple-ad-not-new"
+                  },
+                  "; new customer onboarding is closed, which does not terminate existing use. Simple AD is not a supported directory for IAM Identity Center and does not support trust relationships with other domains."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "directory-sso-boundary",
+          "type": "note",
+          "text": {
+            "ja": [
+              "この比較では、ADは社員や機器の台帳と本人確認、IAM Identity CenterはAWSアクセスポータルと許可セットの割り当てを受け持ちます。外部IdPからのSCIM同期と、Directory Service経由で既存ADを参照して行うユーザー・グループ同期を混同しません。AD ConnectorでIdentity Centerが扱えるのは接続した単一ドメインです。"
+            ],
+            "en": [
+              "Here, AD maintains employees and computers and authenticates users; IAM Identity Center provides the AWS access portal and assigns permission sets. Do not confuse SCIM provisioning from an external IdP with synchronizing user and group metadata through Directory Service for AD. With AD Connector, Identity Center can access only the domain to which the connector is attached."
             ]
           }
         }
@@ -1081,6 +1255,66 @@
       },
       "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/prereqs-revoking-user-permissions.html",
       "locator": "Preparing and scoping a deny policy; depends on policy applicability",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ad-connector",
+      "title": {
+        "ja": "AD Connectorの中継方式",
+        "en": "AD Connector directory proxy"
+      },
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_ad_connector.html",
+      "locator": "Directory gateway, no cloud cache, domain scope",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ad-connector-network",
+      "title": {
+        "ja": "AD Connectorの接続前提",
+        "en": "AD Connector prerequisites"
+      },
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/ad_connector_getting_started.html",
+      "locator": "Connect to self-managed domain controllers; DNS, LDAP, and Kerberos",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "managed-microsoft-ad",
+      "title": {
+        "ja": "AWS Managed Microsoft ADのエディション",
+        "en": "AWS Managed Microsoft AD editions"
+      },
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_microsoft_ad.html",
+      "locator": "Standard/Enterprise new domains versus Hybrid Edition",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "ad-identity-center",
+      "title": {
+        "ja": "既存ADをIAM Identity Centerに接続",
+        "en": "Connect a self-managed AD to IAM Identity Center"
+      },
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/connectonpremad.html",
+      "locator": "Two-way trust, metadata sync, single-domain connector, and no Simple AD support",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "simple-ad-limit",
+      "title": {
+        "ja": "Simple ADの提供条件",
+        "en": "Simple AD availability changes"
+      },
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/simple-ad-availability-change.html",
+      "locator": "Existing customers can continue; no new customer onboarding",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "simple-ad-functions",
+      "title": {
+        "ja": "Simple ADの機能・制約",
+        "en": "Simple AD capabilities and limitations"
+      },
+      "url": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/directory_simple_ad.html",
+      "locator": "Samba 4, no domain trust, and no new onboarding",
       "checked": "2026-12-14"
     }
   ]
