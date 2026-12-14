@@ -1,0 +1,845 @@
+{
+  "id": "T11",
+  "status": "complete",
+  "title": {
+    "ja": "セキュリティ・暗号化",
+    "en": "Security and encryption"
+  },
+  "days": [
+    "11",
+    "13",
+    "14",
+    "38"
+  ],
+  "services": [
+    "S23",
+    "S45",
+    "S47",
+    "S48",
+    "S49",
+    "S50",
+    "S51",
+    "S93",
+    "S96",
+    "S109",
+    "S115"
+  ],
+  "skills": [
+    "2.1.4",
+    "2.2.1",
+    "2.2.3",
+    "2.2.4",
+    "2.5.1",
+    "2.5.3"
+  ],
+  "terms": [
+    "KMS",
+    "CloudHSM",
+    "ML-DSA",
+    "ML-KEM",
+    "TLS",
+    "WAF",
+    "Shield",
+    "データ境界",
+    "Guardrails",
+    "耐量子暗号",
+    "Secrets Manager"
+  ],
+  "sections": [
+    {
+      "id": "keys",
+      "title": {
+        "ja": "保存したデータの鍵と、DBログインの秘密を分ける",
+        "en": "Separate encryption keys from database credentials"
+      },
+      "blocks": [
+        {
+          "id": "keys-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "注文記録は暗号化し、DB接続の認証情報も別に管理します。保存時暗号化・復号をKMSで制御することと、DBパスワードを交換することは別です。HSM（ハードウェアセキュリティモジュール）は鍵と暗号演算を守る装置です。"
+            ],
+            "en": [
+              "Encrypt order records and manage database credentials separately. Controlling encryption and decryption through KMS is different from changing a database password. A hardware security module (HSM) protects keys and cryptographic operations."
+            ]
+          }
+        },
+        {
+          "id": "keys-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "監査アカウントが所有するKMSカスタマー管理キーで、別アカウントのアプリに復号を認める。KMSグラントは使わずポリシーで許可する。"
+                ],
+                [
+                  {
+                    "hole": "cross-account-key"
+                  },
+                  "の両方をそろえる。保管先の読み取り権限も別途必要。"
+                ]
+              ],
+              [
+                [
+                  "KMSが生成した対称カスタマー管理キーの自動ローテーションを有効にした。以前の暗号文は置き換えられるか。"
+                ],
+                [
+                  "結論は",
+                  {
+                    "hole": "key-rotation"
+                  },
+                  "。KMSは同じキーの過去の鍵素材を使って従来の暗号文を復号できる。"
+                ]
+              ],
+              [
+                [
+                  "既存アプリはKMS APIを維持する。規程上、対象のKMS鍵素材は専用のCloudHSMクラスター内で保持・利用しなければならない。"
+                ],
+                [
+                  {
+                    "hole": "dedicated-hsm"
+                  },
+                  "を検討する。クラスターの可用性とKMSとの接続も運用範囲に入る。"
+                ]
+              ],
+              [
+                [
+                  "対応するDBで、ローテーション中に古い認証情報を保持する短時間のアプリ接続も失敗しにくくしたい。複製ユーザーの権限を管理できる。"
+                ],
+                [
+                  {
+                    "hole": "two-db-users"
+                  },
+                  "を検討する。一つのユーザーを使う方式とは異なり、二つのユーザーを切り替える。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Allow an application in another account to decrypt with the audit account’s customer managed KMS key, using policies rather than grants."
+                ],
+                [
+                  "Configure both ",
+                  {
+                    "hole": "cross-account-key"
+                  },
+                  ". The policies do not replace read permission on the storage resource."
+                ]
+              ],
+              [
+                [
+                  "Automatic rotation is enabled for a symmetric customer managed KMS key with AWS-generated key material. Does it replace previously encrypted data?"
+                ],
+                [
+                  "No: ",
+                  {
+                    "hole": "key-rotation"
+                  },
+                  ". KMS can decrypt the old ciphertext with previous key material for the same key."
+                ]
+              ],
+              [
+                [
+                  "The application must keep using KMS APIs, but the relevant key material must be stored and used in a dedicated CloudHSM cluster."
+                ],
+                [
+                  "Evaluate ",
+                  {
+                    "hole": "dedicated-hsm"
+                  },
+                  ". The cluster’s availability and its connection to KMS become operational dependencies."
+                ]
+              ],
+              [
+                [
+                  "For a compatible database, reduce failures when clients briefly retain old credentials during rotation. The team can manage the cloned user’s permissions."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "two-db-users"
+                  },
+                  ". It switches between two users rather than changing credentials for one user only."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "keys-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "KMS鍵素材のローテーションはデータ暗号化の保護、シークレットのローテーションはログイン情報の更新です。どちらも接続失敗・復号失敗の試験が必要です。"
+            ],
+            "en": [
+              "Key rotation protects encrypted data; secret rotation changes login credentials. Test each for connection or decryption failures as appropriate."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "traffic",
+      "title": {
+        "ja": "ウェブ要求とネットワークの防御を分ける",
+        "en": "Separate protection for web requests and network flows"
+      },
+      "blocks": [
+        {
+          "id": "traffic-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "インターネット公開の注文APIと、VPC内を通る通信を守ります。WAFはHTTP要求を評価し、ShieldはDDoS（サービスを圧迫する大量通信）を緩和します。Network Firewallの状態追跡型の検査は通信の往路と復路を対応付けます。"
+            ],
+            "en": [
+              "Protect a public order API and traffic flowing through VPCs. WAF evaluates HTTP requests, Shield mitigates denial-of-service traffic, and stateful Network Firewall inspection associates the forward and return sides of a flow."
+            ]
+          }
+        },
+        {
+          "id": "traffic-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "Shield Advancedで保護する対応ALBに、L7（HTTPなどのアプリケーション層）の自動DDoS緩和を有効にしたい。どの関連付けが必要か。"
+                ],
+                [
+                  {
+                    "hole": "web-acl"
+                  },
+                  "が必要。Shield Advancedを契約しただけでは、この自動緩和を設定したことにならない。"
+                ]
+              ],
+              [
+                [
+                  "状態追跡型のNetwork Firewallを通した送信は成功した。対向側の返信を別のエンドポイントへ流してよいか。"
+                ],
+                [
+                  "復路も",
+                  {
+                    "hole": "stateful-return"
+                  },
+                  "を通す。経路表で往復が分かれないことを確認する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Enable automatic layer-7 DDoS mitigation for a supported Application Load Balancer protected by Shield Advanced. What must be associated?"
+                ],
+                [
+                  "Associate ",
+                  {
+                    "hole": "web-acl"
+                  },
+                  ". Subscribing to Shield Advanced does not by itself enable this automatic mitigation."
+                ]
+              ],
+              [
+                [
+                  "A flow passes through stateful Network Firewall inspection. Can the response be routed through another endpoint?"
+                ],
+                [
+                  "Route replies through ",
+                  {
+                    "hole": "stateful-return"
+                  },
+                  "; check route tables for unintended asymmetry."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "traffic-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "ウェブの業務条件はWAF、通信経路上の状態追跡はNetwork Firewall、DDoS緩和はShieldと役割を分けます。いずれもアプリ自身の認証や権限確認は置き換えません。"
+            ],
+            "en": [
+              "Use WAF for web request controls, Network Firewall for flow inspection, and Shield for DDoS mitigation. None replaces authentication or authorization inside the application."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": {
+        "ja": "異常の検知、設定の監査、持ち出し防止を分ける",
+        "en": "Separate detection, configuration review and prevention"
+      },
+      "blocks": [
+        {
+          "id": "evidence-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "監査担当は、発見した脆弱性と不審な利用を分け、組織の共有設定と持ち出し防止を別に設計します。所見は製品が出した検出結果であり、修正済みという意味ではありません。"
+            ],
+            "en": [
+              "Auditors separate vulnerabilities from suspicious activity, and distinguish reviewing resource access from preventing unauthorized transfers. A finding is a detection, not proof of remediation."
+            ]
+          }
+        },
+        {
+          "id": "evidence-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "EC2やコンテナイメージの対象ソフトウェアに既知の脆弱性がないか継続的に確認する。不審なアカウント活動の検知とは別。"
+                ],
+                [
+                  {
+                    "hole": "package-finding"
+                  },
+                  "を使う。不審な活動を検知するGuardDutyや、所見や設定チェックを集約するSecurity Hub CSPMと役割が違う。"
+                ]
+              ],
+              [
+                [
+                  "自社ロールが指定VPCエンドポイントからS3を使う。自社の主体と経路を確認しただけでは、社外所有のバケットへの書き出しを防げない。何を追加で確認するか。"
+                ],
+                [
+                  {
+                    "hole": "resource-boundary"
+                  },
+                  "を設け、宛先の所有組織などを条件にする。VPC内だけで到達できることは、宛先が自社所有であることの証明ではない。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Continuously check supported EC2 software and container images for known vulnerabilities, not unusual account activity."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "package-finding"
+                  },
+                  "; GuardDuty detects suspicious activity, while Security Hub CSPM aggregates findings and configuration checks."
+                ]
+              ],
+              [
+                [
+                  "A company role uses S3 through an approved VPC endpoint. Trusting the identity and the path does not necessarily block writes to an external bucket. What else must be checked?"
+                ],
+                [
+                  "Enforce ",
+                  {
+                    "hole": "resource-boundary"
+                  },
+                  " using conditions on destination ownership. Private connectivity does not prove the bucket belongs to the company."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "evidence-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "Access Analyzerで外部アクセスを調べることと、ポリシーで要求を拒否することは別です。組織外アクセスが必要な例外は、対象と理由を限定して試験します。"
+            ],
+            "en": [
+              "Analyzing external access with Access Analyzer differs from denying requests through policy. Test required external exceptions with narrowly defined targets and reasons."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "post-quantum",
+      "title": {
+        "ja": "耐量子暗号：署名・共有鍵・通信を混同しない",
+        "en": "Post-quantum cryptography: signatures, shared secrets and transport"
+      },
+      "blocks": [
+        {
+          "id": "post-quantum-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "耐量子暗号は将来の量子計算機による暗号解読や偽造のリスクを下げる技術です。ソフトウェアを誰が署名したか、通信相手と共有の秘密を確立するか、どの通信経路を保護するかで設計が違います。"
+            ],
+            "en": [
+              "Post-quantum cryptography addresses the risk of future quantum computers breaking encryption or forging signatures. Signing software, establishing a shared secret, and protecting a particular network connection are different goals."
+            ]
+          }
+        },
+        {
+          "id": "post-quantum-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "ソフトウェア成果物の発行者と改変されていないことを、耐量子署名で検証したい。KMSの鍵の種類を選ぶ。"
+                ],
+                [
+                  {
+                    "hole": "pqc-signature"
+                  },
+                  "（Module-Lattice Digital Signature Algorithm、格子に基づくデジタル署名方式）を選ぶ。署名は内容の機密性を保護しない。"
+                ]
+              ],
+              [
+                [
+                  "署名ではなく、受信者の公開鍵を使って通信相手と耐量子の共有秘密を確立する。"
+                ],
+                [
+                  {
+                    "hole": "pqc-secret"
+                  },
+                  "（Module-Lattice-Based Key-Encapsulation Mechanism、格子に基づく鍵カプセル化方式）を選ぶ。共有秘密を確立する方式であり、データ本体の直接暗号化ではない。"
+                ]
+              ],
+              [
+                [
+                  "KMSクライアントをハイブリッド耐量子TLSに対応させる。これだけで既存のS3暗号文やTLS証明書も置き換わるか。"
+                ],
+                [
+                  "直接変わるのは",
+                  {
+                    "hole": "pqc-transport"
+                  },
+                  "。保存データの再暗号化や証明書署名方式の移行は別に計画する。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Use post-quantum signatures to verify the publisher and integrity of a software artifact. Choose the KMS key type."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "pqc-signature"
+                  },
+                  " (Module-Lattice Digital Signature Algorithm). Signing does not hide the artifact contents."
+                ]
+              ],
+              [
+                [
+                  "Establish a post-quantum shared secret using the recipient’s public key, instead of signing."
+                ],
+                [
+                  "Choose ",
+                  {
+                    "hole": "pqc-secret"
+                  },
+                  " (Module-Lattice-Based Key-Encapsulation Mechanism). It establishes a shared secret; it is not a direct bulk encryption mechanism."
+                ]
+              ],
+              [
+                [
+                  "Enable hybrid post-quantum TLS in a client connecting to KMS. Does this alone replace existing S3 ciphertext or TLS certificates?"
+                ],
+                [
+                  "The direct change applies to ",
+                  {
+                    "hole": "pqc-transport"
+                  },
+                  ". Re-encrypting stored data or changing certificate signature algorithms requires a separate plan."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "post-quantum-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "対象サービス、リージョン、クライアントと相手先の対応を照合し、既存方式と段階的に併用できるかを試験します。"
+            ],
+            "en": [
+              "Check support for each service, Region, client and peer, and test a phased transition alongside existing algorithms."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-controls",
+      "title": {
+        "ja": "生成AI：回答の検査と実行の使い分け",
+        "en": "Generative AI: filter responses separately from authorizing actions"
+      },
+      "blocks": [
+        {
+          "id": "ai-controls-context",
+          "type": "paragraph",
+          "text": {
+            "ja": [
+              "社内チャットは個人情報を回答に含めず、外部送信など影響の大きい操作は担当者の承認後だけ行います。回答を検査する層と、処理を実行する層を分けます。"
+            ],
+            "en": [
+              "A company chat application must keep sensitive information out of responses and run consequential actions such as external sends only after approval. Separate response inspection from execution authorization."
+            ]
+          }
+        },
+        {
+          "id": "ai-controls-options",
+          "type": "table",
+          "headers": {
+            "ja": [
+              "前提",
+              "判断と理由"
+            ],
+            "en": [
+              "Constraints",
+              "Decision and rationale"
+            ]
+          },
+          "rows": {
+            "ja": [
+              [
+                [
+                  "対応する生成AIの入出力について、禁止カテゴリと機微情報を検出・制限したい。"
+                ],
+                [
+                  {
+                    "hole": "filter-content"
+                  },
+                  "を検討する。実際の拒否と正当な問い合わせの誤遮断を別々に評価する。"
+                ]
+              ],
+              [
+                [
+                  "既存のStep Functions Standard実行で、担当者の承認結果が出るまで操作を始めず、同じ実行を再開したい。"
+                ],
+                [
+                  {
+                    "hole": "human-token"
+                  },
+                  "を使う。承認する人・操作・対象を照合し、実行担当のロールにも必要な権限だけを渡す。"
+                ]
+              ]
+            ],
+            "en": [
+              [
+                [
+                  "Apply content categories and sensitive-information restrictions to supported generative AI inputs and outputs."
+                ],
+                [
+                  "Consider ",
+                  {
+                    "hole": "filter-content"
+                  },
+                  ". Evaluate blocked violations separately from legitimate requests blocked in error."
+                ]
+              ],
+              [
+                [
+                  "An existing Step Functions Standard execution must wait for an authorized person’s decision, then resume that execution before starting the action."
+                ],
+                [
+                  "Use ",
+                  {
+                    "hole": "human-token"
+                  },
+                  ". Check the approver, operation and target; give the execution role only the permissions it needs."
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "id": "ai-controls-caution",
+          "type": "note",
+          "text": {
+            "ja": [
+              "有害な回答を遮断できても、副作用のある操作が承認済みとは限りません。モデルの回答でなく、ワークフローの承認結果と実行サービスの権限を根拠にします。"
+            ],
+            "en": [
+              "Blocking harmful responses does not authorize actions with side effects. Base execution on verified approval and service permissions, not on model output."
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "holes": [
+    {
+      "id": "cross-account-key",
+      "answer": {
+        "ja": "鍵ポリシーと呼び出し側のIAMポリシー",
+        "en": "the key policy and the caller’s IAM policy"
+      },
+      "source": "kms-cross"
+    },
+    {
+      "id": "key-rotation",
+      "answer": {
+        "ja": "既存データは再暗号化されない",
+        "en": "existing data is not re-encrypted"
+      },
+      "source": "kms-rotate"
+    },
+    {
+      "id": "dedicated-hsm",
+      "answer": {
+        "ja": "AWS CloudHSMキーストア",
+        "en": "an AWS CloudHSM key store"
+      },
+      "source": "hsm-store"
+    },
+    {
+      "id": "two-db-users",
+      "answer": {
+        "ja": "交互ユーザー方式",
+        "en": "alternating users rotation"
+      },
+      "source": "secrets-rotate"
+    },
+    {
+      "id": "web-acl",
+      "answer": {
+        "ja": "AWS WAFのウェブACL",
+        "en": "an AWS WAF web ACL"
+      },
+      "source": "waf-shield"
+    },
+    {
+      "id": "stateful-return",
+      "answer": {
+        "ja": "同じNetwork Firewallエンドポイント",
+        "en": "the same Network Firewall endpoint"
+      },
+      "source": "network-fw"
+    },
+    {
+      "id": "package-finding",
+      "answer": {
+        "ja": "Amazon Inspector",
+        "en": "Amazon Inspector"
+      },
+      "source": "detect"
+    },
+    {
+      "id": "resource-boundary",
+      "answer": {
+        "ja": "信頼する資源の境界",
+        "en": "a trusted-resource boundary"
+      },
+      "source": "perimeter"
+    },
+    {
+      "id": "pqc-signature",
+      "answer": {
+        "ja": "ML-DSA",
+        "en": "ML-DSA"
+      },
+      "source": "pqc"
+    },
+    {
+      "id": "pqc-secret",
+      "answer": {
+        "ja": "ML-KEM",
+        "en": "ML-KEM"
+      },
+      "source": "pqc"
+    },
+    {
+      "id": "pqc-transport",
+      "answer": {
+        "ja": "KMS APIへのTLS接続",
+        "en": "the TLS connection to the KMS API"
+      },
+      "source": "pqtls"
+    },
+    {
+      "id": "filter-content",
+      "answer": {
+        "ja": "Amazon Bedrock Guardrails",
+        "en": "Amazon Bedrock Guardrails"
+      },
+      "source": "guardrails"
+    },
+    {
+      "id": "human-token",
+      "answer": {
+        "ja": "Step Functions Standardのタスクトークンによるコールバック",
+        "en": "a Step Functions Standard task-token callback"
+      },
+      "source": "callback"
+    }
+  ],
+  "sources": [
+    {
+      "id": "kms-cross",
+      "title": {
+        "ja": "KMSクロスアカウント権限",
+        "en": "Cross-account KMS permissions"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+      "locator": "Key policy and caller IAM policy",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "kms-rotate",
+      "title": {
+        "ja": "KMSキーのローテーション",
+        "en": "KMS key rotation"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+      "locator": "Effect of rotation",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "hsm-store",
+      "title": {
+        "ja": "CloudHSMキーストア",
+        "en": "CloudHSM key stores"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html",
+      "locator": "CloudHSM backed keys and availability",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "secrets-rotate",
+      "title": {
+        "ja": "Secrets Managerの交互ユーザー方式",
+        "en": "Alternating users rotation"
+      },
+      "url": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/tutorials_rotation-alternating.html",
+      "locator": "Alternating users rotation strategy",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "waf-shield",
+      "title": {
+        "ja": "Shield AdvancedのL7緩和",
+        "en": "Shield Advanced application-layer mitigation"
+      },
+      "url": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-automatic-app-layer-response.html",
+      "locator": "Requirements and AWS WAF integration",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "network-fw",
+      "title": {
+        "ja": "Network Firewallの非対称経路",
+        "en": "Network Firewall asymmetric routing"
+      },
+      "url": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/asymmetric-routing.html",
+      "locator": "Forward and return paths",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "detect",
+      "title": {
+        "ja": "セキュリティサービスの分担",
+        "en": "Configure AWS security services"
+      },
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/vulnerability-management/configure-aws-security-services.html",
+      "locator": "GuardDuty, Inspector and Security Hub CSPM",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "perimeter",
+      "title": {
+        "ja": "IAMのデータ境界",
+        "en": "IAM data perimeters"
+      },
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html",
+      "locator": "Trusted identities, resources and networks",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pqc",
+      "title": {
+        "ja": "KMSの耐量子鍵",
+        "en": "Post-quantum KMS keys"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html",
+      "locator": "ML-DSA and ML-KEM use cases",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "pqtls",
+      "title": {
+        "ja": "KMSのハイブリッド耐量子TLS",
+        "en": "Hybrid post-quantum TLS for KMS"
+      },
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+      "locator": "Protection for KMS API connections",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "guardrails",
+      "title": {
+        "ja": "Bedrock Guardrailsの役割",
+        "en": "Bedrock Guardrails controls"
+      },
+      "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+      "locator": "Content filtering and sensitive information",
+      "checked": "2026-12-14"
+    },
+    {
+      "id": "callback",
+      "title": {
+        "ja": "Step Functionsのタスクトークン",
+        "en": "Step Functions task tokens"
+      },
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+      "locator": "Wait for a callback with a task token",
+      "checked": "2026-12-14"
+    }
+  ]
+}
