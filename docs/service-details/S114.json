@@ -1,0 +1,422 @@
+{
+  "id": "S114",
+  "status": "complete",
+  "overview": "AWS Systems Manager Parameter Storeは、接続先などの設定を名前で保管し、アプリの配布物と設定値を分ける仕組みです。SecureStringで値を暗号化できますが、取得と復号の許可、稼働中の反映、パスワード等の自動ローテーションは別に設計します。",
+  "understanding": [
+    "注文アプリには配送APIの接続先と、起動時に読み込む既定値があります。これらをコンテナの中へ書くと、値だけの変更にも作り直しが必要です。AWS Systems ManagerのParameter Storeでは、名前で保存した値を必要な実行主体だけが取得できます。ただし、値を保存すること、稼働中のアプリに反映すること、認証情報そのものを自動で更新することは別です。",
+    "同じプロジェクトでも、画面の色と認証情報では必要な担当者が違います。権限を適切なパスに分け、呼び出しが許されることと、暗号化された値を復号できることを別に確認します。",
+    "臨時利用の設定を消すことと、接続先の新しい値を本番の全タスクに入れることは違います。設定変更をいつ読み直すかを利用者ごとに決めます。"
+  ],
+  "memorization": [
+    "版・ラベル：更新で版が増える。既定は最新、版番号またはラベルでも参照可能。最大100バージョンで、最古版にラベルがあるままだと次の版の作成に失敗する。 `production` ラベルを付け替えて戻せる設計でも、アプリ側の再取得が必要。存在しない版への指定は最新版へ自動で切り替わらない。",
+    "標準スループット：GetParameter・GetParameters・GetParametersByPathの合計40 TPS（1秒当たりの操作回数）。 標準／高度の保存階層とは別の設定。まとめて取得、取得間隔のばらつき・期限付きの一時保存を検討。",
+    "高スループット設定：有効時はGetParameter 10,000、GetParameters 1,000、GetParametersByPath 500 TPS。この3操作のうち、2026年11月の引き上げはGetParametersByPathのみ。他に書き込み・削除・記述・履歴取得の計4操作が対象。 アカウント・リージョンで設定する有料機能。SecureStringでは別にKMSの呼び出し上限の影響を受ける。",
+    "同一アカウントでSecureStringを読む：SSMの取得権限に加え、復号で使うKMSキーの許可を確認。`WithDecryption` を指定して平文を取得する。 値を更新する権限とは別。細かな鍵権限の分離が必要なら、自分たちで管理するKMSキーを用いる。",
+    "階層で取得する：GetParametersByPathは要求したパスを評価する。再帰取得を許した親パスの下に保護が必要な値を混ぜない。 子の単体取得を拒否するだけでは保護されない。必要なら対象を含むすべての祖先パスに対する階層取得を拒否。",
+    "版の履歴を読む：GetParameterHistoryでも現在の版を含む。 GetParameter等を拒否しても履歴取得の許可は消えない。復号条件も含めて確認。",
+    "別アカウントにSecureStringを共有：高度階層に置き、所有者がAWS RAMでパラメータを読み取り共有。利用者は完全なARN（AWS上のリソース識別子）で指定する。自分で管理するKMSキーを別途許可。 既定のAWS管理キーは別アカウントには共有できない。利用側は更新・削除不可。対応する取得操作・連携先も確認。"
+  ],
+  "comparisons": [
+    "静的な接続先やIDをアプリから分離、必要なら保存時に暗号化：Parameter Store。名前・版・権限により低い運用負荷で一元化。安全な段階配信や資格情報の自動更新は付かない。",
+    "データベースパスワードの自動ローテーション：AWS Secrets Manager。対応する認証情報の更新を自動化し、版の段階を管理。Parameter Storeの暗号化や期限通知だけでは更新されない。",
+    "機能のオン／オフや値を安全に一部ずつ切り替える：AWS AppConfig。設定の検証、段階配信、対応するAmazon CloudWatchアラームによる自動切り戻しを構成できる。Parameter Storeを格納元にする場合も役割は別。"
+  ],
+  "cases": [
+    "共有設定をAPIで読み、起動時注入の更新と区別する：配送APIのURLを共有用の高度階層のパラメータとして管理する。利用者は対応する取得APIで完全なARNを指定する。 この共有例では利用アカウント側のアプリが対応する取得APIで読み、いつ再取得するかを決める。別の同一アカウント構成でECSの起動時注入を使う場合は、起動済みタスクに旧値が残るため置換で反映する。共有パラメータをどの連携でも参照できるとは限らない。",
+    "DBの認証情報は自動更新：本番DBのパスワードはSecrets Managerでローテーションを設定し、接続の再試行と再取得を検証する。 通常設定と資格情報に別の取得ポリシーを使い、CloudTrailのAPI記録と必要な監査証跡を確認する。値自体はログに出さない。"
+  ],
+  "pitfalls": [
+    "高度階層の8 KBと高スループットは別設定。",
+    "SecureStringの暗号化だけでは認証情報を自動更新しない。",
+    "RAMのパラメータ共有とKMSキーの許可は別。",
+    "親への階層取得や履歴取得まで含めてアクセス制御を確認。",
+    "アプリが値を読み直さない限り、版変更もラベルの切替も反映されない。"
+  ],
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "1. 何を入れるか：設定をアプリの版から分離する",
+      "body": "注文アプリには配送APIの接続先と、起動時に読み込む既定値があります。これらをコンテナの中へ書くと、値だけの変更にも作り直しが必要です。AWS Systems ManagerのParameter Storeでは、名前で保存した値を必要な実行主体だけが取得できます。ただし、値を保存すること、稼働中のアプリに反映すること、認証情報そのものを自動で更新することは別です。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "三つの値の型",
+          "rows": [
+            [
+              "型",
+              "意味",
+              "使い方"
+            ],
+            [
+              "String",
+              "1つの平文文字列。",
+              "APIのURLやログの出力レベル。機密値は入れない。"
+            ],
+            [
+              "StringList",
+              "カンマで区切られた平文文字列。",
+              "接続先を単純な一覧で保持する場合。値自体に区切り文字を含めたい場合は別の表現を選ぶ。"
+            ],
+            [
+              "SecureString",
+              "AWS Key Management Service（AWS KMS）で値を暗号化する型。",
+              "追加の資格情報管理までは不要だが、値の保存時の暗号化と復号制御が必要な場合。名前などのメタデータは機密扱いに期待せず、秘密を含めない。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "名前とデータ型",
+          "text": "`/orders/prod/endpoint` のような階層で環境と用途を区別できます。また `aws:ec2:image` データ型を付けたStringはAmazon Machine Image（AMI。EC2の起動元イメージ）のIDを非同期に検証します。登録APIが成功しただけでは検証完了とは限りません。"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "2. 保存の階層、読み取り上限、バージョン",
+      "body": "容量が足りない問題と、起動が重なって取得回数が上限に達する問題は別です。値の型がSecureStringだから高度な階層になるわけでもありません。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "標準と高度",
+          "rows": [
+            [
+              "観点",
+              "標準（Standard）",
+              "高度（Advanced）"
+            ],
+            [
+              "パラメータ数（アカウント・リージョンごと）",
+              "10,000",
+              "100,000"
+            ],
+            [
+              "値の上限",
+              "4 KB",
+              "8 KB"
+            ],
+            [
+              "パラメータに付ける期限などのポリシー",
+              "なし",
+              "あり"
+            ],
+            [
+              "別アカウントへの共有",
+              "不可",
+              "AWS Resource Access Manager（AWS RAM）で可"
+            ],
+            [
+              "料金と変更",
+              "標準階層には追加料金なし。高スループット利用や別サービスは別。",
+              "保存とAPI呼び出しなどに課金。高度から標準に直接戻せず、移し替え計画が必要。"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "title": "取得方法と範囲",
+          "rows": [
+            [
+              "論点",
+              "覚えること",
+              "設計判断"
+            ],
+            [
+              "版・ラベル",
+              "更新で版が増える。既定は最新、版番号またはラベルでも参照可能。最大100バージョンで、最古版にラベルがあるままだと次の版の作成に失敗する。",
+              "`production` ラベルを付け替えて戻せる設計でも、アプリ側の再取得が必要。存在しない版への指定は最新版へ自動で切り替わらない。"
+            ],
+            [
+              "標準スループット",
+              "GetParameter・GetParameters・GetParametersByPathの合計40 TPS（1秒当たりの操作回数）。",
+              "標準／高度の保存階層とは別の設定。まとめて取得、取得間隔のばらつき・期限付きの一時保存を検討。"
+            ],
+            [
+              "高スループット設定",
+              "有効時はGetParameter 10,000、GetParameters 1,000、GetParametersByPath 500 TPS。この3操作のうち、2026年11月の引き上げはGetParametersByPathのみ。他に書き込み・削除・記述・履歴取得の計4操作が対象。",
+              "アカウント・リージョンで設定する有料機能。SecureStringでは別にKMSの呼び出し上限の影響を受ける。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "security",
+      "title": "3. 保存内容への権限と、暗号鍵の利用を別々に制御する",
+      "body": "同じプロジェクトでも、画面の色と認証情報では必要な担当者が違います。権限を適切なパスに分け、呼び出しが許されることと、暗号化された値を復号できることを別に確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "閲覧・更新に関わる制御",
+          "rows": [
+            [
+              "条件",
+              "仕組み",
+              "誤認しないこと"
+            ],
+            [
+              "同一アカウントでSecureStringを読む",
+              "SSMの取得権限に加え、復号で使うKMSキーの許可を確認。`WithDecryption` を指定して平文を取得する。",
+              "値を更新する権限とは別。細かな鍵権限の分離が必要なら、自分たちで管理するKMSキーを用いる。"
+            ],
+            [
+              "階層で取得する",
+              "GetParametersByPathは要求したパスを評価する。再帰取得を許した親パスの下に保護が必要な値を混ぜない。",
+              "子の単体取得を拒否するだけでは保護されない。必要なら対象を含むすべての祖先パスに対する階層取得を拒否。"
+            ],
+            [
+              "版の履歴を読む",
+              "GetParameterHistoryでも現在の版を含む。",
+              "GetParameter等を拒否しても履歴取得の許可は消えない。復号条件も含めて確認。"
+            ],
+            [
+              "別アカウントにSecureStringを共有",
+              "高度階層に置き、所有者がAWS RAMでパラメータを読み取り共有。利用者は完全なARN（AWS上のリソース識別子）で指定する。自分で管理するKMSキーを別途許可。",
+              "既定のAWS管理キーは別アカウントには共有できない。利用側は更新・削除不可。対応する取得操作・連携先も確認。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "暗号化の違い",
+          "text": "標準のSecureStringはKMSを使って値を直接暗号化します。高度なSecureStringは値を暗号化用のデータキーで暗号化し、そのデータキーをKMSで保護する方式です。"
+        }
+      ]
+    },
+    {
+      "key": "policy",
+      "title": "4. 有効期限と反映タイミング",
+      "body": "臨時利用の設定を消すことと、接続先の新しい値を本番の全タスクに入れることは違います。設定変更をいつ読み直すかを利用者ごとに決めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "時間に関係する動作",
+          "rows": [
+            [
+              "機能",
+              "起こること",
+              "起こらないこと"
+            ],
+            [
+              "Expiration",
+              "高度階層で定めた時刻に基づきパラメータを削除。ポリシーは定期的な非同期確認で適用。",
+              "期限時刻ちょうどの遮断や、すでに利用者が持つ値の取り消しにはならない。"
+            ],
+            [
+              "ExpirationNotification／NoChangeNotification",
+              "期限前や未変更の一定期間後にAmazon EventBridge通知を出す。",
+              "通知だけでは認証情報を更新せず、参照側の再読込も行わない。"
+            ],
+            [
+              "ECSタスクの環境変数への注入",
+              "タスクが起動するときに値を読み込む。起動時の取得はタスク実行ロール。",
+              "値を書き換えても起動済みタスクの環境変数に反映されない。新しいタスクへ置き換える。"
+            ],
+            [
+              "コードから実行中に取得",
+              "コードがタスクロール等の実行権限で読み直す。",
+              "即時反映は取得周期・一時保存に依存。障害時に古い値を許容する時間や、許容できない設定を決めておく。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "5. AWS Secrets Manager・AWS AppConfigと比較する",
+      "body": "同じ設定値でも、更新に失敗したときに自動で戻したいのか、パスワードの入れ替えを自動化したいのかによって選択は変わります。",
+      "blocks": [
+        {
+          "type": "table",
+          "title": "選択の基準",
+          "rows": [
+            [
+              "目的",
+              "候補",
+              "判断の理由"
+            ],
+            [
+              "静的な接続先やIDをアプリから分離、必要なら保存時に暗号化",
+              "Parameter Store",
+              "名前・版・権限により低い運用負荷で一元化。安全な段階配信や資格情報の自動更新は付かない。"
+            ],
+            [
+              "データベースパスワードの自動ローテーション",
+              "AWS Secrets Manager",
+              "対応する認証情報の更新を自動化し、版の段階を管理。Parameter Storeの暗号化や期限通知だけでは更新されない。"
+            ],
+            [
+              "機能のオン／オフや値を安全に一部ずつ切り替える",
+              "AWS AppConfig",
+              "設定の検証、段階配信、対応するAmazon CloudWatchアラームによる自動切り戻しを構成できる。Parameter Storeを格納元にする場合も役割は別。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "参照の例外",
+          "text": "`/aws/reference/secretsmanager/` を使う連携では、値の所有と権限はSecrets Managerに残ります。通常のParameter Storeの値として複製されるわけではなく、対応する取得操作にも制限があります。"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "6. 設計例：接続先の更新と認証情報の更新を分離する",
+      "body": "1つの台帳に見えても、アプリの実行と設定の管理は別です。環境を切り替える担当者が必要な設定だけを変更できるようにします。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "共有設定をAPIで読み、起動時注入の更新と区別する",
+          "items": [
+            "配送APIのURLを共有用の高度階層のパラメータとして管理する。利用者は対応する取得APIで完全なARNを指定する。",
+            "この共有例では利用アカウント側のアプリが対応する取得APIで読み、いつ再取得するかを決める。別の同一アカウント構成でECSの起動時注入を使う場合は、起動済みタスクに旧値が残るため置換で反映する。共有パラメータをどの連携でも参照できるとは限らない。"
+          ],
+          "ordered": true
+        },
+        {
+          "type": "list",
+          "title": "DBの認証情報は自動更新",
+          "items": [
+            "本番DBのパスワードはSecrets Managerでローテーションを設定し、接続の再試行と再取得を検証する。",
+            "通常設定と資格情報に別の取得ポリシーを使い、CloudTrailのAPI記録と必要な監査証跡を確認する。値自体はログに出さない。"
+          ],
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "7. 試験直前：紛らわしい五つの境界",
+      "body": "製品名だけでなく、要件がどの段階を求めているかを確かめます。",
+      "blocks": [
+        {
+          "type": "list",
+          "title": "区別すべき事項",
+          "items": [
+            "高度階層の8 KBと高スループットは別設定。",
+            "SecureStringの暗号化だけでは認証情報を自動更新しない。",
+            "RAMのパラメータ共有とKMSキーの許可は別。",
+            "親への階層取得や履歴取得まで含めてアクセス制御を確認。",
+            "アプリが値を読み直さない限り、版変更もラベルの切替も反映されない。"
+          ],
+          "ordered": false
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03公式範囲",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Parameter Storeの基本",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "パラメータの仕様とデータ型",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-a-parameter.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "保存階層",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "保存・非同期検証・版上限",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_PutParameter.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "バージョン",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-versions.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ラベル",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-labels.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "読み取り認可",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/ps-retrieval-authorization.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "階層の取得",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM設定",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-setting-up.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SecureStringとKMS",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS RAMの別アカウント共有",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-shared-parameters.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "パラメータポリシー",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "スループット",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-throughput.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026年11月の変更",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/parameter-store-raises-api-throughput-limits/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "制限一覧",
+      "url": "https://docs.aws.amazon.com/general/latest/gr/ssm.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECS起動時注入",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-ssm-paramstore.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ECSから実行中に取得",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-app-ssm-paramstore.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Secrets Manager参照",
+      "url": "https://docs.aws.amazon.com/systems-manager/latest/userguide/integration-ps-secretsmanager.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AppConfigの自動切り戻し",
+      "url": "https://docs.aws.amazon.com/appconfig/latest/userguide/setting-up-appconfig.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "公式構成図アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S114/parameter-and-kms.svg",
+      "section": 3,
+      "alt": "アプリの認証主体にParameter Storeの取得許可を与える。暗号化した値を読むには、Parameter Storeから使用するKMSキーの復号許可も必要。",
+      "caption": "SecureStringを平文で読むときは、Parameter Storeで値を得る許可とKMSの復号許可を分けて確認します。"
+    }
+  ]
+}
