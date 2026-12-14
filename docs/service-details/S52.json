@@ -1,0 +1,356 @@
+{
+  "id": "S52",
+  "status": "complete",
+  "overview": "複数のAWSアカウントを管理する仕組みです。アカウントをどの単位で分け、誰が何を止め、どこまで委任・請求統合できるかを区別します。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "アカウントで分け、OUで同じルールをかける",
+      "body": "通販会社は本番・開発・監査の操作と費用を分けたい一方、社員が毎回それぞれのAWSアカウントで共通の禁止事項を設定するのは避けたいと考えています。AWS Organizationsで複数アカウントを1つの組織にまとめ、アカウントは分けたまま同じ要件の対象だけを束ねます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "用語",
+              "この会社での使い方"
+            ],
+            [
+              "AWSアカウント",
+              "リソースの所有やIAM（Identity and Access Management、AWSを操作する主体と権限を管理する仕組み）の設定、費用の記録を分けます。本番のAdministratorAccessを開発担当にそのまま与えません。"
+            ],
+            [
+              "管理アカウント",
+              "組織の管理と一括請求を担う1アカウントです。業務システムは置かず、必要な操作担当だけに管理権限を与えます。"
+            ],
+            [
+              "メンバーアカウント",
+              "本番・開発・監査などのアカウントです。会社の管理下にあっても、アプリを操作するIAM権限は別に必要です。"
+            ],
+            [
+              "組織ルートとOU",
+              "組織ルートはアカウントとグループをまとめる階層の頂点です。OU（Organizational Unit）は同じ方針をあてるアカウントのグループです。組織ルートは各AWSアカウントのルートユーザーとは別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "呼び出す側のSCPと受ける側のRCP",
+      "body": "開発者に本番とは別のIAMロールがあっても、本番データを持ち出せる操作まで必要とは限りません。一方、本番のS3バケットに誤って外部のAWSアカウントを許可した場合は、開発側ロールだけを制限しても止まりません。どちらのアカウントが制御対象かで選びます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "何を止めるか",
+              "仕組み",
+              "適用しない対象・注意点"
+            ],
+            [
+              "組織内の開発ロールがAWS APIを呼ぶ",
+              "SCP（Service Control Policy）でメンバーアカウントのIAMユーザー・ロール等が利用できる権限の上限を決めます。",
+              "外部組織の呼び出し元には適用されません。メンバーアカウントのルートユーザーは対象ですが、サービスにひもづく専用ロールは対象外です。"
+            ],
+            [
+              "外部ロールが本番のS3を読む",
+              "RCP（Resource Control Policy）で所有する対応リソースに対して行える操作を制限します。組織外からの要求も評価対象になり得ます。",
+              "対応サービスだけです。サービスにひもづく専用ロールによる呼び出しなどには例外があります。"
+            ],
+            [
+              "アプリに実際の読取権限を渡す",
+              "IAMのIDベースまたはリソースベースのポリシーで認可します。",
+              "SCP/RCPだけでは権限は付与されません。どちらも管理アカウントの該当側には適用されません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "親子階層の評価と段階導入",
+      "body": "最初から開発と本番でSCPの許可リストを使うと、親階層に許可を書き忘れただけで必要な操作が止まります。先にテスト用OUへ少数のアカウントを移し、監査ログに現れるバックアップやデプロイの操作も実行してから本番へ進めます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "項目",
+              "試験・設計での確認"
+            ],
+            [
+              "SCPの許可リスト",
+              "組織ルートから途中のOU、対象アカウントまで、すべての階層でその操作を許すAllowが一つ以上必要です。同じ階層に二つのSCPがあれば、片方だけにAllowがあっても、その階層の要件は満たします。適用される明示Denyは、どの階層でもAllowで覆せません。"
+            ],
+            [
+              "SCP既定の扱い",
+              "FullAWSAccessを付けたままなら、禁止だけを追加しやすい方式です。代わりの許可を書かずに外すと業務操作を遮断します。IAM上の実際の許可は別です。"
+            ],
+            [
+              "RCPの既定",
+              "有効化時、RCPFullAWSAccessが組織ルート・OU・アカウントに自動添付され、外せません。カスタムRCPのDenyで対象側を絞ります。"
+            ],
+            [
+              "直接添付と文書長",
+              "現行のSCPは対象1つ当たり10個・10,240文字、RCPは5個・5,120文字（RCPFullAWSAccessも枠に含む）。階層を通じて効く総数とは別です。"
+            ],
+            [
+              "OU移動",
+              "移動先の親階層にある制限も効くため、本番アクセスや処理に必要なAPIを移動前後に確認します。Organizations内の移動でVPCやデータを別アカウントにコピーするわけではありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "delegation",
+      "title": "招待・新規作成・委任の責任を分ける",
+      "body": "買収済みのAWSアカウントは中のリソースと所有者を維持して加え、新規プロジェクトは管理アカウントから新しいアカウントを作ります。監査の日常作業はセキュリティ専用のメンバーへ渡し、組織の加入操作とは分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "運用",
+              "誰が何をするか"
+            ],
+            [
+              "新規作成",
+              "管理アカウントが組織内に作成します。管理アカウントから引き受けられる管理ロールが作られます（既定名OrganizationAccountAccessRole）。"
+            ],
+            [
+              "既存アカウントを招待",
+              "管理アカウントが招待し、招待された側が受諾します。この管理ロールは自動で作られません。2026年12月の現行手順では、求められた場合に招待先のプライマリメール宛てのOTP（一度だけ使う確認コード）を入力します。"
+            ],
+            [
+              "対応サービスの信頼されたアクセス",
+              "管理側が連携を有効化すると、対応サービスが必要な組織情報を取得し、連携で許された処理を行えます。"
+            ],
+            [
+              "委任管理者",
+              "対応サービスの日常運用を指定メンバーに渡せます。組織ポリシー管理の委任はOrganizationsに別のリソースベースポリシーを設定し、許す操作や対象を限定します。いずれもアカウント作成・招待まで一般に移る仕組みではありません。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "本番バケットと監査アカウントを分ける",
+      "body": "本番の請求書バケットで、担当が外部の民間委託先へ読み取りを許可する設定を間違えても、本番側で組織外の一般的なAWSプリンシパルを拒否したいとします。開発ロールのSCPだけでは、管理下にない別会社のロールに届きません。テスト用OUで、許される社内処理と拒む社外経路、AWSサービス経由や承認済み委託先の扱いを分けて検証します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "要求",
+              "選ぶ制御"
+            ],
+            [
+              "組織外への誤許可から対応S3を守る",
+              "バケットが属するメンバー側でRCPを使います。必要なサービス主体や承認済み経路を事前に検証し、バケット側のIAM権限も絞ります。"
+            ],
+            [
+              "開発用の未承認APIを抑える",
+              "開発OUのSCPを選びます。業務ロールの権限そのものはIAMで必要な範囲に限ります。"
+            ],
+            [
+              "監査を業務アカウントの管理者と分離する",
+              "監査用メンバーで対応サービスの委任を利用します。統制設定を検知・通報する監査と、APIを未然に阻止する権限制御は別です。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "billing",
+      "title": "請求だけまとめるか、標準環境も用意するか",
+      "body": "グループ会社の経理は月の支払いをまとめたい一方、新設会社は各アカウントでログと監視の設定を統一したいと考えています。請求の集約、組織全体の制限、標準環境の導入は別々の要件です。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "要件",
+              "採る方法",
+              "費用・運用"
+            ],
+            [
+              "1つの組織で請求をまとめる",
+              "Organizationsの一括請求。請求だけの機能セットでは、組織ポリシーや対応サービスとの統合は使えません。",
+              "Organizations自体に追加料金はなく、EC2などの利用料はかかります。割引共有の設定・対象と、料金を負担するアカウントは別に調べます。"
+            ],
+            [
+              "組織ポリシーと対応サービスの連携",
+              "Organizationsのすべての機能を有効にします。",
+              "一括請求のみから変更するとき、既存アカウントを招待で加入させた場合は追加の権限管理への承認が必要になります。変更後は請求だけに戻せません。"
+            ],
+            [
+              "アカウントに共通の初期環境と統制を用意する",
+              "AWS Control Towerを検討します。Organizationsで管理する階層の上に、標準環境の作成・登録とコントロールの運用を加えます。",
+              "Control Tower自体に追加料金はありませんが、設定に応じてAWS ConfigやCloudTrail等の利用料がかかります。現行のバージョンと統合設定で利用できる機能を確認します。"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "判断を逆向きに確認する",
+      "body": "アカウントが同じ請求先だからリソースにもアクセスできる、とは考えません。操作の主体・リソースの所有者・請求先を特定してから、それぞれの制御と例外を確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "誤りやすい判断",
+              "正しい切り分け"
+            ],
+            [
+              "管理アカウントのIAMロールもSCPの制約下",
+              "SCPはメンバー側です。管理アカウントの運用と権限を別に制限し、ワークロードはメンバーへ置きます。管理アカウントの主体がメンバーのリソースを触る場合、対応リソース側のRCPは別評価です。"
+            ],
+            [
+              "OUに置けばネットワークや閲覧権も分離",
+              "OUは組織ポリシーのまとまりです。VPC経路、ネットワーク接続、アクセス許可はそれぞれの機能で設計します。"
+            ],
+            [
+              "Cost Explorerの履歴も別組織へ引き継がれる",
+              "組織を移る際、元組織の期間の履歴や各レポートを必要に応じて移動前に保存します。組織をまたぐBilling Transferで請求先をまとめてもSavings Plansの共有範囲は同じ組織内です。"
+            ],
+            [
+              "サービスの設定を強制する宣言型ポリシーはSCPと同じ",
+              "SCPは許される呼び出しの上限です。宣言型ポリシーは対応サービスの設定状態をまとめる機能で、利用できる設定と管理アカウントへの適用は種類ごとに確認します。"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "AWSアカウントは所有・権限・費用の境界、OUは統制をまとめる階層です。",
+    "管理アカウントと業務用のメンバーを分けます。"
+  ],
+  "memorization": [
+    "SCPはメンバー側の主体、RCPはメンバー側の対応リソースの権限上限です。",
+    "SCPとRCPはIAM権限を付与しません。",
+    "SCPの許可リストは組織ルートから対象までの各階層で許可が必要です。",
+    "RCPFullAWSAccessはRCPを有効にした各階層に自動で付いて外せません。",
+    "Organizationsの新規作成では管理ロールが作られますが、既存アカウントの招待では自動で作られません。",
+    "管理アカウントがアカウントを作成・招待し、対応サービスの操作は別の委任で移せます。"
+  ],
+  "comparisons": [
+    "SCPとRCPは業務シナリオごとに呼出元か所有するリソースかで使い分けます。",
+    "Organizationsの一括請求、すべての機能、Control Towerで標準環境を展開する要件は異なります。"
+  ],
+  "cases": [
+    "通販の本番S3で外部主体を制限し、開発ロールの操作制限はSCPで別に設定します。",
+    "グループ会社の一括請求だけの場合と新設会社で標準環境を用意する場合を切り分けます。"
+  ],
+  "pitfalls": [
+    "SCPは管理アカウントや外部組織の呼び出し元を制約しません。",
+    "OUはネットワークやリソースの所有境界ではありません。",
+    "請求を引き受けたことと組織を越えて割引を共有できることは別です。"
+  ],
+  "sources": [
+    {
+      "title": "公式試験対象一覧",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "組織とOU・委任",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_getting-started_concepts.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCPの適用範囲",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "SCPの階層評価",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "RCPの適用・例外・対応サービス",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "RCPの階層評価",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ポリシー種別・添付上限",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "新規アカウント作成",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_create.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "招待受諾・履歴",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_invites.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Organizationsポリシーの委任",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "すべての機能への変更",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "料金",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/pricing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "アカウント招待のOTP",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/12/aws-orgs-one-time-passcode-verification/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWSの一括請求と割引",
+      "url": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/con-bill-blended-rates.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Control Towerの料金",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/pricing.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Control TowerとConfig統合",
+      "url": "https://docs.aws.amazon.com/controltower/latest/userguide/config-integration-feature-comparison.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS公式構成アイコン",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "Organizationsの現行クォータ・文書上限",
+      "url": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_reference_limits.html",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "section": 5,
+      "src": "diagrams/services/S52/principal-resource-boundaries.svg",
+      "alt": "Organizations配下の開発メンバーのIAM主体にはSCP、本番メンバーのS3にはRCPを適用。外部企業の主体は開発側のSCPを通らず、本番S3側のRCP評価を受ける。",
+      "caption": "呼出元のSCPとリソース側のRCP"
+    }
+  ]
+}
