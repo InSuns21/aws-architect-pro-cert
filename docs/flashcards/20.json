@@ -355,6 +355,59 @@
           "checked": "2026-12-13"
         }
       ]
+    },
+    {
+      "id": "20-F22",
+      "prompt": "既存コンテナをAmazon ECS on AWS Fargate、互換性確認済みの自社PostgreSQLをAmazon RDSに移す。基盤OS保守に加え、アプリのDBロールや復元後の業務確認もAWSへ移るか。",
+      "answer": "移りません。実行基盤・DB基盤の保守負担は減るが、DBアクセス権、アプリやイメージの更新、復元後の業務確認は利用者が行います。",
+      "distinction": "既存構造を維持して運用基盤を交換するリプラットフォーム。アプリの設計自体を変える刷新とは別です。",
+      "task": "4.1",
+      "serviceIds": [
+        "S16",
+        "S18",
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "Amazon ECS/Fargateの責任共有",
+          "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-shared-model.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon RDSの管理範囲",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "Amazon RDSの時点復元",
+          "url": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+          "checked": "2026-12-14"
+        }
+      ]
+    },
+    {
+      "id": "20-F23",
+      "prompt": "注文確定と、短い非同期の書類生成を独立させる。注文確定後にキューへの送信が失敗しても依頼を失わないため、何を注文と同じDBトランザクションに含めるか。",
+      "answer": "後で送る生成依頼の記録を注文と一緒に保存します。トランザクショナルアウトボックス（配信待ちの記録を同時に保存する方式）を使います。",
+      "distinction": "同じDB取引で守るのは注文と配信待ち記録の同時確定です。配信が複数回起こる場合の重複は、消費側の条件付き確定等で防ぎます。",
+      "task": "4.1",
+      "serviceIds": [
+        "S15",
+        "S20",
+        "S28"
+      ],
+      "sources": [
+        {
+          "title": "配信待ち記録を同時確定するTransactional outbox",
+          "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+          "checked": "2026-12-14"
+        },
+        {
+          "title": "AWS LambdaでのAmazon SQSの受信と重複",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html",
+          "checked": "2026-12-14"
+        }
+      ]
     }
   ]
 }
