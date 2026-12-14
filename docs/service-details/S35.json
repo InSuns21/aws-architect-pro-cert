@@ -1,0 +1,329 @@
+{
+  "id": "S35",
+  "status": "sample",
+  "overview": "AWS Lake Formationは、Amazon S3上のデータをデータレイク（複数の部門で使うデータの保管基盤）として利用する際に、AWS Glue Data Catalogの表と、対応した分析経路でのデータアクセスを管理します。ファイルのありかを登録すること、利用者が表を照会できること、S3に直接アクセスできることは別です。",
+  "sections": [
+    {
+      "key": "understanding",
+      "title": "同じ売上表を、経理と各店舗で違う範囲に見せる",
+      "body": "小売会社は、売上の元データを中央のAmazon S3に保存します。経理は全店舗を照会し、各店長は自店舗の行だけを見たいとします。複製ファイルを部門ごとに作る代わりに、共通の表と、その表を通した閲覧範囲を設計します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "仕組み",
+              "役割と境界"
+            ],
+            [
+              "AWS Glue Data Catalog",
+              "S3内の場所や、表・列・型の定義（メタデータ）を持つ台帳。ファイルを別の場所へ移すわけではありません。"
+            ],
+            [
+              "Lake Formation",
+              "登録先のS3を対象に、対応した分析サービスと連携して表や行・列等の権限を評価。登録した場所からデータを読むための一時的な認証情報を統合サービスへ提供する方式があります。"
+            ],
+            [
+              "IAMとS3",
+              "AWS Identity and Access Management（IAM）のAPI実行権限なども別に必要。S3へ直接読める権限を残した場合、Lake Formationの分析上の行フィルターでその直接アクセスは制限されません。"
+            ],
+            [
+              "Amazon Athenaなどの分析サービス",
+              "利用者のSQL照会を実行する側。Lake Formationの権限は統合されている経路・機能で確認し、SQL結果を保存する別のS3の権限も管理します。"
+            ]
+          ],
+          "title": "権限を扱う場所"
+        }
+      ]
+    },
+    {
+      "key": "memorization",
+      "title": "S3の登録、表の作成、行の閲覧を分ける",
+      "body": "データ担当はS3の新しい売上データの場所を登録したい一方、分析担当は登録済みの表を照会します。管理者が一つの許可を与えただけで、両方の仕事ができると考えないようにします。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "設定・許可",
+              "できること・できないこと"
+            ],
+            [
+              "S3の場所を登録",
+              "バケットまたは接頭辞（prefix）を登録し、Lake Formationが利用するIAMロールに保存場所と必要な暗号鍵へのアクセスを持たせます。登録だけで利用者全員へ閲覧権限は渡りません。"
+            ],
+            [
+              "DATA_LOCATION_ACCESS",
+              "登録したS3の場所を指す表などの定義を作るときの場所側の許可。データ読取許可ではなく、表作成などのカタログ権限も別に必要です。"
+            ],
+            [
+              "SELECTとlakeformation:GetDataAccess",
+              "表を読むLake FormationのSELECTと、統合サービスが一時的な認証情報を取得するためのIAM権限を分けます。`lakeformation:GetDataAccess`だけで全表を読めるわけではありません。"
+            ],
+            [
+              "データフィルター",
+              "表のSELECTに行・列、またはその組合せ（セル）のフィルターを指定。SELECTに対する読取り制御で、書込許可を同じ条件にする機能ではありません。"
+            ],
+            [
+              "LFタグによる権限管理（LF-TBAC）",
+              "カタログ資源に業務属性のタグを付け、タグ条件に合う資源へ許可を与えます。IAMリソースタグとは別で、行の値を評価して絞るデータフィルターとも異なります。"
+            ]
+          ],
+          "title": "設定と許可が効く範囲"
+        }
+      ]
+    },
+    {
+      "key": "comparisons",
+      "title": "既存IAM利用者だけ残し、順にLake Formationへ移す",
+      "body": "新しい経理クエリには行・列制御を入れたい一方、既存の夜間処理を一度に移行すると集計が止まります。既存IAM経路を残す相手を明示し、対象利用者だけを段階的に切り替えます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "要件",
+              "選択"
+            ],
+            [
+              "限られたバケットへファイル単位で直接アクセス",
+              "IAM・S3のバケットポリシーなど。S3のオブジェクトへの許可が必要な処理向けで、SQLの行・列を絞る権限ではありません。"
+            ],
+            [
+              "表・行・列の分析権限を統一",
+              "Lake Formationの権限を用いる構成。既存のIAM経由の直接S3権限や互換のIAMAllowedPrincipalsの付与を棚卸しし、意図せぬ別経路を残さないようにします。"
+            ],
+            [
+              "既存IAMアプリを一気に移せない",
+              "ハイブリッドアクセスモード。対応する場所とカタログリソースで、利用者と対象表の組を明示的にオプトインし、その組でLake Formationの権限評価を使います。別の利用者には設計した既存IAM経路を維持できます。"
+            ],
+            [
+              "部門・分類が増え、表を個別指定したくない",
+              "LFタグ条件で表グループの権限を整理。店長ごとに同じ表の行を分ける場合は、タグだけでなくデータフィルターなどを選びます。"
+            ]
+          ],
+          "title": "どの権限モデルを使うか"
+        }
+      ]
+    },
+    {
+      "key": "sharing",
+      "title": "別アカウントへ元データをコピーせずに共有する",
+      "body": "経理と店舗分析のAWSアカウントは別ですが、同じ売上表を参照したいとします。提供側と受け手で、表の共有を受ける許可、その表を照会一覧で使う名前、最終利用者の参照権限を分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "段階",
+              "操作と注意"
+            ],
+            [
+              "提供側で対象を選ぶ",
+              "Lake Formationの名前指定（named resource）またはLFタグ条件で共有。受け手がさらに付与する設計なら、付与できる権限を提供側で必要範囲に限定します。AWS Resource Access Manager（RAM）等の共有の条件を確認します。"
+            ],
+            [
+              "受け手側で共有を受ける",
+              "組織内共有の設定などにより招待受諾の要否が変わります。一般的なAthena照会の構成では受信側のカタログにリソースリンク（共有元の表を参照する名前）を作ります。"
+            ],
+            [
+              "リンクの権限と元表の権限",
+              "リンクを参照できることと、共有元テーブルをSELECTできることは別。リンクが元データのコピーを作るわけではありません。"
+            ],
+            [
+              "既存IAM経路との両立",
+              "ハイブリッドで別アカウント共有を行う場合は、最新の共有バージョンとRAM権限を事前確認。公式ガイドはVersion 4のRAM権限ポリシーを説明しています。"
+            ]
+          ],
+          "title": "提供側・受け手側の責任"
+        }
+      ]
+    },
+    {
+      "key": "identity",
+      "title": "全員が同じIAMロールを使っても、個人を見分ける",
+      "body": "分析ツールは複数の社員の代理で同じIAMロールを使っています。部署ごとに閲覧を制御し、監査では実際の利用者が誰かを記録したいとします。対応経路なら、ロールの情報だけでなく、企業の認証サービスで確認された人の身元を後続へ渡せます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "経路",
+              "設計の境界"
+            ],
+            [
+              "信頼できるIDの伝達（Trusted Identity Propagation、TIP）",
+              "分析アプリが使うIAMロールのセッションに、企業の認証基盤（Identity Provider、IdP）の利用者の身元を載せて後続へ伝えます。対応経路でLake Formationは本人・グループ等の権限で評価し、CloudTrailで人とロールを区別できます。"
+            ],
+            [
+              "IAMフェデレーションの場合",
+              "2026年11月29日の拡張。対応するSecurity Assertion Markup Language（SAML 2.0）やOpenID Connect（OIDC）経由でIAMの一時認証情報を得る経路でも、ユーザー、グループ、対応属性で許可を設計できます。"
+            ],
+            [
+              "IAM Identity Centerの場合",
+              "拡張TIPをIAM Identity Center側で有効化。旧方式のLake Formationとの接続設定や旧許可の仕組みと同一とみなさず、既存許可は継続する前提で対象を確認して移行します。"
+            ],
+            [
+              "対象外を明示",
+              "リージョンや使用する分析サービスが対応するか確認。通常のS3直接アクセスが、これだけで全て人単位のLake Formation評価に変わるわけではありません。"
+            ]
+          ],
+          "title": "2026年11月更新のID伝達"
+        }
+      ]
+    },
+    {
+      "key": "cases",
+      "title": "分析用の行制御と移行中のIAM処理を共存させる",
+      "body": "中央データ部門は、店長用の照会を新しく開放しながら、既存の夜間処理を止めないようにします。権限を変えた後も、正しい利用者の成功と、許可していない経路で失敗することを両方確認します。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "場面",
+              "設定と運用の確認"
+            ],
+            [
+              "店長には自店舗の売上だけ",
+              "元S3を登録し、対応する分析サービスから表のSELECTに店舗行のフィルターを付けます。別店舗の行、敏感な列、元S3ファイルの直接読取、出力S3のアクセス許可を個別に試します。"
+            ],
+            [
+              "夜間バッチを移行せず、新しい部署だけ制御する",
+              "ハイブリッドアクセスで、対象部署のロールと対象表だけオプトイン。既存バッチの必要なIAM許可を残して運用を確認し、移行後に残る直接権限を見直します。"
+            ],
+            [
+              "費用・運用の比較",
+              "元データの複製を増やさなくても、変換や照会、ストレージ、アクセスログなどの費用は別にかかります。権限が部署ごとに増えるならタグ条件と例外・行条件の管理方法を先に決めます。"
+            ]
+          ],
+          "title": "2つの実装例"
+        }
+      ]
+    },
+    {
+      "key": "pitfalls",
+      "title": "設定した権限の層と、失敗した層を一致させる",
+      "body": "別アカウントの利用者から『表名は見えるが読めない』と連絡が来ました。アクセスを一律に広げず、本人、表の定義、データの鍵、実行サービスの順で切り分けます。",
+      "blocks": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              "誤解",
+              "どこを確認するか"
+            ],
+            [
+              "S3の場所登録が利用者にSELECTを渡す",
+              "登録はLake Formationの管理に使う接続。利用者向けのSELECT等の付与は別。DATA_LOCATION_ACCESSにもデータ読取の意味はありません。"
+            ],
+            [
+              "リソースリンクがあれば表も読み放題",
+              "リンクと元表それぞれの権限、共有受諾、分析サービスのGlue/IAM認可や一時認証取得の経路を確認。"
+            ],
+            [
+              "列フィルターがデータのコピーにも残る",
+              "フィルターは対応サービスの照会結果に適用。結果を別の場所へ書いたときや元データへ直接読めるときの制御は、別の保存先・経路で設定します。"
+            ],
+            [
+              "タグだけでデータの行も判定する",
+              "LFタグはデータカタログのリソース条件。行に含まれる値を制限するにはデータフィルター等を使います。"
+            ]
+          ],
+          "title": "迷いやすい組み合わせ"
+        }
+      ]
+    }
+  ],
+  "understanding": [
+    "Data Catalogは技術メタデータ、Lake Formationは対応経路のデータアクセス、IAM/S3への直接経路は別。",
+    "S3を登録しただけでは利用者のSELECTや場所の権限は付かない。"
+  ],
+  "memorization": [
+    "DATA_LOCATION_ACCESSは登録した場所を表に指定する権限、SELECTとは別。",
+    "対応経路から一時的認証を得るためのGetDataAccessとSELECTを分ける。",
+    "データフィルターはSELECTの行・列・セル。",
+    "LFタグはカタログ資源、行フィルターはデータ値。",
+    "ハイブリッドでは対象利用者と対象リソースの組をオプトイン。",
+    "共有先のリソースリンクと元表の許可は別。",
+    "2026-11-29以降の拡張TIPは対応するIAMフェデレーションにも利用可能。"
+  ],
+  "comparisons": [
+    "IAM/S3直アクセスと統合分析でのLake Formationの照会権限を分ける。",
+    "LFタグの許可条件と行・列フィルターは別。"
+  ],
+  "cases": [
+    "店長に自店舗のS3売上表の行だけ、経理に全体を許可。",
+    "既存バッチを動かしたまま対象部署の表アクセスだけをハイブリッドで移行。"
+  ],
+  "pitfalls": [
+    "リソースリンクは元データのコピーや選択許可ではない。",
+    "既存のS3直接アクセスは行フィルターで制限されない。",
+    "場所のDATA_LOCATION_ACCESSはデータのSELECTではない。"
+  ],
+  "sources": [
+    {
+      "title": "SAP-C03対象（AWS Lake Formation）",
+      "url": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-professional-03/sap-03-in-scope-services.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "基礎データへのアクセス制御と場所の権限",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/access-control-underlying-data.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "行・列・セルのフィルター",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "LFタグベースのアクセス制御",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/tag-based-access-control.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "ハイブリッドアクセスモード",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/hybrid-access-mode.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "既存リソースのハイブリッド移行",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/hybrid-access-mode-update.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "別アカウントへのデータ共有",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/cross-data-sharing-lf.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "リソースリンクの仕組み",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/resource-links-about.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "IdPの利用者・グループと拡張TIP",
+      "url": "https://docs.aws.amazon.com/lake-formation/latest/dg/identity-center-integration.html",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "2026年11月IAMフェデレーションにもTIPを拡張",
+      "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-simplifies-tip-iam-analytics-and-storage/",
+      "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS Architecture Icons",
+      "url": "https://aws.amazon.com/architecture/icons/",
+      "checked": "2026-12-14"
+    }
+  ],
+  "diagrams": [
+    {
+      "src": "diagrams/services/S35/store-permissions.svg",
+      "alt": "社員がAthenaを通して売上表を照会し、Lake Formationが店舗行の許可を評価して登録済みのS3を読み取る。",
+      "caption": "対応する分析サービス経由に行制御を適用する例。元S3への直接読取や、クエリ結果を保存した場所は別の権限です。",
+      "section": 1
+    }
+  ]
+}
