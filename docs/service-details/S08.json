@@ -1,12 +1,12 @@
 {
   "id": "S08",
   "status": "complete",
-  "overview": "Amazon Route 53 はドメイン登録、DNS応答、正常性監視などを提供する。公開サービスの接続先を返すDNS、VPCと社内での名前解決、許可した拠点や端末向けの名前解決で、使う機能が異なる。",
+  "overview": "Amazon Route 53は、名前を問い合わせた利用者に、どの接続先を答えるかを決めるAWSのDNSサービスです。公開APIを二つのリージョンで運用する場合と、社内からVPCの私設名を引く場合を比べると、質問を受け取るDNSと、正式な答えを持つDNSの役割の違いが分かります。答えを受け取った端末が実際に接続できるかは、DNSとは別に確認します。",
   "sections": [
     {
       "key": "understanding",
-      "title": "DNSが答えるものと答えないもの",
-      "body": "DNS（Domain Name System）は名前をIPアドレス等に引き直す仕組み。AWSはDNSの設備を管理し、利用者は登録内容、問い合わせを許す範囲、切替条件と接続先を設計する。",
+      "title": "誰が名前を尋ね、誰が答えを返すか",
+      "body": "DNS（Domain Name System）は、名前からIPアドレスなどの情報を得る仕組みです。公開APIの名前を引くとき、端末は通常、利用している再帰リゾルバーへ質問します。再帰リゾルバーに保存済みの答えがなければ、そのドメインを担当する権威DNSなどに問い合わせます。Route 53で公開ホストゾーンを運用する場合、登録したレコードの正式な答えを返すのはRoute 53の権威DNSです。",
       "blocks": [
         {
           "type": "table",
@@ -30,7 +30,7 @@
             ],
             [
               "プライベートホストゾーン",
-              "関連付けたVPC等で解決するDNSレコードの集合。公開DNSレコードを登録しない。"
+              "関連付けたVPCなどの利用者に答える私設DNSレコードの集合です。VPCの端末は通常、VPC Resolverを通じてそのレコードを引きます。公開ホストゾーンとは別に管理します。"
             ],
             [
               "TTL（Time to Live）",
@@ -41,14 +41,19 @@
         {
           "type": "note",
           "title": "DNSは接続を中継しない",
-          "text": "Route 53がアドレスを返した後、利用者は別途サービスに接続する。TLS、ファイアウォール、業務権限、DB昇格をDNSが管理するわけではない。"
+          "text": "再帰リゾルバーから回答を得た端末は、そのアドレスを使ってサービスへ別途接続します。経路やファイアウォール、TLSによる暗号化、業務上の操作権限は、それぞれDNSの外側で決まります。"
+        },
+        {
+          "type": "note",
+          "title": "ドメイン登録とDNS運用は別です",
+          "text": "Route 53では対応するドメイン名も登録できます。他の事業者で登録したドメインでも、親側からRoute 53が割り当てたネームサーバーへ委任すれば、Route 53で公開ホストゾーンを運用できます。"
         }
       ]
     },
     {
       "key": "memorization",
       "title": "Alias・CNAME・正常性確認",
-      "body": "同じ『名前でたどる』でも、応答の型、許される位置、監視元が違う。",
+      "body": "誰が回答するかを定めたら、どの答えを登録するかを考えます。例えば、ゾーンと同じ名前をAWSのロードバランサーへ向ける場合、CNAMEを置けない位置なので、対応しているAliasを選びます。",
       "blocks": [
         {
           "type": "table",
@@ -72,7 +77,7 @@
             ],
             [
               "Aliasの Evaluate target health",
-              "転送先のサービスが提供する正常性を反映する。ALB/NLBとCloudFrontでは対応が異なり、CloudFront向けAliasでは有効にできない。"
+              "Aliasで参照するAWSリソースなどの正常性を、DNSレコードの選択に使います。Application Load Balancer（ALB）では、負荷分散先をまとめたターゲットグループの状態に基づきます。Route 53自身が注文APIへ要求を送る機能ではありません。CloudFrontを参照するAliasでは有効にできません。"
             ],
             [
               "プライベート監視",
@@ -133,7 +138,7 @@
     {
       "key": "routing",
       "title": "DNSの振り分けと障害時の応答",
-      "body": "ルーティングポリシーは『どのDNSレコードを答えるか』を決める。実際のリクエスト数を一定比率にする装置ではない。",
+      "body": "同じ名前に候補が複数あるとき、ルーティングポリシーがどのDNSレコードを答えるかを決めます。再帰リゾルバーや端末は回答をキャッシュでき、既存接続もすぐには張り直されません。このため、DNSの応答を切り替えても、アプリの要求がその瞬間にすべて移るわけではありません。",
       "blocks": [
         {
           "type": "table",
@@ -179,7 +184,7 @@
     {
       "key": "comparisons",
       "title": "VPC ResolverとGlobal Resolver、近いサービス",
-      "body": "Resolverは問い合わせを解決する機能であり、アプリのデータ経路や公開ホストゾーンの権威応答に置き換わるわけではない。",
+      "body": "問い合わせを受け取って解決する機能を選ぶときは、質問者の場所と解決したい名前を確認します。VPC ResolverはVPC内と接続した社内ネットワークの間、Global Resolverは許可した複数拠点や端末の名前解決に使えます。一方、Global AcceleratorやELBが扱うのは、回答を得た後の実際の通信です。",
       "blocks": [
         {
           "type": "table",
@@ -222,7 +227,7 @@
     {
       "key": "hybrid",
       "title": "社内DNSとVPCの名前解決",
-      "body": "Inbound/Outboundは、誰が質問を始めたかをRoute 53 VPC Resolver側から見た向き。アプリの通信方向ではない。",
+      "body": "Direct ConnectやVPNで社内とVPCを接続しても、互いの私設DNSレコードを自動で参照できるわけではありません。社内DNSとVPC Resolverのどちらが質問を受け、どちらへ転送するかを決めます。InboundとOutboundはVPC Resolverから見た質問の方向であり、名前解決後のアプリ通信の方向ではありません。",
       "blocks": [
         {
           "type": "table",
@@ -256,16 +261,16 @@
     {
       "key": "cases",
       "title": "設計例：地域切替とハイブリッドDNS",
-      "body": "境界が見えるように、DNSの問い合わせと、名前解決後のアプリ接続を別の流れとして調べる。",
+      "body": "公開APIの例では、正しいDNS回答と注文を受け付けられる状態を別々に確認します。社内とVPCの例では、質問の転送と、回答後に端末が接続する経路を別々に確認します。",
       "blocks": [
         {
           "type": "list",
           "title": "公開注文APIを二つのリージョンへ切り替える",
           "ordered": true,
           "items": [
-            "公開ホストゾーンにAPI名の主系・待機系Aliasを作り、各リージョンのALBを指定する。対応する正常性を評価する。",
-            "ヘルスチェックに業務が続けられることを反映し、待機側が書き込みできることを別途確保する。",
-            "DNSキャッシュがある端末、既存接続、主系・待機系の同時障害を試験する。固定IPを変えられないならGlobal Acceleratorを比較する。"
+            "公開ホストゾーンで、APIの同じ名前に主系・待機系のFailover Aliasを登録し、リージョンごとのALBを参照させます。Evaluate target healthを有効にすると、Route 53はALBのターゲットグループの状態をDNS応答の選択に使います。",
+            "ALBが正常でも、待機リージョンのデータベースが読み取り専用なら新規注文は確定できません。リージョンごとの入口へ実際に接続し、注文処理に必要な書き込みが可能かを、ALBの正常性とは別の業務監視で確認します。業務上の準備がDNS切替の必須条件なら、その監視結果を切替判定に組み込みます。",
+            "キャッシュされた旧アドレス、既存接続、両リージョンの同時障害を含め、注文処理が再開するまでを測ります。DNSは待機側のデータベースを書き込み可能にはしません。入口の固定IPを維持する必要があればGlobal Acceleratorも比較します。"
           ]
         },
         {
@@ -275,7 +280,7 @@
           "items": [
             "疎通済みの Direct Connect または VPN の上にVPC ResolverのInbound/Outboundを複数AZで構成する。",
             "社内DNSは aws.example.com をInboundへ転送。VPC側は corp.example.com をOutbound経由で社内DNSへ転送する。",
-            "必要なVPCと私設ゾーンを関連付け、両AZのエンドポイントで問い合わせられることと、存在しない名前へ意図した応答が返ることを確認する。"
+            "必要なVPCと私設ゾーンを関連付け、両AZのエンドポイントが存在する名前に期待どおり答えるかを確認します。私設ゾーンにない名前でも質問し、NXDOMAINを返す設計ならその応答を、公開フォールバックを許可した設計なら公開側にだけ登録した検証用の名前への応答を確認します。その後、名前解決した端末から業務サービスへ接続できるかを別に試します。"
           ]
         }
       ]
@@ -353,7 +358,7 @@
       "src": "diagrams/services/S08/hybrid-resolver.svg",
       "alt": "社内DNSからaws.example.comをVPC ResolverのInboundに転送する。VPCからcorp.example.comへの問い合わせはOutboundを経由し社内DNSへ転送する。",
       "caption": "矢印はDNSの問い合わせ方向。各エンドポイントを複数AZに置く。アプリの通信経路は描いていない。",
-      "section": 6
+      "section": 5
     }
   ],
   "sources": [
@@ -481,6 +486,11 @@
       "title": "私設ゾーンの公開DNSフォールバック（AWS公式）",
       "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "AliasのEvaluateTargetHealthとELBの判定",
+      "url": "https://docs.aws.amazon.com/Route53/latest/APIReference/API_AliasTarget.html",
+      "checked": "2026-12-15"
     }
   ]
 }
