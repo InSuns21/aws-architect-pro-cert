@@ -73,6 +73,13 @@ assert.deepEqual(await page.locator('.lesson-section h3').evaluateAll(nodes=>nod
 assert.deepEqual(await page.locator('.lesson-toc a').evaluateAll(nodes=>nodes.filter(n=>/^#day-31\/section-\d+$/.test(n.hash)).map(n=>n.hash)),[1,2,3,5,6,4].map(i=>'#day-31/section-'+i));
 assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-4')}).locator('figure img[src$="beanstalk-traffic.svg"]').count(),1);
 assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-3')}).locator('figure img[src$="alb-asg-az.svg"]').count(),1);
+const malformedOrder=await browser.newPage();
+await malformedOrder.route('**/content/31.json',async route=>{const response=await route.fetch();const lesson=await response.json();lesson.sectionOrder=[1,1,3,5,6,4];await route.fulfill({response,json:lesson});});
+await malformedOrder.goto(base+'#day-31/section-4');
+await malformedOrder.locator('#lesson-section-4').waitFor();
+assert.deepEqual(await malformedOrder.locator('.lesson-section h3').evaluateAll(nodes=>nodes.map(n=>n.id)),[1,2,3,4,5,6].map(i=>'lesson-section-'+i));
+await malformedOrder.close();
+
 
 await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();
 assert(!/採点に反映される設問/.test(await page.locator('.flash-list').textContent()));
