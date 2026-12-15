@@ -61,6 +61,19 @@ await page.goto(base+'#service-S22');await page.locator('.service-topic').first(
 }
 await page.goto(base+'#day-03');await page.locator('.lesson-section').first().waitFor();assert(await page.locator('.lesson-section').first().locator('.lesson-block-table').count()>=2);const decisionPoints=await page.locator('.lesson-section').first().locator('.lesson-points li').allTextContents();assert.equal(decisionPoints.length,3);for(const [index,expected] of ['Amazon ECS','AWS Fargate','Amazon ECR'].entries()){assert(decisionPoints[index].includes(expected), 'Day 03 should explain why it selects '+expected);}assert(await page.locator('.lesson-section').first().locator('figure').count()>=1);assert(await page.locator('.lesson-section').first().getByText('オーケストレーション（Orchestration）',{exact:true}).count()===1);assert(await page.locator('.lesson-section').first().locator('a[href="#service-S19"]').count()>=1);
 await page.goto(base+'#day-02/section-4');await page.locator('#lesson-section-4').waitFor();assert(await page.locator('#lesson-section-4').isVisible());
+assert.deepEqual(await page.locator('.lesson-section h3').evaluateAll(nodes=>nodes.map(n=>n.id)),Array.from({length:await page.locator('.lesson-section').count()},(_,i)=>'lesson-section-'+(i+1)));
+for(const [id,label] of [[4,'Elastic Beanstalk'],[5,'スケーリング'],[6,'状態・障害隔離']]){
+  await page.goto(base+'#day-31/section-'+id);
+  const heading=page.locator('#lesson-section-'+id);
+  await heading.waitFor();
+  await page.waitForFunction(id=>document.activeElement.id==='lesson-section-'+id,id);
+  assert((await heading.textContent()).includes(label));
+}
+assert.deepEqual(await page.locator('.lesson-section h3').evaluateAll(nodes=>nodes.map(n=>n.id)),[1,2,3,5,6,4].map(i=>'lesson-section-'+i));
+assert.deepEqual(await page.locator('.lesson-toc a').evaluateAll(nodes=>nodes.slice(0,6).map(n=>n.hash)),[1,2,3,5,6,4].map(i=>'#day-31/section-'+i));
+assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-4')}).locator('figure img[src$="beanstalk-traffic.svg"]').count(),1);
+assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-3')}).locator('figure img[src$="alb-asg-az.svg"]').count(),1);
+
 await page.goto(base+'#flashcards-01');await page.locator('.flash-prompt').waitFor();
 assert(!/採点に反映される設問/.test(await page.locator('.flash-list').textContent()));
 await page.locator('#flash-mode').selectOption('due');
