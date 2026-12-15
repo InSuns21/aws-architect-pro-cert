@@ -1,12 +1,12 @@
 {
   "id": "S05",
   "status": "complete",
-  "overview": "Amazon VPC Lattice は、複数のVPC・AWSアカウントに分かれたアプリ同士をつなぐサービス。HTTPの宛先や利用するIAMロールを扱えるサービス機能と、DBなどのTCP接続を共有するリソース機能を使い分ける。",
+  "overview": "別アカウントの注文APIでは、参照用のアプリに一覧だけを許し、更新は拒否します。一方、在庫データベース（DB）には、途中で通信の暗号を解かず、DB自身に接続者を確かめさせます。Amazon VPC Latticeで両方を公開するとき、接続の入口と、操作を許可する場所をどう選び分けるのでしょうか。",
   "sections": [
     {
       "key": "understanding",
       "title": "VPC全体でなく利用する機能をつなぐ",
-      "body": "AWSはアプリ間の中継基盤を運用する。利用者はどのアプリやデータベースを見せるか、どこから誰を許すか、異常とみなす条件を設計する。",
+      "body": "まず、何に接続させるかで分けます。注文APIのようにHTTPの要求を見て転送や許可の判定を変えるなら、Latticeサービスを使います。TCP接続でDBだけを提供するなら、接続先をリソース設定に登録し、提供側のリソースゲートウェイからDBへ届けます。AWSは中継基盤を運用し、利用者は公開する対象、接続条件、操作を許可する範囲を決めます。",
       "blocks": [
         {
           "type": "table",
@@ -48,7 +48,7 @@
     {
       "key": "comparisons",
       "title": "関連付け、エンドポイント、他サービスの使い分け",
-      "body": "通販会社は、利用側のアプリが提供側の注文APIと在庫データベース（DB）を呼べるようにします。注文APIでは、参照用のロールに注文一覧だけを許し、更新は許しません。一方、DBの通信は途中で復号せず、DB自身に利用者を認証させます。アプリ層（L7、Application Layer）はHTTPのパスやメソッドといった要求の意味を見られる層です。IAM（Identity and Access Management）の主体（principal）は、AWSが誰の要求として扱うかを表す身元で、この例では呼び出し元のIAMロールです。まず許可を判定する場所を決め、その後に利用側の接続口を選びます。",
+      "body": "注文APIはLatticeサービスの機能を使い、在庫DBはTCPのリソースとして扱うことにしました。次は、利用側がどこから、いくつの公開先に接続するかで入口を選びます。一つのVPCから一つのサービスネットワークを使うなら直接関連付けが候補です。複数のサービスネットワークを使う場合や、VPNなどでつながる別のネットワークから入る場合はサービスネットワーク型のVPCエンドポイントを比較します。共有されたDBだけに接続する例では、サービスネットワーク全体の入口ではなく、個別のリソースエンドポイントを使います。",
       "blocks": [
         {
           "type": "table",
@@ -96,7 +96,7 @@
     {
       "key": "memorization",
       "title": "覚える仕様：HTTP、TLS、TCPリソース",
-      "body": "注文APIでは、LatticeのHTTPSリスナーで暗号を解き、要求を判定します。参照用ロールが署名した `GET /orders` は許し、更新用の `POST /orders` は許しません。許された要求でも、特定の注文をその利用者へ見せてよいかはアプリが確かめます。在庫DBでは、リソース設定とリソースゲートウェイを使ってTCP接続を通し、DBがTLSの接続先となって認証・権限を判定します。暗号を途中で解かないWebアプリには、これとは別にLatticeサービスのTLSリスナーを選べます。",
+      "body": "入口があっても、注文の参照だけを許可することにはなりません。アプリ層（L7、Application Layer）はHTTPのパスやメソッドを扱う層です。注文APIではLatticeのHTTPSリスナーで暗号を解き、参照用のIAM（Identity and Access Management）ロールが署名した `GET /orders` は許し、同じロールでの `POST /orders` は拒否します。呼び出し元のように、AWSが要求の身元として扱うものを主体（principal）と呼びます。個々の注文をその利用者へ見せてよいかは、API自身が判断します。在庫DBのTCP接続では、リソースゲートウェイは通信を届けるだけです。TLSを終端するDBが利用者を認証し、操作を許可します。Webアプリで途中の復号を避けたい場合は、DBのリソース共有とは別にLatticeサービスのTLSリスナーを比較します。",
       "blocks": [
         {
           "type": "table",
@@ -276,17 +276,32 @@
     {
       "key": "operations",
       "title": "切り分け：接続不可と拒否を区別する",
-      "body": "関連付け、エンドポイント、ターゲット登録、認証のどこで止まったかを順番に確認する。",
+      "body": "「接続できない」と「接続したが操作を拒否された」では、調べる場所が異なります。第5節の注文APIと、第6節のDBを別々にたどり、最後に許す操作と拒む操作を一つずつ試します。",
       "blocks": [
         {
           "type": "list",
-          "title": "診断の順序",
+          "title": "注文API：名前・到達性・署名の順",
           "ordered": true,
           "items": [
-            "利用側VPCからサービス名を解決する。外部のVPC・社内からならサービスネットワーク型エンドポイント経由かを確認する。",
-            "セキュリティグループと処理先の正常性確認を調べる。ECSではLatticeからの通信を許すAWS管理プレフィックスリスト（許可対象のIP範囲一覧）を確認する。",
-            "アプリの応答で認可エラーなら、呼び出し元IAMロール、署名、サービスネットワークと個別サービスのポリシーを照合する。"
+            "利用側VPCで注文API名を解決します。別VPCや社内からの接続なら、利用側に到達できるサービスネットワーク型のVPCエンドポイントがあるかを確かめます。",
+            "サービスネットワークへの接続、セキュリティグループ、処理先の正常性を調べます。ECSではLatticeからの通信を許すAWS管理プレフィックスリスト（許可対象のIP範囲の一覧）も確認します。",
+            "到達しているのに認可で拒否されるなら、署名に使ったIAMロールと、サービスネットワーク・個別サービスの認可ポリシーを照合します。Latticeを通過した後に返る業務上の拒否は、注文API側で調べます。"
           ]
+        },
+        {
+          "type": "list",
+          "title": "在庫DB：二つの名前・経路・DB認証の順",
+          "ordered": true,
+          "items": [
+            "利用側の名前解決で、リソースエンドポイントの私設IPが返るかを確認します。提供側で接続先をDNS名で指定した場合は、それとは別に、リソースゲートウェイのPUBLICまたはIN_VPC設定でDBの実IPが引けるかを確認します。",
+            "名前が正しいのにTCPで接続できなければ、利用側端点と提供側ゲートウェイの共通AZ、および入口・ゲートウェイ・DBのセキュリティグループを順に調べます。DBから見える送信元は提供側ゲートウェイです。",
+            "TCPで接続した後で拒否されるなら、DBの証明書と利用側が指定した名前の一致、DBへのログイン、必要なデータ操作の権限を確認します。このTCP通信の許可を、Latticeのサービスネットワーク用IAM認可で代用しません。"
+          ]
+        },
+        {
+          "type": "note",
+          "title": "通ることと、拒否されることを確かめる",
+          "text": "同じ参照用ロールで、署名した GET /orders は成功し、POST /orders は拒否されることを試します。DBでは、正しいTLS接続と利用者で許可された操作だけが成功し、DBに権限のない操作は拒否されることを別の試験で確かめます。"
         }
       ]
     },
@@ -415,7 +430,7 @@
     {
       "title": "Authポリシー",
       "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "SigV4認証",
@@ -430,12 +445,12 @@
     {
       "title": "HTTPSリスナー",
       "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/https-listeners.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "TLS透過",
       "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/tls-listeners.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "リスナールール",
@@ -460,7 +475,7 @@
     {
       "title": "PrivateLinkサービスネットワーク端点",
       "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/access-with-service-network-endpoint.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "ECSとLattice",
@@ -495,12 +510,12 @@
     {
       "title": "リソースゲートウェイの配置・送信元・DNS",
       "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-gateway.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "PrivateLinkリソース端点の制約",
       "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html",
-      "checked": "2026-12-13"
+      "checked": "2026-12-15"
     },
     {
       "title": "提供側ゲートウェイの作成",
