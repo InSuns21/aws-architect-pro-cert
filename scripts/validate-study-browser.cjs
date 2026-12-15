@@ -70,7 +70,7 @@ for(const [id,label] of [[4,'Elastic Beanstalk'],[5,'スケーリング'],[6,'�
   assert((await heading.textContent()).includes(label));
 }
 assert.deepEqual(await page.locator('.lesson-section h3').evaluateAll(nodes=>nodes.map(n=>n.id)),[1,2,3,5,6,4].map(i=>'lesson-section-'+i));
-assert.deepEqual(await page.locator('.lesson-toc a').evaluateAll(nodes=>nodes.slice(0,6).map(n=>n.hash)),[1,2,3,5,6,4].map(i=>'#day-31/section-'+i));
+assert.deepEqual(await page.locator('.lesson-toc a').evaluateAll(nodes=>nodes.filter(n=>/^#day-31\/section-\d+$/.test(n.hash)).map(n=>n.hash)),[1,2,3,5,6,4].map(i=>'#day-31/section-'+i));
 assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-4')}).locator('figure img[src$="beanstalk-traffic.svg"]').count(),1);
 assert.equal(await page.locator('.lesson-section').filter({has:page.locator('#lesson-section-3')}).locator('figure img[src$="alb-asg-az.svg"]').count(),1);
 
