@@ -7,7 +7,7 @@
     "Auto Modeはノードの容量や連携部品まで管理を広げる。Kubernetes互換が必要か、計算基盤に特別な構成が必要かを判断する。"
   ],
   "memorization": [
-    "EKSアクセスエントリ：AWS IAM（識別とアクセス管理）の主体をKubernetes APIのアクセス許可に関連付ける。EKSのアクセスポリシーや、グループに対するKubernetes RBAC（役割による操作許可）と組み合わせる。",
+    "EKSアクセスエントリ：IAM主体をKubernetes APIに関連付ける。関連するEKSアクセスポリシーとKubernetesのグループに付与したRBACの許可は合算され、AWSサービスのIAM操作は許可しない。",
     "EKS Pod Identity：Podが使うServiceAccountにIAMロールを関連付ける。通常は各対応ノードのPod Identity Agentを使う。Auto Modeでは組み込み済み、Fargate上のPodには使えない。",
     "IRSA：IAM Roles for Service Accounts。クラスタのOIDC（署名付きの識別情報で信頼を確認する方式）をIAMに登録し、ServiceAccountからIAMロールを引き受ける。Fargateでアプリ用AWS権限が必要なら比較。",
     "非公開APIサーバー：Kubernetesの管理用APIをVPC（AWS上の専用ネットワーク）内から到達させる設定。社内管理者にはVPN等の経路や名前解決も要る。アプリの公開とは独立。",
@@ -35,8 +35,18 @@
     {
       "key": "understanding",
       "title": "Kubernetesで何を管理するか",
-      "body": "Amazon EKSは、コンテナを配置し、障害時に入れ替え、設定した数を維持するKubernetesをAWSで運用するサービスです。AWSが管理する部分と、利用者が決める部分を最初に分けます。",
+      "body": "社内の運用担当者がAmazon EKSでWebアプリを更新し、一般の利用者がHTTPSでそのアプリを使う構成を考えます。AWSが運用するKubernetesの制御部分は、クラスタの管理要求を受け付けます。実際のアプリを動かすPod（コンテナを配置する単位）とは別です。",
       "blocks": [
+        {
+          "type": "list",
+          "title": "管理者・利用者・アプリの三つの経路を追う",
+          "ordered": true,
+          "items": [
+            "運用担当者は社内から非公開のKubernetes APIに接続します。到達できることと、アプリの更新を許可されていることは別です。前者にはネットワーク経路と名前解決、後者には運用者の身元とKubernetesの操作権限が必要です。",
+            "一般の利用者のHTTPS要求は、公開のApplication Load Balancer（ALB）が受け付け、非公開サブネットの業務Podへ転送します。この通信は管理用Kubernetes APIを通りません。管理口を非公開にしても、業務アプリまで非公開にはなりません。",
+            "業務Podが注文をAmazon DynamoDBへ保存する場合は、Pod自身にそのテーブルへのAWS権限を与えます。運用担当者のKubernetes権限も、公開ALBの設定も、この書き込みの許可にはなりません。"
+          ]
+        },
         {
           "type": "table",
           "title": "基本用語",
@@ -95,7 +105,7 @@
     {
       "key": "compute",
       "title": "ノードの管理方法を選ぶ",
-      "body": "クラスタの制御部分をEKSに任せることと、Podの実行場所をどの程度AWSに任せるかは別です。",
+      "body": "アプリのPodを置く場所を選びます。管理用APIの運用をAWSに任せることと、Podの実行場所をどこまでAWSに任せるかは別です。",
       "blocks": [
         {
           "type": "table",
@@ -138,11 +148,11 @@
     {
       "key": "memorization",
       "title": "3種類の権限と通信・更新を覚える",
-      "body": "管理者がKubernetesを操作すること、アプリがAWS APIを呼ぶこと、Pod同士が通信することには別の制御が必要です。",
+      "body": "三つの経路は、いずれも「接続できること」と「操作できること」を別々に判断します。例えば、運用担当者が非公開APIに接続できても、Kubernetesで許可されていない操作はできません。",
       "blocks": [
         {
           "type": "table",
-          "title": "権限・経路・容量の判断",
+          "title": "管理要求の認可と、Podが使うAWS権限",
           "rows": [
             [
               "項目",
@@ -150,7 +160,7 @@
             ],
             [
               "EKSアクセスエントリ",
-              "AWS IAM（識別とアクセス管理）の主体をKubernetes APIのアクセス許可に関連付ける。EKSのアクセスポリシーや、グループに対するKubernetes RBAC（役割による操作許可）と組み合わせる。"
+              "AWS IAM（識別とアクセス管理）の主体をKubernetes APIに関連付けます。EKSのアクセスポリシーと、アクセスエントリのグループに付与したKubernetes RBAC（役割に基づく操作許可）の両方を使うと、許可は合算されます。一方を狭くしても、他方の許可は取り消されません。EKSアクセスポリシーの許可範囲はクラスタ全体または指定のNamespace（設定の区画）にできます。ここで許可するのはKubernetes操作であり、AWSサービスのIAM操作ではありません。"
             ],
             [
               "EKS Pod Identity",
@@ -159,6 +169,21 @@
             [
               "IRSA",
               "IAM Roles for Service Accounts。クラスタのOIDC（署名付きの識別情報で信頼を確認する方式）をIAMに登録し、ServiceAccountからIAMロールを引き受ける。Fargateでアプリ用AWS権限が必要なら比較。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "資格情報をノードと共有しない",
+          "text": "管理者向けの許可やノードロールを広げても、Podだけに必要な最小権限にはなりません。データへアクセスする業務Podに対象のServiceAccountとIAMロールを割り当てます。"
+        },
+        {
+          "type": "table",
+          "title": "接続を成立させる条件と、運用中に見直す条件",
+          "rows": [
+            [
+              "項目",
+              "確認すること"
             ],
             [
               "非公開APIサーバー",
@@ -171,17 +196,8 @@
             [
               "Pod用アドレス",
               "従来のAmazon VPC CNI（Podにネットワークをつなぐ部品）ではPodもVPCのIPを消費する。サブネットの空きとノードのネットワーク制限が不足していないか確認。"
-            ],
-            [
-              "更新",
-              "Kubernetesの各マイナーバージョンはEKS公開後、通常標準14か月・延長12か月。延長は追加料金。制御部分・ノード・アドオンを順序と互換性を確認して更新する。"
             ]
           ]
-        },
-        {
-          "type": "note",
-          "title": "資格情報をノードと共有しない",
-          "text": "管理者向けの許可やノードロールを広げても、Podだけに必要な最小権限にはなりません。データへアクセスする業務Podに対象のServiceAccountとIAMロールを割り当てます。"
         }
       ]
     },
@@ -226,7 +242,7 @@
     {
       "key": "cases",
       "title": "設計例1：社内から管理し、アプリだけを外部公開",
-      "body": "クラスタの管理口と業務APIの入口を分けます。管理者権限で外部からPodへ直に入れる必要はありません。",
+      "body": "冒頭の管理経路と業務経路を、設計後の確認に使います。運用担当者が必要なNamespaceを操作でき、一般利用者はALBからWebアプリだけを利用できることをそれぞれ確かめます。",
       "blocks": [
         {
           "type": "list",
@@ -256,6 +272,11 @@
             "制御部分・ノード・アドオンを互換性に従う順で移す。重要なデータは保存・復元経路を別に準備し、状態を持つ処理では記憶域がどの区画で使えるか確認する。",
             "新ノードでアプリの正常性、配置待ち、ログ、権限を確認し、古いノードを段階的に退出。延長サポートの追加料金だけでなく互換性対応の期限も追う。"
           ]
+        },
+        {
+          "type": "note",
+          "title": "サポート期限と更新費用",
+          "text": "Kubernetesの各マイナーバージョンはEKS公開後、通常標準14か月・延長12か月。延長は追加料金。制御部分・ノード・アドオンを順序と互換性を確認して更新する。"
         }
       ]
     },
@@ -301,8 +322,8 @@
     {
       "src": "diagrams/services/S17/private-control-public-app.svg",
       "alt": "管理者は社内経路から非公開のKubernetes APIを利用し、EKSの制御部分に要求を送る。一般の閲覧者は公開ALBから非公開サブネットの業務Podへ通信する。公開ALBはKubernetes APIへの経路ではない。",
-      "caption": "管理口と業務の入口は別です。AWSの運用する制御部分と、利用者側VPCの経路を分けています。",
-      "section": 5
+      "caption": "管理要求は非公開Kubernetes APIへ、業務要求は公開ALBからPodへ進みます。PodからAWSサービスへの通信は図では省略しています。",
+      "section": 1
     }
   ],
   "sources": [
@@ -460,6 +481,11 @@
       "title": "AWS Architecture Icons（2026-07-31版）",
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "EKSアクセスポリシーの範囲とRBACから得る許可",
+      "url": "https://docs.aws.amazon.com/eks/latest/userguide/access-policies.html",
+      "checked": "2026-12-16"
     }
   ]
 }
