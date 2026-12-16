@@ -174,3 +174,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-28**：3/3/3/3/4/3/3/4/4/4。第1節で要件→候補除外→条件変更の実例を示し、後続の独立した事例で応用する。同一CIDRでは両VPCに重複しない変換後CIDRと経路が必要。S3の所有権と許可、性能の仕組み、損益の時間軸、復旧、データ所在を区別。 [公式資料](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html)。独立計画 `REV-DAY28-TRADEOFF-READER-THREAD` へ。
 - **SERVICE-S23**：3/3/3/4/4/3/3/4/4/4。注文と決済結果が不明な場面から開始し、受付と完了、待機、再試行、補償の役割を区別。実行方式の比較は選択理由の後。RedriveでStates.DataLimitExceededの場合に成功済み分も再実行される例外を扱う。 [公式資料](https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html)。独立計画 `REV-S23-STEPFUNCTIONS-READER-THREAD` へ。
+
+- **DAY-29**：3/3/4/3/4/3/3/4/4/4。同じ判断の繰り返しを削り、要件充足を証明する観測と代用できない計測を各節で区別する。ECSタスクの起動と業務成功、Guardrailsの介入率と誤遮断率、RTO/RPO、バーストと持続スループットを分ける。既存の図2点・日英6問を維持。 [公式資料](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html)。独立計画 `REV-DAY29-VALIDATION-READER-THREAD` へ。
+- **SERVICE-S24**：2/3/2/3/3/3/3/4/3/4。監査ログのオブジェクトとバージョンから、参照の許可と暗号化、削除と保持、独立した複製と復号に進む。配信用のMRAP経路と非同期複製を分け、保存クラスは取出条件の後で選ぶ。既存の図と関連演習を維持。 [公式資料](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)。独立計画 `REV-S24-S3-OBJECT-READER-THREAD` へ。
