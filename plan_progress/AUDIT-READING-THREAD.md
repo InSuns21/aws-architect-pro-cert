@@ -186,3 +186,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-33**：4/4/4/4/3/4/4/4/3/4。SourceIdentityのロール連鎖、Identity Centerの既存ADとAD Connector、KMSカスタムキーストア、作成後も権限境界を強制する判断を補う。図は外部IdPの例と明示。 [AWS公式](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html)
 - **SERVICE-S27**：3/3/3/3/3/3/3/4/4/4。既存SMBクライアントを入口に、プロトコル・ID・権限を変えられない条件から選択。別要件のHPCではS3→Lustreの実処理を図と照合。HA・バックアップ・DRと個別仕様の階層を分ける。 [AWS公式](https://docs.aws.amazon.com/fsx/latest/LustreGuide/fsx-data-repositories.html)
+
+- **DAY-34**：3/4/3/4/4/3/3/3/3/4。KMS対象の複製設定と宛先鍵、FSx for Windows Multi-AZの切替、Aurora昇格ティアを演習の前に補う。重複した比較表を整理し、キャッシュ補充の図示と図のモバイル可読性も検証。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html)
+- **SERVICE-S28**：3/3/3/3/4/2/3/4/4/4。書込みの復旧、読取り負荷の分散、接続数の削減、誤更新から別DBへ復元を別の問いに。準同期ACKと読取りの鮮度、Proxyのピン留め、08-01の根拠と既存2図を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)
