@@ -197,6 +197,11 @@
           ]
         },
         {
+          "type": "paragraph",
+          "title": "計画切替では、承認をDNS変更の直前に置く",
+          "text": "予定保守で主リージョンが正常なら、Region switchの正常系ワークフロー（graceful workflow）を使います。先に待機側をAmazon ECSのサービススケーリング実行ブロックで増強します。タスクの健全性だけでなく、代表注文が復旧先で確定できることを担当者が確認します。次に承認者のIAMロールを指定した手動承認ブロックを置きます。承認されるまで実行は一時停止し、その後にRoute 53を切り替えます。"
+        },
+        {
           "type": "list",
           "title": "別地域の待機系を公開する前に整合を確認する",
           "items": [
@@ -293,6 +298,11 @@
               "ECRイメージ、暗号鍵、証明書、設定値、配送経路を待機側で利用可能にします。新たに登録されたイメージの複製が既存イメージまで移すとは限りません。"
             ]
           ]
+        },
+        {
+          "type": "paragraph",
+          "title": "既存のECRイメージは事前に複製する",
+          "text": "Amazon ECRのリージョン間複製を設定しただけでは、それ以前に登録したイメージは移りません。必要な既存イメージは、設定した複製ルールを使うECRの一括複製（replication backfill）で移します。個々の結果を確認し、復旧先のECRに元と同じダイジェスト（イメージ内容の識別値）があることを確かめます。EKSを別リージョンへ復元するときは、イメージ参照を復旧先のリポジトリURI（名前を含む接続先）と同じダイジェストに指定します。元のレジストリを参照したままでは、復元先でアプリを起動できない場合があります。"
         },
         {
           "type": "list",
@@ -728,6 +738,24 @@
       "title": "Amazon ECS：タスク実行ロールとタスクロール",
       "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/security-iam-roles.html",
       "checked": "2026-12-14"
+    },
+    {
+      "title": "ARC：ECSサービスを増強する実行ブロック",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/ecs-service-scaling-block.html",
+      "checked": "2026-12-16",
+      "task": "4.2"
+    },
+    {
+      "title": "ARC：手動承認実行ブロック",
+      "url": "https://docs.aws.amazon.com/r53recovery/latest/dg/manual-approval-block.html",
+      "checked": "2026-12-16",
+      "task": "4.2"
+    },
+    {
+      "title": "ECR：既存イメージの一括複製",
+      "url": "https://docs.aws.amazon.com/ecr/latest/userguide/replication-backfill.html",
+      "checked": "2026-12-16",
+      "task": "4.2"
     }
   ]
 }
