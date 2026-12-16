@@ -51,6 +51,11 @@
           ]
         },
         {
+          "type": "paragraph",
+          "title": "サブネットの大きさは割り当て可能数で決める",
+          "text": "AWSから割り当てられる通常のIPv4 CIDRでは、AWSがサブネットの先頭4個と末尾1個を予約します。例えば各AZで60個を割り当てたい場合、/26は64個のうち59個しか使えません。次に大きい/25なら128個のうち123個を使えるため、各AZに/25を割り当てます。外への既定経路をどのNATゲートウェイに向けるかは、アドレスの大きさとは別の判断です。"
+        },
+        {
           "type": "list",
           "title": "例：注文システムを2つのAZに分ける",
           "ordered": true,
@@ -359,6 +364,11 @@
           ]
         },
         {
+          "type": "paragraph",
+          "title": "一つの処理でも接続先は一つとは限らない",
+          "text": "インターネットへの経路がないIPv4サブネットで、Linux版AWS Fargate（プラットフォームバージョン1.4.0以降）のタスクが、同一リージョンのAmazon ECRに登録済みのプライベートイメージを取得する場合を考えます。Amazon ECRはコンテナイメージを保管するサービスです。認証などのAPI呼び出しは ecr.api、イメージ取得時のレジストリとの通信は ecr.dkr を使うため、両方のインターフェース型エンドポイントにプライベートDNSを設定します。イメージのレイヤー（ファイルのまとまり）の実体はAmazon S3から取得するため、タスクのサブネットのルートテーブルにはS3のゲートウェイ型エンドポイントも関連付けます。ECRの通常のDNS名を引けても、S3への経路がなければ取得は完了しません。"
+        },
+        {
           "type": "note",
           "title": "Private DNSはサービスを許可するルールではない",
           "text": "エンドポイントを作っても、アプリにオブジェクト読取の権限が付くわけではありません。障害時はDNS、ENIへの通信、サービスの認可を順に分けます。"
@@ -500,6 +510,11 @@
             "各AZの経路で、同じ通信の行きと戻りが同じ検査エンドポイントを通るようにします。モードだけでは片道の迂回や誤った戻りの経路を修正しません。",
             "実際に両方向をログで追い、検査なしで外へ出られないことと、AZ切替後も意図した通信が通ることを試します。Web公開入口ではさらにWAFを使ってアプリ層の要求を選別できます。"
           ]
+        },
+        {
+          "type": "paragraph",
+          "title": "既存の検査製品を使ってVPC間を検査する場合",
+          "text": "図はAWS Network Firewallを使うインターネット向けの例です。インターネットではなく二つのVPC間を検査し、既存の他社製ファイアウォールが必須なら、検査側の経路をGateway Load Balancerのエンドポイントへ向けます。Gateway Load Balancerは、元のパケットを包んで検査装置へ運ぶGENEVE（Generic Network Virtualization Encapsulation）を使います。実際に通信を許可するかを決めるのは、対応する検査装置です。Transit Gatewayのアプライアンスモードは、同じフローが検査VPCの同じ接続用インターフェースを使うための設定です。各AZのルートテーブルでも往復を検査エンドポイントに通し、戻りが検査を迂回しないことを確認します。このVPC間の構成にインターネット出口は必要ありません。"
         },
         {
           "type": "note",
@@ -745,6 +760,18 @@
       "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-public-dns-fallback/",
       "checked": "2026-12-13",
       "task": "1.3.4"
+    },
+    {
+      "title": "Amazon ECR：インターフェイスVPCエンドポイントとFargateの要件",
+      "url": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html",
+      "checked": "2026-12-16",
+      "task": "1.4.2"
+    },
+    {
+      "title": "AWS Prescriptive Guidance：Transit Gatewayによる第三者製品の検査",
+      "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/integrate-third-party-services/architecture-3.html",
+      "checked": "2026-12-16",
+      "task": "1.4.3"
     }
   ]
 }
