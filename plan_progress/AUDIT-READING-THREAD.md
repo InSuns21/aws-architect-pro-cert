@@ -171,3 +171,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-27**：3/3/3/3/4/3/3/4/4/4。§1で固定IP・リージョン障害の制約から不採用理由を示し、前提を一つ変えて考え直す。残る独立事例は同じ方法を応用し、試験時間の助言は補足へ。図2点と日英6問を維持し、27-02は公開名とインターネット経由の違いを点検。 [公式資料](https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html)。独立計画 `REV-DAY27-REQUIREMENT-READER-THREAD` へ。
 - **SERVICE-S22**：3/4/3/3/4/3/3/4/4/4。注文例で通常の発行・選別・送信・処理を先に追う。失敗箇所と保存済みイベントの再読を説明してからClassic・拡張バスを比べる。購読設定というリソースとチームを区別。2図と02-04の制約・配信前後の権限を維持。 [公式資料](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-target-bus.html)。独立計画 `REV-S22-EVENTBRIDGE-DELIVERY-READER-THREAD` へ。
+
+- **DAY-28**：3/3/3/3/4/3/3/4/4/4。第1節で要件→候補除外→条件変更の実例を示し、後続の独立した事例で応用する。同一CIDRでは両VPCに重複しない変換後CIDRと経路が必要。S3の所有権と許可、性能の仕組み、損益の時間軸、復旧、データ所在を区別。 [公式資料](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat-how-it-works.html)。独立計画 `REV-DAY28-TRADEOFF-READER-THREAD` へ。
+- **SERVICE-S23**：3/3/3/4/4/3/3/4/4/4。注文と決済結果が不明な場面から開始し、受付と完了、待機、再試行、補償の役割を区別。実行方式の比較は選択理由の後。RedriveでStates.DataLimitExceededの場合に成功済み分も再実行される例外を扱う。 [公式資料](https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html)。独立計画 `REV-S23-STEPFUNCTIONS-READER-THREAD` へ。
