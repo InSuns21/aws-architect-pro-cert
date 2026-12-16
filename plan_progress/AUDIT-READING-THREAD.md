@@ -164,3 +164,7 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 - **DAY-25**：3/3/4/3/4/3/3/4/4/4。§1は欠測を扱う前に指標とアラームを定義。§2は監視担当の参照と監査用の保管を分ける。§3のトレースから§4の時間・サービス・事前に記録したリクエストIDへつなぐ。§5は内部の欠測と利用者の失敗率を区別し、§6は基盤指標と生成品質を別々に診断。日英8問と2図を維持。 [公式資料](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-missing-data.html)。独立計画 `REV-DAY25-OBSERVABILITY-READER-THREAD` へ。
 
 - **SERVICE-S20**：3/4/3/4/4/3/3/4/4/4。既存の注文例から再受信と永続的な失敗を説明。可視性タイムアウト、保持、再投入を分離し、FIFOの順序をDLQで破る条件と同一グループのバッチ処理を明示。独立処理への配信はその後に移す。既存2図・Day02の日英演習を維持。 [公式資料](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)。独立計画 `REV-S20-SQS-FAILURE-READER-THREAD` へ。
+
+- **DAY-26**：3/3/3/3/4/3/3/4/4/4。§4の需要追従・置換・受理済みイベントの再試行を整理。§3の構成通知・配信・実行を分け、§6はRun Commandの失敗報告による停止と、カナリアで業務を確認してから残りへ展開する手順を区別。2図・日英8問・公式5.4の根拠を維持。 [公式資料](https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html)。独立計画 `REV-DAY26-SAFE-AUTOMATION-READER-THREAD` へ。
+
+- **SERVICE-S21**：4/3/4/3/4/4/4/4/4/4。§1の請求と出荷から§2で請求と監査に切り替わる理由を一文で説明。§2の見出しはキューの削除ではなく、請求台帳への記録後にメッセージを削除することを示す。図とDay02の条件は維持。 [公式資料](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html)。独立計画 `REV-S21-SNS-EXAMPLE-READER-THREAD` へ。
