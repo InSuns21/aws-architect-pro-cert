@@ -180,3 +180,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-30**：3/3/3/4/4/3/3/4/4/3。六つの独立例で必須条件・比較軸・合格証拠を使い分ける。Bedrockの検索・生成方式、DMS移行後のシーケンスを明確に。図2点と演習を維持。 [AWS公式](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_RetrieveAndGenerate.html)
 - **SERVICE-S25**：3/3/3/3/4/3/3/4/4/3。単一AZ・Multi-AZ・Multi-Attachとスナップショットの目的を先に整理。計画切替は書き込み停止・取り外しが昇格より先、Nitroの適用条件を明記。既存図・演習整合を維持。 [AWS公式](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html)
+
+- **DAY-32**：4/3/4/4/4/3/3/4/3/4。AWS通常IPv4の予約5アドレス、FargateのECR API・レジストリ・S3の違い、GWLBの往復検査を演習につなげる。図と既存アンカーを維持。 [AWS公式](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html)
+- **SERVICE-S26**：3/3/3/3/4/3/3/3/3/4。タスクを作り直しても共有するPOSIXファイルを起点に、AZ・経路・IAM・POSIXの順で失敗を切り分ける。ライフサイクルや独立した復元を後置し、図の接続先表示と演習条件を確認。 [AWS公式](https://docs.aws.amazon.com/efs/latest/ug/efs-networking.html)
