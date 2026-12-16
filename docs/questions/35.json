@@ -4,7 +4,7 @@
   "questions": [
     {
       "id": "35-01",
-      "stem": "申請書アプリは MongoDB のドライバーと基本的な文書の検索・更新を使っている。運用チームはマネージド DB に移行したいが、既存ドライバーは接続時に再試行可能な書き込みを有効にする。AWS 上で必要なクエリと索引を検証して移し、接続設定の変更は許容する。どの設計が適切か。",
+      "stem": "申請書アプリは MongoDB のドライバーと基本的な文書の検索・更新を使っている。運用チームは、社内標準で採用済みの Amazon DocumentDB 5.0 を移行先に指定している。既存ドライバーは接続時に再試行可能な書き込みを有効にする。AWS 上で必要なクエリと索引を検証して移し、接続設定の変更は許容する。どの設計が適切か。",
       "options": [
         "DocumentDB に接続し、MongoDB の全機能が同一として、接続文字列だけを新ホスト名に置き換える。",
         "DynamoDB に文書を格納し、現在の MongoDB ドライバーのエンドポイントを DynamoDB に直接変更する。",
@@ -18,10 +18,10 @@
         "DocumentDB は対応する MongoDB API を実装するが全機能が同じではない。ドライバーの再試行設定と必要なコマンドを点検する必要がある。",
         "文書状のデータは扱えるが、DynamoDB は MongoDB の接続プロトコルやコマンドをそのまま受け付けない。",
         "バージョン名の照合だけでは使用中の機能を保証しない。失敗を本番切替前に見つけるという条件に反する。",
-        "対応 API と実動作を先に確認する。再試行可能な書き込みは未対応なので接続設定を直し、必要な再試行は重複に配慮して別途設計する。"
+        "対応 API と実動作を先に確認する。指定された DocumentDB 5.0 は再試行可能な書き込みをサポートしないため、TLS で接続し `retryWrites=false` を設定する。必要なアプリ側の再試行は、処理が重複しないよう別途設計する。"
       ],
       "en": {
-        "stem": "A forms application uses a MongoDB driver and basic document queries and updates. The team wants a managed database, but its current driver enables retryable writes. It can change connection settings and must validate its required queries and indexes before migrating. Which approach fits?",
+        "stem": "A forms application uses a MongoDB driver and basic document queries and updates. The team has selected Amazon DocumentDB 5.0, its existing internal standard, as the migration target. Its current driver enables retryable writes. It can change connection settings and must validate its required queries and indexes before migrating. Which approach fits?",
         "options": [
           "Point the driver to DocumentDB by changing only the hostname, assuming full feature parity with MongoDB.",
           "Store documents in DynamoDB and point the existing MongoDB driver directly at its endpoint.",
@@ -32,7 +32,7 @@
           "DocumentDB implements supported MongoDB APIs rather than full feature parity. Check driver retry settings and required commands.",
           "DynamoDB can store document-like values but is not a MongoDB protocol endpoint.",
           "Version names do not guarantee all used features. This postpones required compatibility testing until after cutover.",
-          "Verify supported API behavior first. Retryable writes are unsupported, so change the client setting and design application retries to avoid duplicating writes."
+          "Verify the supported APIs and actual behavior before cutover. The selected DocumentDB 5.0 does not support retryable writes, so connect using TLS with `retryWrites=false`. Design any application-level retries separately to avoid duplicate writes."
         ]
       },
       "task": "1.5",
@@ -51,6 +51,11 @@
           "title": "Functional differences from MongoDB",
           "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/functional-differences.html",
           "checked": "2026-12-13"
+        },
+        {
+          "title": "Retryable writes in Amazon DocumentDB",
+          "url": "https://docs.aws.amazon.com/documentdb/latest/devguide/retryable-writes.html",
+          "checked": "2026-12-16"
         }
       ]
     },
