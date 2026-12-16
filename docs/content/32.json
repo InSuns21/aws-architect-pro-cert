@@ -186,6 +186,33 @@
         },
         {
           "type": "table",
+          "title": "名前解決の方向",
+          "rows": [
+            [
+              "必要な名前解決",
+              "使う構成"
+            ],
+            [
+              "VPC内のプライベート名",
+              "Route 53プライベートホストゾーン（公開しないDNSレコードの集合）を対象VPCに関連付けます。"
+            ],
+            [
+              "社内からAWS内の名前を引く",
+              "社内DNSが該当ドメインだけをAWSのRoute 53 Resolver inbound endpointへ条件付き転送します。"
+            ],
+            [
+              "AWS内から社内の名前を引く",
+              "関連付けたResolverルールで該当ドメインをOutbound endpoint経由で社内DNSへ転送します。"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Inbound／OutboundはVPC Resolverから見た向き",
+          "text": "社内から来た質問はInboundです。AWS側から社内へ質問を出すのはOutboundです。返答の向きで名前を判断しません。"
+        },
+        {
+          "type": "table",
           "title": "通信を許可する設定と記録",
           "rows": [
             [
@@ -211,35 +238,19 @@
           ]
         },
         {
-          "type": "table",
-          "title": "名前解決の方向",
-          "rows": [
-            [
-              "必要な名前解決",
-              "使う構成"
-            ],
-            [
-              "VPC内のプライベート名",
-              "Route 53プライベートホストゾーン（公開しないDNSレコードの集合）を対象VPCに関連付けます。"
-            ],
-            [
-              "社内からAWS内の名前を引く",
-              "社内DNSが該当ドメインだけをAWSのRoute 53 Resolver inbound endpointへ条件付き転送します。"
-            ],
-            [
-              "AWS内から社内の名前を引く",
-              "関連付けたResolverルールで該当ドメインをOutbound endpoint経由で社内DNSへ転送します。"
-            ],
-            [
-              "同じ名前の内部向けと外部向けを分ける",
-              "スプリットホライズンDNSは接続元に応じて異なる応答を返す構成です。既定では非公開ゾーンに存在しない名前を公開DNSへ送り直しません。ADVANCEDの非公開ホストゾーンで公開DNSフォールバックを明示的に有効にした場合だけ、下の条件で公開側を引きます。"
-            ]
+          "type": "list",
+          "title": "例：社内の在庫サービスとAWS内の注文APIが名前で通信",
+          "ordered": true,
+          "items": [
+            "社内DNSは aws.corp.example の質問をInboundへ、AWS側のResolverは onprem.corp.example の質問をOutbound経由で社内DNSへ転送します。各エンドポイントに複数AZのIPを用意し、DNS転送経路でTCP/UDP 53を許可します。互いに同じドメインを転送し続ける設定は避けます。",
+            "社内とVPC内から名前を引き、予定したIPが返るかを確かめます。名前解決に問題があればRoute 53 Resolverのクエリログを調べます。VPC Resolverがキャッシュで回答した問い合わせは記録されません。",
+            "IPが返るのに注文APIへ接続できないなら、そのIPへの経路と、往復のSG・NACLを確認します。VPC Flow Logsで対象IP・ポートの許可や拒否を追い、HTTPまで届いていればアプリのログで応答を確認します。"
           ]
         },
         {
           "type": "paragraph",
-          "title": "同じ名前でも、名前なしと種類なしは別",
-          "text": "プライベートホストゾーンは関連付けたVPCから解決する内部向けのDNS台帳、AとAAAAはそれぞれIPv4とIPv6を返す記録です。内部向けの app.example.com にIPv4しか登録していない場合と、別の名前 www.example.com を内部に一度も登録していない場合を比べます。公開側に切り替える設定は、内部に名前がない場合だけに関係します。"
+          "title": "補足：内部と公開で同じドメインを使う場合",
+          "text": "スプリットホライズンDNSは、接続元に応じて内部と外部で異なる応答を返す構成です。既定では、非公開ホストゾーンの名前を公開DNSへ引き直しません。ADVANCEDの非公開ホストゾーンで公開DNSフォールバックを明示的に有効にした場合も、公開側への再問い合わせは次の表のとおり、内部に名前が存在しない場合に限ります。AはIPv4、AAAAはIPv6を返すレコードです。"
         },
         {
           "type": "table",
@@ -256,12 +267,12 @@
               "内部の答えを返す"
             ],
             [
-              "内部に名前はあるが要求タイプがない（NODATA）",
+              "内部に app.example.com のAはあるが、要求したAAAAがない（NODATA）",
               "要求タイプの値は返らない",
               "NODATAのままです。公開側の同じタイプを補わない"
             ],
             [
-              "内部に名前が存在しない（NXDOMAIN）",
+              "内部に www.example.com 自体がない（NXDOMAIN）",
               "NXDOMAINを返す",
               "公開DNSへ再問い合わせします。公開側にもなければ解決しない"
             ],
@@ -271,22 +282,6 @@
               "ルールが優先するためこのフォールバックを使わない"
             ]
           ]
-        },
-        {
-          "type": "list",
-          "title": "例：社内の在庫サービスとAWS内の注文APIが名前で通信",
-          "ordered": true,
-          "items": [
-            "社内DNSは aws.corp.example をInboundへ転送し、AWS側は onprem.corp.example だけをOutboundから社内へ転送します。各Resolver endpointは複数AZで構成し、接続とDNSのTCP/UDP 53を確認します。",
-            "社内・VPC内・インターネットのそれぞれから想定した名前が返るかを検証し、返ったIPへの経路とSG/NACLを確認します。",
-            "名前解決の問い合わせと回答はRoute 53 Resolverのクエリログで調べます。VPC Resolverがキャッシュで回答した問い合わせは記録されません。返ったIPに対する通信の許可・拒否はVPC Flow Logsで、HTTPの応答はアプリのログで確かめます。互いのDNSが同じドメインを転送し続ける設定は避けます。",
-            "例えばVPCに関連付けた非公開ホストゾーンに app.example.com のAがあってAAAAがない場合、公開側にAAAAがあってもNODATAのままです。その非公開ゾーンに www.example.com 自体が無くフォールバック有効なら公開側を問い合わせます。DNSで公開IPが返ることと、そのIPへの通信が通ることは別です。"
-          ]
-        },
-        {
-          "type": "note",
-          "title": "Inbound／OutboundはVPC Resolverから見た向き",
-          "text": "社内から来た質問はInboundです。AWS側から社内へ質問を出すのはOutboundです。返答の向きで名前を判断しません。"
         },
         {
           "type": "note",
@@ -430,6 +425,11 @@
           ]
         },
         {
+          "type": "paragraph",
+          "title": "複数アカウントの割り当てを集約する",
+          "text": "AWS Organizationsで複数のAWSアカウントを管理している場合は、組織の管理アカウントがネットワーク担当のアカウントをIPAMの委任管理者に指定します。委任管理者がIPv4・IPv6のプールを管理し、AWS Resource Access Manager（AWS RAM、AWSリソースを他のアカウントと共有するサービス）で対象のメンバーアカウントへ共有します。各部署は共有プールから新しいVPCのCIDRを割り当てます。共有しても既存の重複は解消されません。"
+        },
+        {
           "type": "list",
           "title": "例：利用者向け入口と内部サービスを段階的にIPv6へ",
           "ordered": true,
@@ -564,7 +564,7 @@
     {
       "src": "diagrams/32/firewall-symmetry.svg",
       "alt": "アプリVPCからTransit Gatewayで検査VPCに入り、AWS Network Firewallで検査して外へ出ます。戻りも同じ検査エンドポイントを経由します。",
-      "caption": "往復ともフロー単位で同じ検査エンドポイントを通します。転送・変換に必要な経路やサブネットを省略した概念図です。",
+      "caption": "TGWはTransit Gateway、FirewallはAWS Network Firewallです。行きも戻りも同じ検査エンドポイントを通る例です。転送・変換に必要な経路やサブネットは省略しています。",
       "section": 6
     }
   ],
@@ -772,6 +772,12 @@
       "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/integrate-third-party-services/architecture-3.html",
       "checked": "2026-12-16",
       "task": "1.4.3"
+    },
+    {
+      "title": "Amazon VPC IPAM：AWS Organizationsとの統合と委任管理",
+      "url": "https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html",
+      "checked": "2026-12-16",
+      "task": "1.4.2"
     }
   ]
 }
