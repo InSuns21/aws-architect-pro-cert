@@ -195,3 +195,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-36**：3/4/4/4/3/4/4/4/3/4。Kinesis/Lambdaの日次処理とMSK/Glueの連続変換を区別し、チェックポイントと処理の重複対策を説明。Icebergのメタデータ表とLake Formationによる拒否、専用の保守ロールを補う。 [AWS公式](https://docs.aws.amazon.com/glue/latest/dg/add-job-streaming.html)
 - **SERVICE-S30**：3/3/3/3/4/3/3/4/4/4。GSIの候補、完全な主キーでの読取、条件付き更新の順に解説。負荷の偏り、リージョン、誤削除時のPITRを独立した要件変更として比較。MRSCのレプリカ・証人とMRECの同一リージョン条件を明示。 [AWS公式](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)
+
+- **DAY-37**：3/4/3/3/4/3/3/3/3/4。SFTPコネクタと受信サーバーの向き、EKS Hybrid NodesのAWS制御面、受付確認と処理確定を比較。重複を減らし、配送図のイベントIDとモバイル可読性を検証。 [AWS公式](https://docs.aws.amazon.com/transfer/latest/userguide/configure-sftp-connector.html)
+- **SERVICE-S31**：4/3/3/3/4/3/3/4/4/4。商品表示と更新の競合を一つの流れで説明。TTLと鮮度、エンジン互換性と配置、レプリカとリージョン、耐久性を階層化し、既存図とDay34演習を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html)
