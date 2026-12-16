@@ -168,3 +168,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 - **DAY-26**：3/3/3/3/4/3/3/4/4/4。§4の需要追従・置換・受理済みイベントの再試行を整理。§3の構成通知・配信・実行を分け、§6はRun Commandの失敗報告による停止と、カナリアで業務を確認してから残りへ展開する手順を区別。2図・日英8問・公式5.4の根拠を維持。 [公式資料](https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html)。独立計画 `REV-DAY26-SAFE-AUTOMATION-READER-THREAD` へ。
 
 - **SERVICE-S21**：4/3/4/3/4/4/4/4/4/4。§1の請求と出荷から§2で請求と監査に切り替わる理由を一文で説明。§2の見出しはキューの削除ではなく、請求台帳への記録後にメッセージを削除することを示す。図とDay02の条件は維持。 [公式資料](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html)。独立計画 `REV-S21-SNS-EXAMPLE-READER-THREAD` へ。
+
+- **DAY-27**：3/3/3/3/4/3/3/4/4/4。§1で固定IP・リージョン障害の制約から不採用理由を示し、前提を一つ変えて考え直す。残る独立事例は同じ方法を応用し、試験時間の助言は補足へ。図2点と日英6問を維持し、27-02は公開名とインターネット経由の違いを点検。 [公式資料](https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html)。独立計画 `REV-DAY27-REQUIREMENT-READER-THREAD` へ。
+- **SERVICE-S22**：3/4/3/3/4/3/3/4/4/4。注文例で通常の発行・選別・送信・処理を先に追う。失敗箇所と保存済みイベントの再読を説明してからClassic・拡張バスを比べる。購読設定というリソースとチームを区別。2図と02-04の制約・配信前後の権限を維持。 [公式資料](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-target-bus.html)。独立計画 `REV-S22-EVENTBRIDGE-DELIVERY-READER-THREAD` へ。
