@@ -72,6 +72,11 @@
           "type": "note",
           "title": "明示的拒否と、許可がない状態は違う",
           "text": "該当する明示的拒否（Deny）は許可より優先します。許可がない既定の拒否は、同一アカウントのリソースがどの主体へ直接許可したかなどで評価が変わります。第6節で上限の例外も確認します。"
+        },
+        {
+          "type": "note",
+          "title": "ロールを連続で引き受けても元の社員を追跡する",
+          "text": "CloudTrailで元の社員を確認したい場合は、信頼するIDプロバイダーが管理する社員IDを、最初のロール引受時にソースID（SourceIdentity）として設定します。ソースIDは一度設定すると変更できず、別のロールを続けて引き受けても保持されます。同一アカウントか別アカウントかにかかわらず、ソースIDを次のロールへ引き継ぐには、呼出元ロールの権限ポリシーと宛先ロールの信頼ポリシーの両方で `sts:SetSourceIdentity` を許可します。ロールセッション名だけでは、次のロールでも同じ社員IDが保持されるとは限りません。"
         }
       ],
       "rows": [
@@ -155,6 +160,11 @@
           "type": "note",
           "title": "OIDC・OAuthとSAML／SCIMを置き換えない",
           "text": "自社で外部IdPを使うIdentity Center連携では、ログインはSAML、利用者の同期はSCIMです。一方、アプリ利用者のOIDCやAPI利用範囲を指定するOAuth 2.0は用途が違います。"
+        },
+        {
+          "type": "note",
+          "title": "既存のActive Directoryを残すなら、どこで認証するか",
+          "text": "図は、SAMLとSCIMを使う外部IDプロバイダーの例です。既存のオンプレミスMicrosoft Active Directory（AD）だけを使い続け、AWSに別のADドメインを増やさない場合は、既存ADに接続したAD ConnectorをIAM Identity CenterのIDソースにします。認証要求は既存ADに届きます。接続先のADとAWSの間のネットワーク・名前解決を確認し、利用するADグループと対象AWSアカウントの許可セットを関連付けます。"
         }
       ],
       "rows": [
@@ -388,6 +398,11 @@
           "type": "note",
           "title": "鍵素材の入替えと、既存暗号文の再暗号化は別",
           "text": "AWS生成の対称鍵の自動ローテーションでは同じKMSキーのまま素材を更新し、古い素材は既存データの復号に使えます。非対称鍵や外部素材などは対応が異なるので、要求する鍵種別の方法を確認します。"
+        },
+        {
+          "type": "note",
+          "title": "KMSのAPIを変えずに、専用CloudHSMに鍵を置く",
+          "text": "アプリが既存のAWS KMS APIとその権限管理を維持する必要があるなら、AWS CloudHSMを直接操作する方式とは別に、AWS KMSのCloudHSMカスタムキーストアを比較します。この方式では、接続した専用CloudHSMクラスター内で対称暗号化用KMSキーの鍵素材が生成され、クラスター内に保持されます。アプリは引き続きKMSの `Encrypt` や `Decrypt` を呼び出します。非対称の署名鍵をこの方式で作ることはできません。クラスターの可用性やキーストアへの接続は別途管理します。"
         }
       ],
       "rows": [
@@ -461,7 +476,7 @@
           "title": "例：組織内の開発委任と外部共有の予防",
           "ordered": true,
           "items": [
-            "組織にSCPで禁止操作を設定し、個々のロール作成を委任する際は許可の境界を必須にします。実行担当には作業対象を限定したセッションを発行します。",
+            "組織全体で禁止する操作はSCPで制約します。開発者にアプリ用ロールの作成を委任する場合は、`iam:CreateRole` を許可する条件として `iam:PermissionsBoundary` に承認済みの境界を要求します。境界を後から削除したり別の境界に差し替えたりできないようにし、境界に使う管理ポリシー自体の変更権限も委任しません。承認済みジョブの一回の実行だけを絞る場合は、仲介サービスが対象を限定したセッションポリシーを指定します。",
             "資源への外部アクセスには、対応サービスでRCPを検討します。適用対象と例外を確認してから、サービス連携の正規利用と外部の拒否を別に試します。",
             "アクセスが通らない場合、明示的拒否、必要なAllow、上限の適用範囲を確認します。SCP・RCPの追加だけでアクセスを付与しません。"
           ]
@@ -713,6 +728,24 @@
       "title": "S3バケットポリシーでVPCエンドポイントを制限する",
       "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html",
       "checked": "2026-12-14"
+    },
+    {
+      "title": "IAM：ロール引受時のソースIDと、連鎖時の引き継ぎ",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html",
+      "task": "2.1.3",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "IAM Identity Center：Microsoft Active Directoryに接続",
+      "url": "https://docs.aws.amazon.com/singlesignon/latest/userguide/gs-ad.html",
+      "task": "2.1.1",
+      "checked": "2026-12-16"
+    },
+    {
+      "title": "AWS KMS：CloudHSMキーストア",
+      "url": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html",
+      "task": "2.2.3",
+      "checked": "2026-12-16"
     }
   ]
 }
