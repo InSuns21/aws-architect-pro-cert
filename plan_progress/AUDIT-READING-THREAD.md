@@ -177,3 +177,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-29**：3/3/4/3/4/3/3/4/4/4。同じ判断の繰り返しを削り、要件充足を証明する観測と代用できない計測を各節で区別する。ECSタスクの起動と業務成功、Guardrailsの介入率と誤遮断率、RTO/RPO、バーストと持続スループットを分ける。既存の図2点・日英6問を維持。 [公式資料](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-alarm-failure.html)。独立計画 `REV-DAY29-VALIDATION-READER-THREAD` へ。
 - **SERVICE-S24**：2/3/2/3/3/3/3/4/3/4。監査ログのオブジェクトとバージョンから、参照の許可と暗号化、削除と保持、独立した複製と復号に進む。配信用のMRAP経路と非同期複製を分け、保存クラスは取出条件の後で選ぶ。既存の図と関連演習を維持。 [公式資料](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)。独立計画 `REV-S24-S3-OBJECT-READER-THREAD` へ。
+
+- **DAY-30**：3/3/3/4/4/3/3/4/4/3。六つの独立例で必須条件・比較軸・合格証拠を使い分ける。Bedrockの検索・生成方式、DMS移行後のシーケンスを明確に。図2点と演習を維持。 [AWS公式](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_RetrieveAndGenerate.html)
+- **SERVICE-S25**：3/3/3/3/4/3/3/4/4/3。単一AZ・Multi-AZ・Multi-Attachとスナップショットの目的を先に整理。計画切替は書き込み停止・取り外しが昇格より先、Nitroの適用条件を明記。既存図・演習整合を維持。 [AWS公式](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html)
