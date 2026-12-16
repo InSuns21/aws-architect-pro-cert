@@ -192,3 +192,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-35**：3/4/3/4/4/3/3/3/2/4。互換と時系列・グラフ・検索の使い分けを整理。DocumentDBのTLS/再試行条件、InfluxDB 2互換、MemoryDB階層、DynamoDBからOpenSearchへの初回と継続の連携を本文に補う。モバイル図を確認。 [AWS公式](https://docs.aws.amazon.com/documentdb/latest/developerguide/functional-differences.html)
 - **SERVICE-S29**：3/3/3/3/4/3/3/4/3/4。注文のWriter、遅延が許されるReader、AZ障害後の再接続、Global Databaseによる別リージョンへの切替の順に解説。PITR・Blue/Green・費用は別の判断とし、既存2図を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html)
+
+- **DAY-36**：3/4/4/4/3/4/4/4/3/4。Kinesis/Lambdaの日次処理とMSK/Glueの連続変換を区別し、チェックポイントと処理の重複対策を説明。Icebergのメタデータ表とLake Formationによる拒否、専用の保守ロールを補う。 [AWS公式](https://docs.aws.amazon.com/glue/latest/dg/add-job-streaming.html)
+- **SERVICE-S30**：3/3/3/3/4/3/3/4/4/4。GSIの候補、完全な主キーでの読取、条件付き更新の順に解説。負荷の偏り、リージョン、誤削除時のPITRを独立した要件変更として比較。MRSCのレプリカ・証人とMRECの同一リージョン条件を明示。 [AWS公式](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)
