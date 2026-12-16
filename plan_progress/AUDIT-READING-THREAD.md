@@ -198,3 +198,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-37**：3/4/3/3/4/3/3/3/3/4。SFTPコネクタと受信サーバーの向き、EKS Hybrid NodesのAWS制御面、受付確認と処理確定を比較。重複を減らし、配送図のイベントIDとモバイル可読性を検証。 [AWS公式](https://docs.aws.amazon.com/transfer/latest/userguide/configure-sftp-connector.html)
 - **SERVICE-S31**：4/3/3/3/4/3/3/4/4/4。商品表示と更新の競合を一つの流れで説明。TTLと鮮度、エンジン互換性と配置、レプリカとリージョン、耐久性を階層化し、既存図とDay34演習を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html)
+
+- **DAY-38**：3/4/4/4/3/4/4/4/3/4。共有ADへの参加とブラウザ認可、Private CAのCRL、Bedrockの推論先の監査と本文ログの別経路を演習につなぐ。図は初期配信を表す範囲で維持。 [AWS公式](https://docs.aws.amazon.com/privateca/latest/userguide/crl-planning.html)
+- **SERVICE-S32**：4/3/3/3/4/3/3/4/4/4。車両データの書込みと監視・集計の独立した再読から開始。キューでは確認応答とまれな再配信、シャードと業務の完了順を区別。障害調査の順と既存図・演習を維持。 [AWS公式](https://docs.aws.amazon.com/streams/latest/dev/queues-how-queues-work.html)
