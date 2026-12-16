@@ -189,3 +189,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-34**：3/4/3/4/4/3/3/3/3/4。KMS対象の複製設定と宛先鍵、FSx for Windows Multi-AZの切替、Aurora昇格ティアを演習の前に補う。重複した比較表を整理し、キャッシュ補充の図示と図のモバイル可読性も検証。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html)
 - **SERVICE-S28**：3/3/3/3/4/2/3/4/4/4。書込みの復旧、読取り負荷の分散、接続数の削減、誤更新から別DBへ復元を別の問いに。準同期ACKと読取りの鮮度、Proxyのピン留め、08-01の根拠と既存2図を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)
+
+- **DAY-35**：3/4/3/4/4/3/3/3/2/4。互換と時系列・グラフ・検索の使い分けを整理。DocumentDBのTLS/再試行条件、InfluxDB 2互換、MemoryDB階層、DynamoDBからOpenSearchへの初回と継続の連携を本文に補う。モバイル図を確認。 [AWS公式](https://docs.aws.amazon.com/documentdb/latest/developerguide/functional-differences.html)
+- **SERVICE-S29**：3/3/3/3/4/3/3/4/3/4。注文のWriter、遅延が許されるReader、AZ障害後の再接続、Global Databaseによる別リージョンへの切替の順に解説。PITR・Blue/Green・費用は別の判断とし、既存2図を維持。 [AWS公式](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html)
