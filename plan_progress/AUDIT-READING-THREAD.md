@@ -183,3 +183,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-32**：4/3/4/4/4/3/3/4/3/4。AWS通常IPv4の予約5アドレス、FargateのECR API・レジストリ・S3の違い、GWLBの往復検査を演習につなげる。図と既存アンカーを維持。 [AWS公式](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html)
 - **SERVICE-S26**：3/3/3/3/4/3/3/3/3/4。タスクを作り直しても共有するPOSIXファイルを起点に、AZ・経路・IAM・POSIXの順で失敗を切り分ける。ライフサイクルや独立した復元を後置し、図の接続先表示と演習条件を確認。 [AWS公式](https://docs.aws.amazon.com/efs/latest/ug/efs-networking.html)
+
+- **DAY-33**：4/4/4/4/3/4/4/4/3/4。SourceIdentityのロール連鎖、Identity Centerの既存ADとAD Connector、KMSカスタムキーストア、作成後も権限境界を強制する判断を補う。図は外部IdPの例と明示。 [AWS公式](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html)
+- **SERVICE-S27**：3/3/3/3/3/3/3/4/4/4。既存SMBクライアントを入口に、プロトコル・ID・権限を変えられない条件から選択。別要件のHPCではS3→Lustreの実処理を図と照合。HA・バックアップ・DRと個別仕様の階層を分ける。 [AWS公式](https://docs.aws.amazon.com/fsx/latest/LustreGuide/fsx-data-repositories.html)
