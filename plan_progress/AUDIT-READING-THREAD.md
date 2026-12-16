@@ -201,3 +201,6 @@ Day20・S15の最終評定は [Day20](../plan_done/REV-DAY20-MIGRATION-DECISION-
 
 - **DAY-38**：3/4/4/4/3/4/4/4/3/4。共有ADへの参加とブラウザ認可、Private CAのCRL、Bedrockの推論先の監査と本文ログの別経路を演習につなぐ。図は初期配信を表す範囲で維持。 [AWS公式](https://docs.aws.amazon.com/privateca/latest/userguide/crl-planning.html)
 - **SERVICE-S32**：4/3/3/3/4/3/3/4/4/4。車両データの書込みと監視・集計の独立した再読から開始。キューでは確認応答とまれな再配信、シャードと業務の完了順を区別。障害調査の順と既存図・演習を維持。 [AWS公式](https://docs.aws.amazon.com/streams/latest/dev/queues-how-queues-work.html)
+
+- DAY-39：3/3/3/4/4/3/3/4/4/4。要件→経路で減る明細→残る使用量の割引→原本と配分の照合。既存NATの最大60分とStorage Lensの配分条件は判断の近くで維持。
+- SERVICE-S33：4/4/3/3/4/3/3/3/3/4。注文例からKafkaの独立オフセット、容量、接続を導き、EMR SparkとGlueの用途、およびExpress同一クラスタ変更と別クラスタ複製を区別。
