@@ -226,6 +226,11 @@
           "text": "DNSのTTL（Time to Live）は名前解決結果をキャッシュする時間の目安です。Route 53のフェイルオーバーで応答先を変更しても、キャッシュと既存接続は直ちに変わりません。移行時に許可リストを変更でき、運用中は固定IPが必要なら、標準AWS Global Acceleratorの固定IPを平時から登録し、二つのリージョンのNLBなどへ転送します。入口のIPを変えず、正常性を考慮して新規接続の転送先を切り替えます。"
         },
         {
+          "type": "note",
+          "title": "ALBの正常性でDNSの応答先を切り替える",
+          "text": "同じDNS名を使い、主系ALBが応答できなくなったら待機系ALBへ向ける場合は、Route 53に主系・待機系のフェイルオーバーAliasレコードを作り、ALBを指す各レコードで `EvaluateTargetHealth` を有効にします。Route 53はALBが使うターゲットグループの状態を評価します。登録先がないグループも正常とは判定されません。切替後も、クライアントのDNSキャッシュに旧応答が残る時間と、接続が切れた後に再接続できるかを試します。"
+        },
+        {
           "type": "paragraph",
           "title": "経路の切替と、処理の再開は別です",
           "text": "正常性確認が成功してもデータを書き込めるとは限りません。書込先の昇格・読み取り専用の解除・再接続の挙動は別で設計します。 切替後に既存接続が維持されると仮定せず、クライアントの再接続を試験します。健康な接続先がなければ、Global Accelerator が正常でない接続先へのルーティング（フェイルオープン）も考慮します。"
@@ -304,6 +309,11 @@
           "type": "paragraph",
           "title": "到達しても、認可されるとは限りません",
           "text": "S3ではプライベートDNSをインバウンドResolverのみに適用する方式を選ぶと、社内通信はインターフェイス型、VPC内通信は別に設定したゲートウェイ型を使い分けられます。 エンドポイントポリシーは対応するAWSサービスへの通過を絞ります。IAMやS3バケット側の権限を置き換えず、バケット側の明示拒否を覆しません。入口以外の経路も禁止したいならバケット側の条件を別途点検します。 指定した入口以外からの対象操作を拒否する例は aws:SourceVpce を使います。意図しない管理画面やサービスアクセスまで拒否しないか、導入前に確認します。"
+        },
+        {
+          "type": "note",
+          "title": "同じLatticeの入口でも、HTTP APIの認可とDBへのログインは別",
+          "text": "HTTP APIをLatticeサービスとして公開し、特定のIAMロールからだけ許可するには、認証タイプを `AWS_IAM` にし、認可ポリシーで対象ロールの呼び出しを許可します。一方、TCPで接続するデータベースをリソース設定として提供しても、サービスネットワークの認可ポリシーがDB利用者を認証するわけではありません。TCPの到達を許した上で、DBエンジン側の利用者認証と、DB内の読み書き権限を別に設定します。"
         },
         {
           "type": "note",
@@ -513,6 +523,18 @@
       "title": "AWS PrivateLinkの概念とアクセス境界",
       "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html",
       "checked": "2026-12-13"
+    },
+    {
+      "title": "Amazon Route 53：AliasとELBの正常性評価",
+      "url": "https://docs.aws.amazon.com/Route53/latest/APIReference/API_AliasTarget.html",
+      "task": "1.4.5",
+      "checked": "2026-12-17"
+    },
+    {
+      "title": "Amazon VPC Lattice：サービスとリソース設定の違い",
+      "url": "https://docs.aws.amazon.com/vpc-lattice/latest/ug/what-is-vpc-lattice.html",
+      "task": "1.4.1",
+      "checked": "2026-12-17"
     }
   ]
 }
