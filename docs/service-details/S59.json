@@ -25,7 +25,8 @@
   "pitfalls": [
     "ドリフト検出だけでは修正されず、全種類・全プロパティの検査も保証しません。",
     "CloudFormationの切戻しは利用データの復元ではありません。",
-    "組織全体の指定でも管理アカウントへサービス管理型StackSetsは配備されません。"
+    "組織全体の指定でも管理アカウントへサービス管理型StackSetsは配備されません。",
+    "スナップショット非対応のリソースにUpdateReplacePolicyのSnapshotを指定しても保持にはならず、既定のDeleteになります。"
   ],
   "sections": [
     {
@@ -97,7 +98,7 @@
             ],
             [
               "UpdateReplacePolicy",
-              "置換で作り直した場合の旧リソースを保持・削除・対応する場合はスナップショットにする設定です。新リソースへのデータ移行は自動ではありません。"
+              "置換で作り直した場合の旧リソースを保持・削除・対応する場合はスナップショットにする設定です。新リソースへのデータ移行は自動ではありません。 `Snapshot` をスナップショット非対応のリソースに指定すると、既定の `Delete` に戻り、旧リソースは削除されます。"
             ],
             [
               "アラームとロールバック",
@@ -194,6 +195,11 @@
           "type": "note",
           "title": "自動配備と対象外になる場合",
           "text": "サービス管理型では対象OUに加わるアカウントへの自動配備を指定できます。OUから外れたアカウントに残すか削除するかの設定を決め、検証用OUから段階的に配り、失敗許容数と同時実行数を設定します。"
+        },
+        {
+          "type": "note",
+          "title": "複数の配備経路でも同じ規則を検査する",
+          "text": "一つのスタックで重要リソースへの操作を制限するスタックポリシーと、配備時に入力した設定を検査するCloudFormation Guard Hookは役割が違います。たとえば暗号化の必須条件を守らせる場合は、対象アカウント・リージョンへStackSetsでGuard Hookを配布し、検査対象のCloudFormation操作を指定します。手書きでもCDKで生成したテンプレートでも、同じ対象操作なら検査できます。直接のサービスAPIを同じフックで止められるとは考えません。Day41の組織配備例も参照してください。"
         },
         {
           "type": "paragraph",
@@ -421,6 +427,11 @@
       "title": "AWS Architecture Icons",
       "url": "https://aws.amazon.com/architecture/icons/",
       "checked": "2026-12-14"
+    },
+    {
+      "title": "AWS CloudFormation：Guard Hookで配備時に検証する",
+      "url": "https://docs.aws.amazon.com/cloudformation-cli/latest/hooks-userguide/guard-hooks.html",
+      "checked": "2026-12-19"
     }
   ],
   "diagrams": [
