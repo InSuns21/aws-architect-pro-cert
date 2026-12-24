@@ -2,6 +2,8 @@
 
 ## UI Rules
 
+- Follow `DESIGN.md` (UI文章・注釈の抑制): remove redundant helper copy and internal production labels before adding explanations. Preserve substantive teaching, conditions, citations, accessibility and bilingual question/answer requirements.
+
 - Do not add explanatory helper copy that restates what the control already implies (e.g. "optional", "works without selection", "failure falls back to X"). Prefer clear labels and option text; surface status in results when needed, not as instructional paragraphs under every field.
 - Keep UI copy concise. Avoid tutorial-style descriptions unless the user explicitly asks for onboarding help.
 - Base font: BIZ UDPGothic (Google Fonts, local font fallback). Avoid excessive cards, borders, badges and decorative nesting. Use typography, whitespace and tables.
