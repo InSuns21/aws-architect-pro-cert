@@ -6,7 +6,7 @@
 
 - Do not add explanatory helper copy that restates what the control already implies (e.g. "optional", "works without selection", "failure falls back to X"). Prefer clear labels and option text; surface status in results when needed, not as instructional paragraphs under every field.
 - Keep UI copy concise. Avoid tutorial-style descriptions unless the user explicitly asks for onboarding help.
-- Base font: BIZ UDPGothic (Google Fonts, local font fallback). Avoid excessive cards, borders, badges and decorative nesting. Use typography, whitespace and tables.
+- Font order: Helvetica Neue, Arial for Latin text; BIZ UDPGothic (Google Fonts, local fallback) for Japanese. Follow DESIGN.md. Avoid excessive cards, borders, badges and decorative nesting. Use typography, whitespace and tables.
 - Responsive, keyboard accessible; use semantic HTML, visible focus, sufficient contrast; no color-only status. UI copy rules do not constrain detailed teaching explanations.
 - Use meaningful AWS diagrams where useful: SVG with title/desc, labeled arrows, account/Region/AZ/VPC boundaries as appropriate, accessible alt text. Never imply an impossible network route or synchronous replication. Prefer AWS Architecture Icons if licensing and versions are verified; otherwise labeled original schematic SVGs.
 

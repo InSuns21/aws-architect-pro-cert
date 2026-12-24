@@ -5,7 +5,9 @@ const cardIds=require('../docs/flashcards/02.json').flashcards.map(c=>c.id);
 const base=process.env.MOCK_BROWSER_URL||'http://127.0.0.1:8781/';
 (async()=>{const browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});try{
 const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();assert(await page.locator('.lesson-toc a').count()>=7);
+await page.goto(base+'#day-02');await page.locator('.lesson-toc').waitFor();
+assert.match(await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily),/^"?Helvetica Neue"?,\s*Arial,\s*"?BIZ UDPGothic"?/i,'Latin/Japanese font order');
+assert(await page.locator('.lesson-toc a').count()>=7);
 const brief=page.getByRole('region',{name:'案件：ネット通販の注文受付と後続処理'});
 assert.deepEqual(await brief.locator('dt').allTextContents(),['担当','現在の構成','目的','制約','この日の判断']);
 assert.equal(await brief.locator('ul li').count(),3);
